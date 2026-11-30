@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import mimetypes
 import os
@@ -67,6 +68,19 @@ ACT = ("buy", "sell", "hold", "watch", "avoid", "none")
 def _read(path):
     with open(path, encoding="utf-8") as fh:
         return fh.read()
+
+
+def _read_bytes(path):
+    """读二进制；文件不存在时返回 b""（副本判等用，省一次 exists 判断）。"""
+    if not os.path.exists(path):
+        return b""
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _file_sha(blob):
+    """内容指纹：图副本判等只认字节，不认文件大小/修改时间。"""
+    return hashlib.sha1(blob).hexdigest() if blob else ""
 
 
 def _rows_of_jsonl(path):
@@ -2255,7 +2269,9 @@ def _img_assets(runs):
                 # 同目录副本：有些预览器只 serve 看板所在目录（不许 ../ 越界），或对超长
                 # data URI 直接拒绝；卡片 onerror 会依次退到这份副本、再退到原产物路径。
                 dst = os.path.join(_IMG_DIR, "%s__%s" % (key, os.path.basename(full)))
-                if not os.path.exists(dst) or os.path.getsize(dst) != len(blob):
+                # 判等用**内容哈希**，不能用文件大小：图重画后数据没变时字节完全相同（应跳过），
+                # 而数据变了但 PNG 大小恰好相等时按大小判会漏更新，副本会一直停在旧图。
+                if _file_sha(blob) != _file_sha(_read_bytes(dst)):
                     with open(dst, "wb") as fh:
                         fh.write(blob)
                 print(f"[digest] 内嵌卡片图 {rel}（{len(assets[rel]) / 1024:.0f} KB base64）"

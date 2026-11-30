@@ -1,8 +1,8 @@
 {
-  "as_of": "2026-11-24",
-  "generated": "2026-11-27 11:48",
-  "y10": 1.5853,
-  "pct_5y": 0.2,
+  "as_of": "2026-11-26",
+  "generated": "2026-11-27 16:39",
+  "y10": 1.5912,
+  "pct_5y": 0.6,
   "state": "LOW",
   "state_cn": "低位·短债主导",
   "prev_state": "LOW",
@@ -90,5 +90,5 @@
       "002864": 0.6055
     }
   },
-  "source": "本策略缓存 `strategies/bond_cash/v9_yield_band/data/_bond10y_long.csv` · 2002-01-04~2026-11-24"
+  "source": "东财实时抓取（--refresh）· 2002-01-04~2026-11-26"
 }

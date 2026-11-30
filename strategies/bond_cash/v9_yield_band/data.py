@@ -142,7 +142,11 @@ def fetch_bond10y(years=_BOND_YEARS):
         page += 1
     if not out:
         raise RuntimeError("东财 10Y 国债收益率返回空")
-    return _read_yield_csv(pd.DataFrame({"date": list(out), "close": list(out.values())}))
+    # 注意：不能走 _read_yield_csv(pd.DataFrame)，那里是 pd.read_csv(路径)。
+    # pandas 3.x 对非路径对象会抛 TypeError: argument of type 'method' is not iterable。
+    s = pd.Series(out, dtype="float64").sort_index()
+    s.index = pd.DatetimeIndex(pd.to_datetime(s.index))
+    return s.rename("close").rename_axis("date")
 
 
 def load_yield(refresh=False):

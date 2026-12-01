@@ -53,7 +53,9 @@ def render(ctx):
     A(f"- 当前权重与目标的偏差（pp）：" +
       "、".join(f"{rule.BLOCK_NAME[b]} {v:+.2f}" for b, v in sig["diff_pp"].items()))
     if sig.get("is_rebalance"):
-        A(f"- **今天是调仓日** → {'触发' if sig['moved'] else '未超滞后带，不动手'} → 今日 **{sig['act']}**")
+        A(f"- **{ctx['as_of']} 是月末信号日** → "
+          f"{'触发' if sig['moved'] else '未超滞后带，不动手'} → 信号 **{sig['act']}**"
+          "（T+1 承担）")
     else:
         A("- **今日不动手**（月末才调仓）；下面的「目标」是下个调仓日若信号不变会调到的地方")
     A(f"- 下次调仓：{sig['next_rebalance']}")

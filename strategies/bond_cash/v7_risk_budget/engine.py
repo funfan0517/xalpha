@@ -163,14 +163,20 @@ def evaluate(navs, asof=None):
     rets = block_returns(navs, idx)
     w_series = build_weights(rets)
     held = w_series.iloc[-1].values.astype(float)
+    # 上期权重：月末日 = 上月已执行的那组；月中 = 与 held 相同
+    prev = w_series.iloc[-2].values.astype(float) if len(w_series) > 1 else held.copy()
     win = int(CFG["erc"]["window"])
     target, cov = _solve(rets.iloc[-win:])
 
     rc_held, vol = risk_contrib(held, cov)
     rc_tgt, _ = risk_contrib(target, cov)
     bp = CFG["sleeve_bond_pp"]
+    # 滞后带按**债腿内部权重**计（1.5% = 总资产 0.45pp），与 build_weights 同一把尺子；
+    # 2026-12-01 修：原先用 target-vs-held（held 已含当日新解，恒等 → moved 永远 False）
+    thr = CFG["hysteresis_pp"] / 100.0
     is_reb = bool(rule.is_rebalance(rets.index).iloc[-1])
-    moved = is_reb and float(np.max(np.abs(target - held))) * bp >= CFG["hysteresis_pp"]
+    moved = is_reb and float(np.max(np.abs(held - prev))) >= thr
+    d_risk = float((held[1] + held[2]) - (prev[1] + prev[2]))
 
     rows = []
     for i, b in enumerate(BLOCKS):
@@ -199,10 +205,12 @@ def evaluate(navs, asof=None):
         signal=dict(is_rebalance=is_reb, moved=bool(moved),
                     # 「买/卖」按**风险资产（信用+转债）净变化**定方向：利率端是资金池，
                     # 信用/转债加仓 = 买，减仓 = 卖（与 v1 的 buy/sell/hold 词表一致）
-                    act=("hold" if not moved else
-                         ("buy" if float(target[1] + target[2] - held[1] - held[2]) > 0 else "sell")),
+                    act=("hold" if not moved else ("buy" if d_risk > 0 else "sell")),
+                    moved_pp={b: round(float(held[i] - prev[i]) * bp, 2) for i, b in enumerate(BLOCKS)},
                     diff_pp={b: round(float(target[i] - held[i]) * bp, 2) for i, b in enumerate(BLOCKS)},
-                    next_rebalance="今天（月末最后一个交易日）" if is_reb else "下月最后一个交易日"),
+                    next_rebalance=(f"{rets.index[-1]:%Y-%m-%d}（月末信号日，T+1 承担）"
+                                    if is_reb else
+                                    "下月最后一个交易日（月末算、T+1 承担）")),
         rows=rows,
     )
 

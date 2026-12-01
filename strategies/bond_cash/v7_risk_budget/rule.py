@@ -68,7 +68,11 @@ CFG = {
     "floors": {"rate": 0.50, "credit": 0.00, "conv": 0.00},
 
     "rebalance": "month_end",
-    "hysteresis_pp": 1.5,       # 权重变动 <1.5pp 不动手（月频 ERC 本来就很稳）
+    # 滞后带：**债腿内部权重**变动 <1.5% 不动手（= 总资产 0.45pp；月频 ERC 本来就很稳）。
+    # 口径单一（2026-12-01 起）：build_weights 与 evaluate 用同一把尺子。
+    # 曾经 evaluate 按「总资产 1.5pp」（= 债腿 5%）判定，且拿 target 与已含新解的 held 比，
+    # 结果恒为「不动手」——持仓已变而卡片说没动，已修。
+    "hysteresis_pp": 1.5,
     "warmup": 60,
 
     "fee_side": 0.0010,

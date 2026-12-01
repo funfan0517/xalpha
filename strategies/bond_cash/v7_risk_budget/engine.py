@@ -22,19 +22,27 @@ BLOCKS = rule.BLOCKS
 
 
 # ---------------------------------------------------------------- 收益与协方差
+def rate_leg_codes():
+    """利率腿由 ``CFG["rate_mix"]`` 的全部标的合成（2026-11-30 起为 003376 40% + 002864 60%）。"""
+    return list(CFG["rate_mix"])
+
+
 def block_returns(navs, index=None):
     """-> DataFrame(index=日期, columns=[rate, credit, conv]) 的**债腿内部**日收益。
 
-    利率腿 = 0.35×003376 + 0.65×001512（固定权重，日频再平衡近似；2026-11-25 中端由 011983 政金 3-5 换成 001512 国债 3-5，比例仍为 35/65）。
+    利率腿 = Σ ``rate_mix`` 权重 × 对应标的日收益（固定权重，日频再平衡近似）。
+    2026-11-30 起：0.40×003376（7-10 国开）+ 0.60×002864（短债），中端 001512 权重 0
+    （口径②，见 research/rate_split/_rate_split.md）。
     """
-    need = [CFG["long_leg"], CFG["base_leg"], CFG["credit_leg"], CFG["conv_leg"]]
+    need = rate_leg_codes() + [CFG["credit_leg"], CFG["conv_leg"]]
     px = pd.concat({c: navs[c] for c in need}, axis=1, join="inner").dropna()
     if index is not None:
         px = px.reindex(pd.DatetimeIndex(index).union(px.index)).ffill().reindex(index).dropna()
     r = px.pct_change().dropna()
     m = CFG["rate_mix"]
+    rate = sum(r[c] * w for c, w in m.items())
     return pd.DataFrame({
-        "rate": r[CFG["long_leg"]] * m[CFG["long_leg"]] + r[CFG["base_leg"]] * m[CFG["base_leg"]],
+        "rate": rate,
         "credit": r[CFG["credit_leg"]],
         "conv": r[CFG["conv_leg"]],
     }, index=r.index)
@@ -144,7 +152,7 @@ def build_weights(rets, constrained=True, hysteresis_pp=None, min_obs=None):
 
 # ---------------------------------------------------------------- 当日决策
 def evaluate(navs, asof=None):
-    need = [CFG["long_leg"], CFG["base_leg"], CFG["credit_leg"], CFG["conv_leg"]]
+    need = rate_leg_codes() + [CFG["credit_leg"], CFG["conv_leg"]]
     for c in need:
         if c not in navs:
             raise KeyError(f"缺腿净值 {c}")

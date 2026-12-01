@@ -135,12 +135,12 @@ def main():
     A("")
     A("---")
     A("")
-    A("## 1. 现状与极端对照")
+    A("## 1. 原口径与极端对照")
     A("")
     A("| 长:中:短 | 年化 | 波动 | 夏普 | 最大回撤 | 卡玛 | 平均利率腿 | 换手 |")
     A("|---|---:|---:|---:|---:|---:|---:|---:|")
     picks = [
-        ("**现状 35:65:0**", 0.35, 0.65, 0.0),
+        ("**原 35:65:0**（2026-11-30 前）", 0.35, 0.65, 0.0),
         ("纯长 100:0:0", 1.0, 0.0, 0.0),
         ("纯中 0:100:0", 0.0, 1.0, 0.0),
         ("纯短 0:0:100", 0.0, 0.0, 1.0),
@@ -183,11 +183,15 @@ def main():
     A(f"| ③ 卡玛最高 | {best_ca.L*100:.0f}:{best_ca.M*100:.0f}:{best_ca.S*100:.0f} | "
       f"{best_ca.sharpe:.2f} | {best_ca.cagr:+.2f}% | {best_ca.vol:.2f}% | {best_ca.mdd:+.2f}% | "
       f"**{best_ca.calmar:.2f}** | {best_ca.turn:.1f} |")
-    A(f"| — 现状（基准） | 35:65:0 | {base.sharpe:.2f} | {base.cagr:+.2f}% | {base.vol:.2f}% | "
-      f"{base.mdd:+.2f}% | {base.calmar:.2f} | {base.turn:.1f} |")
+    A(f"| — 原口径 35:65:0（2026-11-30 前） | 35:65:0 | {base.sharpe:.2f} | {base.cagr:+.2f}% | "
+      f"{base.vol:.2f}% | {base.mdd:+.2f}% | {base.calmar:.2f} | {base.turn:.1f} |")
     A("")
-    A("> ② 的定义：在 `年化 ≥ 现状 − 0.05pp` 的约束下取夏普最高。")
+    A("> ② 的定义：在 `年化 ≥ 原口径 − 0.05pp` 的约束下取夏普最高。")
     A("> ① 的短端会顶到网格上界，说明样本内「短端越多夏普越高」，但那是拿年化换波动，不适合当推荐。")
+    A("")
+    A("> ✅ **已落地**：2026-11-30 用户指令，口径② 写入 `strategies/bond_cash/v7_risk_budget/rule.py`"
+      "（`rate_mix = {\"003376\": 0.40, \"002864\": 0.60}`），V7 之后按 40/0/60 执行；"
+      "口径① 未采用。")
     A("")
     if best_sh.S >= max(grid_s) - 1e-9 or best_sh.L >= max(grid_l) - 1e-9:
         A(f"> ⚠ **① 落在网格边界**（短 {best_sh.S:.0%} / 长 {best_sh.L:.0%}），"
@@ -204,13 +208,13 @@ def main():
     A("")
 
     # 分段
-    A("## 4. 分段稳健性（现状 vs 三口径）")
+    A("## 4. 分段稳健性（原口径 vs 三口径）")
     A("")
     A("| 区间 | 方案 | 年化 | 波动 | 夏普 | 回撤 | 卡玛 |")
     A("|---|---|---:|---:|---:|---:|---:|")
     segs = [("2016-09~2020-12", None, pd.Timestamp("2020-12-31")),
             ("2021-01~至今", pd.Timestamp("2021-01-01"), None)]
-    cand = [("现状 35:65:0", 0.35, 0.65, 0.0),
+    cand = [("原 35:65:0", 0.35, 0.65, 0.0),
             (f"① 夏普最高 {best_sh.L*100:.0f}:{best_sh.M*100:.0f}:{best_sh.S*100:.0f}",
              best_sh.L, best_sh.M, best_sh.S),
             (f"② 推荐 {best_same.L*100:.0f}:{best_same.M*100:.0f}:{best_same.S*100:.0f}",
@@ -236,14 +240,15 @@ def main():
 
     A("## 5. 结论")
     A("")
-    A(f"- **推荐 ②**：长 {best_same.L:.0%} / 中 {best_same.M:.0%} / 短 {best_same.S:.0%}。"
+    A(f"- **已采用 ②（2026-11-30 写入 `v7_risk_budget/rule.py`）**：长 {best_same.L:.0%} / "
+      f"中 {best_same.M:.0%} / 短 {best_same.S:.0%}。"
       f"夏普 {base.sharpe:.2f} → **{best_same.sharpe:.2f}**，年化 {base.cagr:+.2f}% → "
       f"{best_same.cagr:+.2f}%（差 {best_same.cagr - base.cagr:+.2f}pp，在容忍内），"
       f"回撤 {base.mdd:+.2f}% → **{best_same.mdd:+.2f}%**，卡玛 {base.calmar:.2f} → "
       f"**{best_same.calmar:.2f}**。这是「几乎不牺牲收益把波动压下去」，不是加杠杆。")
     A(f"- **① 只是样本内上界，不是推荐**：长 {best_sh.L:.0%} / 中 {best_sh.M:.0%} / 短 {best_sh.S:.0%} "
       f"的夏普 {best_sh.sharpe:.2f} 更高，但年化掉到 {best_sh.cagr:+.2f}%"
-      f"（比现状少 {base.cagr - best_sh.cagr:.2f}pp），且短端顶到网格上界 70%——边界解 = 过拟合信号。")
+      f"（比原口径少 {base.cagr - best_sh.cagr:.2f}pp），且短端顶到网格上界 70%——边界解 = 过拟合信号。")
     A(f"- **中端（3-5 年）最容易被替代**：既没有长端的久期弹性、也没有短端的防守，"
       f"在 ② 里被压到 {best_same.M:.0%}。长端留 {best_same.L:.0%} 是为了保住年化，不是为提高夏普。")
     A(f"- 网格夏普区间 **{df.sharpe.min():.2f} ~ {df.sharpe.max():.2f}**，短端比例与夏普基本单调正相关"

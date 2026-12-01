@@ -4,7 +4,7 @@
 口径：**债腿 30pp 内部**（利率 / 信用 / 转债三类，权重和=1）；现金腿 10pp 固定在外，不参与回测。
 对照分三组，回答三个问题：
   ① 约束值不值：V7（ERC + 约束）vs ERC 无约束 vs 逆波动 vs 等权；
-  ② 门派有没有超额：全利率（35% 003376 + 65% 001512）vs 全信用 vs 全转债 vs 人工静态倾斜 70/20/10；
+  ② 门派有没有超额：全利率（口径② 40% 003376 + 60% 002864）vs 全信用 vs 全转债 vs 人工静态倾斜 70/20/10；
   ③ 参数是否脆弱：协方差窗 60 / 120 / 252 日 × 单边成本 0 / 10 / 40bp。
 另输出各类平均权重、换手次数与**风险贡献分解**（ERC 的意义在第 3 张表，不在收益表）。
 
@@ -52,7 +52,7 @@ def main(argv=None):
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args(argv)
     navs, asof, failed = data.load_all(force=args.force)
-    need = [CFG["long_leg"], CFG["base_leg"], CFG["credit_leg"], CFG["conv_leg"]]
+    need = engine.rate_leg_codes() + [CFG["credit_leg"], CFG["conv_leg"]]
     miss = [c for c in need if c not in navs]
     if miss:
         print(f"[error] 缺腿净值 {miss}")
@@ -71,9 +71,13 @@ def main(argv=None):
     iv = 1.0 / pd.Series([cov[i, i] ** 0.5 for i in range(len(BLOCKS))])
     bt_iv_w = engine.project(iv.values)
 
+    # 利率腿标签随 rate_mix 走，改比例不用再手改这张表
+    rate_tag = " + ".join(f"{w:.0%} {c}" for c, w in CFG["rate_mix"].items())
+    full_rate = f"全利率（{rate_tag}）"
+
     fixed = {
         "等权 1/3": {"rate": 1 / 3, "credit": 1 / 3, "conv": 1 / 3},
-        "全利率（35% 003376 + 65% 001512）": {"rate": 1.0},
+        full_rate: {"rate": 1.0},
         "全信用（000032）": {"credit": 1.0},
         "全转债（470058）": {"conv": 1.0},
         "人工静态倾斜 70/20/10": {"rate": 0.70, "credit": 0.20, "conv": 0.10},
@@ -87,7 +91,7 @@ def main(argv=None):
         ("逆波动 + 同约束（机制对照）", engine.backtest(
             navs, start=start, weights=bt_iv_w)["ret"], None),
         ("等权 1/3", fixed_net["等权 1/3"], None),
-        ("**全利率（35% 003376 + 65% 001512）**", fixed_net["全利率（35% 003376 + 65% 001512）"], None),
+        (f"**{full_rate}**", fixed_net[full_rate], None),
         ("全信用（000032）", fixed_net["全信用（000032）"], None),
         ("全转债（470058）", fixed_net["全转债（470058）"], None),
         ("人工静态倾斜 70/20/10", fixed_net["人工静态倾斜 70/20/10"], None),
@@ -162,9 +166,9 @@ def main(argv=None):
     A("")
 
     yv = net.groupby(net.index.year).apply(lambda x: (1 + x).prod() - 1)
-    y0s = fixed_net["全利率（35% 003376 + 65% 001512）"]
+    y0s = fixed_net[full_rate]
     y0 = y0s.groupby(y0s.index.year).apply(lambda x: (1 + x).prod() - 1)
-    A("**逐年（V7 vs 全利率 = 35% 003376 + 65% 001512）**")
+    A(f"**逐年（V7 vs 全利率 = {rate_tag}）**")
     A("")
     A("| 年 | V7 | 全利率 | 差 | 平均转债权重 |")
     A("|---|---:|---:|---:|---:|")
@@ -194,8 +198,9 @@ def main(argv=None):
     A("- ERC 的价值在**风险贡献表**：平均权重与平均风险贡献的差就是「谁在偷风险」。"
       "如果某一类权重只有 10% 却贡献 40% 的风险，那就是配比失衡的客观证据 —— 这比收益表有用。")
     A("- 边界：回测只覆盖**债腿内部**，现金 10pp 在外；转债只有 1 只主动型壳（470058），"
-      "它的收益含少量股票 beta，不等于转债指数；样本起点由四腿净值交集决定"
-      "（2026-11-25 中端由 011983 换成 001512 后，净值交集起点由 2021-09 前移到 2016-09、回测起点由 2021-12 前移到 2016-12），"
+      "它的收益含少量股票 beta，不等于转债指数；样本起点由各腿净值交集决定"
+      "（2026-11-30 利率腿改为 40% 003376 + 60% 002864 后，002864 自 2016-06 起有净值，"
+      "交集起点不变，仍为 2016-09 / 回测起点 2016-12），"
       "窗 60 日的协方差估计在样本内选定，不构成严格样本外。")
     A("- 不追求跑赢全利率：4 类资产的期望收益差只有 1~3pp/年，而估计误差更大；"
       "V7 的定位是「配比体检 + 失衡告警」，不是收益增强。")

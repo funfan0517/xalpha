@@ -332,12 +332,92 @@ def _mark_v17(entry):
                       + str(r.get("d") or ""))
 
 
+def _mark_v9(entry):
+    """给 V9 行打 🟡：五票确认里含「放量上涨」，盘中量是半成品，本卡不重算它。"""
+    for r in entry.get("rows") or []:
+        if r.get("c") == "V9 右侧":
+            r["d"] = ("🟡 上一收盘口径（五票含「放量上涨」，盘中量能不全，不重算）\n"
+                      + str(r.get("d") or ""))
+
+
+# V10 的扫描产物与它自己的行情缓存（预演一律写临时树）
+_V10_SCAN_REL = "strategies/tech_indicators/v10_lights/daily/_lights_scan_out.jsonl"
+_V10_CACHE_REL = "strategies/tech_indicators/v10_lights/data/_lights_klines.json"
+
+
+def _preview_v10(rt):
+    """V10 亮灯：先把 54 只 ETF 接上盘中价，再重扫一遍，产物写临时树。
+
+    正式流程自 2026-12-02 起只吃**已收盘** bar（`v10_lights/data.py::load_panels`
+    默认 trim，半根成交量只有全天 5~6 成，会让量比/资金衰竭/放量上涨失真），
+    所以「盘中 V10」只在预演里发生：
+
+    * 面板：联网抓一次到**临时树**缓存（`intraday=True` 不 trim，今天那根是半成品 OHLCV，
+      但写的是 `G:\\xalpha_preview_*/…/_lights_klines.json`，跑完即删，不碰正式缓存）；
+    * 今天那根：close 换最新实时价，high/low 取与实时价的极值，成交量把「当日累计」
+      按已过交易分钟占比折算成全天口径（与板块2 `rvol` 折算同一套标定）；
+    * 上游今天没有这根（停牌/非交易日）的标的不补 bar —— 不编假交易。
+    """
+    import pandas as pd
+
+    sub = os.path.join(_ROOT, "strategies", "tech_indicators", "v10_lights")
+    out = _tpath(_V10_SCAN_REL)
+    tmp_cache = _tpath(_V10_CACHE_REL)
+    prog = session_progress("CN")
+    today = pd.Timestamp(_TODAY)
+    with _isolated(sub, ("data", "rule", "v10_lights.data", "v10_lights.rule")):
+        mod = _mp("ip_v10scan", os.path.join(sub, "scan.py"))
+        dm = mod.rule._data
+        orig = dm.load_panels
+
+        def load_panels(refresh=False, cache=None, ffill=False, intraday=False, **_kw):
+            # refresh=True 是故意的：今天那根 OHLC 只有现抓才有；缓存落在临时树
+            panels = orig(refresh=True, cache=tmp_cache, ffill=ffill, intraday=True)
+            close = panels.get("close")
+            if close is None or not len(close):
+                return panels
+            if close.index[-1].normalize() != today:
+                _note("V10 亮灯：上游没有今日 bar（非交易日？），按上一收盘，不重算")
+                return panels
+            hit = skip = 0
+            for code, (price, _p) in rt.items():
+                if code not in close.columns or pd.isna(close.at[today, code]):
+                    skip += 1                       # 今天没有这根（停牌）→ 不编 bar
+                    continue
+                close.at[today, code] = float(price)
+                for f, fn in (("high", max), ("low", min)):
+                    df = panels.get(f)
+                    if df is None or code not in df.columns:
+                        continue
+                    v = df.at[today, code]
+                    df.at[today, code] = (float(price) if pd.isna(v)
+                                          else fn(float(v), float(price)))
+                vol = panels.get("volume")
+                raw = _RT_RAW.get(code) or _RT_RAW.get(_bare(code)) or {}
+                cum = raw.get("volume")
+                if vol is not None and code in vol.columns and cum and prog > 0.02:
+                    vol.at[today, code] = float(cum) / prog
+                hit += 1
+            _note(f"V10 亮灯：{hit} 只接入 {_TODAY} 盘中价重扫（量能按 {prog:.0%} 折算成全天）"
+                  + (f"；{skip} 只今天无 bar 未注入" if skip else ""))
+            return panels
+
+        dm.load_panels = load_panels
+        mod.OUT = out
+        with _argv(["v10_scan", "--intraday"]):     # 让 scan 自己的日志也写「盘中未收盘 bar」
+            mod.main()
+        dm.load_panels = orig
+    return out
+
+
 def preview_tech(rt):
     """把 54 只 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 _daily_recommend.py。
 
     库末根是上一交易日（只存已收盘），所以是**追加**今日 bar，不是替换末根。
+    MACD/V3/V6/V7 在进程内重算；V10 由 `_preview_v10` 单独重扫（它有自己的面板与缓存）。
     """
     _stage_v17()
+    v10_out = _preview_v10(rt)
     rec = _mp("ip_tech", os.path.join(_ROOT, "strategies", "tech_indicators",
                                       "daily", "_daily_recommend.py"))
     # 1) 关掉刷新（ensure_fresh 会写 _long_klines.json / _indicators_hist.json）
@@ -379,6 +459,9 @@ def preview_tech(rt):
 
     rec.base.load = load
     rec.OUT = _tpath("strategies/tech_indicators/daily/_daily_recommend.md")
+    # V9/V10 是状态机型，日期与名单都从各自 scan 产物读：V10 换成盘中重扫那一份
+    # （正式版按收盘口径，V10 只到 T-1；不换的话这格会显示昨天的仓位却挂着 🟢）
+    rec.V10_FILE = v10_out
     with _argv(["daily_recommend", "--no-refresh"]):
         rec.main()
     try:
@@ -783,10 +866,13 @@ def main():
                     break
     if "tech_indicators" in entries:
         entries["tech_indicators"]["note"] += (
-            "\n\n> 本卡最后一行的 **V17 八态** 是 🟡 上一收盘口径：强弱回调/反弹依赖完整日成交量 "
-            "`rvol`，盘中量是半成品，重算会把「弱回调 ↔ 强回调」系统性判反 —— 所以盘中不重算，"
-            "只沿用上一收盘产物（今日加减/持有许可都按上一收盘）。")
+            "\n\n> **本卡盘中口径**：MACD / V3 / V6 / V7 与 **V10 亮灯** 用 T+0 盘中价重算（V10 每次预演"
+            "重扫一遍，今天那根 bar 的成交量按交易进度折算成全天口径）；"
+            "**V9 右侧** 与 **V17 八态** 是 🟡 上一收盘口径 —— 它们的关键票都依赖「放量上涨 / "
+            "`rvol` 强弱档」，盘中量只有全天 5~6 成，重算会把「弱回调 ↔ 强回调」「放量 ↔ 缩量」"
+            "系统性判反，所以只沿用上一收盘产物。逐行标注见明细首行。")
         _mark_v17(entries["tech_indicators"])
+        _mark_v9(entries["tech_indicators"])
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
     for key in ("permanent", "vol_legs", "dividend", "dividend_v9", "bond_cash",

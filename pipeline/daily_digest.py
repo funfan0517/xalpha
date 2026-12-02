@@ -1200,32 +1200,81 @@ def _vol_top3(leg):
 
 
 def _vol_base_pos(vx, leg):
-    """某基础引擎今天在该腿上的仓位（0~1）；拿不到返回 None。"""
+    """某基础引擎今天在该腿上的仓位（0~1）+ 该产物的数据日；拿不到返回 (None, None)。
+
+    **为什么要把产物日一起返回**（2026-12-01 用户要求）：这些基础引擎（v1/v2/v3/v9/v10/
+    v12/v13/v5/v6-B）多数**不出卡**，曾经整整一周不随每日流程跑，产物就静默停在旧日期 ——
+    v12 停在 `2026-11-24` 的「慢跌 0%」，而隔壁 5y 卡现算出同一天 A500 是「强反弹 46%」，
+    同一策略两个数字打架，看板上却看不出一格是旧值。所以第 4 列必须能显示「哪天算的」。
+    """
     spec = _VOL_BASE_POS.get(vx)
     if not spec:
-        return None
+        return None, None
     rel, fld = spec
     d = _vol_file(rel)
     if not d:
-        return None
+        return None, None
+    # v13 只有 `date`，其余是 `as_of`；两种写法都认。
+    as_of = d.get("as_of") or d.get("date")
+    as_of = str(as_of)[:10] if as_of else None
     if fld.startswith("@"):                     # 黄金腿：字段在顶层（@state）或某个分支下（@B.state）
         path = fld[1:].split(".")
         blk = d
         for k in path[:-1]:
             blk = (blk or {}).get(k) or {}
-        return _fnum(blk.get(path[-1])) if isinstance(blk, dict) else None
+        return (_fnum(blk.get(path[-1])) if isinstance(blk, dict) else None), as_of
     for x in d.get("legs") or []:
         if x.get("leg") == leg:
-            return _fnum(x.get(fld))
-    return None
+            return _fnum(x.get(fld)), as_of
+    return None, as_of
+
+
+def _vol_base_date():
+    """第 4 列的「当日基准日」= v14~v20 七个变种自己产物的最大 as_of。
+
+    用同板块变种产物当基准、而不是用系统日期：周末/节假日或行情没更新时变种也是旧日期，
+    此时不该把「大家都旧」误报成「引擎过期」。只有引擎比变种落后 >1 天才是真过期。
+    """
+    ds = []
+    for _vx, _label, rel, _emph in _VOL_VARIANTS:
+        d = _vol_file(rel) or {}
+        v = d.get("as_of") or d.get("date")
+        if v:
+            ds.append(str(v)[:10])
+    return max(ds) if ds else None
+
+
+def _day_gap(d, base):
+    """两个 `YYYY-MM-DD` 相隔的自然日；任一缺失/解析失败返回 0（宁可漏报不误报）。"""
+    if not d or not base:
+        return 0
+    try:
+        a = datetime.strptime(str(d)[:10], "%Y-%m-%d")
+        b = datetime.strptime(str(base)[:10], "%Y-%m-%d")
+    except ValueError:
+        return 0
+    return (b - a).days
 
 
 def _vol_ref_txt(leg):
-    """「V3 MACD + BOLL 开口突破 0% / V12 八态趋势（许可上限） 0% / …」。"""
+    """「V3 … 0% / V12 八态趋势（许可上限） 46% / …」，产物过期的标 `⚠旧11-24`。
+
+    标注规则（2026-12-01 用户要求「旧的也要标记为过期」）：
+    - 产物落后基准日 >1 个自然日 → `46% ⚠旧11-24`（那格是几天前算的，不是今天的仓位）；
+    - 产物缺失/该腿没这条例 → `— ⚠缺失`；
+    - 只落后 1 天不标（盘后跑时美股 bar 天然落后 A 股一天，属正常口径）。
+    """
+    base = _vol_base_date()
     parts = []
     for label, vx in _vol_top3(leg):
-        p = _vol_base_pos(vx, leg)
-        parts.append(f"{label} " + ("—" if p is None else f"{p:.0%}"))
+        p, d = _vol_base_pos(vx, leg)
+        if p is None:
+            txt = f"{label} — ⚠缺失"
+        elif _day_gap(d, base) > 1:
+            txt = f"{label} {p:.0%} ⚠旧{d[5:]}"
+        else:
+            txt = f"{label} {p:.0%}"
+        parts.append(txt)
     return " / ".join(parts) or "—"
 
 
@@ -1506,6 +1555,10 @@ def parse_vol_variants(_cfg):
              "`research/best_by_leg/_best_by_leg.jsonl` 的 `rank`）各自今天在该腿的仓位。"
              "**第 ④ 列只作对照、不叠加**：本卡的实际仓位是第 ②③ 列的变种，"
              "不是这三支的算术平均；前三名会随研究报告重跑而换号，所以从产物读、不写死。"
+             "**`⚠旧MM-DD` = 该基础引擎的 daily 产物落后本卡变种产物 >1 天，这格是那天的旧仓位"
+             "（不是今天的建议）**；`⚠缺失` = 该腿没有这条例的产物。"
+             "这些基础引擎产物由 `run_daily_vol_legs.ps1` 第 4 步每日刷新"
+             "（2026-12-01 用户要求：v12 曾停在 11-24，导致第 ④ 列与 5y 卡数字打架）。"
              "2026-11-18 起本卡只列 **v14~v20 七个单标的专用策略**（一策略一腿）："
              "v14 中证A500=E2(V3+V12)、v15 沪深300=MIN2(V12∩V2)、"
              "v16 纳指100=MA200 切换（上=V10 波动层 / 下=V12 八态）、"
@@ -1521,8 +1574,8 @@ def parse_vol_variants(_cfg):
              "v21 利弗莫尔关键点（用户视频口径）**未稳定前不进本卡**，"
              "其产物与 7 腿验证只在策略目录。"
              "★ = 该策略唯一目标腿。"
-             "v2/v3/v4/v6/v9/v12 已从本卡移除（其 daily 产物与 PNG 仍由 "
-             "`run_daily_vol_legs.ps1` 照常生成，只是不再进看板）。"
+             "v2/v3/v4/v6/v9/v12 已从本卡移除（不再单独出卡；其中 v2/v3/v6/v9/v12 作为"
+             "第 ④ 列的基础引擎仍每日刷新产物，v4 不在第 ④ 列、需要时手动跑）。"
              "括号里是仓位状态（买入/卖出/持有/空仓）；有**待成交决策**时写成「当前 → 目标」，不是 0/1。"
              f"表下 {len(figs)} 张图 = 各策略目标腿的长期净值/仓位图，由"
              " `run_daily_vol_legs.ps1` 第 3 步每日重画（近三年版在各自策略 research/ 下）。",
@@ -1597,7 +1650,7 @@ def parse_vol_5y(_cfg):
             brief += ("（当前仍持 " + "、".join(held_now)
                       + "，按最新收盘决策清掉）")
     brief += f"；合计 {total:.0%}"
-    # 数据过期提醒：这张卡不在每日自动流程里，as_of 落后太多就必须显式说明
+    # 数据过期提醒：产物每天刷，但行情只能到 T-1；as_of 落后太多就必须显式说明
     badge = f"加 {n_buy} / 减 {n_sell}"
     try:
         gap = (datetime.now().date()
@@ -1617,8 +1670,8 @@ def parse_vol_5y(_cfg):
              "（那是全历史口径的落地封装）；本卡只用于观察「近五年口径会选什么、今天留多少」。"
              "A500 / 沪深300 的超越技法跨窗口不复现，不宜单独作为执行依据。"
              "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
-             "数据由 `_daily_positions_5y.py` 手跑刷新，**不在每日自动流程里**——"
-             "看「数据」行的生成时间，过期就是旧仓位。",
+             "数据由 `run_daily_vol_legs.ps1` 第 3.5 步每日跑 `_daily_positions_5y.py` 刷新"
+             "（2026-11-25 起进每日流程）；仍请看「数据」行的生成时间，过期就是旧仓位。",
         src=_rel(full),
         data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
         cols=["标的", "近五年最优策略", "动作", "仓位与依据"],
@@ -1998,6 +2051,8 @@ def parse_bond_cash_v7(_cfg):
 
     2026-11-21 起 V7 是板块6 的默认策略、v0（35/65 固定中性）转为基准 —— 卡面同时给
     「债腿怎么分」与「谁在偷风险」，与基准的相对表现（短窗落后、长窗领先）写在 note 里。
+    2026-12-01 起默认开启 v9 的 1.0% 波动层（用户要求），`held`/`target` 已含缩放，
+    note 里同时给「默认 2.45」与「三关 2.33」两个口径，避免引用时混淆。
     """
     path = os.path.join(_ROOT, _cfg["daily"]["signal_json"])
     d = json.loads(_read(path))
@@ -2032,7 +2087,13 @@ def parse_bond_cash_v7(_cfg):
          ["偏差", " / ".join(f"{nm.get(k, k)} {float(v):+.2f}pp"
                             for k, v in diff.items()) or "—"],
          ["债腿波动", f"{d.get('vol')}%（60 日年化）"]],
-        note="**2026-11-21 起这是板块6 的默认策略**：债腿 30pp 按四门派等风险贡献（ERC）分配，"
+        note="**2026-12-01 起默认开启「波动层」**（用户要求）：债腿权重 × "
+             "`clip(1.0% / 60 日已实现波动, 0.40, 1.00)`，月末算、剩余给短债 `002864`；"
+             "默认口径夏普 **2.45**、年化 +3.51%、回撤 **−1.21%**，"
+             "关掉该层即回到三关口径 2.33 / +3.57% / −1.36%。"
+             "该层只压风险、不改门派配比，**近 5 年与三关打平**（1.64 vs 1.64），"
+             "属「低回撤模式」而不是收益增强。"
+             "**2026-11-21 起这是板块6 的默认策略**：债腿 30pp 按四门派等风险贡献（ERC）分配，"
              "现金 10pp 固定在外，月末调仓、平时不动手；v0（`003376` 35% + `001512` 65% 固定中性）"
              "转为**基准**，不再单独出卡。"
              "**2026-11-30 起利率腿改用 `research/rate_split` 的口径②**："
@@ -2041,8 +2102,8 @@ def parse_bond_cash_v7(_cfg):
              "而口径①（10:20:70，夏普最高）因短端顶到网格上界、年化掉 0.37pp 而**不采用**。"
              "它的产出有三件：① 目标配比；② **风险贡献分解**（谁在偷风险 —— 利率债受下限 50% 绑定，"
              "风险贡献高于其权重；转债权重只有 5% 却能贡献约 30%）；③ 与基准的相对位置。"
-             "**换口径后（2016-12~2026-11）**：V7 夏普 **2.33**、年化 +3.57%、回撤 −1.36%；"
-             "「全利率（40% 003376 + 60% 002864）」对照 2.06 / +3.50% / −2.36%。"
+             "**三关口径（2016-12~2026-11，不含覆盖层）**：V7 夏普 **2.33**、年化 +3.57%、"
+             "回撤 −1.36%；「全利率（40% 003376 + 60% 002864）」对照 2.06 / +3.50% / −2.36%。"
              "⚠ **近 5 年短窗是跑输的**（V7 夏普 1.70 < 全利率 1.97）：这 5 年 ERC 把约 45% 给了信用债，"
              "而信用在这段不如利率。长短窗结论不一致，2.33 不是稳定预期。"
              "⚠ 转债腿只有 `470058` 一只主动型壳（中证转债指数接口未落地），信用腿 `000032` 是主动信用纯债；"

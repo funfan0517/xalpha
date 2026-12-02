@@ -84,3 +84,30 @@ def load_all(force=False):
             print(f"[warn] {c} 无净值: {type(exc).__name__}: {exc}")
             failed.append(c)
     return navs, asof, failed
+
+
+# ---------------------------------------------------------------- 10Y 收益率（档位层）
+def _read_yield_csv(path):
+    df = pd.read_csv(path)
+    col = "close" if "close" in df.columns else df.columns[-1]
+    dcol = "date" if "date" in df.columns else df.columns[0]
+    return pd.Series(pd.to_numeric(df[col], errors="coerce").to_numpy(),
+                     index=pd.DatetimeIndex(pd.to_datetime(df[dcol]))).dropna().sort_index()
+
+
+def load_yield():
+    """日频 10Y 国债收益率（%）。**只读**：本策略缓存 → v9 自存缓存 → 共享缓存。
+
+    档位层（``CFG["rate_band"]["on"]``）关闭时不需要调用，故缺文件也不影响默认口径。
+    不写共享 `data/_bt_caches/bond10y_d.csv`（那份只有 2013 起且会被别的策略整体覆盖，
+    参见 v9 data.py 的同一约定）；需要刷新时跑 v9 的 `backtest.py --refresh`。
+    """
+    cfg = rule.CFG["rate_band"]
+    for p in [cfg["yield_csv"]] + list(cfg["yield_fallback"]):
+        if os.path.exists(p):
+            try:
+                return _read_yield_csv(p)
+            except (OSError, ValueError) as exc:
+                print(f"[warn] 10Y 缓存读取失败 {p}: {type(exc).__name__}: {exc}")
+    raise RuntimeError("10Y 国债收益率缓存不存在：本策略 / v9 / 共享缓存均缺失"
+                       "（档位层需要它；可跑 v9 backtest.py --refresh 生成）")

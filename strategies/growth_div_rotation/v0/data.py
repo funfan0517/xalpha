@@ -3,6 +3,13 @@
 
 抓取三个指数日线收盘（成长 科创50/创业板指 + 红利 中证红利），
 落本地缓存，回测与每日信号共用同一份数据（不重复联网）。
+
+**只写已收盘 bar**（2026-12-02 修）：上游 `xa.get_daily` 在盘中会返回当天半根
+（14:36 的收盘价 = 当时点位，成交量只有全天 5~6 成），而 `append_latest` 只补增量
+（`date > 缓存末根`）——半根一旦写进库，第二天重抓也不会覆盖它，库里就永久留一个
+盘中"收盘价"，v5 的 R 值/MA200 全程错一天且不报错。判据统一走
+`data/_market_clock.py`（A 股 15:05，含 5 分钟缓冲）。
+
 用法: python strategies/growth_div_rotation/v0/data.py [--refresh]
 """
 import io
@@ -23,6 +30,25 @@ import pandas as pd  # noqa: E402
 import rule  # noqa: E402
 
 CACHE = os.path.join(_DIR, "data", "_gd_index_klines.json")
+
+
+def _clock():
+    """按**路径**加载 `data/_market_clock.py`（「这根 bar 收盘了吗」的唯一判据）。
+
+    不写成 `import _market_clock`：那要把 `data/` 挂到 sys.path，而本脚本的
+    `import rule` / `import data` 依赖 `sys.path[0]` 是本策略目录（仓库里有 5 个 `data.py`）。
+    """
+    name = "_xalpha_market_clock_gd"
+    mod = sys.modules.get(name)
+    if mod is not None:
+        return mod
+    import importlib.util
+    path = os.path.join(_ROOT, "data", "_market_clock.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    sys.modules[name] = mod
+    return mod
 
 
 def _sh(code):
@@ -50,8 +76,15 @@ def load_cache():
 
 
 def save_cache(d):
+    """落盘前统一丢掉尾部未收盘 bar（兜底：调用方漏判也不会把半根写进库）。"""
+    before = {c: len(n.get("dates") or []) for c, n in d.items()}
+    lib = _clock().trim_incomplete(d)
+    for c, n in lib.items():
+        cut = before.get(c, 0) - len(n.get("dates") or [])
+        if cut > 0:
+            print(f"[trim] {c} 尾部 {cut} 根未收盘 bar 不入库（末日 {n['dates'][-1] if n['dates'] else '—'}）")
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    json.dump(d, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(lib, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False)
 
 
 def refresh(start=DEFAULT_START, codes=None):
@@ -97,8 +130,13 @@ def load_wide(codes=None):
 
 
 def append_latest():
-    """每日信号前刷新最新若干 bar（仅补增量，不重抓全量）。"""
+    """每日信号前刷新最新若干 bar（仅补增量，不重抓全量）。
+
+    只补**已收盘**的 bar：盘中跑（14:xx）上游会给一根「收盘价 = 当时点位」的半根，
+    补进库就永久留下（下次 `start=last` 从它开始，`date > last` 永远拿不到真收盘）。
+    """
     cache = load_cache()
+    mc = _clock()
     changed = False
     for code in [rule.GROWTH_INDEX, rule.DIV_INDEX, rule.ALT_INDEX]:
         if code not in cache:
@@ -107,11 +145,16 @@ def append_latest():
         try:
             df = fetch_index(code, start=last)
             new_rows = df[df["date"] > pd.Timestamp(last)]
-            if len(new_rows):
-                cache[code]["dates"] += [d.strftime("%Y-%m-%d") for d in new_rows["date"]]
-                cache[code]["close"] += new_rows["close"].tolist()
+            rows = [(d, c) for d, c in zip(new_rows["date"], new_rows["close"])
+                    if mc.bar_closed(code, d)]
+            if len(rows) < len(new_rows):
+                print(f"[wait] {code} 今日 bar 未收盘，{len(new_rows) - len(rows)} 根不入库"
+                      f"（A股 15:05 之后才算收盘）")
+            if rows:
+                cache[code]["dates"] += [d.strftime("%Y-%m-%d") for d, _ in rows]
+                cache[code]["close"] += [float(c) for _, c in rows]
                 changed = True
-                print(f"[+{len(new_rows)}] {code} -> {cache[code]['dates'][-1]}")
+                print(f"[+{len(rows)}] {code} -> {cache[code]['dates'][-1]}")
         except Exception as e:  # noqa: BLE001
             print(f"[skip] {code} 增量刷新失败: {type(e).__name__}: {str(e)[:120]}")
     if changed:

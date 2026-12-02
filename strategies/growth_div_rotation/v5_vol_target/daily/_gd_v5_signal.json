@@ -1,11 +1,11 @@
 {
  "strategy": "growth_div_rotation/v5_vol_target",
- "as_of": "2026-11-30",
- "generated": "2026-11-30 14:15",
- "bars": 4006,
+ "as_of": "2026-12-02",
+ "generated": "2026-12-02 15:42",
+ "bars": 4008,
  "start": "2010-06-01",
- "R": 0.4648,
- "R_prev": 0.443,
+ "R": 0.4545,
+ "R_prev": 0.4534,
  "low": 0.35,
  "high": 0.65,
  "weights": {
@@ -22,33 +22,33 @@
  "next": {
   "weights": {
    "growth": 0.0,
-   "div": 0.9852,
-   "cash": 0.0148
+   "div": 0.4926,
+   "cash": 0.5074
   },
   "base": {
    "growth": 0.0,
-   "div": 1.0,
-   "cash": 0.0
+   "div": 0.5,
+   "cash": 0.5
   },
   "scale": 0.985,
   "throttled": false,
-  "gap": 17,
+  "gap": 19,
   "wait": 0
  },
  "scale": 0.985,
- "vol": 0.0994,
+ "vol": 0.1009,
  "target_vol": 0.18,
  "deadband": 0.15,
  "trend": {
   "growth_broken": true,
   "div_broken": true,
-  "ma_growth": 3387.18,
-  "ma_div": 5588.78,
-  "growth_close": 2527.84,
-  "div_close": 5439.11
+  "ma_growth": 3379.02,
+  "ma_div": 5587.49,
+  "growth_close": 2484.3,
+  "div_close": 5465.5
  },
- "action": "不动",
- "reason": "三层目标与当前权重一致，无需调仓",
+ "action": "换档到红利",
+ "reason": "R 层 + 趋势层换档（缩放后同步生效）",
  "switches": [
   {
    "date": "2026-09-08",

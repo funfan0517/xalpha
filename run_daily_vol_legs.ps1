@@ -16,19 +16,19 @@
 #          七个 scan 互不依赖、各写自己目录 → 并行（7 个 python 进程）。
 # 第 3 步: 只重画看板图墙嵌的七张 v14~v20 长期图。
 #          v14 先串行跑一次预热 matplotlib 字体缓存, 其余 6 张并行。
-# 不再每日跑（2026-11-25 用户要求「和看板无关的策略不要执行」，原 -Full 开关已取消）:
-#   v2/v3/v4/v6/v9/v12 的 daily_scan 与它们的 9 张图、v12 状态图、v14~v20 的 _3y.png ——
-#   需要时手动跑（示例）:
-#     python strategies\vol_legs\v2_boll_breakout\daily\_daily_scan.py
-#     python strategies\vol_legs\v3_macd_boll\daily\_daily_scan.py
+# 第 4 步: 刷基础引擎产物（2026-12-01 用户要求，原话「按第二种做，旧的也要标记为过期。
+#          而且不只 v12 是旧的」）: 板块2 变种卡**第 4 列**「前三组合策略操作参考」读的是
+#          v1/v2/v3/v5/v6/v9/v10/v12/v13 的 `daily/_*_daily.json`，这些引擎不出卡，
+#          2026-11-25 移出每日流程后产物静默变旧（v12 停在 11-24 的「慢跌 0%」，与 5y 卡
+#          现算的同日「A500 强反弹 46%」打架）。现在随本脚本每日刷新，9 个进程并行。
+#          看板侧另有兜底：产物落后变种 >1 天，第 4 列标 `⚠旧MM-DD`（pipeline/daily_digest.py）。
+# 不再每日跑（图表类 + 不在第 4 列的引擎；原 -Full 开关已取消）:
+#   v4 的 daily_scan、各引擎的 9 张图、v12 状态图、v14~v20 的 _3y.png —— 需要时手动跑（示例）:
 #     python strategies\vol_legs\v4_erp_band\daily\_daily_scan.py --refresh
-#     python strategies\vol_legs\v6_gold\daily\_daily_scan.py --no-refresh
-#     python strategies\vol_legs\v9_vol_target\daily\_daily_scan.py --no-refresh
-#     python strategies\vol_legs\v12_octo_trend\daily\_daily_scan.py
 #     python strategies\vol_legs\v2_boll_breakout\research\_plot_leg.py --leg a500 --leg hs300 --leg kc50
 #     python strategies\vol_legs\v14_a500_e2\research\_plot_leg.py --years 3   # 近三年图同理
 # 已退出默认流程(需要时手动跑):
-#   python strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py        # V1(默认) MA20 穿越(真实指数); V1-2 已于 2026-11-10 删除
+#   python strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py        # 第 4 步已跑，此处仅作单跑入口; V1-2 已于 2026-11-10 删除
 #   python strategies\vol_legs\v7_us_gate\daily\_daily_scan.py       # V7 年线闸门(全七腿, 月末)
 #   python strategies\vol_legs\v8_golden_cross\daily\_daily_scan.py  # V8 金叉 50/200(全七腿, 日频)
 #   python strategies\vol_legs\v21_livermore_keypoint\daily\_daily_scan.py   # v21 规则仍在验证
@@ -55,7 +55,10 @@ function Invoke-PyParallel {
     foreach ($s in $Scripts) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = "python"
-        $psi.Arguments = "-W ignore `"$s`""
+        # $s 允许带参数（如 "...\_daily_scan.py --no-refresh"）：纯脚本路径仍加引号，
+        # 带参数时原样拼 —— 约定仓库内路径不含空格，所以不会拆错。
+        if ($s -match '\s') { $psi.Arguments = "-W ignore " + $s }
+        else { $psi.Arguments = "-W ignore `"$s`"" }
         $psi.WorkingDirectory = $wd
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
@@ -88,13 +91,13 @@ function Invoke-PyParallel {
     return $bad
 }
 
-Write-Host "[1/3] Recomputing 7-leg actions on real index closes (A500 2.5 / HS300 2.5 / NDX 10 / SPX 10 / STAR50 2.5 / HSTECH 2.5 / Gold 518880 10)..."
+Write-Host "[1/4] Recomputing 7-leg actions on real index closes (A500 2.5 / HS300 2.5 / NDX 10 / SPX 10 / STAR50 2.5 / HSTECH 2.5 / Gold 518880 10)..."
 python -W ignore strategies\vol_legs\scan.py --force @args
 if ($LASTEXITCODE -ne 0) { throw "vol_legs scan failed" }
 
 # 第 2 步: v14~v20 七个单标的策略的每日产物（板块2 变种卡的一行一腿）
 Write-Host ""
-Write-Host "[2/3] Recomputing v14~v20 single-leg variants (7 parallel python processes) ..."
+Write-Host "[2/4] Recomputing v14~v20 single-leg variants (7 parallel python processes) ..."
 $legScans = @(
     "strategies\vol_legs\v14_a500_e2\daily\_daily_scan.py",
     "strategies\vol_legs\v15_hs300_min2\daily\_daily_scan.py",
@@ -110,7 +113,7 @@ foreach ($b in @(Invoke-PyParallel -Scripts $legScans)) {
 
 # 第 3 步: 只重画看板图墙嵌的七张 v14~v20 长期图(只重画, 不重算回测; 失败只告警)
 Write-Host ""
-Write-Host "[3/3] Refreshing 7 figure-wall PNGs (v14~v20 long) ..."
+Write-Host "[3/4] Refreshing 7 figure-wall PNGs (v14~v20 long) ..."
 
 Write-Host "  - v14 中证A500 长期图(串行预热 matplotlib) ..."
 python -W ignore strategies\vol_legs\v14_a500_e2\research\_plot_leg.py
@@ -127,6 +130,32 @@ $legFigs = @(
 )
 foreach ($b in @(Invoke-PyParallel -Scripts $legFigs)) {
     Write-Warning "$b failed - 保留上次的图"
+}
+
+# ---- 第 4 步: 基础引擎产物（板块2 变种卡**第 4 列**「前三组合策略操作参考」的数据源）----
+# 2026-12-01 用户要求（原话：「按第二种做，旧的也要标记为过期。而且不只 v12 是旧的」）：
+#   第 4 列读的是 v1/v2/v3/v5/v6/v9/v10/v12/v13 各自的 `daily/_*_daily.json`；
+#   这些引擎不出卡，2026-11-25 起被移出每日流程后产物静默变旧 —— v12 停在 11-24 的
+#   「慢跌 0%」，而 5y 卡现算出同一天 A500 是「强反弹 46%」，同一策略两个数字打架。
+#   现在它们随本脚本每日刷新；看板侧另有兜底：产物落后变种 >1 天会在第 4 列标 `⚠旧MM-DD`。
+# v4 不在第 4 列（它只服务 permanent 的红利腿统计），仍不每日跑。
+# 行情已由第 1 步（scan.py --force）与 v14~v20 刷新过，支持 `--no-refresh` 的引擎一律用它避免重复联网；
+# v1 / v2 / v13 没有该开关（内部自己读共享缓存，增量刷新很快），v5 需要联网补 FRED 实际利率。
+Write-Host ""
+Write-Host "[4/4] Refreshing base-engine daily snapshots (v1/v2/v3/v5/v6/v9/v10/v12/v13) for the 4th column ..."
+$baseScans = @(
+    "strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py",
+    "strategies\vol_legs\v2_boll_breakout\daily\_daily_scan.py",
+    "strategies\vol_legs\v3_macd_boll\daily\_daily_scan.py --no-refresh",
+    "strategies\vol_legs\v5_gold_score\daily\_daily_scan.py",
+    "strategies\vol_legs\v6_gold\daily\_daily_scan.py --no-refresh",
+    "strategies\vol_legs\v9_vol_target\daily\_daily_scan.py --no-refresh",
+    "strategies\vol_legs\v10_vol_layer\daily\_daily_scan.py --no-refresh",
+    "strategies\vol_legs\v12_octo_trend\daily\_daily_scan.py --no-refresh",
+    "strategies\vol_legs\v13_quad_9grid\daily\_daily_scan.py --no-refresh"
+)
+foreach ($b in @(Invoke-PyParallel -Scripts $baseScans)) {
+    Write-Warning "$b failed - 保留上次产物（看板第 4 列会标 ⚠旧）"
 }
 
 # ---- 板块2「近五年口径」对照卡：只刷「今日目标仓位」，**不重跑排名研究** ----
@@ -151,7 +180,8 @@ Write-Host "            QDII NAV prints T+1~T+2 -- do not cancel inside the wind
 Write-Host "  Note    : index cache = data\_global_index_klines.json / _cn_index_klines.json /"
 Write-Host "            _us_index_klines.json + data\_long_klines.json (gold 518880)."
 Write-Host "            No bridging funds, no second price caliber."
-Write-Host "  Note    : v2/v3/v4/v6/v9/v12 与 _3y.png 不再每日跑, 手动命令见脚本头注释."
+Write-Host "  Note    : 第 4 步已刷基础引擎 v1/v2/v3/v5/v6/v9/v10/v12/v13 的 daily 产物(变种卡第 4 列用);"
+Write-Host "            v4 与各引擎的图、_3y.png 仍不每日跑, 手动命令见脚本头注释."
 
 # 单独跑本脚本时, 顺手把各变种产物汇总进看板; 若由 run_daily_all.ps1 批量调用则跳过(它末尾统一 digest)。
 if (-not $env:XA_DAILY_BATCH) {

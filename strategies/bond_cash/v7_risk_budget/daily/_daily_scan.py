@@ -48,6 +48,13 @@ def render(ctx):
           f"{rc:.1f}%{flag} | {100 / len(BLOCKS):.0f}% |")
     A(f"| 现金腿 | **{ctx['cash_pp']:.2f}** | {ctx['cash_pp']:.2f} | — | — | 0%（不计入） | — |")
     A("")
+    sw = ctx.get("switches") or {}
+    on = [nm for k, nm in (("rate_band", "档位"), ("vol_target", "波动"),
+                           ("trend_gate", "门槛")) if sw.get(k)]
+    _ov = (" / ".join(on) + " 开启") if on else "全关"
+    if on == ["波动"]:
+        _ov += "（默认口径，与上板一致）"
+    A(f"- 三层覆盖：**{_ov}**")
     A(f"- 债腿内部波动（60 日年化）**{ctx['vol']:.2f}%**；"
       f"其中风险贡献最大的门派是 **{max(ctx['rc_held'], key=ctx['rc_held'].get)}**")
     A(f"- 当前权重与目标的偏差（pp）：" +
@@ -68,8 +75,20 @@ def render(ctx):
     A(f"> 规则来源：等风险贡献（ERC）+ 约束（转债 ≤{CFG['caps']['conv'] * 100:.1f}%、"
       f"信用 ≤{CFG['caps']['credit'] * 100:.0f}%、利率 ≥{CFG['floors']['rate'] * 100:.0f}%）；"
       f"协方差窗 {CFG['erc']['window']} 日、收缩 δ={CFG['erc']['shrink']:.2f}。"
-      "利率腿内部固定 " + " / ".join(f"{w * 100:.0f}%" for w in CFG["rate_mix"].values())
-      + "（口径②，2026-11-30 起：长 40% + 短 60%），现金腿 10pp 固定、不参与风险预算。")
+      + ("利率腿内部由 **10Y 阈值三档** 决定（档位层开启：>3.0 / 2.0~3.0 / <2.0）；"
+         if sw.get("rate_band") else
+         "利率腿内部固定 " + " / ".join(f"{w * 100:.0f}%" for w in CFG["rate_mix"].values())
+         + "（口径②，2026-11-30 起：长 40% + 短 60%）；")
+      + "现金腿 10pp 固定、不参与风险预算。")
+    if sw.get("vol_target"):
+        A(f"> 波动层开启：债腿总权重 × clip({CFG['vol_target']['target'] * 100:.1f}% / "
+          f"{CFG['vol_target']['lookback']} 日已实现波动, "
+          f"{CFG['vol_target']['min_scale']:.2f}, {CFG['vol_target']['max_scale']:.2f})，"
+          f"剩余给短债 `{CFG['vol_target']['to']}`。")
+    if sw.get("trend_gate"):
+        A(f"> 门槛层开启：`{CFG['trend_gate']['leg']}` 的 {CFG['trend_gate']['mom_win']} 日动量转负 "
+          f"→ 该腿退 `{CFG['trend_gate']['to']}`（双向最短持有 "
+          f"{CFG['trend_gate']['min_hold']} 日）。")
     A("")
     A("> 这是**配比体检**，不是收益增强：四门派的期望收益差只有 1~3pp/年，"
       "ERC 的价值在于暴露「谁在偷风险」。机械规则输出，不构成投资建议。")
@@ -105,6 +124,7 @@ def main(argv=None):
     snap = dict(strategy="V7 · 门派风险预算（ERC）", as_of=ctx["as_of"],
                 generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
                 source_methodology="等风险贡献（ERC）+ 硬约束；四门派分类对齐《债券种类手册》",
+                switches=ctx.get("switches"), leg_held=ctx.get("leg_held"),
                 vol=ctx["vol"], held=ctx["held"], target=ctx["target"],
                 rc_held=ctx["rc_held"], rc_target=ctx["rc_target"],
                 weights_held=ctx["weights_held"], weights_target=ctx["weights_target"],

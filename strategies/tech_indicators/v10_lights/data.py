@@ -6,6 +6,12 @@ r"""标的池与行情面板（三个策略共用）。
 两条数据路径, 保持与原实现一致（无损合并阶段不改变任何取数口径）:
   * load_bars(code)  —— 逐标的 `xa.get_daily` 原始日线。
   * load_panels()    —— 全池宽表面板, 本地缓存（命中缓存时不联网）。
+
+**收盘口径（2026-12-02 起）**：`load_panels` 默认只返回**已收盘**的 bar
+（判据 `data/_market_clock.py`：A 股 15:05）。上游在盘中给的当天半根
+（成交量只有全天的 5~6 成）会让「量比 / 资金衰竭 / 放量上涨」一类门槛与灯失真，
+而扫描结果是要进每日操作报告的，报告必须按收盘价出。盘中口径只在
+`pipeline/intraday_preview.py` 里用 `intraday=True` 显式打开（写临时缓存）。
 """
 import json
 import os
@@ -62,6 +68,25 @@ def sh(code):
     return ("SH" if code.startswith(("5", "6", "9")) else "SZ") + code
 
 
+def _clock():
+    """按**路径**加载 `data/_market_clock.py`（半成品 bar 的唯一判据）。
+
+    不写成 `import _market_clock`：那需要把 `data/` 挂到 sys.path，而那里有
+    `_refresh_data.py` 等模块，与本家族按脚本目录解析的 `import data` 容易串味。
+    """
+    name = "_xalpha_market_clock_lights"
+    mod = sys.modules.get(name)
+    if mod is not None:
+        return mod
+    import importlib.util
+    path = os.path.join(_ROOT, "data", "_market_clock.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    sys.modules[name] = mod
+    return mod
+
+
 def load_bars(code, start=START):
     """标的代码 -> 日线 DataFrame(date/open/high/low/close/volume, 升序, RangeIndex)。"""
     df = xa.get_daily(sh(code), start=start)
@@ -95,8 +120,15 @@ def fetch_all(codes=None):
     return {c: got[c] for c in want if c in got}
 
 
-def load_panels(refresh=False, cache=CACHE, ffill=False):
+def load_panels(refresh=False, cache=CACHE, ffill=False, intraday=False):
     """OHLCV 宽表: {field: DataFrame(index=日期, columns=code)}。
+
+    `intraday=False`（**默认 = 收盘口径**）: 丢掉每个标的尾部**尚未收盘**的 bar
+    （判据 `data/_market_clock.py`，A 股 15:05）。盘中跑到 14:xx 时上游给的当天半根
+    成交量只有全天 5~6 成，会让「量比 / 资金衰竭 / 放量上涨」类门槛与灯失真 ——
+    正式看板必须按收盘价出。旧缓存里残留的半根也会在这里被挡掉。
+    `intraday=True`: 原样返回（供 `pipeline/intraday_preview.py` 的盘中预演；
+    它自己会补一根今天的合成 bar，并把缓存写到临时树，不碰 `_lights_klines.json`）。
 
     缺失值处理:
       ffill=False（**默认**）: **保持原样**（NaN 不填）—— 统一策略用这个, 再按标的丢弃 NaN 行,
@@ -109,8 +141,12 @@ def load_panels(refresh=False, cache=CACHE, ffill=False):
     """
     if not refresh and os.path.exists(cache):
         raw = json.load(open(cache, encoding="utf-8"))
+        if not intraday:
+            raw = _clock().trim_incomplete(raw)     # 旧缓存也可能带着半根
     else:
         raw = fetch_all()
+        if raw and not intraday:
+            raw = _clock().trim_incomplete(raw)     # 半根不落盘
         if raw:
             os.makedirs(os.path.dirname(cache), exist_ok=True)
             with open(cache, "w", encoding="utf-8") as fh:

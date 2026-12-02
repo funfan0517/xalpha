@@ -1,38 +1,50 @@
 {
   "strategy": "V7 · 门派风险预算（ERC）",
-  "as_of": "2026-11-30",
-  "generated": "2026-12-01 11:32",
+  "as_of": "2026-12-01",
+  "generated": "2026-12-02 15:43",
   "source_methodology": "等风险贡献（ERC）+ 硬约束；四门派分类对齐《债券种类手册》",
-  "vol": 1.12,
+  "switches": {
+    "rate_band": false,
+    "vol_target": true,
+    "trend_gate": false
+  },
+  "leg_held": {
+    "003376": 5.48,
+    "001512": 0.0,
+    "002864": 10.8,
+    "000032": 12.54,
+    "470058": 1.17
+  },
+  "vol": 1.09,
   "held": {
-    "rate": 15.0,
-    "credit": 13.72,
-    "conv": 1.28
+    "rate": 16.29,
+    "credit": 12.54,
+    "conv": 1.17
   },
   "target": {
-    "rate": 15.0,
-    "credit": 13.93,
-    "conv": 1.07
+    "rate": 16.29,
+    "credit": 12.73,
+    "conv": 0.98
   },
   "rc_held": {
-    "rate": 33.4,
-    "credit": 28.5,
-    "conv": 38.1
+    "rate": 38.6,
+    "credit": 27.0,
+    "conv": 34.5
   },
   "rc_target": {
-    "rate": 36.7,
-    "credit": 32.1,
-    "conv": 31.3
+    "rate": 42.0,
+    "credit": 30.0,
+    "conv": 28.0
   },
   "weights_held": {
-    "rate": 0.5,
-    "credit": 0.4573,
-    "conv": 0.0427
+    "rate": 0.5429,
+    "credit": 0.4181,
+    "conv": 0.039
   },
   "weights_target": {
-    "rate": 0.5,
-    "credit": 0.4642,
-    "conv": 0.0358
+    "rate": 0.5429,
+    "credit": 0.4243,
+    "conv": 0.0328
   },
   "cash_pp": 10.0,
   "bond_pp": 30.0,
@@ -47,8 +59,8 @@
     },
     "diff_pp": {
       "rate": 0.0,
-      "credit": 0.21,
-      "conv": -0.21
+      "credit": 0.19,
+      "conv": -0.19
     },
     "next_rebalance": "2026-11-30（月末信号日，T+1 承担）"
   },
@@ -58,12 +70,12 @@
       "name": "国开7-10 + 短债",
       "short": "国开7-10 + 短债",
       "act": "hold",
-      "label": "15.0pp",
-      "pp": 15.0,
+      "label": "16.3pp",
+      "pp": 16.29,
       "nav": null,
       "r20": null,
       "r250": null,
-      "note": "目标 50.0% · 风险贡献 33.4%",
+      "note": "目标 54.3% · 风险贡献 38.6%",
       "role": "利率债",
       "theme": "门派"
     },
@@ -72,12 +84,12 @@
       "name": "易方达信用债A",
       "short": "易方达信用债A",
       "act": "hold",
-      "label": "13.7pp",
-      "pp": 13.72,
+      "label": "12.5pp",
+      "pp": 12.54,
       "nav": null,
       "r20": null,
       "r250": null,
-      "note": "目标 46.4% · 风险贡献 28.5%",
+      "note": "目标 42.4% · 风险贡献 27.0%",
       "role": "信用债",
       "theme": "门派"
     },
@@ -86,12 +98,12 @@
       "name": "汇添富可转债A",
       "short": "汇添富可转债A",
       "act": "hold",
-      "label": "1.3pp",
-      "pp": 1.28,
+      "label": "1.2pp",
+      "pp": 1.17,
       "nav": null,
       "r20": null,
       "r250": null,
-      "note": "目标 3.6% · 风险贡献 38.1%",
+      "note": "目标 3.3% · 风险贡献 34.5%",
       "role": "可转债",
       "theme": "门派"
     },
@@ -128,18 +140,18 @@
       "name": "最大贡献门派",
       "short": "RC",
       "act": "none",
-      "label": "conv",
+      "label": "rate",
       "pp": 0,
       "nav": null,
       "r20": null,
       "r250": null,
-      "note": "债腿波动 1.12%；rate 33% / credit 28% / conv 38%",
+      "note": "债腿波动 1.09%；rate 39% / credit 27% / conv 34%",
       "role": "信号",
       "theme": "信号"
     }
   ],
   "sources": {
-    "003376": "2026-11-30",
+    "003376": "2026-12-01",
     "001512": "2026-11-30",
     "002864": "2026-11-30",
     "000032": "2026-11-30",

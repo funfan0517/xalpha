@@ -1,0 +1,50 @@
+{"group": "main", "name": "V7 三关（2026-11-30 口径）", "window": "full", "years": 9.92, "cagr": 3.57, "vol": 0.93, "sharpe": 2.33, "mdd": -1.36, "worst_year": 0.32, "total": 41.68, "calmar": 2.62, "monthly_win": 82.5}
+{"group": "main", "name": "V7 三关（2026-11-30 口径）", "window": "5y", "years": 5.0, "cagr": 2.77, "vol": 0.84, "sharpe": 1.64, "mdd": -1.21, "worst_year": 0.46, "total": 14.64, "calmar": 2.29, "monthly_win": 81.7}
+{"group": "main", "name": "全利率 40/60（v7 口径②）", "window": "full", "years": 9.92, "cagr": 3.5, "vol": 1.02, "sharpe": 2.06, "mdd": -2.36, "worst_year": 0.27, "total": 40.75, "calmar": 1.48, "monthly_win": 80.8}
+{"group": "main", "name": "全利率 40/60（v7 口径②）", "window": "5y", "years": 5.0, "cagr": 3.18, "vol": 0.93, "sharpe": 1.91, "mdd": -1.22, "worst_year": 0.49, "total": 16.91, "calmar": 2.61, "monthly_win": 81.7}
+{"group": "main", "name": "全利率 v9 三档", "window": "full", "years": 9.92, "cagr": 3.56, "vol": 1.46, "sharpe": 1.48, "mdd": -3.97, "worst_year": -1.17, "total": 41.47, "calmar": 0.9, "monthly_win": 76.7}
+{"group": "main", "name": "全利率 v9 三档", "window": "5y", "years": 5.0, "cagr": 3.56, "vol": 1.19, "sharpe": 1.81, "mdd": -1.09, "worst_year": 0.72, "total": 19.11, "calmar": 3.27, "monthly_win": 85.0}
+{"group": "main", "name": "v0 35/65（003376+001512）", "window": "full", "years": 9.92, "cagr": 3.45, "vol": 1.57, "sharpe": 1.31, "mdd": -4.26, "worst_year": -1.78, "total": 40.09, "calmar": 0.81, "monthly_win": 72.5}
+{"group": "main", "name": "v0 35/65（003376+001512）", "window": "5y", "years": 5.0, "cagr": 3.47, "vol": 1.35, "sharpe": 1.54, "mdd": -1.74, "worst_year": 0.57, "total": 18.59, "calmar": 1.99, "monthly_win": 76.7}
+{"group": "main", "name": "A1 档位·三腿（v9 原样）", "window": "full", "years": 9.92, "cagr": 3.57, "vol": 1.09, "sharpe": 1.98, "mdd": -1.96, "worst_year": 0.4, "total": 41.58, "calmar": 1.82, "monthly_win": 80.0}
+{"group": "main", "name": "A1 档位·三腿（v9 原样）", "window": "5y", "years": 5.0, "cagr": 2.95, "vol": 0.93, "sharpe": 1.67, "mdd": -1.35, "worst_year": 0.58, "total": 15.66, "calmar": 2.19, "monthly_win": 83.3}
+{"group": "main", "name": "A2 档位·两腿归一", "window": "full", "years": 9.92, "cagr": 3.84, "vol": 1.19, "sharpe": 2.05, "mdd": -2.04, "worst_year": -0.12, "total": 45.33, "calmar": 1.88, "monthly_win": 80.8}
+{"group": "main", "name": "A2 档位·两腿归一", "window": "5y", "years": 5.0, "cagr": 3.12, "vol": 0.97, "sharpe": 1.76, "mdd": -1.31, "worst_year": 0.63, "total": 16.59, "calmar": 2.38, "monthly_win": 85.0}
+{"group": "main", "name": "A3 档位·只借两端", "window": "full", "years": 9.92, "cagr": 3.4, "vol": 0.98, "sharpe": 2.05, "mdd": -1.36, "worst_year": 0.4, "total": 39.41, "calmar": 2.5, "monthly_win": 81.7}
+{"group": "main", "name": "A3 档位·只借两端", "window": "5y", "years": 5.0, "cagr": 2.7, "vol": 0.78, "sharpe": 1.67, "mdd": -1.21, "worst_year": 0.46, "total": 14.25, "calmar": 2.23, "monthly_win": 83.3}
+{"group": "main", "name": "A4 档位·半倾斜（50/50）", "window": "full", "years": 9.92, "cagr": 3.57, "vol": 1.0, "sharpe": 2.17, "mdd": -1.66, "worst_year": 0.36, "total": 41.64, "calmar": 2.15, "monthly_win": 80.0}
+{"group": "main", "name": "A4 档位·半倾斜（50/50）", "window": "5y", "years": 5.0, "cagr": 2.86, "vol": 0.87, "sharpe": 1.68, "mdd": -1.28, "worst_year": 0.52, "total": 15.15, "calmar": 2.23, "monthly_win": 80.0}
+{"group": "main", "name": "A1' 档位 + ERC 重解", "window": "full", "years": 9.92, "cagr": 3.6, "vol": 1.09, "sharpe": 2.01, "mdd": -1.99, "worst_year": 0.4, "total": 42.07, "calmar": 1.81, "monthly_win": 80.0}
+{"group": "main", "name": "A1' 档位 + ERC 重解", "window": "5y", "years": 5.0, "cagr": 2.96, "vol": 0.92, "sharpe": 1.68, "mdd": -1.38, "worst_year": 0.58, "total": 15.66, "calmar": 2.14, "monthly_win": 83.3}
+{"group": "main", "name": "B 波动目标 1.0%", "window": "full", "years": 9.92, "cagr": 3.51, "vol": 0.86, "sharpe": 2.45, "mdd": -1.21, "worst_year": 0.32, "total": 40.81, "calmar": 2.9, "monthly_win": 82.5}
+{"group": "main", "name": "B 波动目标 1.0%", "window": "5y", "years": 5.0, "cagr": 2.71, "vol": 0.79, "sharpe": 1.64, "mdd": -1.21, "worst_year": 0.46, "total": 14.27, "calmar": 2.24, "monthly_win": 83.3}
+{"group": "main", "name": "B 波动目标 0.8%", "window": "full", "years": 9.92, "cagr": 3.41, "vol": 0.8, "sharpe": 2.51, "mdd": -1.16, "worst_year": 0.32, "total": 39.49, "calmar": 2.94, "monthly_win": 83.3}
+{"group": "main", "name": "B 波动目标 0.8%", "window": "5y", "years": 5.0, "cagr": 2.66, "vol": 0.76, "sharpe": 1.65, "mdd": -1.16, "worst_year": 0.46, "total": 14.01, "calmar": 2.29, "monthly_win": 83.3}
+{"group": "main", "name": "B 波动目标 1.2%", "window": "full", "years": 9.92, "cagr": 3.51, "vol": 0.88, "sharpe": 2.41, "mdd": -1.34, "worst_year": 0.32, "total": 40.79, "calmar": 2.62, "monthly_win": 82.5}
+{"group": "main", "name": "B 波动目标 1.2%", "window": "5y", "years": 5.0, "cagr": 2.71, "vol": 0.77, "sharpe": 1.69, "mdd": -1.13, "worst_year": 0.44, "total": 14.28, "calmar": 2.4, "monthly_win": 81.7}
+{"group": "main", "name": "C1 闸门→短债（统一 10bp）", "window": "full", "years": 9.92, "cagr": 3.4, "vol": 0.89, "sharpe": 2.24, "mdd": -1.48, "worst_year": 0.24, "total": 39.31, "calmar": 2.3, "monthly_win": 79.2}
+{"group": "main", "name": "C1 闸门→短债（统一 10bp）", "window": "5y", "years": 5.0, "cagr": 2.45, "vol": 0.8, "sharpe": 1.31, "mdd": -1.48, "worst_year": 0.46, "total": 12.85, "calmar": 1.66, "monthly_win": 78.3}
+{"group": "main", "name": "C1 闸门→短债（统一 10bp）·真实赎回费", "window": "full", "years": 9.92, "cagr": 3.3, "vol": 0.9, "sharpe": 2.11, "mdd": -1.62, "worst_year": 0.24, "total": 37.99, "calmar": 2.04, "monthly_win": 79.2}
+{"group": "main", "name": "C1 闸门→短债（统一 10bp）·真实赎回费", "window": "5y", "years": 5.0, "cagr": 2.38, "vol": 0.81, "sharpe": 1.21, "mdd": -1.62, "worst_year": 0.46, "total": 12.47, "calmar": 1.47, "monthly_win": 78.3}
+{"group": "main", "name": "C2 闸门→货基（统一 10bp）", "window": "full", "years": 9.92, "cagr": 3.41, "vol": 0.88, "sharpe": 2.28, "mdd": -1.4, "worst_year": 0.22, "total": 39.46, "calmar": 2.44, "monthly_win": 79.2}
+{"group": "main", "name": "C2 闸门→货基（统一 10bp）", "window": "5y", "years": 5.0, "cagr": 2.45, "vol": 0.79, "sharpe": 1.32, "mdd": -1.4, "worst_year": 0.46, "total": 12.84, "calmar": 1.75, "monthly_win": 78.3}
+{"group": "main", "name": "C2 闸门→货基（统一 10bp）·真实赎回费", "window": "full", "years": 9.92, "cagr": 3.31, "vol": 0.89, "sharpe": 2.14, "mdd": -1.54, "worst_year": 0.22, "total": 38.14, "calmar": 2.15, "monthly_win": 79.2}
+{"group": "main", "name": "C2 闸门→货基（统一 10bp）·真实赎回费", "window": "5y", "years": 5.0, "cagr": 2.38, "vol": 0.8, "sharpe": 1.23, "mdd": -1.54, "worst_year": 0.46, "total": 12.46, "calmar": 1.55, "monthly_win": 78.3}
+{"group": "main", "name": "A1+B1（档位 + 波动目标 1.0%）", "window": "full", "years": 9.92, "cagr": 3.44, "vol": 0.96, "sharpe": 2.12, "mdd": -1.34, "worst_year": 0.4, "total": 39.95, "calmar": 2.57, "monthly_win": 81.7}
+{"group": "main", "name": "A1+B1（档位 + 波动目标 1.0%）", "window": "5y", "years": 5.0, "cagr": 2.83, "vol": 0.88, "sharpe": 1.61, "mdd": -1.28, "worst_year": 0.58, "total": 14.94, "calmar": 2.21, "monthly_win": 83.3}
+{"group": "main", "name": "A1+C1（档位 + 闸门→短债）", "window": "full", "years": 9.92, "cagr": 3.34, "vol": 1.04, "sharpe": 1.87, "mdd": -1.81, "worst_year": 0.35, "total": 38.57, "calmar": 1.85, "monthly_win": 77.5}
+{"group": "main", "name": "A1+C1（档位 + 闸门→短债）", "window": "5y", "years": 5.0, "cagr": 2.55, "vol": 0.9, "sharpe": 1.28, "mdd": -1.77, "worst_year": 0.58, "total": 13.43, "calmar": 1.44, "monthly_win": 80.0}
+{"group": "main", "name": "A1+B1+C1（三者叠加）", "window": "full", "years": 9.92, "cagr": 3.24, "vol": 0.92, "sharpe": 1.99, "mdd": -1.65, "worst_year": 0.35, "total": 37.24, "calmar": 1.96, "monthly_win": 77.5}
+{"group": "main", "name": "A1+B1+C1（三者叠加）", "window": "5y", "years": 5.0, "cagr": 2.49, "vol": 0.85, "sharpe": 1.28, "mdd": -1.65, "worst_year": 0.58, "total": 13.07, "calmar": 1.51, "monthly_win": 80.0}
+{"group": "vt_grid", "name": "0.6%", "years": 9.92, "cagr": 3.33, "vol": 0.71, "sharpe": 2.71, "mdd": -1.02, "worst_year": 0.32, "total": 38.39, "calmar": 3.26, "monthly_win": 86.7}
+{"group": "vt_grid", "name": "0.8%", "years": 9.92, "cagr": 3.41, "vol": 0.8, "sharpe": 2.51, "mdd": -1.16, "worst_year": 0.32, "total": 39.49, "calmar": 2.94, "monthly_win": 83.3}
+{"group": "vt_grid", "name": "1.0%", "years": 9.92, "cagr": 3.51, "vol": 0.86, "sharpe": 2.45, "mdd": -1.21, "worst_year": 0.32, "total": 40.81, "calmar": 2.9, "monthly_win": 82.5}
+{"group": "vt_grid", "name": "1.2%", "years": 9.92, "cagr": 3.51, "vol": 0.88, "sharpe": 2.41, "mdd": -1.34, "worst_year": 0.32, "total": 40.79, "calmar": 2.62, "monthly_win": 82.5}
+{"group": "vt_grid", "name": "1.4%", "years": 9.92, "cagr": 3.58, "vol": 0.92, "sharpe": 2.37, "mdd": -1.36, "worst_year": 0.32, "total": 41.79, "calmar": 2.63, "monthly_win": 82.5}
+{"group": "vt_win", "name": "20d", "years": 9.92, "cagr": 3.47, "vol": 0.87, "sharpe": 2.37, "mdd": -1.17, "worst_year": 0.32, "total": 40.32, "calmar": 2.97, "monthly_win": 82.5}
+{"group": "vt_win", "name": "60d", "years": 9.92, "cagr": 3.51, "vol": 0.86, "sharpe": 2.45, "mdd": -1.21, "worst_year": 0.32, "total": 40.81, "calmar": 2.9, "monthly_win": 82.5}
+{"group": "vt_win", "name": "120d", "years": 9.92, "cagr": 3.49, "vol": 0.85, "sharpe": 2.45, "mdd": -1.34, "worst_year": 0.32, "total": 40.55, "calmar": 2.6, "monthly_win": 83.3}
+{"group": "gate_grid", "name": "win10", "years": 9.92, "cagr": 3.03, "vol": 0.88, "sharpe": 1.84, "mdd": -1.32, "worst_year": 0.22, "total": 34.42, "calmar": 2.3, "monthly_win": 76.7, "sharpe_pre": 2.62}
+{"group": "gate_grid", "name": "win20", "years": 9.92, "cagr": 3.33, "vol": 0.89, "sharpe": 2.16, "mdd": -1.37, "worst_year": 0.24, "total": 38.38, "calmar": 2.43, "monthly_win": 79.2, "sharpe_pre": 2.68}
+{"group": "gate_grid", "name": "win30", "years": 9.92, "cagr": 3.4, "vol": 0.89, "sharpe": 2.24, "mdd": -1.48, "worst_year": 0.24, "total": 39.31, "calmar": 2.3, "monthly_win": 79.2, "sharpe_pre": 2.62}
+{"group": "gate_grid", "name": "win40", "years": 9.92, "cagr": 3.46, "vol": 0.89, "sharpe": 2.32, "mdd": -1.28, "worst_year": 0.24, "total": 40.21, "calmar": 2.7, "monthly_win": 84.2, "sharpe_pre": 2.61}

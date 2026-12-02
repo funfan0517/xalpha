@@ -5,7 +5,10 @@
 外加 score 与 enter_min / exit_max 的关系、目标仓位、建议动作，供 `_scan_report.py` 渲染
 每日操作报告。
 
-与回测的差别只有数据来源（扫描用当日**盘中未收盘 bar**，规则完全一致）:
+与回测的差别只有数据来源，规则完全一致:
+  - **默认收盘口径**（2026-12-02 起）: `data.load_panels` 丢掉尾部未收盘 bar，
+    盘中跑也不会用当天半根（半根成交量只有全天 5~6 成，量比/资金衰竭/放量上涨会失真）;
+  - `--intraday`: 保留当天半根，仅供 `pipeline/intraday_preview.py` 的盘中预演使用;
   - 门槛/灯/评分/决策全部调用 rule.py 的同一套函数;
   - 额外并列本地 mx 快照的**真实**主力净额占比 / 换手率 / 量比供交叉验证（不参与计分）。
 
@@ -230,10 +233,11 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     commit = "--commit" in sys.argv
     refresh = "--cache" not in sys.argv
+    intraday = "--intraday" in sys.argv          # 只给盘中预演用，正式流程不要传
     want = set(args[0].split(",")) if args and args[0].strip() else None
     cfg = rule.ACTIVE
 
-    panels = rule._data.load_panels(refresh=refresh, ffill=False)
+    panels = rule._data.load_panels(refresh=refresh, ffill=False, intraday=intraday)
     rule._panels_raw = panels                      # 复用同一份面板
     snap, snap_time = load_snapshot()
     grades, grade_at = load_grades()
@@ -302,7 +306,8 @@ def main():
     buys = [r for r in good if r["target"] > 0]
     print(f"[亮灯策略] 扫描 {len(good)} 只 | 配置 {cfg.label}"
           f" | 数据日 {good[0]['date'] if good else '—'}"
-          f"{'（盘中未收盘 bar）' if refresh else '（本地缓存）'} | 快照 {snap_time}")
+          f"{'（盘中未收盘 bar）' if intraday else '（收盘口径）'}"
+          f"{'' if refresh else '（本地缓存）'} | 快照 {snap_time}")
     print(f"  门槛全过 {sum(1 for r in good if r['gate_pass'])} 只 | 目标建仓 {len(buys)} 只："
           + (" ".join(f"{r['inner']}(分级{r['grade']},分{r['score']:g})" for r in buys) or "（空仓）"))
     if grade_at:

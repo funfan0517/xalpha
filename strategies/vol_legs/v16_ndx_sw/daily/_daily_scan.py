@@ -27,8 +27,9 @@ OUT_MD = os.path.join(_HERE, "_v16_daily.md")
 OUT_JSON = os.path.join(_HERE, "_v16_daily.json")
 RECENT = 20
 RULE_TXT = "MA200 上方用 V10 波动层（ER20/10 + 5 日死区），下方用 V12 八态趋势"
-NOTE = ("_beat_best_top3.md（2026-11-20 第三次重跑）：SW MA200→V12 同尺夏普 0.77→0.81、"
-        "后段 0.94→1.01、回撤 −27.38%→−12.97%；MA 100~250 邻域仍全部过线。")
+NOTE = ("_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：SW MA200→V12 同尺夏普 "
+        "0.77→0.80、后段 0.94→0.99、回撤 −27.38%→−12.97%、换手 33.1→26.7 次/年；"
+        "MA 100~250 邻域仍全部过线。")
 
 
 def act_of(cur, prev):

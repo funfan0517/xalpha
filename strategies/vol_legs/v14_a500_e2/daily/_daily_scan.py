@@ -61,8 +61,8 @@ def main():
                           fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL),
                 current_position=round(prev, 4), next_target=round(cur, 4),
                 action=action, legs=[leg], recent_flow=recent,
-                note="_beat_best_top3.md（2026-11-19 二次重跑）：E2 前二等权（V3+V12）★超越最佳，"
-                    "夏普 0.66→0.86、后段 0.34→0.46。")
+                note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：E2 前二等权（V3+V12）"
+                     "★超越最佳，夏普 0.65→0.85、后段 0.32→0.43、换手 42.8→31.6 次/年。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 
@@ -72,8 +72,8 @@ def main():
          f"- 当前持仓：**{prev:.0%}**；次日目标仓位：**{cur:.0%}**；动作：**{action}**。",
          f"- 标的：中证A500（`023299`，真实指数口径）；策略：E2 前二等权融合（V3+V12）。", "",
          "## 规则", "", f"{engine.RULE_TXT}。", "",
-         f"> {engine.STATUS}。_beat_best_top3.md（2026-11-19 二次重跑）：同尺夏普 0.66 → 0.86、"
-         "后段 0.34 → 0.46、回撤 −13.74% → −13.85%。", "",
+         f"> {engine.STATUS}。_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）："
+         "同尺夏普 0.65 → 0.85、后段 0.32 → 0.43、回撤 −13.74% → −14.10%、换手 42.8 → 31.6 次/年。", "",
          "## 近期信号流水", "",
          "| 日期 | 动作 | 仓位变化 |", "|---|---|---:|"]
     if recent:

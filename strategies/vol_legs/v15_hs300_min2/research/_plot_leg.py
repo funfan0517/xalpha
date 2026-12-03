@@ -25,7 +25,7 @@ PARAMS = {}
 SPEC = dict(
     mod=engine, tag="v15", short="MIN2 双确认（V2∩V12）",
     line="v15 择时（MIN2 双确认（V2∩V12））",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

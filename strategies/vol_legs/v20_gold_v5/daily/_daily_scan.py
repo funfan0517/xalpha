@@ -56,7 +56,10 @@ def main():
     px = engine.load()
     df = engine.detail(px).reindex(px.index)
     d = engine.parts(px)
-    w = (d["e2"] * d["cap"]).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+    # 必须走 engine.weight()：它末段含 10pp 执行阈值（latch），与 backtest/净值同口径。
+    # 2026-12-03 核对时发现这里曾自算 `e2 × cap`（阈值前），导致日报显示 10%、
+    # 而实际执行口径是 15%，两套数字并存。
+    w = engine.weight(px)
     cur, prev = float(w.iloc[-1]), float(w.iloc[-2])
     action = act_of(cur, prev)
     last = df.iloc[-1]
@@ -91,7 +94,8 @@ def main():
                 action=action, legs=[leg], recent_flow=recent,
                 reading=gate_txt, rate_note=rate_note,
                 note="2026-11-26 用户决定：黄金由 V5 原样改为 E2×TV15（V5 + V12 等权 × TV15）；"
-                     "研究最优是 E2×TV10，因换手 5.3→57.9 次/年且 XAU 长样本反向而放弃。")
+                     "2026-12-03 起执行层加 10pp 幅度阈值：E2×TV15 同尺 1.03 / 后段 1.75 / "
+                     "换手 28.1 次/年；研究最优 E2×TV10（1.09 / 后段 1.91）仍因 XAU 长期反向而放弃。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 

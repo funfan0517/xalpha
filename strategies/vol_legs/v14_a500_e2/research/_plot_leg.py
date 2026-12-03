@@ -25,7 +25,7 @@ PARAMS = {}
 SPEC = dict(
     mod=engine, tag="v14", short="E3 前三等权（V3+V2+V12）",
     line="v14 择时（E3 前三等权融合）",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

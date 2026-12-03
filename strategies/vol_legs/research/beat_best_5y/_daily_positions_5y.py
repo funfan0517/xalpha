@@ -14,6 +14,9 @@
 | `今日目标` | 最新一根 bar **收盘做出**的决策（T+1 起生效） | 明天开盘要调到的仓位 |
 | `调整` | 今日目标 − 当前生效 | 正数加仓、负数减仓、0 不动 |
 
+- **执行层 10pp 幅度阈值**（2026-12-03 起，与研究报告同一函数 `bb.step`）：目标与当前持仓
+  偏离不足 10pp 时**不动手**，所以 `调整` 列会出现「策略目标变了、但实际应保持原仓」的情况 ——
+  那正是阈值在起作用，不是数据错误。
 - 对 V9/V10 参与的腿（本清单里是纳指100），引擎是 **T+2** 语义：今日目标自**后天**起生效。
 - SW（MA200 切换）的上下方判断、ROT 的排序都用**前一日及以前**的数据（与
   `_beat_best_5y.py` 的口径一致），不含当日收盘价，所以今日目标可以在收盘后直接算。
@@ -154,8 +157,11 @@ def main():
             dec[t["key"]] = holds.get(t["key"], leg, px, lag=False)
         bb.TOP3_LABEL = {t["key"]: t["label"] for t in rec["top3"]}
 
-        cands_h = bb.candidates(hold, px)
-        cands_d = bb.candidates(dec, px)
+        # 执行层 10pp 幅度阈值（与 `_beat_best_5y.py` / 全历史版同一函数）：
+        # `now` 取「今日收益对应持仓」的 latch 结果，`tgt` 取「今日收盘决策」的 latch 结果，
+        # 于是 diff = 今日实际要动多少 —— 小于 10pp 的微调在这里就显示为 0，与报告口径一致。
+        cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px)]
+        cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px)]
         idx = int(rec.get("adopted_idx") or 0)
         ov = _OVERRIDE.get(leg)
         if ov:
@@ -175,6 +181,10 @@ def main():
         LAST = {k: _last(dec[k]) for k in dec}
         now = _last(cands_h[idx][1])
         tgt = _last(cands_d[idx][1])
+        # 最后一步也要过执行层阈值：策略目标与当前持仓偏离不足 10pp 就维持原仓，
+        # 否则「今日目标」会给出一个落不了地的 2~3pp 微调（正如 latch 序列本身的语义）。
+        if now is not None and tgt is not None and abs(tgt - now) < bb.STEP:
+            tgt = now
         rows.append(dict(
             leg=leg, name=rec["leg_name"], adopted=rec["adopted"],
             kind=rec["adopted_kind"], attr=rec.get("attr"),

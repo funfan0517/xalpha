@@ -3,8 +3,8 @@
   "name": "v17 标普500 · V12 八态趋势（当前 ★1）",
   "status": "研究确认无提升",
   "leg": "spx",
-  "as_of": "2026-12-01",
-  "generated": "2026-12-02",
+  "as_of": "2026-12-02",
+  "generated": "2026-12-03",
   "rule": {
     "rule": "V12 八态趋势 → 带内仓位许可上限（原生 engine.backtest_leg，v12.1 生效口径）",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -12,53 +12,35 @@
     "cash_annual": 0.014
   },
   "current_position": 0.0,
-  "next_target": 0.0,
-  "action": "空仓",
+  "next_target": 0.2,
+  "action": "买入 → 20%",
   "legs": [
     {
       "leg": "spx",
       "name": "v17 标普500 · V12 八态趋势（当前 ★1）",
       "code": "017641",
-      "action": "空仓",
+      "action": "买入 → 20%",
       "state": 0.0,
-      "pending": 0.0,
+      "pending": 0.2,
       "pos": 0.0,
-      "level_txt": "当前 0% → 目标 0%",
-      "date": "2026-12-01",
-      "close": 7404.2
+      "level_txt": "当前 0% → 目标 20%",
+      "date": "2026-12-02",
+      "close": 7401.26
     }
   ],
   "recent_flow": [
     {
-      "date": "2026-11-09",
-      "action": "卖出",
-      "from_pct": 0.5,
-      "to_pct": 0.4569
-    },
-    {
-      "date": "2026-11-10",
-      "action": "卖出",
-      "from_pct": 0.4569,
-      "to_pct": 0.4567
-    },
-    {
-      "date": "2026-11-11",
-      "action": "卖出",
-      "from_pct": 0.4567,
-      "to_pct": 0.4502
-    },
-    {
-      "date": "2026-11-12",
-      "action": "买入",
-      "from_pct": 0.4502,
-      "to_pct": 0.4507
-    },
-    {
       "date": "2026-11-13",
       "action": "卖出",
-      "from_pct": 0.4507,
+      "from_pct": 0.5,
       "to_pct": 0.0
+    },
+    {
+      "date": "2026-12-02",
+      "action": "买入",
+      "from_pct": 0.0,
+      "to_pct": 0.2
     }
   ],
-  "note": "_beat_best_top3.md（2026-11-19）：无候选通过双闸门；V12 自身即 ★1（夏普 0.59）。"
+  "note": "_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：无候选通过双闸门；V12 自身即 ★1（夏普 0.57、后段 0.78、换手 39.9→23.4 次/年）。"
 }

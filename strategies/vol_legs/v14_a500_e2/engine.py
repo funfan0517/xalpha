@@ -15,6 +15,8 @@
 （突破 × 趋势），不重写任何一条规则。
 逐日权重直接调各变种的**原生引擎**（经 `strategies/vol_legs/_top3_bridge.py` 隔离加载）。
 `weight(t)` = t 日收盘决策，`run()` 内 `shift(1)` → T+1 收益生效。
+**2026-12-03 起加执行层 10pp 幅度阈值**（`_top3_bridge.step`）：与当前持仓偏离不足 10pp
+不换仓 —— 研究报告（`_beat_best_top3.md`）换手 42.8 → 31.6 次/年，夏普 0.85 不变。
 成本：研究口径统一单边 10bp（非该腿原生费率），空仓货基 1.40%。
 """
 import os
@@ -30,13 +32,14 @@ for _p in (_HERE, _STRAT, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _top3_bridge import CASH_ANNUAL, FEE_SIDE, WARMUP, bridge  # noqa: E402
+from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "a500"
 LABEL = "v14 中证A500 · E2 前二等权融合（V3+V12）"
 STATUS = "★ 研究超越项"
-RULE_TXT = "(V3 MACD+BOLL + V12 八态趋势许可) 等权融合，两条原生引擎各 1/2"
-PARAMS = {}
+RULE_TXT = ("(V3 MACD+BOLL + V12 八态趋势许可) 等权融合，两条原生引擎各 1/2；"
+            "执行层 10pp 幅度阈值")
+PARAMS = {"EXEC_STEP": 0.10}
 
 def load(leg=LEG):
     """该腿信号价：真实指数收盘（黄金 = 518880 场内 ETF）。"""
@@ -44,10 +47,11 @@ def load(leg=LEG):
 
 
 def weight(px):
-    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步）。"""
+    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
     parts = (bridge.v3(px, LEG), bridge.v12(px, LEG))
-    return sum(p.reindex(px.index).fillna(0.0) for p in parts).div(2.0).clip(0.0, 1.0)
+    w = sum(p.reindex(px.index).fillna(0.0) for p in parts).div(2.0).clip(0.0, 1.0)
+    return step(w)
 
 
 def run(px, sig=None, cash=None, fee=None):

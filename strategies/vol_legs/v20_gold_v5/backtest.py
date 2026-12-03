@@ -55,7 +55,9 @@ def main():
                bh_sharpe=round(mb["sharpe"], 3),
                fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL,
                note="2026-11-26 用户决定：黄金由 V5 原样改为 E2×TV15（V5 + V12 等权 × TV15）；"
-                    "研究最优是 E2×TV10（1.08 / 后段 1.87），因换手 5.3→57.9 次/年且 XAU 反向而放弃。")
+                    "2026-12-03 起执行层加 10pp 幅度阈值：E2×TV15 同尺 1.03 / 后段 1.75 / "
+                    "换手 28.1 次/年；研究最优 E2×TV10（1.09 / 后段 1.91 / 27.0 次/年）"
+                    "仍因 XAU 长样本反向而放弃。")
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 

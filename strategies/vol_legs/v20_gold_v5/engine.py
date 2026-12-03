@@ -8,6 +8,8 @@
 **2026-11-26 用户决定：黄金腿采用 `E2×TV15`（不取研究最优的 TV10）** ——
 TV10 的换手从 5.3 涨到 57.9 次/年、且同一技法在 XAU 19.5 年上反向（夏普 0.79→0.72）；
 TV15 是折中档：全历史同尺 1.0x（后段 1.6x）、近五年 1.74（后段 2.03）。
+**2026-12-03 起执行层加 10pp 幅度阈值**（`_top3_bridge.step`）：E2×TV15 同尺 1.03 /
+后段 1.75 / 换手 48.8→**28.1** 次/年；TV10 则为 1.09 / 1.91 / 27.0（仍不取，XAU 长样本反向）。
 
 规则（逐日权重全部来自原生引擎，经 `_top3_bridge.py` 隔离加载，不重写规则）：
 1. **V5**：`scale = clip(10% / 90 日实现波动, 20%, 1)` × 实际利率闸门（`DFII10` 水平
@@ -33,7 +35,7 @@ for _p in (_HERE, _STRAT, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _top3_bridge import CASH_ANNUAL, FEE_SIDE, WARMUP, bridge  # noqa: E402
+from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "gold"
 LABEL = "v20 黄金 · (V5 + V12)/2 × 波动上限 TV15%"
@@ -68,9 +70,10 @@ def parts(px):
 
 
 def weight(px):
-    """t 日收盘决策仓位 ∈ [0,1]：`E2 × cap`（cap 已按决策口径左移一格）。"""
+    """t 日收盘决策仓位 ∈ [0,1]：`E2 × cap`（cap 已按决策口径左移一格）+ 执行层 10pp 阈值。"""
     d = parts(px)
-    return (d["e2"] * d["cap"]).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+    w = (d["e2"] * d["cap"]).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+    return step(w)
 
 
 def run(px, sig=None, cash=None, fee=None):

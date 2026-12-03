@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """v17 · 标普500 · V12 八态趋势（当前 ★1）。
 
-来源：`strategies/vol_legs/research/beat_best/_beat_best_top3.md`（2026-11-26 重跑）。
-状态：**研究确认无提升**。同尺基线夏普 0.56（V12）；十一个候选里最好的 MAX2 只在全样本
-+0.05、后段 0.74 < 基线 0.77，被双闸门挡掉；E2/E3/MIN2/E2×TV10/15/20 也都 ≤ 基线。保持 ★1。
+来源：`strategies/vol_legs/research/beat_best/_beat_best_top3.md`（2026-12-03 重跑）。
+状态：**研究确认无提升**。同尺基线夏普 0.57（V12，含执行层 10pp 阈值）；十一个候选里最好的
+MAX2 只在全样本 +0.05、后段 0.78 < 基线 0.78，被双闸门挡掉；E2/E3/MIN2/E2×TV10/15/20 也都 ≤ 基线。
+保持 ★1；阈值把换手从 39.9 降到 **23.4** 次/年。
 
 规则：V12 八态趋势→仓位许可上限（原生 `engine.backtest_leg` 的逐日权重，v12.1 生效口径）。
 2026-11-19 前本策略是「MAX2 任一在场（max(V12, V13)）」的 ★超越项 —— V12 把 `慢跌`
@@ -24,7 +25,7 @@ for _p in (_HERE, _STRAT, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _top3_bridge import CASH_ANNUAL, FEE_SIDE, WARMUP, bridge  # noqa: E402
+from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "spx"
 LABEL = "v17 标普500 · V12 八态趋势（当前 ★1）"
@@ -38,9 +39,9 @@ def load(leg=LEG):
 
 
 def weight(px):
-    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步）。"""
+    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
-    return bridge.v12(px, LEG)
+    return step(bridge.v12(px, LEG))
 
 
 def run(px, sig=None, cash=None, fee=None):

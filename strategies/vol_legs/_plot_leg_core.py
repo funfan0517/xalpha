@@ -284,7 +284,11 @@ def plot(key, spec, prefix, out_dir, years=None):
                  x=0.055, ha="left", y=0.965, fontsize=14, color="#1b2b3a", weight="bold")
     note = [f"两条线同起点归 1：灰 = 该标的价（{vdata.price_desc_plain()}），"
             "紫 = 该变种择时的组合净值；"
-            f"成交日 = 信号次日（T+1），空仓按货基 {spec['cash']:.2%} 计息。",
+            f"成交日 = 信号次日（T+1），空仓按货基 {spec['cash']:.2%} 计息。"]
+    if spec.get("step"):
+        note.append(f"决策层另有 {spec['step']:.0%} 幅度阈值（`_top3_bridge.step`）："
+                    "与当前持仓偏离不足该值不改仓、无时间冷却，故仓位台阶比裸信号更粗。")
+    note += [
             "▲/▼ 同时画在两处：空心 = 该笔在指数上的价位，实心 = 同一笔在策略净值上的位置，"
             "细竖线把两点连起来。",
             ("下格：虚线台阶 = 0/1 入场状态（100% / 0%），蓝线 = 实际生效仓位 = 0/1 信号 × "

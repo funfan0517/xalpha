@@ -11,6 +11,10 @@
 每个策略的 `engine.weight(px)` 返回决策序列，`engine.run()` 内部 `shift(1)` 得到实际持仓。
 这与 `_beat_best_top3.py` 里的 `hold` 一一对应：`hold[t] = decision[t-1]`。
 
+**执行层幅度阈值 10pp（2026-12-03 起）**：`weight()` 的最后一步统一过 `step()` ——
+目标与当前持仓偏离不足 10pp 就不动手，够 10pp 才改目标、次日成交。这样
+「研究报告给的换手/夏普」与「本目录回测」是同一口径。阈值只改执行频率、不改信号判定。
+
 七腿映射（v14~v20，每策略只有一条腿；2026-11-19 第二次重跑后，v12 波动层已按腿）：
     v14 a500  E2 前二等权 (V3+V12)/2 .... ★ 超越项（最佳）；E3 也过闸门但夏普低 0.03
     v15 hs300  MIN2 双确认 (V12∩V2) .... ★ 超越项
@@ -52,7 +56,36 @@ import data as vdata  # noqa: E402
 TD = 252
 CASH_ANNUAL = 0.014
 FEE_SIDE = 0.0010            # 研究口径：统一单边 10bp（与 _beat_best_top3.md 完全一致）
+STEP = 0.10                  # 执行层幅度阈值：|目标 − 当前持仓| ≥ 10pp 才换仓（2026-12-03）
 WARMUP = 300                 # 与研究脚本同一窗口
+
+
+def step(decision, th=STEP):
+    """执行层幅度阈值（latch）：`|新目标 − 当前持仓| ≥ th` 才改仓，否则维持原仓。
+
+    作用在**决策序列**上（`decision[t]` = t 日收盘做出的仓位），`run()` 内再 `shift(1)`
+    成交。与 `research/beat_best/_beat_best_top3.py::step` 同一语义、同一阈值，
+    所以研究报告的「调仓/年」与本目录回测可以逐位对账。
+
+    **不设时间冷却**：偏离够大的动作当天就下、次日成交，不会被「刚调过仓」拖住；
+    也不区分方向 —— 降仓同样要够 10pp（对称口径，与研究一致）。
+    """
+    s = pd.Series(decision).astype("float64")
+    g = s.to_numpy(dtype=float)
+    out = np.empty(len(g))
+    if not len(g):
+        return s
+    cur = float(g[0]) if np.isfinite(g[0]) else 0.0
+    out[0] = cur
+    for i in range(1, len(g)):
+        v = g[i]
+        if not np.isfinite(v):
+            out[i] = cur
+            continue
+        if abs(v - cur) >= th - 1e-12:
+            cur = float(v)
+        out[i] = cur
+    return pd.Series(out, index=s.index, dtype="float64")
 
 LEG_NAME = {"a500": "中证A500", "hs300": "沪深300", "ndx": "纳指100", "spx": "标普500",
             "kc50": "科创50", "hkt": "恒生科技", "gold": "黄金"}

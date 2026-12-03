@@ -25,7 +25,7 @@ PARAMS = {}
 SPEC = dict(
     mod=engine, tag="v16", short="MA200 切换（上=V10 / 下=V12）",
     line="v16 择时（MA200 切换：上=V10 波动层 / 下=V12 八态趋势）",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

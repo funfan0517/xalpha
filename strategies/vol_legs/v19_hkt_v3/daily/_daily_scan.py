@@ -61,7 +61,8 @@ def main():
                           fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL),
                 current_position=round(prev, 4), next_target=round(cur, 4),
                 action=action, legs=[leg], recent_flow=recent,
-                note="_beat_best_top3.md：全腿候选夏普都趴在基线附近；保持当前 ★1 V3。")
+                note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：候选夏普都趴在基线附近；"
+                     "保持当前 ★1 V3（夏普 0.28、换手 10.6→8.2 次/年）。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 

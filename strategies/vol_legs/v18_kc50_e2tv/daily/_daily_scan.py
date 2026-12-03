@@ -57,11 +57,14 @@ def main():
 
     snap = dict(strategy="v18", name=engine.LABEL, status=engine.STATUS,
                 leg=engine.LEG, as_of=date, generated=str(pd.Timestamp.now().date()),
-                rule=dict(rule="(V2 + V12 等权融合) × 波动上限 TV20%（研究同款 cap 层）", trade_at="T 日收盘信号 → T+1 收盘成交",
+                rule=dict(rule="(V2 + V12 等权融合) × 波动上限 TV20%（研究同款 cap 层）"
+                               f"+ 执行层 {engine.STEP:.0%} 幅度阈值",
+                          trade_at="T 日收盘信号 → T+1 收盘成交",
                           fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL),
                 current_position=round(prev, 4), next_target=round(cur, 4),
                 action=action, legs=[leg], recent_flow=recent,
-                note="_beat_best_top3.md：同尺夏普 0.79→0.90、后段 1.57→1.85，回撤 −14.37%→−8.31%；样本仅 6 年。")
+                note="_beat_best_top3.md（2026-12-03 重跑，含 10pp 阈值）：同尺夏普 0.83→0.93、"
+                     "后段 1.65→1.88，回撤 −12.91%→−8.72%，换手 39.9→22.7 次/年；样本仅 6 年。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 
@@ -70,8 +73,11 @@ def main():
          "## 今日动作", "",
          f"- 当前持仓：**{prev:.0%}**；次日目标仓位：**{cur:.0%}**；动作：**{action}**。",
          f"- 标的：科创50（`011609`，真实指数口径）；策略：E2×TV20 波动上限。", "",
-         "## 规则", "", "(V2 + V12 等权融合) × 波动上限 TV20%（研究同款 cap 层）。", "",
-         f"> {engine.STATUS}。_beat_best_top3.md：同尺夏普 0.79→0.90、后段 1.57→1.85，回撤 −14.37%→−8.31%；样本仅 6 年。", "",
+         "## 规则", "",
+         "(V2 + V12 等权融合) × 波动上限 TV20%（研究同款 cap 层），"
+         f"末段过执行层 {engine.STEP:.0%} 幅度阈值（偏离不足不动手）。", "",
+         f"> {engine.STATUS}。_beat_best_top3.md（2026-12-03 重跑，含 10pp 阈值）：同尺夏普 0.83→0.93、"
+         "后段 1.65→1.88，回撤 −12.91%→−8.72%，换手 39.9→22.7 次/年；样本仅 6 年。", "",
          "## 近期信号流水", "",
          "| 日期 | 动作 | 仓位变化 |", "|---|---|---:|"]
     if recent:

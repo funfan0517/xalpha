@@ -54,7 +54,8 @@ def main():
                bh_ann=round(mb["ann"], 4), bh_mdd=round(mb["mdd"], 4),
                bh_sharpe=round(mb["sharpe"], 3),
                fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL,
-               note="_beat_best_top3.md：全腿候选夏普都趴在基线附近；保持当前 ★1 V3。")
+               note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：候选夏普都趴在基线附近；"
+                    "保持当前 ★1 V3（夏普 0.28、换手 10.6→8.2 次/年）。")
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 

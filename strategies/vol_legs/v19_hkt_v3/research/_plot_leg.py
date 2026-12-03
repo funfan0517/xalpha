@@ -25,7 +25,7 @@ PARAMS = {"TV": 0.20, "TV_WIN": 20}
 SPEC = dict(
     mod=engine, tag="v19", short="V3 MACD+BOLL（当前 ★1）",
     line="v19 择时（V3 MACD+BOLL（当前 ★1））",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

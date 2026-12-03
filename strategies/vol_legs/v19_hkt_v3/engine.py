@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """v19 · 恒生科技 · V3 MACD+BOLL（当前 ★1）。
 
-来源：`strategies/vol_legs/research/beat_best/_beat_best_top3.md`（2026-11-18）。
-状态：**研究确认无提升**。_beat_best_top3.md：全腿候选夏普都趴在基线附近；保持当前 ★1 V3。
+来源：`strategies/vol_legs/research/beat_best/_beat_best_top3.md`（2026-12-03 重跑）。
+状态：**研究确认无提升**。候选夏普都趴在基线附近（最佳 ROT 0.28）；保持当前 ★1 V3。
+执行层 10pp 阈值把换手从 10.6 降到 **8.2** 次/年。
 
 规则：V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%。
 逐日权重直接调各变种的**原生引擎**（经 `strategies/vol_legs/_top3_bridge.py` 隔离加载），
@@ -22,7 +23,7 @@ for _p in (_HERE, _STRAT, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _top3_bridge import CASH_ANNUAL, FEE_SIDE, WARMUP, bridge  # noqa: E402
+from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "hkt"
 LABEL = "v19 恒生科技 · V3 MACD+BOLL（当前 ★1）"
@@ -35,9 +36,9 @@ def load(leg=LEG):
 
 
 def weight(px):
-    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步）。"""
+    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
-    return bridge.v3(px, LEG)
+    return step(bridge.v3(px, LEG))
 
 
 def run(px, sig=None, cash=None, fee=None):

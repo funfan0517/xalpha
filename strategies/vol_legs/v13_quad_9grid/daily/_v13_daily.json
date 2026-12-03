@@ -46,11 +46,11 @@
    "leg": "ndx",
    "name": "纳指100",
    "code": "513100",
-   "cell": "向下×未定",
+   "cell": "向下×站上",
    "scope": "诊断",
    "S": 0,
    "bg": "向下",
-   "P": "未定",
+   "P": "站上",
    "cap": 0.2,
    "cap_prev": 0.2,
    "act": 0.0,
@@ -58,18 +58,18 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-11-04",
-   "gap_days": 27,
+   "gap_days": 28,
    "pending_floor": false
   },
   {
    "leg": "spx",
    "name": "标普500",
    "code": "513500",
-   "cell": "中性×未定",
+   "cell": "中性×站上",
    "scope": "诊断",
    "S": 1,
    "bg": "中性",
-   "P": "未定",
+   "P": "站上",
    "cap": 0.2,
    "cap_prev": 0.2,
    "act": 0.0,
@@ -77,7 +77,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-11-24",
-   "gap_days": 7,
+   "gap_days": 8,
    "pending_floor": false
   },
   {
@@ -115,7 +115,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-10-05",
-   "gap_days": 57,
+   "gap_days": 58,
    "pending_floor": false
   },
   {

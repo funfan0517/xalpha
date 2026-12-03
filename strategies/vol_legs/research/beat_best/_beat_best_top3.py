@@ -27,6 +27,11 @@
 `TOP3` 的**顺序**参与计算（E2/MIN2/MAX2/E2×TV 只取前三里的前两条），所以这些互换会直接改变
 对应腿的候选结果 —— 不能当成「只是标签变了」。
 
+2026-12-03 重跑（四）：**全部单腿与候选在执行层加 10pp 幅度阈值**
+（`|目标仓位 − 当前持仓| ≥ 10pp` 才换仓，不设时间冷却）。基线因此与候选同口径，
+比较仍成立；目的是让报告里的「调仓/年」贴近可执行的频率（小仓位微调在 100 股整数 /
+申购门槛下本来就落不了地）。阈值前后逐腿的换手与夏普变化见自检表最后一列与各腿正文。
+
 方法三条硬约束：
 1. **不重写规则**：九个变种的逐日权重全部来自各自原生引擎（`boll.weight` / `macd_boll.weight` /
    `vol_target.machine` / `vol_layer.state_daily` / `engine.backtest_leg` / `engine.state_machine` /
@@ -82,6 +87,7 @@ TD = 252
 CASH_ANNUAL = 0.014
 CASH_D = (1.0 + CASH_ANNUAL) ** (1.0 / TD) - 1.0
 FEE_SIDE = 0.0010          # 统一单边 10bp（v7~v10 惯例；报告内所有候选/单腿共用）
+STEP = 0.10                # 执行层幅度阈值：相对当前持仓偏离 ≥10pp 才换仓（2026-12-03 起）
 WARMUP = 300               # 覆盖 V13(290) / V12(270) / V6(250+120) / V3(60)
 CUT = 0.60                 # 前 60% / 后 40%
 GATE = 0.02                # 全样本夏普门槛（排除舍入级伪超越）
@@ -204,6 +210,32 @@ def metrics(hold, px, fee=FEE_SIDE):
                 sharpe=(ann - CASH_ANNUAL) / vol if vol > 0 else np.nan,
                 calmar=ann / abs(mdd) if mdd < 0 else np.nan,
                 expo=float(h.mean()), tpy=float((d.abs() > 1e-9).sum() / (n / TD)))
+
+
+def step(hold, th=STEP):
+    """执行层幅度阈值（latch）：`|目标 − 当前持仓| ≥ th` 才换仓，否则维持。
+
+    作用在「t 日收益对应的持仓」序列上（`hold[t]` = 实际持仓），所以成交当日即承担收益，
+    与 `metrics()` 的记账一致。**不设时间冷却** —— 偏离够大的动作当天就执行，不会因为
+    「刚调过仓」被压到下一周。阈值对小仓位标的的削峰最明显（微调无法落地），
+    对 0/1 型策略几乎不改变行为。
+    """
+    h = pd.Series(hold).astype("float64")
+    g = h.to_numpy(dtype=float)
+    out = np.empty(len(g))
+    if not len(g):
+        return h
+    cur = float(g[0]) if np.isfinite(g[0]) else 0.0
+    out[0] = cur
+    for i in range(1, len(g)):
+        v = g[i]
+        if not np.isfinite(v):
+            out[i] = cur
+            continue
+        if abs(v - cur) >= th - 1e-12:
+            cur = float(v)
+        out[i] = cur
+    return pd.Series(out, index=h.index, dtype="float64")
 
 
 def native_fee(key, leg, eng):
@@ -436,6 +468,11 @@ def main():
         f"{WARMUP} 根，前后段切分在样本 {CUT:.0%} 处。",
         f"- 成本：所有单腿与候选**统一**单边 {FEE_SIDE:.2%}、空仓货基 {CASH_ANNUAL:.2%}、"
         "T 日收盘决策 → T+1 收益（V9/V10 按引擎自身的 T+2 语义换算成「当日收益对应仓位」后再同尺）。",
+        f"- **执行层幅度阈值 {STEP:.0%}**（2026-12-03 起）：`|目标仓位 − 当前持仓| ≥ {STEP:.0%}` "
+        "才换仓，小偏差维持原仓；**不设时间冷却**（动作够大当天就执行，不会被「刚调过」拖住）。"
+        "单腿与候选**一律**套同一阈值，基线因此也换了口径，所以「基线 vs 候选」仍是同尺比较。",
+        "- 阈值前的同一批数字见本文件的上一版（git 历史）与 `research/beat_best_5y` 的阈值列；"
+        "阈值主要削掉小仓位的细碎调整（科创50 / 黄金 / 美股波动层），对 0/1 型信号的策略几乎无影响。",
         "- 引擎隔离：`pipeline/intraday_preview.py::_isolated` 范式，import 与调用都在隔离上下文里"
         "（V12 `engine.py:296` 在调用时二次 `import data` 且有 fail-fast 断言）。",
         "- **★ = 全样本夏普 ≥ 当前 ★1 + 0.02，且后段（后 40%）夏普 ≥ ★1 后段 + 0.02**。"
@@ -449,10 +486,11 @@ def main():
         "### 引擎加载自检（原生费率 · 统一 300 根预热窗口）",
         "",
         "> 只验证「引擎加载无误、量级对得上」：本表用**各引擎真实费率档**，但仍统一截 300 根预热，"
-        "故与 `best_by_leg.md` 各自原生起点的数字会有差距（尤其短样本腿）。**不参与候选比较**。",
+        "故与 `best_by_leg.md` 各自原生起点的数字会有差距（尤其短样本腿）。**不参与候选比较**。"
+        f"最后一列是同一持仓加执行层 {STEP:.0%} 阈值后的同尺夏普 —— 两列之差就是「阈值对这条腿的削峰程度」。",
         "",
-        "| 腿 | 策略 | 年化 | 回撤 | 夏普 | 已发布夏普 |",
-        "|---|---|---:|---:|---:|---:|",
+        "| 腿 | 策略 | 年化 | 回撤 | 夏普 | 已发布夏普 | 夏普(同尺+10pp 阈值) |",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
     checks, sections = [], []
     detail, wins = {}, []
@@ -472,12 +510,14 @@ def main():
                "gold": [1.02, 0.81, 0.74]}[leg]
         for i, (key, label) in enumerate(rows):
             m = metrics(holds[key], px, fee=native_fee(key, leg, eng))
+            ms = metrics(step(holds[key]), px)
             checks.append(f"| {NAMES[leg]} | {label} | {fmt(m['ann'])} | {fmt(m['mdd'])} | "
-                          f"{m['sharpe']:.2f} | {pub[i]:.2f} |")
-        # 同尺比较
+                          f"{m['sharpe']:.2f} | {pub[i]:.2f} | {ms['sharpe']:.2f} |")
+        # 同尺比较：每个序列（单腿 + 组合候选）都先过执行层幅度阈值，再算指标
         cands = candidates(holds, px)
         ev = []
         for label, h in cands:
+            h = step(h)
             f, p = evaluate(h, px, cut)
             ev.append((label, h, f, p))
         base_f, base_p = ev[0][2], ev[0][3]
@@ -585,13 +625,17 @@ def main():
           "5. **轮动与切换有过拟合风险**：ROT 的 252 日、SW 的 MA200 都是事先固定的常用值，"
           "不是扫出来的；但换一个 lookback 就可能翻号，采纳前应做邻域检验。",
           "6. **A500 含 2005~2024 指数公司回溯模拟值**，其行应作『有前视偏差的上界』读。",
+          f"7. **执行层 {STEP:.0%} 阈值是执行约束，不是策略改进**：它只把「偏离不足 {STEP:.0%} 的微调」"
+          "压掉，不改变信号判定。因此换手显著下降是必然结果，夏普的增减来自路径差异（小仓位不再被反复"
+          "收割、但升仓会晚一步）。阈值前后的换手列可直接对照；若某腿夏普下降超过 0.05，说明它的收益"
+          "依赖连续微调，那么该腿的「最优项」本身就不该按日频微调落地。",
           "",
           "> 机械规则输出，非投资建议。"]
     with io.open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
     print("WROTE", OUT)
     grid(detail, OUT_PNG, "各腿最优策略 · 七腿总览（全历史）",
-         "口径：单边 10bp、空仓货基 1.40%、T 日收盘决策 → T+1 收益 ｜ "
+         f"口径：单边 10bp、空仓货基 1.40%、T 日收盘决策 → T+1 收益、执行层 {STEP:.0%} 幅度阈值 ｜ "
          "灰线 = 同窗口恒持（不计费） ｜ 采用项取自本报告 §落地汇总"
          "（过双闸门用超越项，否则沿用 ★1） ｜ 机械规则输出，非投资建议")
     for leg, best in wins:

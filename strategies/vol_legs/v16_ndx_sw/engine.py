@@ -4,7 +4,8 @@
 来源：`strategies/vol_legs/research/beat_best/_beat_best_top3.md`（2026-11-20 第三次重跑）。
 状态：**★ 研究超越项（最佳）**。v12 的美股两腿改用 C5 后，纳指的 ★2 由 V9 换成 V12，
 `SW` 的「下方切换目标」随之从 V9 变为 V12（V12 是前三里平均仓位最低的一条，47%），
-于是 `SW MA200→V12` 同尺夏普 **0.77 → 0.81**、后段 0.94 → **1.01**、回撤 −27.38% → **−12.97%**。
+于是 `SW MA200→V12` 同尺夏普 **0.77 → 0.80**、后段 0.94 → **0.99**、回撤 −27.38% → **−12.97%**、
+换手 33.1 → **26.7** 次/年（2026-12-03 重跑，含执行层 10pp 阈值）。
 邻域检验（MA 100~300）：100~250 全部仍过双闸门，仅 275/300 掉线 —— 不是单点拟合。
 
 规则：`MA200` 上方用 **V10 波动层**（ER20/10 自适应 + 5 日死区，吃趋势 beta），
@@ -28,7 +29,7 @@ for _p in (_HERE, _STRAT, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _top3_bridge import CASH_ANNUAL, FEE_SIDE, WARMUP, bridge  # noqa: E402
+from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "ndx"
 LABEL = "v16 纳指100 · MA200 切换（上=V10 波动层 / 下=V12 八态趋势）"
@@ -54,12 +55,12 @@ def gate(px):
 
 
 def weight(px):
-    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步）。"""
+    """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
     hi = bridge.v10(px, LEG)          # MA200 上方：V10 波动层
     lo = bridge.v12(px, LEG)          # MA200 下方：V12 八态趋势
     g = gate(px)
-    return (hi * g + lo * (1.0 - g)).clip(0.0, 1.0)
+    return step((hi * g + lo * (1.0 - g)).clip(0.0, 1.0))
 
 
 def detail(px):

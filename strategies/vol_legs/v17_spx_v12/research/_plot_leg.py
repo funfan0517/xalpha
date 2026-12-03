@@ -25,7 +25,7 @@ PARAMS = {}
 SPEC = dict(
     mod=engine, tag="v17", short="V12 八态趋势（当前 ★1）",
     line="v17 择时（V12 八态趋势）",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

@@ -54,7 +54,8 @@ def main():
                bh_ann=round(mb["ann"], 4), bh_mdd=round(mb["mdd"], 4),
                bh_sharpe=round(mb["sharpe"], 3),
                fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL,
-               note="_beat_best_top3.md（2026-11-19）：无候选通过双闸门；V12 自身即 ★1（夏普 0.59）。")
+               note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：无候选通过双闸门；"
+                    "V12 自身即 ★1（夏普 0.57、后段 0.78、换手 39.9→23.4 次/年）。")
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 

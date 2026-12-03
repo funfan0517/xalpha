@@ -25,7 +25,7 @@ PARAMS = {"VOL_TARGET": 0.10, "VOL_WINDOW": 90, "TV": 0.15, "TV_WIN": 20}
 SPEC = dict(
     mod=engine, tag="v20", short="(V5 + V12)/2 × TV15%",
     line="v20 择时（E2 × 波动上限 TV15%）",
-    warmup=engine.WARMUP,
+    warmup=engine.WARMUP, step=engine.STEP,
     signal=lambda px: engine.weight(px),
     mark_signal=lambda px: (engine.weight(px) >= 0.5).astype(float),
     run=lambda px, sig, fee=None: engine.run(px, sig, fee=fee),

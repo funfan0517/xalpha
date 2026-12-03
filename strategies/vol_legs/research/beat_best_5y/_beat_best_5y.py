@@ -364,20 +364,23 @@ def main():
             p = pub.get((leg, vx))
             if not m:
                 pub_s = f"{p:.2f}" if p is not None else "—"
-                checks.append(f"| {NAMES[leg]} | {labels[key]} | — | — | {pub_s} | — | — |")
+                checks.append(f"| {NAMES[leg]} | {labels[key]} | — | — | {pub_s} | — | — | — |")
                 continue
             delta = (m["sharpe"] - p) if p is not None else None
             same = bb.metrics(hs[key], px)          # 同尺 10bp，仅用于展示口径代价
             same_s = f"{same['sharpe']:.2f}" if same else "—"
+            ms = bb.metrics(bb.step(hs[key]), px)   # 再加执行层 10pp 阈值
             pub_s = f"{p:.2f}" if p is not None else "—"
             dt_s = ("%+.2f" % delta) if delta is not None else "—"
             checks.append(f"| {NAMES[leg]} | {labels[key]} | {fmt(m['ann'])} | "
-                          f"{m['sharpe']:.2f} | {pub_s} | {dt_s} | {same_s} |")
+                          f"{m['sharpe']:.2f} | {pub_s} | {dt_s} | {same_s} | "
+                          f"{(ms['sharpe'] if ms else float('nan')):.2f} |")
 
         cut = px.index[int(len(px) * CUT)]
         cands = bb.candidates(hs, px)
         ev = []
         for label, h in cands:
+            h = bb.step(h)                          # 执行层幅度阈值（与全历史版同一函数）
             f, p = bb.evaluate(h, px, cut)
             ev.append((label, h, f, p))
         base_f, base_p = ev[0][2], ev[0][3]
@@ -455,6 +458,9 @@ def main():
          f"- 成本：所有单腿与候选**统一**单边 {bb.FEE_SIDE:.2%}、空仓货基 "
          f"{bb.CASH_ANNUAL:.2%}、T 日收盘决策 → T+1 收益"
          "（V9/V10 按引擎自身的 T+2 语义换算成「当日收益对应仓位」后再同尺）。",
+         f"- **执行层幅度阈值 {bb.STEP:.0%}**（2026-12-03 起，与全历史版同一函数 `bb.step`）："
+         f"`|目标仓位 − 当前持仓| ≥ {bb.STEP:.0%}` 才换仓，无时间冷却。单腿与候选一律套同一阈值，"
+         "基线随之换口径，故「基线 vs 候选」仍同尺；自检表末列给出阈值后的同尺夏普，便于看削峰程度。",
          "- 引擎隔离：与 `_beat_best_top3.py` 同一范式，import 与调用都在隔离上下文里"
          "（V12 `engine.py` 在调用时二次 `import data` 且有 fail-fast 断言）。",
          f"- **★ = 全窗夏普 ≥ 近五年 ★1 + {GATE:.2f}，且后段（窗口后 {1 - CUT:.0%}）夏普 "
@@ -492,10 +498,12 @@ def main():
          "> `夏普(原生)` 用**各引擎真实费率**重算，应复现 `_best_by_leg_5y.jsonl` 的"
          "（`差` 在 ±0.02 内说明桥接无误，超出部分来自 rebase 与 v5 reindex 的舍入）。"
          "`同尺夏普(10bp)` 是本研究实际比较用的口径 —— **两列之差就是「换口径的代价」**，"
-         "C 类零费腿与 V12/V13（原生 5bp）会掉得最多。自检列不参与候选比较。",
+         "C 类零费腿与 V12/V13（原生 5bp）会掉得最多。"
+         f"末列 `同尺+10pp` 再加执行层 {bb.STEP:.0%} 阈值（**正文比较用的就是这个口径**）。"
+         "自检各列不参与候选比较。",
          "",
-         "| 腿 | 近五年 ★1~★3 | 年化(原生) | 夏普(原生) | 5y 榜夏普 | 差 | 同尺夏普(10bp) |",
-         "|---|---|---:|---:|---:|---:|---:|"]
+         "| 腿 | 近五年 ★1~★3 | 年化(原生) | 夏普(原生) | 5y 榜夏普 | 差 | 同尺夏普(10bp) | 同尺+10pp |",
+         "|---|---|---:|---:|---:|---:|---:|---:|"]
     L += checks
     L += sections
 
@@ -582,6 +590,9 @@ def main():
           "换手下降省下的费用 —— 这类改进在原生低费率通道里会消失。",
           "5. **ROT 与 SW 有过拟合风险**：lookback 252 / MA200 是事先固定的常用值，"
           "不是扫出来的；但换一个值就可能翻号，采纳前应做邻域检验。",
+          f"6. **执行层 {bb.STEP:.0%} 阈值是执行约束，不是策略改进**：它只压掉偏离不足 {bb.STEP:.0%} 的"
+          "微调，不改信号判定。5 年窗口里高换手策略（尤其科创50 / 美股波动层）的换手会明显下降，"
+          "夏普的增减来自路径差异；阈值前后可对照各腿正文的「调仓/年」与自检表末列。",
           "",
           "> 机械规则输出，非投资建议。"]
     with io.open(OUT, "w", encoding="utf-8") as f:
@@ -618,7 +629,7 @@ def main():
     print("WROTE", OUT_JSONL)
     # 七腿总览图：复用全历史版的 `grid()`，只换窗口（各腿排名的基线快照）与图注。
     bb.grid(detail, OUT_PNG, "各腿最优策略 · 七腿总览（近 5 年窗口）",
-            "口径：单边 10bp、空仓货基 1.40%、T 日收盘决策 → T+1 收益 ｜ "
+            f"口径：单边 10bp、空仓货基 1.40%、T 日收盘决策 → T+1 收益、执行层 {bb.STEP:.0%} 阈值 ｜ "
             "灰线 = 同窗口恒持（不计费） ｜ 采用项取自本目录 `_beat_best_5y.jsonl`"
             "（窗口敏感性检验；与全历史版冲突时以全历史版为准） ｜ 机械规则输出，非投资建议")
     for leg in LEGS:

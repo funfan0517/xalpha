@@ -17,6 +17,11 @@
    后段（后 40%）夏普也高于基线才标 ★。
 
 产物：`_beat_best_index.md`（本目录），不覆盖历史报告。
+
+> ⚠ 本文件是**手写近似基线**的历史版本（基线错位：NDX 用 V9、SPX 用 V13），现口径以
+> `_beat_best_top3.py` 为准。2026-12-03 起该脚本与 `beat_best_5y/_beat_best_5y.py` 在
+> **执行层加了 10pp 幅度阈值**，本文件未加，两者数字不可混用。
+
 用法：`python strategies/vol_legs/research/beat_best/_beat_best_index.py`
 """
 import importlib.util

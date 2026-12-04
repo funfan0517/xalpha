@@ -182,7 +182,7 @@ python pipeline/daily_digest.py         # 正式版：归档 + 重绘 data/_dail
 python pipeline/intraday_preview.py     # 预演版：只写 data/_daily_digest_intraday.html
 ```
 
-验收：两版都 grep 一遍新列名 / 新文案（例如 `总资产最优占比`、`col_cls`），并确认板块1 卡片的 `cols` 与 `col_cls` 一致。
+验收：两版都 grep 一遍新列名 / 新文案（例如 `基准*占比=总占比`、`col_cls`），并确认板块1 卡片的 `cols` 与 `col_cls` 一致。
 
 > 不要用 `--html-only` 假装同步 —— 它只重绘正式版，预演版还是旧的，`generated` 时间会露馅（预演版首行数据里带 `"intraday": true`，日期只有当天一天）。
 > 预演版**不写任何数据文件**：策略产物进 `G:\xalpha_preview_*` 临时树、跑完即删，不碰 `data/_daily_digest.json`、不归档历史、不复制 assets（见 §1 的既有约定）。

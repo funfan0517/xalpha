@@ -3,29 +3,29 @@
   "name": "v17 标普500 · V12 八态趋势（当前 ★1）",
   "status": "研究确认无提升",
   "leg": "spx",
-  "as_of": "2026-12-02",
-  "generated": "2026-12-03",
+  "as_of": "2026-12-03",
+  "generated": "2026-12-04",
   "rule": {
     "rule": "V12 八态趋势 → 带内仓位许可上限（原生 engine.backtest_leg，v12.1 生效口径）",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
     "fee_side": 0.001,
     "cash_annual": 0.014
   },
-  "current_position": 0.0,
+  "current_position": 0.2,
   "next_target": 0.2,
-  "action": "买入 → 20%",
+  "action": "买入并持有",
   "legs": [
     {
       "leg": "spx",
       "name": "v17 标普500 · V12 八态趋势（当前 ★1）",
       "code": "017641",
-      "action": "买入 → 20%",
-      "state": 0.0,
+      "action": "买入并持有",
+      "state": 0.2,
       "pending": 0.2,
-      "pos": 0.0,
-      "level_txt": "当前 0% → 目标 20%",
-      "date": "2026-12-02",
-      "close": 7401.26
+      "pos": 0.2,
+      "level_txt": "当前 20% → 目标 20%",
+      "date": "2026-12-03",
+      "close": 7405.98
     }
   ],
   "recent_flow": [

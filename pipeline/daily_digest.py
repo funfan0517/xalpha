@@ -869,7 +869,9 @@ def parse_v3_macd_boll(_cfg):
 # 换某条腿的执行策略时，这里、README §9.1、strategies.json 的 note 三处一起改。
 # (key, 标的, 场外代码, 最优策略短名, 该策略的 daily 产物仓库相对路径)
 _PERM_BEST = {
-    "bond":  ("短中长期国债", "012265/001512/003377", "v7_risk_budget",
+    # 债腿执行标的 2026-12-04 起按 V7 实际持仓显示（原 012265/001512/003377 三等分只是基准设定，
+    # 与板块6 对不上：短端换成 002864、中端 001512 权重 0、长端同基金的 A 份额 003376，另加信用/转债）
+    "bond":  ("短中长期国债", "003376/002864/000032/470058", "v7_risk_budget",
               "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json"),
     "divlv": ("红利低波", "", "v4_rsi",
               "strategies/dividend/v4_rsi/daily/_v4_signal.json"),
@@ -879,7 +881,8 @@ _PERM_BEST = {
               "strategies/vol_legs/v17_spx_v12/daily/_v17_daily.json"),
     "gold":  ("黄金", "000216", "v20_gold_v5",
               "strategies/vol_legs/v20_gold_v5/daily/_v20_daily.json"),
-    "cash":  ("货币基金", "自选", "现金腿", ""),
+    # 货基同样按 V7 现金腿的两只（余额宝 + 存单AAA）显示，2026-12-04 用户要求
+    "cash":  ("货币基金", "000198/014437", "现金腿", ""),
     "a500":  ("中证A500", "023299", "v14_a500_e2",
               "strategies/vol_legs/v14_a500_e2/daily/_v14_daily.json"),
     "kc":    ("科创50", "011609", "v18_kc50_e2tv",
@@ -887,6 +890,84 @@ _PERM_BEST = {
     "hs300": ("沪深300", "006131", "v15_hs300_min2",
               "strategies/vol_legs/v15_hs300_min2/daily/_v15_daily.json"),
 }
+
+# 「投入资金」列的示例本金（2026-12-04 用户要求：以 10 万为例，逐标的给出下单元额）。
+_PERM_CAPITAL = 100000
+
+# 每条腿**实际下单的场外标的**（代码, 名称, 腿内权重）—— 金额 = 总资产占比 × 本金 × 腿内权重。
+# bond / cash：**不在这里写死**，读 V7 当日的真实持仓（见 `_perm_units`，2026-12-04 用户要求与板块6 对账）；
+# divlv：取 v4 当日 `positions`（换持仓会自动跟上）；
+# 其余：单标的 100%。
+_PERM_V7 = "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json"
+# 与 `strategies/bond_cash/v7_risk_budget/rule.py::NAMES` 同源（产物里只有代码）；改那里要同步这里
+_PERM_V7_NAMES = {"003376": "广发7-10年国开A", "001512": "易方达中债3-5年国债A",
+                  "002864": "广发安泽短债A", "000032": "易方达信用债A",
+                  "470058": "汇添富可转债A", "000198": "余额宝", "014437": "存单AAA 7天"}
+_PERM_FUNDS = {
+    "ndx": [("270042", "广发纳斯达克100ETF联接(QDII)A", 1.0)],
+    "spx": [("017641", "摩根标普500指数(QDII)人民币A", 1.0)],
+    "gold": [("000216", "华安黄金ETF联接A", 1.0)],
+    "a500": [("023299", "汇添富中证A500指数增强C", 1.0)],
+    "kc": [("011609", "易方达上证科创板50ETF联接C", 1.0)],
+    "hs300": [("006131", "华泰柏瑞沪深300ETF联接C", 1.0)],
+}
+
+
+def _perm_units(key, rel):
+    """-> [(代码, 名称, 腿内权重)]：该腿实际下单的标的。
+
+    权重以**该腿额度**为分母（债券腿 = V7 的 `bond_pp`，现金腿 = V7 的 `cash_pp`），
+    所以 `腿额度 × 本金 × 权重` 就等于 V7 记账里的逐只 pp，可与板块6 逐元对账。
+
+    - ``bond``：V7 的 `leg_held`（口径②「长40/短60、中端 0」再经波动层压到短债后的**真实持仓**），
+      不是 permanent 基准的三等分 `012265/001512/003377`；
+    - ``cash``：V7 `rows` 里 `role=现金腿` 的两只（余额宝 + 存单AAA，各 5pp）；
+    - ``divlv``：v4 当日 `positions`；
+    - 其余：`_PERM_FUNDS` 单标的。
+    """
+    if key in ("bond", "cash"):
+        d = json.loads(_read(os.path.join(_ROOT, _PERM_V7)))
+        nm = _PERM_V7_NAMES
+        if key == "bond":
+            pp = {str(c): float(v or 0) for c, v in (d.get("leg_held") or {}).items()}
+            quota = float(d.get("bond_pp") or 0) or (sum(pp.values()) or 1.0)
+            return [(c, nm.get(c, ""), pp[c] / quota)
+                    for c in sorted(pp, key=lambda x: -pp[x]) if pp[c] > 0]
+        quota = float(d.get("cash_pp") or 0) or 1.0
+        return [(str(r["code"]), nm.get(str(r["code"]), str(r.get("name") or "")),
+                 float(r.get("pp") or 0) / quota)
+                for r in (d.get("rows") or [])
+                if r.get("role") == "现金腿" and r.get("code")]
+    if key == "divlv":
+        d = json.loads(_read(os.path.join(_ROOT, rel)))
+        pos = [p for p in (d.get("positions") or []) if p.get("code")]
+        tot = sum(float(p.get("weight") or 0) for p in pos) or 1.0
+        return [(str(p["code"]), str(p.get("name") or ""),
+                 float(p.get("weight") or 0) / tot) for p in pos]
+    return _PERM_FUNDS.get(key) or []
+
+
+def _pct(v):
+    """百分比文本：最多两位小数、去掉无意义的 0（20.0 → 20%，0.25 → 0.25%）。"""
+    return f"{round(float(v), 2):g}%"
+
+
+def _perm_money_txt(units, base_pct, cur, tgt):
+    """「投入资金」列：一行一个标的，金额 = 基准% × 仓位倍率 × 示例本金 × 腿内权重。
+
+    主值是**当前**口径（与列 4/列 5 一致）；确实有待执行的切换时写成「当前 → **目标**」。
+    """
+    if not units:
+        return "—"
+    chg = abs(tgt - cur) >= 0.005
+    out = []
+    for code, name, w in units:
+        a_cur = base_pct / 100.0 * cur * _PERM_CAPITAL * w
+        a_tgt = base_pct / 100.0 * tgt * _PERM_CAPITAL * w
+        head = f"{name}{code}"
+        out.append(head + (f"：{a_cur:.0f}元" if not chg
+                           else f"：{a_cur:.0f} → **{a_tgt:.0f}** 元"))
+    return "\n".join(out)
 
 
 def _perm_leg_pos(key, rel):
@@ -911,11 +992,16 @@ def _perm_leg_pos(key, rel):
 
 
 def parse_permanent(_cfg):
-    """板块1：9 项标的 —— 标的 / 基准% / 最优策略 / 当前资产最优占比% / 总资产最优占比%。
+    """板块1：9 项标的 —— 标的 / 最优策略 / 基准*占比=总占比 / 投入资金（以10万为例）。
 
-    **2026-11-24 改版（用户要求）**：五列，单位一律用 %，不再用 pp。
-    「当前资产最优占比」= 该标的自己的最优策略给出的仓位（0~100%）；
-    「总资产最优占比」= 基准% × 该仓位%，合计不足 100% 的部分是空仓现金。
+    **2026-12-04 改版（用户要求）**：原「基准百分比 / 当前资产最优占比 / 总资产最优占比」
+    三列合并成一列「基准*占比=总占比」，按公式直写（如 `20%*100%=20%`），便于逐位验算；
+    有切换时写「当前 → **目标**」。
+    「占比」= 该标的自己的最优策略给出的仓位（0~100%），
+    「总占比」= 基准% × 该占比%，合计不足 100% 的部分是空仓现金。
+    **同日新增「投入资金（以10万为例）」列**：金额 = 总占比 × 10 万，
+    腿内多标的按行拆（红利低波取 v4 当日 `positions` 的权重；债腿与货基行取 V7 当日真实持仓，
+    与板块6 对账 —— 见 `_perm_units`）。
     2026-11-23 起本卡也不再显示 §2 的 ±50% 倾斜权重（仍由 `_signal.py` 算，
     写在 `_permanent_report.md`）。
 
@@ -944,17 +1030,18 @@ def parse_permanent(_cfg):
         act = "buy" if tpp - cpp >= 0.05 else ("sell" if cpp - tpp >= 0.05 else "hold")
         tip = str(detail or "").strip()
         strat_txt = strat if tip in trivial else f"{strat}（{tip}）"
-        # 列4/列5 的主值一律是「当前」，目标只在确实要动时才跟在后面
+        # 「基准*占比=总占比」列：主值一律是「当前」，目标只在确实要动时才跟在后面
         chg = abs(tgt - cur) >= 0.005
-        pos_txt = f"{cur:.0%}" if not chg else f"{cur:.0%} → **{tgt:.0%}**"
-        tot_txt = (f"{b * cur:.1f}%" if not chg
-                   else f"{b * cur:.1f}% → **{b * tgt:.1f}%**")
+        mix_txt = f"{_pct(b)}*{_pct(cur * 100)}={_pct(b * cur)}"
+        if chg:
+            mix_txt += f" → **{_pct(b)}*{_pct(tgt * 100)}={_pct(b * tgt)}**"
         label = f"{name}（{code}）" if code else name
+        money_txt = _perm_money_txt(_perm_units(key, rel), b, cur, tgt)
         rows.append(_row(
-            label, f"{b:g}%", act, strat_txt, tot_txt,
-            cells=[label, f"{b:g}%", {"v": strat_txt, "cls": "opt"},
-                   {"v": pos_txt, "cls": f"num {act}"},
-                   {"v": tot_txt, "cls": "num"}],
+            label, mix_txt, act, strat_txt, money_txt,
+            cells=[label, {"v": strat_txt, "cls": "opt"},
+                   {"v": mix_txt, "cls": f"num {act}"},
+                   {"v": money_txt, "cls": "mny"}],
         ))
     cash_pct = float(base.get("cash") or 0)
     data = ""
@@ -971,15 +1058,21 @@ def parse_permanent(_cfg):
          ["当前投入", f"{cur_tot:.1f}%"],
          ["目标投入", f"{tgt_tot:.1f}%"],
          ["未投资现金", f"{100 - cur_tot:.1f}%"]],
-        note="**总资产最优占比 = 基准% × 该标的自己的最优策略仓位%**，不是当日买卖："
+        note="**「基准*占比=总占比」= 基准% × 该标的自己的最优策略仓位%**，不是当日买卖："
              "任一项偏离目标超过 5 个百分点才调，半年检查一次。合计不足 100% 的部分是空仓现金"
-             "（各策略腿空仓 + 现金腿本身）。策略映射与实测见 `strategies/permanent/README.md` §9.1；"
+             "（各策略腿空仓 + 现金腿本身）。有切换时写成「当前 → **目标**」。"
+             "**投入资金 = 总占比 × 10 万示例本金**，"
+             "一行一个下单标的。债腿与货基行按 **V7 当日真实持仓**拆（`_v7_daily.json::leg_held` "
+             "与现金腿 `rows`，与板块6 逐元对账；基准设定的 `012265/001512/003377` 三等分已不执行），"
+             "红利低波按 V4 当日持仓权重（现为 `561060` + `018388` 各半），其余腿单标的。"
+             "债腿四只合计 29.99pp（V7 按 0.01pp 记账），与 30% 额度差 10 元属取整。策略映射与实测见 "
+             "`strategies/permanent/README.md` §9.1；"
              "§2 的 ±50% 倾斜权重不在此卡显示（见 `strategies/permanent/daily/_permanent_report.md`）。"
              "各腿信号日不同（QDII 净值滞后 1-2 日、红利与 V7 是月度信号）。",
         src=_rel(os.path.join(_ROOT, "strategies", "permanent", "README.md")),
         data=data,
-        cols=["标的", "基准百分比", "最优策略", "当前资产最优占比", "总资产最优占比"],
-        col_cls=["", "num", "opt", "num", "num"],
+        cols=["标的", "最优策略", "基准*占比=总占比", "投入资金（以10万为例）"],
+        col_cls=["", "opt", "num", "mny"],
         all_rows=True,
     )
 
@@ -2479,6 +2572,10 @@ td.d{color:#5f6b80;font-size:12.5px;white-space:pre-line}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.num.buy{color:var(--buy);font-weight:600}
 td.num.sell{color:var(--sell);font-weight:600}
+/* 金额列（板块1「投入资金」）：右对齐 + 等宽数字；一行一个标的，\n 按行显示 */
+td.mny,th.mny{text-align:right;font-variant-numeric:tabular-nums}
+td.mny{white-space:pre-line;line-height:1.55;font-size:12.5px}
+th.mny{white-space:normal;min-width:150px}
 code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f5fa;
   border-radius:4px;padding:0 4px;font-size:12px}
 .empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
@@ -2510,8 +2607,8 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
   .sum{min-width:100%}
   td.d{display:none}
   thead th.h-d{display:none}
-  /* 板块1 五列在窄屏收掉「最优策略」列（策略名在 README §9.1 也有一份），
-     否则百分比列会被挤到换行 */
+  /* 板块1 四列在窄屏收掉「最优策略」列（策略名在 README §9.1 也有一份），
+     否则「基准*占比=总占比」与金额列会被挤到换行 */
   td.opt{display:none}
   thead th.opt{display:none}
 }
@@ -2609,7 +2706,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
     var cols = s.cols || ['代码', '名称', '动作', '说明'];
     var ccls = s.col_cls || [];
     var ths = cols.map(function(c, i){
-      // 4 列老卡片沿用「末列在窄屏隐藏」；列数更多的卡片（板块1 的五列）不隐藏任何列
+      // 4 列老卡片沿用「末列在窄屏隐藏」；板块1 的四列由 col_cls 显式指定，不隐藏任何列
       var tc = ccls[i] || (i === cols.length - 1 && cols.length <= 4 ? 'h-d' : '');
       return '<th' + (tc ? ' class="' + esc(tc) + '"' : '') + '>' + esc(c) + '</th>';
     }).join('');

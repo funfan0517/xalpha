@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 import rule
+import _exec_gate as _EXEC      # `rule` 已把 strategies/ 插入 sys.path；场外执行门槛唯一实现
 
 
 # ---------------------------------------------------------------- 指标
@@ -305,6 +306,28 @@ def run(df, w):
     cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
     port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE
     return (1.0 + port).cumprod()
+
+
+def exec_gate(w, px, min_hold=None, ret_cost=False):
+    """信号口径仓位 -> **场外可执行**仓位（持有不足 `min_hold` 自然日的份额不许卖）。
+
+    口径分层见 `rule.py` §三：信号用真实指数 / 场内 ETF，执行用场外基金。
+    场外赎回按**份额持有期**收费，不足 7 个自然日收 1.5%，所以减仓只卖「已满期」的
+    批次（FIFO），未满期的卖单顺延到满期为止；加仓不受限。
+
+    纯执行层：不动八态判定、许可表与波动层。返回同 index 的可执行仓位序列；
+    末值 > `w.iloc[-1]` 表示今天还有卖单被锁住。实现在 `strategies/_exec_gate.py`。
+    """
+    return _EXEC.gate(w, px, rule.MIN_HOLD_DAYS if min_hold is None else min_hold, ret_cost)
+
+
+def run_offshore(df, w, min_hold=None):
+    """**场外执行口径**净值：仓位先过 `exec_gate`（7 日锁仓），破锁部分计 1.5%。
+
+    与 `run()` 唯一差别是仓位先过持有期门槛；收益、T+1 时滞、货基、单边 5bp 同口径。
+    """
+    return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
+                              rule.TRADING_DAYS, min_hold)
 
 
 def perf(nav):

@@ -94,11 +94,16 @@
   比纯净的「破 MA60」+1.83 更差。
 """
 import os
+import sys
 
 # ---------------------------------------------------------------- 标的（场内 7 腿）
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _VL = os.path.dirname(_HERE)
-_ROOT = os.path.dirname(os.path.dirname(_VL))
+_STRAT = os.path.dirname(_VL)                      # strategies/（跨策略共享工具在此）
+_ROOT = os.path.dirname(_STRAT)
+if _STRAT not in sys.path:
+    sys.path.insert(0, _STRAT)
+import _exec_gate as _EXEC                          # noqa: E402  场外执行门槛（唯一实现）
 
 # 与 v13 同一批代码、同一份仓库级 OHLCV 缓存；只读，不刷新
 LEGS = {
@@ -302,8 +307,8 @@ TRADING_DAYS = 252
 #   两者不一致表示有份额未满 7 天、卖单被顺延，日报里同时印这两列。
 SIGNAL_SOURCE = "index"           # 信号价格：真实指数（黄金例外，用场内 518880）
 EXEC_VENUE = "offshore"           # 执行标的：场外基金（申赎 T+1 确认）
-MIN_HOLD_DAYS = 7                 # 场外持有不足 7 个自然日赎回收 REDEEM_FEE_7D；0 = 场内口径（不锁）
-REDEEM_FEE_7D = 0.015             # 惩罚性赎回费 1.5%（仅 research/fee7_gate 的成本模拟用）
+MIN_HOLD_DAYS = _EXEC.MIN_HOLD_DAYS       # 唯一真值在 strategies/_exec_gate.py（7 自然日）
+REDEEM_FEE_7D = _EXEC.REDEEM_FEE_7D       # 惩罚性赎回费 1.5%
 
 # ---------------------------------------------------------------- 四 · 逐腿参数覆盖
 # 规格 §7.4 说得很清楚：MA 的时间尺度可移植，但 `z_th` / `rvol` 阈值是**在沪深300 上标的**。

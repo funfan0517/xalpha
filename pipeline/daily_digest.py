@@ -596,8 +596,12 @@ def _v17_row():
                              key=lambda kv: -kv[1]))
 
     def _tag(x):
-        return (f"{x.get('name')}(`{x.get('code')}`) "
-                f"{float(x.get('pos_prev') or 0):.0%}→{float(x.get('pos') or 0):.0%}")
+        t = (f"{x.get('name')}(`{x.get('code')}`) "
+             f"{float(x.get('pos_prev') or 0):.0%}→{float(x.get('pos') or 0):.0%}")
+        _st = float(x.get("stuck") or 0)      # 场外锁仓（2026-12-08，`strategies/_exec_gate.py`）
+        if _st > 1e-9:
+            t += f"（场外锁 {_st * 100:.0f}pp，可执行 {float(x.get('pos_exec') or 0):.0%}）"
+        return t
 
     # 明细固定四行（顺序 = 加仓 / 减仓 / 允许持有 / 八态统计），空的时候写「无」，
     # 保证同一张表逐行对齐、不会因为哪天没有加仓就少一行。
@@ -610,7 +614,9 @@ def _v17_row():
                      + (f" 等 {len(hold)} 只" if len(hold) > 12 else ""))
     else:
         parts.append("**允许持有（急涨/慢涨/弱回调/强反弹）：**无")
-    parts.append("**八态统计：**" + (dist or "—") + f" · 平均仓位 {avg:.0%}")
+    _n_lock = sum(1 for x in legs if float(x.get("stuck") or 0) > 1e-9)
+    parts.append("**八态统计：**" + (dist or "—") + f" · 平均仓位 {avg:.0%}"
+                 + (f" · 场外锁仓 {_n_lock} 只（卖单顺延）" if _n_lock else ""))
     if buys:
         act, label = "buy", f"加 {len(buys)}"
     elif sells:
@@ -1302,11 +1308,11 @@ def _vol_base_pos(vx, leg):
     """
     spec = _VOL_BASE_POS.get(vx)
     if not spec:
-        return None, None
+        return None, None, None
     rel, fld = spec
     d = _vol_file(rel)
     if not d:
-        return None, None
+        return None, None, None
     # v13 只有 `date`，其余是 `as_of`；两种写法都认。
     as_of = d.get("as_of") or d.get("date")
     as_of = str(as_of)[:10] if as_of else None
@@ -1315,11 +1321,12 @@ def _vol_base_pos(vx, leg):
         blk = d
         for k in path[:-1]:
             blk = (blk or {}).get(k) or {}
-        return (_fnum(blk.get(path[-1])) if isinstance(blk, dict) else None), as_of
+        return (_fnum(blk.get(path[-1])) if isinstance(blk, dict) else None), as_of, None
     for x in d.get("legs") or []:
         if x.get("leg") == leg:
-            return _fnum(x.get(fld)), as_of
-    return None, as_of
+            # 第三个值 = 场外锁仓 pp（2026-12-08，只有 v12 家族产物带 `stuck`）
+            return _fnum(x.get(fld)), as_of, _fnum(x.get("stuck"))
+    return None, as_of, None
 
 
 def _vol_base_date():
@@ -1360,13 +1367,15 @@ def _vol_ref_txt(leg):
     base = _vol_base_date()
     parts = []
     for label, vx in _vol_top3(leg):
-        p, d = _vol_base_pos(vx, leg)
+        p, d, st = _vol_base_pos(vx, leg)
         if p is None:
             txt = f"{label} — ⚠缺失"
         elif _day_gap(d, base) > 1:
             txt = f"{label} {p:.0%} ⚠旧{d[5:]}"
         else:
             txt = f"{label} {p:.0%}"
+        if st and st > 1e-9:            # 场外锁仓（2026-12-08）：这批卖单今天走不掉
+            txt += f"（场外锁 {st * 100:.0f}pp）"
         parts.append(txt)
     return " / ".join(parts) or "—"
 
@@ -1452,6 +1461,10 @@ def _vol_variant_row(label, d, emph):
 
     cur, tgt = _vol_leg_pcts(x, d)
     level = str(x.get("level_txt") or f"当前 {cur:.0%} → 目标 {tgt:.0%}")
+    # 场外执行锁仓（2026-12-08）：有份额未满 7 天时目标仓位今天卖不掉，
+    # 各变种日报在 `legs[0].level_exec` 里给了可执行仓位（`strategies/_exec_gate.py`）。
+    if x.get("level_exec"):
+        level += f" · {x['level_exec']}"
     target_txt = f"{cls}（{level}）"
 
     leg = str(x.get("leg") or (sorted(emph)[0] if emph else ""))

@@ -23,6 +23,11 @@ if _STRAT not in sys.path:
 
 import engine  # noqa: E402
 
+_STRAT_ROOT = os.path.dirname(_STRAT)      # strategies/：场外执行门槛的唯一实现在这里
+if _STRAT_ROOT not in sys.path:
+    sys.path.insert(0, _STRAT_ROOT)
+import _exec_gate as _EXEC  # noqa: E402
+
 OUT_MD = os.path.join(_HERE, "_v19_daily.md")
 OUT_JSON = os.path.join(_HERE, "_v19_daily.json")
 RECENT = 20
@@ -40,6 +45,9 @@ def main():
     px = engine.load()
     w = engine.weight(px).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
     cur, prev = float(w.iloc[-1]), float(w.iloc[-2])
+    # 场外执行口径：不满 7 个自然日的份额不许卖（`strategies/_exec_gate.py`）
+    pos_exec = float(_EXEC.gate(w, px).iloc[-1])
+    stuck = pos_exec - cur                  # >0 = 卖不掉、可执行仓位仍高于目标
     action = act_of(cur, prev)
     date = str(px.index[-1].date())
 
@@ -52,7 +60,10 @@ def main():
                                from_pct=round(b, 4), to_pct=round(a, 4)))
     leg = dict(leg=engine.LEG, name=engine.LABEL, code="012805",
                action=action, state=round(prev, 4), pending=round(cur, 4),
-               pos=round(prev, 4), level_txt=f"当前 {prev:.0%} → 目标 {cur:.0%}",
+               pos=round(prev, 4), pos_exec=round(pos_exec, 4), stuck=round(stuck, 4),
+               level_txt=f"当前 {prev:.0%} → 目标 {cur:.0%}",
+               level_exec=(f"场外可执行 {pos_exec:.0%}"
+                           + (f"（锁 {stuck * 100:.0f}pp）" if stuck > 1e-9 else "")),
                date=date, close=round(float(px.iloc[-1]), 4))
 
     snap = dict(strategy="v19", name=engine.LABEL, status=engine.STATUS,
@@ -70,6 +81,9 @@ def main():
          f"> **研究确认无提升** · 数据截至 {date} · T 日盘后出信号、T+1 收盘前执行。", "",
          "## 今日动作", "",
          f"- 当前持仓：**{prev:.0%}**；次日目标仓位：**{cur:.0%}**；动作：**{action}**。",
+         f"- 场外可执行：**{pos_exec:.0%}**"
+         + (f"（锁 {stuck * 100:.0f}pp：有份额未满 {_EXEC.MIN_HOLD_DAYS} 天，卖单顺延）"
+            if stuck > 1e-9 else "（与目标一致）") + "。",
          f"- 标的：恒生科技（`012805`，真实指数口径）；策略：V3 MACD+BOLL（当前 ★1）。", "",
          "## 规则", "", "V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%。", "",
          f"> {engine.STATUS}。_beat_best_top3.md：全腿候选夏普都趴在基线附近；保持当前 ★1 V3。", "",

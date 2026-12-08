@@ -63,7 +63,8 @@ def main():
         if r["start"] is None:
             rows.append(dict(leg=leg, name=rule.NAMES.get(leg, leg), code=rule.LEGS[leg][0],
                              state="暖机", regime="—", z20=None, rvol=None,
-                             pos=0.0, pos_prev=0.0, act=0.0, action="空仓",
+                             pos=0.0, pos_prev=0.0, pos_exec=0.0, stuck=0.0,
+                             act=0.0, action="空仓",
                              level_txt="预热不足",
                              scope="执行" if leg in rule.CORE_LEGS else "诊断",
                              vol="ETF 自身量", note="预热不足"))
@@ -71,6 +72,10 @@ def main():
         cx, w = r["cx"], r["w"]
         last, prev = cx.iloc[-1], cx.iloc[-2]
         pos, pos_prev = float(w.iloc[-1]), float(w.iloc[-2])
+        # 场外执行口径：不满 7 个自然日的份额不许卖（strategies/_exec_gate.py）
+        w_exec = engine.exec_gate(w, r["df"]["close"])
+        pos_exec = float(w_exec.iloc[-1])
+        stuck = pos_exec - pos                  # >0 = 卖不掉、可执行仓位仍高于目标
         act = pos - pos_prev
         if act > 1e-9:
             action = "加仓"
@@ -88,7 +93,8 @@ def main():
             dd20=float(last["dd20"]) * 100.0, vote=int(last["vote"]),
             vs_ma20=float(r["ind"]["close"].iloc[-1] / r["ind"]["ma_s"].iloc[-1] - 1.0) * 100.0,
             burst=bool(last["burst"]), near_ph=bool(last["near_ph"]),
-            pos=pos, pos_prev=pos_prev, act=act, action=action,
+            pos=pos, pos_prev=pos_prev, pos_exec=pos_exec, stuck=stuck,
+            act=act, action=action,
             cap=rule.cap_of(state, leg=leg),
             level_txt=f"{state} {pos:.0%}",
             cap_prev_state=str(prev["state"]),
@@ -113,6 +119,10 @@ def main():
         "> 口径：**场内 ETF 前复权收盘 + ETF 自身成交量**（`data/_etf_cv_klines.json`）。"
         "⚠ v12 用的是同源指数量能；本变种没有 54 只标的的指数量能，宽基/QDII 的量含做市噪声，"
         "「弱回调 − 强回调」分离度可能反号（回测 §3 如实体现）。**T 日收盘出信号，T+1 收盘前执行**。",
+        f"> **信号口径 ≠ 执行口径（2026-12-08，同 v12）**：信号 = 场内 ETF 前复权 + 自身量；"
+        f"执行 = **场外基金**（申赎 T+1 确认，持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回收 "
+        f"{rule.REDEEM_FEE_7D:.1%}）。「场外可执行」低于「实际仓位」= 有份额未满 7 天、卖单顺延"
+        "（`engine.exec_gate`，唯一实现在 `strategies/_exec_gate.py`）。",
         f"> 许可映射（生效基线 = 规格 ⊕ `慢跌` 0，2026-11-19）："
         f"{' · '.join(f'{k} {v:.0%}' for k, v in rule.CAP.items())}"
         f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即） · 成本 单边 {rule.FEE_SIDE * 1e4:.1f}bp / "
@@ -130,15 +140,19 @@ def main():
         "",
     ]
     if todo:
-        L += ["| 标的 | 代码 | 状态（昨日 → 今日） | 实际仓位 | 幅度 | 依据 |",
-              "|---|---|---|---:|---:|---|"]
+        L += ["| 标的 | 代码 | 状态（昨日 → 今日） | 实际仓位 | 场外可执行 | 幅度 | 依据 |",
+              "|---|---|---|---:|---:|---:|---|"]
         for x in todo:
             why = (f"`{x['state']}` 许可 {rule.cap_of(x['state'], leg=x['leg']):.0%}"
                    + (f" · 波动层 {x['vol_coef']:.0%}" if x.get("vol_coef") is not None else "")
                    + f"；z20 {fmt(x['z20'], 2)} · rvol {fmt(x['rvol'], 2)} · "
                      f"距MA20 {fmt(x['vs_ma20'], 1)}%")
+            ex = f"{x.get('pos_exec', x['pos']):.0%}"
+            if (x.get("stuck") or 0) > 1e-9:
+                ex += f"（锁 {x['stuck'] * 100:.0f}pp）"
             L.append(f"| {x['name']} | `{x['code']}` | {x['cap_prev_state']} → **{x['state']}** | "
-                     f"{x['pos_prev']:.0%} → **{x['pos']:.0%}** | {x['act'] * 100:+.0f}pp | {why} |")
+                     f"{x['pos_prev']:.0%} → **{x['pos']:.0%}** | {ex} | "
+                     f"{x['act'] * 100:+.0f}pp | {why} |")
     else:
         x = pending_note[0] if pending_note else None
         if x:
@@ -152,17 +166,20 @@ def main():
           "升格首日会出现「许可 50% / 仓位 0%」，那是待确认，不是数据错。",
           "",
           "| 标的 | 范围 | 代码 | 状态 | regime | z20 | rvol | 距MA20 | 许可 | 系数 "
-          "| 实际仓位 | 昨日 | 今日动作 |",
-          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
+          "| 实际仓位 | 场外可执行 | 昨日 | 今日动作 |",
+          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9
                    else ("持有" if (x.get("pos") or 0) > 1e-9 else "空仓"))
         coef = x.get("vol_coef")
+        ex = f"{x.get('pos_exec', 0):.0%}"
+        if (x.get("stuck") or 0) > 1e-9:
+            ex += f"（锁 {x['stuck'] * 100:.0f}pp）"
         L.append(f"| {x['name']} | {x['scope']} | `{x['code']}` | {x['state']} | {x['regime']} | "
                  f"{fmt(x.get('z20'), 2)} | {fmt(x.get('rvol'), 2)} | "
                  f"{fmt(x.get('vs_ma20'), 1)}% | {rule.cap_of(x['state'], leg=x['leg']):.0%} | "
                  f"{'—' if coef is None else f'{coef:.0%}'} | {x.get('pos', 0):.0%} | "
-                 f"{x.get('pos_prev', 0):.0%} | {act_txt} |")
+                 f"{ex} | {x.get('pos_prev', 0):.0%} | {act_txt} |")
 
     # 持有许可名单：急涨(100%) / 慢涨(50%) / 弱回调(100%) —— 这三个态允许持有
     hold_states = ("急涨", "慢涨", "弱回调")

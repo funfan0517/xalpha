@@ -4,7 +4,7 @@
   "status": "研究确认无提升",
   "leg": "spx",
   "as_of": "2026-12-04",
-  "generated": "2026-12-07",
+  "generated": "2026-12-08",
   "rule": {
     "rule": "V12 八态趋势 → 带内仓位许可上限（原生 engine.backtest_leg，v12.1 生效口径）",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -23,7 +23,10 @@
       "state": 0.2,
       "pending": 0.0,
       "pos": 0.2,
+      "pos_exec": 0.2,
+      "stuck": 0.2,
       "level_txt": "当前 20% → 目标 0%",
+      "level_exec": "场外可执行 20%（锁 20pp）",
       "date": "2026-12-04",
       "close": 7297.07
     }

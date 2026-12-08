@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 import rule
+import _exec_gate as _EXEC      # `rule` 已把 strategies/ 插入 sys.path；场外执行门槛的唯一实现
 
 
 # ---------------------------------------------------------------- 指标
@@ -319,36 +320,7 @@ def exec_gate(w, px, min_hold=None, ret_cost=False):
     可执行仓位序列；末值 > `w.iloc[-1]` 就表示今天还有卖单被锁住、没能减到目标。
     `min_hold=0`（或把 `rule.MIN_HOLD_DAYS` 置 0）= 场内 ETF 口径，原样返回。
     """
-    min_hold = rule.MIN_HOLD_DAYS if min_hold is None else int(min_hold)
-    w = w.reindex(px.index).fillna(0.0).astype(float).clip(0.0, 1.0)
-    if min_hold <= 0:
-        return (w.copy(), pd.Series(0.0, index=w.index)) if ret_cost else w.copy()
-    lots, cur, out = [], 0.0, np.zeros(len(w))
-    pen = np.zeros(len(w))                  # 逐日惩罚费（仅破锁的批次，正常锁仓为 0）
-    for k, (t, tgt) in enumerate(w.items()):
-        tgt = float(tgt)
-        dlt = tgt - cur
-        if dlt > 1e-12:                     # 加仓：不受持有期约束
-            lots.append([t, dlt])
-            cur = tgt
-        elif dlt < -1e-12:                  # 减仓：只卖满期批次
-            avail = sum(q for dt, q in lots if (t - dt).days >= min_hold)
-            rem = min(-dlt, avail)
-            while rem > 1e-12 and lots:      # FIFO 消耗（老批次在前，必然先满期）
-                dt, qq = lots[0]
-                use = min(qq, rem)
-                if (t - dt).days < min_hold:  # 理论上进不来（avail 已过滤）；留作防御
-                    pen[k] += use * rule.REDEEM_FEE_7D
-                lots[0][1] -= use
-                rem -= use
-                if lots[0][1] <= 1e-12:
-                    lots.pop(0)
-            cur -= min(-dlt, avail)
-        out[k] = cur
-    we = pd.Series(out, index=w.index)
-    if ret_cost:
-        return we, pd.Series(pen, index=w.index)
-    return we
+    return _EXEC.gate(w, px, rule.MIN_HOLD_DAYS if min_hold is None else min_hold, ret_cost)
 
 
 def run_offshore(df, w, min_hold=None):
@@ -356,15 +328,10 @@ def run_offshore(df, w, min_hold=None):
 
     与 `run()` 的唯一差别是仓位先过持有期门槛（锁仓本身不产生成本，破锁才收
     `rule.REDEEM_FEE_7D`）；收益、时滞、货基、单边 5bp 完全同口径，可直接对账。
+    实现落在 `strategies/_exec_gate.py`（跨策略唯一实现）。
     """
-    px = df["close"]
-    w_eff_raw, pen = exec_gate(w, px, min_hold, ret_cost=True)
-    ret = px.pct_change().fillna(0.0)
-    w_eff = w_eff_raw.shift(1).fillna(0.0)
-    dw = w_eff_raw.diff().fillna(w_eff_raw).abs()
-    cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
-    port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE - pen
-    return (1.0 + port).cumprod()
+    return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
+                              rule.TRADING_DAYS, min_hold)
 
 
 def perf(nav):

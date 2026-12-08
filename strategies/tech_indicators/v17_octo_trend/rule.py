@@ -53,15 +53,17 @@ except Exception:  # noqa: BLE001
 
 _HERE = os.path.dirname(os.path.abspath(__file__))                 # v17_octo_trend/
 _PARENT = os.path.dirname(_HERE)                                   # strategies/tech_indicators
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))                  # 仓库根
+_STRAT = os.path.dirname(_PARENT)                                  # strategies/（共享工具在此）
+_ROOT = os.path.dirname(_STRAT)                                    # 仓库根
 _DATA = os.path.join(_ROOT, "data")
 # 最后插入的 `_HERE` 排最前 —— 仓库里有 5 个同名 `data.py`，且 `data/` 目录也能被
 # 当成 namespace package，导入顺序错了会静默换一套标的池。
-for _p in (_ROOT, _DATA, _PARENT, _HERE):
+for _p in (_STRAT, _ROOT, _DATA, _PARENT, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 import data as vdata  # noqa: E402
+import _exec_gate as _EXEC  # noqa: E402  场外执行门槛（唯一实现在 strategies/_exec_gate.py）
 
 if os.path.dirname(os.path.abspath(vdata.__file__)) != _HERE:
     raise RuntimeError(
@@ -189,6 +191,16 @@ WARMUP = MA_LONG + SLOPE_N        # 270 根：MA250 成形 + 20 日斜率
 FEE_SIDE = 0.0005                 # 单边 5bp（ETF 免印花税；与 v12 同）
 CASH_ANNUAL = 0.014               # 空仓计货基 1.40%（v12 口径；家族其它变种取 0，勿横比）
 TRADING_DAYS = 252
+
+# ---- 信号口径 vs 执行口径（2026-12-08，与 v12 同口径）------------------
+# 信号：该标的的**真实指数 / 场内 ETF** 日线（`data.py`），T 日收盘出决策。
+# 执行：**场外基金**（申赎 T+1 确认），持有不足 `MIN_HOLD_DAYS` 个自然日赎回收 1.5%。
+# 因此 `w` 永远是信号口径，`engine.exec_gate(w, px)` 才是场外可执行口径；
+# 唯一实现在 `strategies/_exec_gate.py`，与 v12 家族共用，不要各自复制。
+SIGNAL_SOURCE = "index"                    # 信号价格：真实指数 / 场内 ETF
+EXEC_VENUE = "offshore"                    # 执行标的：场外基金
+MIN_HOLD_DAYS = _EXEC.MIN_HOLD_DAYS        # 7 个自然日（0 = 场内口径，不锁）
+REDEEM_FEE_7D = _EXEC.REDEEM_FEE_7D        # 惩罚性赎回费 1.5%
 
 # ---------------------------------------------------------------- 四 · 逐标参数覆盖
 # 规格 §7.4 说得很清楚：MA 的时间尺度可移植，但 `z_th` / `rvol` 阈值是**在沪深300 上标的**。

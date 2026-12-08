@@ -4,7 +4,7 @@
   "status": "★ 研究超越项",
   "leg": "hs300",
   "as_of": "2026-12-07",
-  "generated": "2026-12-07",
+  "generated": "2026-12-08",
   "rule": {
     "rule": "min(V2 BOLL 突破仓位, V12 八态趋势许可上限)——两条都认可才持仓",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -23,7 +23,10 @@
       "state": 0.0,
       "pending": 0.0,
       "pos": 0.0,
+      "pos_exec": 0.0,
+      "stuck": 0.0,
       "level_txt": "当前 0% → 目标 0%",
+      "level_exec": "场外可执行 0%",
       "date": "2026-12-07",
       "close": 3994.11
     }

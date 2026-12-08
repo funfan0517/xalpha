@@ -459,9 +459,23 @@ def plot_nav(C):
 
 
 # ============================================================ 图：三资产仓位
-def plot_alloc(C):
+def plot_alloc(C, years=None, path=None, next_w=None):
+    """仓位堆叠图；`years` 只画末端 N 年（不影响每日全期那张），`path` 可改产物名。
+
+    `next_w` = 下一交易日（T+1）的推荐权重（`scan.build()` 的 `next.weights`），
+    给了就在右下角标注里多出一行「执行 <日期> 成长/红利/现金」。
+    """
     W = C["main"]["W"]
     g, d, r = C["g"], C["d"], C["r"]
+    win_txt = ""
+    if years:
+        # 与 vol_legs 的 `--years` 同口径：信号与权重仍在全样本上算，只截末端窗口
+        # （窗口首日的仓位是真实仓位，不重新起算），文件名加 _<N>y 后缀。
+        _from = W.index[-1] - pd.DateOffset(days=int(round(float(years) * 365.25)))
+        _i = min(int(W.index.searchsorted(_from)), len(W.index) - 2)
+        start = W.index[_i]
+        W, g, d, r = W.loc[start:], g.loc[start:], d.loc[start:], r.loc[start:]
+        win_txt = f" · 近 {float(years):g} 年（{start.date()} 起）"
     fig, (ax, axr) = plt.subplots(
         2, 1, figsize=(13, 7.6), sharex=True,
         gridspec_kw=dict(height_ratios=[3.5, 1.0], hspace=0.08))
@@ -472,7 +486,7 @@ def plot_alloc(C):
     ax.set_ylim(0, 100)
     ax.set_ylabel("仓位 (%)")
     ax.set_title(f"v5 三资产仓位：成长 / 红利 / 现金（v3 层级 × 波动率目标 "
-                 f"{rule.VOL_TARGET:.0%}）")
+                 f"{rule.VOL_TARGET:.0%}）{win_txt}")
     ax.grid(alpha=0.25, axis="y")
     ax.tick_params(axis="x", labelbottom=False)
 
@@ -501,6 +515,26 @@ def plot_alloc(C):
     ax.legend(h1 + h2 + h3, l1 + l2 + l3, loc="upper left", ncol=3,
               fontsize=8.5, framealpha=0.9)
 
+    # ---- 最新一根 bar：日期 + 当日三资产仓位；有 `next_w` 时再标执行日的推荐仓位 ----
+    # 2026-12-07 用户要求「标上最新一天的日期和仓位」→ 再要「今日日期 + 推荐仓位」：
+    # 第一行 = 已收盘数据日与**当前持仓**，第二行 = 下一交易日（T+1）与**推荐仓位**
+    # （`next_w` 由 scan.py 喂入，即 `next.weights`；回测/预演不传则不画第二行）。
+    _last_d = W.index[-1]
+    _wn = W.iloc[-1]
+    ax.axvline(_last_d, color="#c62828", lw=0.9, ls=":", alpha=0.5, zorder=6)
+    _tag = (f"最新 {_last_d.date()}　成长 {_wn['growth']:.0%} / "
+            f"红利 {_wn['div']:.0%} / 现金 {_wn['cash']:.0%}")
+    if next_w is not None:
+        _nx_d = _last_d + pd.tseries.offsets.BDay(1)
+        _tag += (f"\n执行 {_nx_d.date()}　成长 {next_w['growth']:.0%} / "
+                 f"红利 {next_w['div']:.0%} / 现金 {next_w['cash']:.0%}")
+    ax.annotate(_tag, xy=(1.0, 0.0), xycoords="axes fraction", xytext=(-8, 8),
+                textcoords="offset points", ha="right", va="bottom",
+                fontsize=9.5, color="#12395e", weight="bold", zorder=9,
+                linespacing=1.5,
+                bbox=dict(fc="white", ec="#c9d6e8", lw=0.9, alpha=0.93,
+                          boxstyle="round,pad=0.35"))
+
     # ---- 下栏：风格比值 R（仓位切换的驱动量），点位的另一种读法 ----
     lo, hi = rule.RATIO_LOW, rule.RATIO_HIGH
     axr.plot(r.index, r.values, color="#12395e", lw=1.0,
@@ -511,20 +545,37 @@ def plot_alloc(C):
                      color="#4a7fb5", alpha=0.22, lw=0)
     axr.axhline(lo, color="#d95f02", ls="--", lw=1.0)
     axr.axhline(hi, color="#4a7fb5", ls="--", lw=1.0)
-    axr.text(r.index[2], lo, f" R≤{lo:.2f} → 目标满仓成长", va="top", ha="left",
-             fontsize=8, color="#a34700")
-    axr.text(r.index[2], hi, f" R≥{hi:.2f} → 目标满仓红利", va="bottom", ha="left",
-             fontsize=8, color="#2f5580")
-    axr.set_ylim(min(float(r.min()), lo) * 0.9, max(float(r.max()), hi) * 1.08)
+    _tx = r.index[min(2, len(r.index) - 1)]
+    _bbo = dict(fc="white", ec="none", alpha=0.82, pad=1.2) if years else None  # 短窗口压线也读得清
+    axr.text(_tx, lo, f" R≤{lo:.2f} → 目标满仓成长", va="top", ha="left",
+             fontsize=8, color="#a34700", bbox=_bbo)
+    axr.text(_tx, hi, f" R≥{hi:.2f} → 目标满仓红利", va="bottom", ha="left",
+             fontsize=8, color="#2f5580", bbox=_bbo)
+    _lo_y = min(float(r.min()), lo) * 0.9
+    _hi_y = max(float(r.max()), hi) * 1.08
+    if years:
+        # 短窗口的 R 波动带很窄（1 年常只有 0.43~0.65），按上面的比例留白会将阈值标注裁掉，
+        # 改为按阈值带宽再加一段空间；全期（years=None）保持原留白不变。
+        _band = max(hi - lo, 1e-6)
+        _lo_y = min(_lo_y, lo - _band * 0.45)
+        _hi_y = max(_hi_y, hi + _band * 0.15)
+    axr.set_ylim(_lo_y, _hi_y)
     axr.set_yticks([lo, (lo + hi) / 2, hi])       # 刻度对齐阈值，读图不用估算
     axr.set_ylabel("比值 R")
     axr.grid(alpha=0.25, axis="y")
     axr.legend(loc="upper right", fontsize=8.5, framealpha=0.9)
-    axr.xaxis.set_major_locator(mdates.YearLocator(2, month=1, day=1))
-    axr.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    # 短窗口（如 1 年版）按 2 年刻度只会剩一根日期，改画季度刻度
+    span_yrs = (W.index[-1] - W.index[0]).days / 365.25
+    if span_yrs <= 2.5:
+        axr.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 4, 7, 10)))
+        axr.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    else:
+        axr.xaxis.set_major_locator(mdates.YearLocator(2, month=1, day=1))
+        axr.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 
     fig.subplots_adjust(left=0.065, right=0.875, top=0.94, bottom=0.07)
-    path = os.path.join(OUT, "_v5_alloc.png")
+    sfx = f"_{float(years):g}y" if years else ""
+    path = path or os.path.join(OUT, f"_v5_alloc{sfx}.png")
     fig.savefig(path, dpi=140, facecolor="white")
     plt.close(fig)
     return path
@@ -760,13 +811,15 @@ def write_products(C):
     return summary
 
 
-def draw_main_chart(g, d, r, W):
+def draw_main_chart(g, d, r, W, years=None, path=None, next_w=None):
     """用给定的对齐序列与（已缩放的）权重重画仓位图。
 
     回测（`compute` 的 main）与每日流程（`scan.py` 的当日状态）共用这一份画图逻辑，
     保证「看板上的图」与「产物里的权重」是同一批数据，不会各画一套。
+    `years`/`path`/`next_w` 透传给 `plot_alloc`（末端 N 年版 / 换产物名 / 标 T+1 推荐仓位）。
     """
-    return plot_alloc(dict(g=g, d=d, r=r, main=dict(W=W)))
+    return plot_alloc(dict(g=g, d=d, r=r, main=dict(W=W)),
+                      years=years, path=path, next_w=next_w)
 
 
 def main_chart():

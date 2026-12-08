@@ -307,6 +307,66 @@ def run(df, w):
     return (1.0 + port).cumprod()
 
 
+def exec_gate(w, px, min_hold=None, ret_cost=False):
+    """信号口径仓位 -> **场外可执行**仓位（持有不足 `min_hold` 自然日的份额不许卖）。
+
+    口径分层见 `rule.py` §三：信号用真实指数（黄金用场内 518880），执行用场外基金。
+    场外赎回按**份额持有期**收费，不足 `rule.MIN_HOLD_DAYS` 个自然日收 1.5%
+    （`rule.REDEEM_FEE_7D`）。所以减仓只能卖「已满期」的批次（FIFO），未满期的卖单
+    顺延到满期为止；加仓不受限。
+
+    这是**纯执行层**：不动八态判定、许可表与波动层，`w` 仍是信号口径。返回同 index 的
+    可执行仓位序列；末值 > `w.iloc[-1]` 就表示今天还有卖单被锁住、没能减到目标。
+    `min_hold=0`（或把 `rule.MIN_HOLD_DAYS` 置 0）= 场内 ETF 口径，原样返回。
+    """
+    min_hold = rule.MIN_HOLD_DAYS if min_hold is None else int(min_hold)
+    w = w.reindex(px.index).fillna(0.0).astype(float).clip(0.0, 1.0)
+    if min_hold <= 0:
+        return (w.copy(), pd.Series(0.0, index=w.index)) if ret_cost else w.copy()
+    lots, cur, out = [], 0.0, np.zeros(len(w))
+    pen = np.zeros(len(w))                  # 逐日惩罚费（仅破锁的批次，正常锁仓为 0）
+    for k, (t, tgt) in enumerate(w.items()):
+        tgt = float(tgt)
+        dlt = tgt - cur
+        if dlt > 1e-12:                     # 加仓：不受持有期约束
+            lots.append([t, dlt])
+            cur = tgt
+        elif dlt < -1e-12:                  # 减仓：只卖满期批次
+            avail = sum(q for dt, q in lots if (t - dt).days >= min_hold)
+            rem = min(-dlt, avail)
+            while rem > 1e-12 and lots:      # FIFO 消耗（老批次在前，必然先满期）
+                dt, qq = lots[0]
+                use = min(qq, rem)
+                if (t - dt).days < min_hold:  # 理论上进不来（avail 已过滤）；留作防御
+                    pen[k] += use * rule.REDEEM_FEE_7D
+                lots[0][1] -= use
+                rem -= use
+                if lots[0][1] <= 1e-12:
+                    lots.pop(0)
+            cur -= min(-dlt, avail)
+        out[k] = cur
+    we = pd.Series(out, index=w.index)
+    if ret_cost:
+        return we, pd.Series(pen, index=w.index)
+    return we
+
+
+def run_offshore(df, w, min_hold=None):
+    """**场外执行口径**净值：仓位先过 `exec_gate`（7 日锁仓），再按 FIFO 批次计 1.5% 惩罚费。
+
+    与 `run()` 的唯一差别是仓位先过持有期门槛（锁仓本身不产生成本，破锁才收
+    `rule.REDEEM_FEE_7D`）；收益、时滞、货基、单边 5bp 完全同口径，可直接对账。
+    """
+    px = df["close"]
+    w_eff_raw, pen = exec_gate(w, px, min_hold, ret_cost=True)
+    ret = px.pct_change().fillna(0.0)
+    w_eff = w_eff_raw.shift(1).fillna(0.0)
+    dw = w_eff_raw.diff().fillna(w_eff_raw).abs()
+    cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
+    port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE - pen
+    return (1.0 + port).cumprod()
+
+
 def perf(nav):
     nav = nav.dropna()
     ret = nav.pct_change().dropna()

@@ -39,7 +39,8 @@
 
 产物：`<变种目录>/research/_<prefix>_<key>.png`。机械规则输出，非投资建议。
 
-`--years 3` 只画**末端 3 年**，产物为 `_<prefix>_<key>_3y.png`（不覆盖全样本那张）：
+`--years N` 只画**末端 N 年**（N 可为 1 / 3 / 5 等任意数），产物为 `_<prefix>_<key>_<N>y.png`
+（不覆盖全样本那张）：
 信号与净值仍在**全样本**上算（窗口首日的仓位是真实仓位），只是截取窗口并把窗口首日净值
 归 1，避免窗口起点带着此前累积的收益；样本本身不足 N 年的腿（如 A500 仅 1.6 年）照画，
 标题不写「近 N 年」，图注注明「本图即全部样本」。
@@ -230,6 +231,33 @@ def plot(key, spec, prefix, out_dir, years=None):
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
     ax.tick_params(labelbottom=False)                       # x 刻度交给下格
 
+    # ---- 最新一根 bar：日期 + 当日仓位（``pos_eff`` 含波动上限，``pos`` 是 0/1 入场状态）----
+    # 2026-12-07 用户要求「图上标上最新一天的日期和仓位」：末端画竖虚线 + 右下角白底标注，
+    # 全期版与 ``--years`` 版共用同一处（窗口截断后仍是同一根末 bar）。
+    _last_d = px.index[-1]
+    _last_pos = float(pos_eff.iloc[-1])
+    _last_lvl = float(pos.iloc[-1])
+    for _a in (ax, axp):
+        _a.axvline(_last_d, color="#c62828", lw=0.9, ls=":", alpha=0.5, zorder=3)
+    axp.plot([_last_d], [_last_pos * 100.0], marker="o", ms=5.0, color="#c62828",
+             mec="white", mew=0.8, zorder=7)
+    _tag = f"最新 {_last_d.date()}　实际仓位 {_last_pos:.0%}"
+    if abs(_last_pos - _last_lvl) > 1e-9:
+        _tag += f"（0/1 入场 {_last_lvl:.0%}）"
+    # 第二行 = 今日（T+1）要执行的**推荐仓位**：`lag=1` 时 `signal` 是决策序列，
+    # 末值 `sig.iloc[-1]` 就是最新收盘日算出、下一交易日执行的仓位（`lag=0` 的状态机
+    # 末值已经是实际持仓，再标一遍没有意义，故不画）。
+    if lag == 1:
+        _nx_d = _last_d + pd.tseries.offsets.BDay(1)
+        _nx_pos = float(np.clip(sig.iloc[-1], 0.0, 1.0))
+        _tag += f"\n执行 {_nx_d.date()}　推荐仓位 {_nx_pos:.0%}"
+    ax.annotate(_tag, xy=(1.0, 0.0), xycoords="axes fraction", xytext=(-8, 8),
+                textcoords="offset points", ha="right", va="bottom",
+                fontsize=9.5, color="#c62828", weight="bold", zorder=8,
+                linespacing=1.5,
+                bbox=dict(fc="white", ec="#f0c0bc", lw=0.9, alpha=0.93,
+                          boxstyle="round,pad=0.35"))
+
     # ---- 下格：仓位（左轴）+ σ 年化（右轴）
     # 虚线台阶 = 0/1 入场状态（`mark_signal`，未经波动上限压制）；实线/面积 = 实际仓位。
     # 两条线的缝隙就是「波动上限层」压掉的那部分仓位，压了多少一眼可见。
@@ -303,7 +331,7 @@ def plot(key, spec, prefix, out_dir, years=None):
                         "净值与仓位以起点为 1 起算。")
         else:
             note.append(f"本图只画末端 {yrs:.1f} 年（{px.index[0].date()} 起）：净值与仓位都以窗口首日"
-                        "为 1 重新起算，更早的历史见同目录里无 `_3y` 后缀的那张。")
+                        f"为 1 重新起算，更早的历史见同目录里无 `_{win_years:g}y` 后缀的那张。")
     txt = fig.text(0.055, 0.012, "\n".join(note), fontsize=8.6, color="#5b6b7a",
                    linespacing=1.55, va="bottom")
     gs.update(left=0.065, right=0.945, top=0.855, bottom=0.12)
@@ -327,6 +355,8 @@ def plot(key, spec, prefix, out_dir, years=None):
           f"累计 {pn['cum']:+.1%} · 曝光 {expo:.0%} · 买 {len(buys)} / 卖 {len(sells)}")
     if pf:
         print(f"  扣费后 {pf['ann']:+.2%}/年 · 回撤 {pf['mdd']:.2%} · 夏普 {pf['sharpe']:.2f}")
+    print(f"  最新 {_last_d.date()} 实际仓位 {_last_pos:.0%}"
+          + (f" → 执行 {_nx_d.date()} 推荐仓位 {_nx_pos:.0%}" if lag == 1 else ""))
     return out
 
 

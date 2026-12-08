@@ -65,13 +65,15 @@ def _next_bday(idx):
     return idx[-1] + pd.tseries.offsets.BDay(1)
 
 
-def _redraw(g, d, r, W):
+def _redraw(g, d, r, W, next_w=None):
     """重画 backtest/ 下三张图（alloc + 两条腿的趋势线/调仓点图）。
 
     画图逻辑只写在 `backtest` 里，这里喂当日权重，保证「看板上的图」与每日信号同源。
+    `next_w` = T+1 推荐权重，透传给 `draw_main_chart` 标在图上。
     """
     import backtest  # 延迟导入：只有出图时才拉起 matplotlib
-    return [backtest.draw_main_chart(g, d, r, W)] + backtest.leg_ops_charts(g, d, W)
+    return [backtest.draw_main_chart(g, d, r, W, next_w=next_w)] + \
+        backtest.leg_ops_charts(g, d, W)
 
 
 def _action(base_cur, base_next, cur, nxt, tgt) -> tuple:
@@ -105,9 +107,6 @@ def build() -> dict:
     res = engine.run(g, d, W)
     Ws, scale, vol, base = res["W"], res["scale"], res["vol"], res["base_W"]
 
-    # 每日重画板块3 的那张图（仓位堆叠 + 两条点位 + 比值 R），喂的就是这份 Ws
-    _redraw(g, d, r, Ws)
-
     cur = Ws.iloc[-1]
     base_cur = base.iloc[-1]
 
@@ -125,6 +124,11 @@ def build() -> dict:
         pd.DataFrame([base_next.values], index=[nx], columns=_COLS),
         pd.Series([scale_next], index=[nx]))
     nxt = engine.throttle(pd.concat([Ws, tgt]), rule.MIN_REBALANCE).iloc[-1]
+
+    # 每日重画板块3 的那张图（仓位堆叠 + 两条点位 + 比值 R）：喂当前权重 Ws + T+1 推荐权重 nxt，
+    # 图上右下角因此同时有「最新数据日 / 当前仓位」与「执行日 / 推荐仓位」两行（2026-12-07 用户要求）。
+    # 挪到这里是因为推荐权重要先算出来；`_redraw` 的返回值本来就没被使用。
+    _redraw(g, d, r, Ws, nxt)
 
     action, why = _action(base_cur, base_next, cur, nxt, tgt)
 

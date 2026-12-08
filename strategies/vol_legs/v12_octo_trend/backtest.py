@@ -90,10 +90,13 @@ def main():
                              bh_ann=None, note=f"预热不足（需 {rule.WARMUP} 根）"))
             continue
         b = bh(leg, r["start"])
+        # 场外执行口径：同一信号 + 7 日锁仓 + 1.5% 惩罚费（`rule.MIN_HOLD_DAYS`）
+        pf_ex = engine.perf(engine.run_offshore(dfs[leg], r["w"]).loc[r["start"]:])
         rows.append(dict(leg=leg, name=r["name"], bars=r["bars"], scope=scope,
                          start=str(r["start"].date()), end=str(r["end"].date()),
                          ann=r["perf"]["ann"], mdd=r["perf"]["mdd"],
                          sharpe=r["perf"]["sharpe"], expo=r["expo"], acts=len(r["acts"]),
+                         ann_exec=pf_ex["ann"], mdd_exec=pf_ex["mdd"],
                          bh_ann=b["ann"], bh_mdd=b["mdd"], bh_sharpe=b["sharpe"],
                          cap=r["cap_txt"],
                          ann_spec=rs["perf"]["ann"], mdd_spec=rs["perf"]["mdd"],
@@ -116,6 +119,11 @@ def main():
           "分离度符号会反）；黄金无非指数可用，退回 `518880` 自身量。"
         + f"T 日收盘判态、T+1 起承担仓位 · 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
         f"摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
+        "> **口径分层（2026-12-08，`rule.py` §三）**：本报告全部绩效是**信号口径**（真实指数/场内 "
+        "`518880`、单边 5bp）。**执行改场外基金**（申赎 T+1 确认）；场外持有不足 "
+        f"{rule.MIN_HOLD_DAYS} 个自然日赎回费 {rule.REDEEM_FEE_7D:.1%}，由 `engine.exec_gate` "
+        "把卖单顺延（`rule.MIN_HOLD_DAYS=0` 退回场内口径）。场外口径的绩效与分段验证见 "
+        "`research/fee7_gate/_fee7_gate.md`：相对「现状+1.5%」每段年化与回撤双改善、13~19/19 胜。",
         "> 许可映射（**生效基线 = 规格原表 ⊕ `慢跌` 20%→0**，2026-11-19）："
         + " · ".join(f"{k} {v:.0%}" for k, v in rule.CAP.items())
         + f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。"
@@ -142,20 +150,26 @@ def main():
         "「Δ夏普 / Δ年化」= 与同窗口恒持的差 —— **Δ夏普为正**才说明择时改善风险调整后收益。",
         "",
         "| 腿 | 范围 | 样本 | 年化 | 最大回撤 | 夏普 | Δ夏普 | 平均许可 | 调仓 "
-        "| 恒持年化 | 恒持回撤 | Δ年化 |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| 恒持年化 | 恒持回撤 | Δ年化 | 场外口径（年化 / 回撤） |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
         if r["ann"] is None:
             L.append(f"| {r['name']} | {r['scope']} | {r['bars']} 根 | — | — | — | — | — | — "
-                     "| — | — | " + f"{r['note']} |")
+                     "| — | — | — | — | " + f"{r['note']} |")
             continue
         edge = (r["ann"] - r["bh_ann"]) * 100
         dsh = r["sharpe"] - r["bh_sharpe"]
         L.append(f"| {r['name']} | {r['scope']} | {r['start']} ~ {r['end']}（{r['bars']} 根） | "
                  f"{pct(r['ann'])} | {pct(r['mdd'])} | {r['sharpe']:.2f} | {dsh:+.2f} | "
                  f"{r['expo']:.0%} | {r['acts']} | {pct(r['bh_ann'])} | {pct(r['bh_mdd'])} | "
-                 f"{edge:+.2f}pp |")
+                 f"{edge:+.2f}pp | {pct(r['ann_exec'])} / {pct(r['mdd_exec'])} |")
+
+    L += ["", "> **「场外口径」列**（2026-12-08 加）：同一套信号，执行换成场外基金 —— "
+              f"仓位先过 {rule.MIN_HOLD_DAYS} 个自然日锁仓（`engine.exec_gate`），"
+              f"破锁部分收 {rule.REDEEM_FEE_7D:.1%} 惩罚费。与左侧「年化/回撤」的差就是"
+              "锁仓代价（卖单顺延 7 天），**不是**信号变差；收益/时滞/货基/5bp 完全同口径。"
+              "分段验证见 `research/fee7_gate/_fee7_gate.md`。"]
 
     # ---------------- v12.1 vs 规格口径
     if rule.OPT:

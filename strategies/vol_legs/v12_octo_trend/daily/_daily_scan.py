@@ -75,7 +75,8 @@ def main():
         if r["start"] is None:
             rows.append(dict(leg=leg, name=rule.NAMES[leg], code=rule.LEGS[leg][0],
                              state="暖机", regime="—", z20=None, rvol=None,
-                             pos=0.0, pos_prev=0.0, act=0.0, action="空仓",
+                             pos=0.0, pos_prev=0.0, pos_exec=0.0, stuck=0.0,
+                             act=0.0, action="空仓",
                              level_txt="预热不足",
                              scope="执行" if leg in rule.CORE_LEGS else "诊断",
                              note="预热不足"))
@@ -83,6 +84,10 @@ def main():
         cx, w = r["cx"], r["w"]
         last, prev = cx.iloc[-1], cx.iloc[-2]
         pos, pos_prev = float(w.iloc[-1]), float(w.iloc[-2])
+        # 场外可执行口径：不满 7 个自然日的份额不许卖（rule.MIN_HOLD_DAYS）
+        w_exec = engine.exec_gate(w, r["df"]["close"])
+        pos_exec = float(w_exec.iloc[-1])
+        stuck = pos_exec - pos                    # >0 = 卖不掉、可执行仓位仍高于信号目标
         act = pos - pos_prev
         if act > 1e-9:
             action = "加仓"
@@ -100,7 +105,8 @@ def main():
             dd20=float(last["dd20"]) * 100.0, vote=int(last["vote"]),
             vs_ma20=float(r["ind"]["close"].iloc[-1] / r["ind"]["ma_s"].iloc[-1] - 1.0) * 100.0,
             burst=bool(last["burst"]), near_ph=bool(last["near_ph"]),
-            pos=pos, pos_prev=pos_prev, act=act, action=action,
+            pos=pos, pos_prev=pos_prev, pos_exec=pos_exec, stuck=stuck,
+            act=act, action=action,
             level_txt=f"{state} {pos:.0%}",
             cap_prev_state=str(prev["state"]),
             vol_coef=coef,
@@ -135,6 +141,11 @@ def main():
         "急跌/慢跌/弱反弹/强反弹）。状态机 `engine.py::classify`，参数 `rule.py`。",
         "> 口径：**真实指数收盘 + 同源指数量能**（黄金用场内 `518880`；宽基 ETF 自身量是做市噪声，"
         "会把弱回调/强回调的符号做反）。**T 日收盘出信号，T+1 收盘前执行**。",
+        f"> **信号口径 ≠ 执行口径（2026-12-08 定，写进 `rule.py` §三）**：信号 = 真实指数 + 同源指数量能；"
+        f"执行 = **场外基金**（申赎均 T+1 确认，持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回收 "
+        f"{rule.REDEEM_FEE_7D:.1%}）。所以「实际仓位」是信号该到的位置，「场外可执行」是今天实际能减到的"
+        "位置 —— 两者不一致 = 有份额未满 7 天、卖单顺延（`engine.exec_gate`；"
+        "`rule.MIN_HOLD_DAYS=0` 退回场内 ETF 口径）。",
         f"> 许可映射（生效基线 = 规格 ⊕ `慢跌` 0，2026-11-19）："
         f"{' · '.join(f'{k} {v:.0%}' for k, v in rule.CAP.items())}"
         f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。",
@@ -171,15 +182,19 @@ def main():
         "",
     ]
     if todo:
-        L += ["| 腿 | 代码 | 状态（昨日 → 今日） | 实际仓位 | 幅度 | 依据 |",
-              "|---|---|---|---:|---:|---|"]
+        L += ["| 腿 | 代码 | 状态（昨日 → 今日） | 实际仓位 | 场外可执行 | 幅度 | 依据 |",
+              "|---|---|---|---:|---:|---:|---|"]
         for x in todo:
             why = (f"`{x['state']}` 许可 {rule.cap_of(x['state'], leg=x['leg']):.0%}"
                    + (f" · 波动层 {x['vol_coef']:.0%}" if x.get("vol_coef") is not None else "")
                    + f"；z20 {fmt(x['z20'], 2)} · rvol {fmt(x['rvol'], 2)} · "
                      f"距MA20 {fmt(x['vs_ma20'], 1)}%")
+            ex = f"{x.get('pos_exec', x['pos']):.0%}"
+            if (x.get("stuck") or 0) > 1e-9:
+                ex += f"（锁 {x['stuck'] * 100:.0f}pp）"
             L.append(f"| {x['name']} | `{x['code']}` | {x['cap_prev_state']} → **{x['state']}** | "
-                     f"{x['pos_prev']:.0%} → **{x['pos']:.0%}** | {x['act'] * 100:+.0f}pp | {why} |")
+                     f"{x['pos_prev']:.0%} → **{x['pos']:.0%}** | {ex} | "
+                     f"{x['act'] * 100:+.0f}pp | {why} |")
     else:
         x = pending_note[0] if pending_note else None
         if x:
@@ -190,17 +205,20 @@ def main():
 
     L += ["", "## 2. 全腿八态", "",
           "| 腿 | 范围 | 执行标的 | 状态 | regime | z20 | rvol | 距MA20 | 许可 | 系数 "
-          "| 实际仓位 | 昨日 | 今日动作 | 量能口径 |",
-          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|"]
+          "| 实际仓位 | 场外可执行 | 昨日 | 今日动作 | 量能口径 |",
+          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"]
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9
                    else ("持有" if (x.get("pos") or 0) > 1e-9 else "空仓"))
         coef = x.get("vol_coef")
+        ex = f"{x.get('pos_exec', 0):.0%}"
+        if (x.get("stuck") or 0) > 1e-9:
+            ex += f"（锁 {x['stuck'] * 100:.0f}pp）"
         L.append(f"| {x['name']} | {x['scope']} | `{x['code']}` | {x['state']} | {x['regime']} | "
                  f"{fmt(x.get('z20'), 2)} | {fmt(x.get('rvol'), 2)} | "
                  f"{fmt(x.get('vs_ma20'), 1)}% | {rule.cap_of(x['state'], leg=x['leg']):.0%} | "
                  f"{'—' if coef is None else f'{coef:.0%}'} | {x.get('pos', 0):.0%} | "
-                 f"{x.get('pos_prev', 0):.0%} | {act_txt} | {x.get('vol', '—')} |")
+                 f"{ex} | {x.get('pos_prev', 0):.0%} | {act_txt} | {x.get('vol', '—')} |")
 
     # 标定腿最近的状态切换流水（固定沪深300，与执行范围解耦）
     core = rule.CALIB_LEG
@@ -237,6 +255,11 @@ def main():
         "看「系数」理解为什么。**波动层只压不加**，它不会把仓位推到许可之上。",
         "- **黄金的量能是 ETF 自身量**：现货黄金没有成交量，`rvol` 只能用 `518880` 的量代理，"
         "所以黄金腿的强弱回调判定比其它六腿弱一档。",
+        f"- **场外执行锁仓（2026-12-08）**：`rule.MIN_HOLD_DAYS={rule.MIN_HOLD_DAYS}` —— "
+        f"不满 {rule.MIN_HOLD_DAYS} 个自然日的份额不能卖（赎回费 {rule.REDEEM_FEE_7D:.1%}），"
+        "减仓只卖满期批次（FIFO），没卖掉的部分顺延。「场外可执行」低于「实际仓位」就是在锁仓，"
+        "差额会在满 7 天后一次性补减；加仓不受限。依据 `research/fee7_gate/_fee7_gate.md`"
+        "（七腿前后分段 + 3 年滚动：相对「现状 + 1.5%」年化与回撤双改善，13~19/19 胜）。",
     ]
     if notes:
         L += ["", "> 数据：" + " · ".join(notes)]
@@ -259,6 +282,11 @@ def main():
         vol_layer_txt={l: rule.vol_layer_txt(l) for l in rule.LEGS},
         up_confirm=rule.UP_CONFIRM,
         vol_mode=rule.VOL_MODE,
+        # 口径分层：信号口径见 data.py::frame，执行口径见 rule §三 + engine.exec_gate
+        signal_source=rule.SIGNAL_SOURCE,
+        exec_venue=rule.EXEC_VENUE,
+        min_hold_days=rule.MIN_HOLD_DAYS,
+        redeem_fee_7d=rule.REDEEM_FEE_7D,
         legs=[{k: (str(v) if isinstance(v, (np.str_,)) else
                    (bool(v) if isinstance(v, (bool, np.bool_)) else
                     (None if isinstance(v, float) and not np.isfinite(v) else v)))
@@ -273,8 +301,9 @@ def main():
     print("  逐腿：" + " · ".join(dparts))
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9 else "—")
+        ex_txt = (f" 可执行 {x['pos_exec']:.0%}" if (x.get("stuck") or 0) > 1e-9 else "")
         print(f"  {x['name']:8s} {x['state']:4s} regime {x.get('regime', '—'):2s} "
-              f"许可 {x.get('pos', 0):4.0%} 动作 {act_txt:>6s}"
+              f"许可 {x.get('pos', 0):4.0%} 动作 {act_txt:>6s}{ex_txt}"
               f"{'  ← 执行' if x['scope'] == '执行' else ''}")
 
 

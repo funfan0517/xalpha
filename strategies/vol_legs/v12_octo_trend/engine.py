@@ -323,13 +323,74 @@ def exec_gate(w, px, min_hold=None, ret_cost=False):
     return _EXEC.gate(w, px, rule.MIN_HOLD_DAYS if min_hold is None else min_hold, ret_cost)
 
 
-def run_offshore(df, w, min_hold=None):
-    """**场外执行口径**净值：仓位先过 `exec_gate`（7 日锁仓），再按 FIFO 批次计 1.5% 惩罚费。
+# ---------------------------------------------------------------- 执行层目标整形
+def confirm_target(w, n=None):
+    """双向 N 日确认：目标升、降都要连续 N 日同向才切（v12 许可层仍是降格立即）。
 
-    与 `run()` 的唯一差别是仓位先过持有期门槛（锁仓本身不产生成本，破锁才收
-    `rule.REDEEM_FEE_7D`）；收益、时滞、货基、单边 5bp 完全同口径，可直接对账。
-    实现落在 `strategies/_exec_gate.py`（跨策略唯一实现）。
+    逐句对齐 `research/fee7_gate/_fee7_gate.py::confirm`，两处实现必须同口径：
+    研究侧用它出证据，本函数用于在场外口径落地。
     """
+    n = int(rule.EXEC_CONFIRM if n is None else n)
+    v = w.to_numpy(dtype=float)
+    out = np.empty(len(v))
+    cur = float(v[0]) if len(v) else 0.0
+    pend, cnt = None, 0
+    for i, x in enumerate(v):
+        if abs(x - cur) < 1e-12:
+            pend, cnt = None, 0
+        elif pend is not None and abs(x - pend) < 1e-12:
+            cnt += 1
+        else:
+            pend, cnt = float(x), 1
+        if pend is not None and cnt >= n:
+            cur, pend, cnt = pend, None, 0
+        out[i] = cur
+    return pd.Series(out, index=w.index)
+
+
+def step_target(w, th=None):
+    """幅度阈值 latch：|新目标 − 现仓| < th 就维持现仓（不是慢慢跟随）。
+
+    逐句对齐 `research/fee7_gate/_fee7_gate.py::step_seq`。
+    """
+    th = float(rule.EXEC_STEP if th is None else th)
+    v = w.to_numpy(dtype=float)
+    out = np.empty(len(v))
+    cur = float(v[0]) if len(v) else 0.0
+    for i, x in enumerate(v):
+        if abs(x - cur) >= th - 1e-12:
+            cur = float(x)
+        out[i] = cur
+    return pd.Series(out, index=w.index)
+
+
+def shape_target(w, confirm=None, step=None):
+    """执行层目标整形：**先双向确认、再幅度阈值**，与研究的 `confirm → step_seq` 同序。
+
+    `confirm=0` / `step=0` 可单独关掉某一层；参数缺省取 `rule.EXEC_CONFIRM` /
+    `rule.EXEC_STEP`。只改目标序列，不碰八态判定、许可表与波动层。
+    """
+    n = rule.EXEC_CONFIRM if confirm is None else confirm
+    th = rule.EXEC_STEP if step is None else step
+    if n and int(n) > 0:
+        w = confirm_target(w, n)
+    if th and float(th) > 0:
+        w = step_target(w, th)
+    return w
+
+
+def run_offshore(df, w, min_hold=None, shape=True):
+    """**场外执行口径**净值：目标先整形（`EXEC_CONFIRM` + `EXEC_STEP`），再过
+    `exec_gate`（7 日锁仓），最后按 FIFO 批次计 1.5% 惩罚费。
+
+    与 `run()` 的差别：① 执行层目标整形（2026-12-09 起，`shape=False` 可关掉回到旧口径）；
+    ② 仓位先过持有期门槛（锁仓本身不产生成本，破锁才收 `rule.REDEEM_FEE_7D`）。
+    收益、时滞、货基、单边 5bp 完全同口径，可直接对账。
+    FIFO/锁仓实现落在 `strategies/_exec_gate.py`（跨策略唯一实现）；**目标整形是 v12 自己的**，
+    共享模块与日报均未改动。
+    """
+    if shape:
+        w = shape_target(w)
     return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
                               rule.TRADING_DAYS, min_hold)
 

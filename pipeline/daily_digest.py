@@ -1240,15 +1240,18 @@ _VOL_FIGS = [
 _BEST_BY_LEG = "strategies/vol_legs/research/best_by_leg/_best_by_leg.jsonl"
 
 # 基础引擎 -> (daily 产物, 用哪个字段当「仓位」)。口径差异是历史遗留，逐个注明：
-#   v1 / v2 / v3  直接给 pos（0~1）
+#   v1            纯 MA20 的 0/1 信号，pos 就是真实仓位（满仓=1）
+#   v2 / v3       pos 只是「在场内 =1/空仓 =0」的状态位，真实仓位在 w（= pos × TV/σ 上限）。
+#                 第 4 列要显示真实仓位，故按候选顺序取 w、回退 pos（兼容没有 w 的旧产物）；
+#                 2026-12-09 修：此前读 pos 让在场的 kc50 显示成 100%，实际只有 26%。
 #   v9 / v10      状态机，仓位在 state；pending 才是次一目标
 #   v12           用 pos，另有 state 是八态文字
 #   v13           target 是该腿在组合内的目标权重；cap 只是上限，别拿它当仓位
 #   黄金两条腿没有 legs 列表：v5 仓位在顶层 state，v6-B 取 B 分支的 state
 _VOL_BASE_POS = {
     "v1": ("strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.json", "pos"),
-    "v2": ("strategies/vol_legs/v2_boll_breakout/daily/_v2_boll_daily.json", "pos"),
-    "v3": ("strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.json", "pos"),
+    "v2": ("strategies/vol_legs/v2_boll_breakout/daily/_v2_boll_daily.json", ("w", "pos")),
+    "v3": ("strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.json", ("w", "pos")),
     "v9": ("strategies/vol_legs/v9_vol_target/daily/_v9_vol_target_daily.json", "state"),
     "v10": ("strategies/vol_legs/v10_vol_layer/daily/_v10_vol_layer_daily.json", "state"),
     "v12": ("strategies/vol_legs/v12_octo_trend/daily/_v12_daily.json", "pos"),
@@ -1316,7 +1319,7 @@ def _vol_base_pos(vx, leg):
     # v13 只有 `date`，其余是 `as_of`；两种写法都认。
     as_of = d.get("as_of") or d.get("date")
     as_of = str(as_of)[:10] if as_of else None
-    if fld.startswith("@"):                     # 黄金腿：字段在顶层（@state）或某个分支下（@B.state）
+    if isinstance(fld, str) and fld.startswith("@"):   # 黄金腿：字段在顶层（@state）或某个分支下（@B.state）
         path = fld[1:].split(".")
         blk = d
         for k in path[:-1]:
@@ -1325,7 +1328,14 @@ def _vol_base_pos(vx, leg):
     for x in d.get("legs") or []:
         if x.get("leg") == leg:
             # 第三个值 = 场外锁仓 pp（2026-12-08，只有 v12 家族产物带 `stuck`）
-            return _fnum(x.get(fld)), as_of, _fnum(x.get("stuck"))
+            stuck = _fnum(x.get("stuck"))
+            # fld 可以是候选元组（v2/v3 优先真实仓位 w，退回状态位 pos）；按序取第一个非 None
+            keys = fld if isinstance(fld, tuple) else (fld,)
+            for k in keys:
+                v = _fnum(x.get(k))
+                if v is not None:
+                    return v, as_of, stuck
+            return None, as_of, stuck
     return None, as_of, None
 
 

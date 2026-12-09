@@ -3,8 +3,8 @@
   "name": "v16 纳指100 · MA200 切换（上=V10 波动层 / 下=V12 八态趋势）",
   "status": "★ 研究超越项",
   "leg": "ndx",
-  "as_of": "2026-12-04",
-  "generated": "2026-12-08",
+  "as_of": "2026-12-08",
+  "generated": "2026-12-09",
   "rule": {
     "rule": "MA200 上方用 V10 波动层（ER20/10 + 5 日死区），下方用 V12 八态趋势",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -15,41 +15,35 @@
   "gate": {
     "side": "MA200 下方 → 用 V12 八态趋势",
     "above_ma": false,
-    "close": 26895.387,
-    "ma": 28161.8302,
-    "gap": -0.045
+    "close": 26691.377,
+    "ma": 28178.9502,
+    "gap": -0.0528
   },
   "branch": {
     "v10": 0.2807,
     "v12": 0.0
   },
-  "current_position": 0.2,
+  "current_position": 0.0,
   "next_target": 0.0,
-  "action": "卖出 → 0%",
+  "action": "空仓",
   "legs": [
     {
       "leg": "ndx",
       "name": "v16 纳指100 · MA200 切换（上=V10 波动层 / 下=V12 八态趋势）",
       "code": "270042",
-      "action": "卖出 → 0%",
-      "state": 0.2,
+      "action": "空仓",
+      "state": 0.0,
       "pending": 0.0,
-      "pos": 0.2,
+      "pos": 0.0,
       "pos_exec": 0.2,
       "stuck": 0.2,
-      "level_txt": "当前 20% → 目标 0%",
+      "level_txt": "当前 0% → 目标 0%",
       "level_exec": "场外可执行 20%（锁 20pp）",
-      "date": "2026-12-04",
-      "close": 26895.387
+      "date": "2026-12-08",
+      "close": 26691.377
     }
   ],
   "recent_flow": [
-    {
-      "date": "2026-11-09",
-      "action": "卖出",
-      "from_pct": 0.4958,
-      "to_pct": 0.0
-    },
     {
       "date": "2026-11-11",
       "action": "买入",

@@ -119,11 +119,14 @@ def main():
           "分离度符号会反）；黄金无非指数可用，退回 `518880` 自身量。"
         + f"T 日收盘判态、T+1 起承担仓位 · 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
         f"摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
-        "> **口径分层（2026-12-08，`rule.py` §三）**：本报告全部绩效是**信号口径**（真实指数/场内 "
-        "`518880`、单边 5bp）。**执行改场外基金**（申赎 T+1 确认）；场外持有不足 "
-        f"{rule.MIN_HOLD_DAYS} 个自然日赎回费 {rule.REDEEM_FEE_7D:.1%}，由 `engine.exec_gate` "
-        "把卖单顺延（`rule.MIN_HOLD_DAYS=0` 退回场内口径）。场外口径的绩效与分段验证见 "
-        "`research/fee7_gate/_fee7_gate.md`：相对「现状+1.5%」每段年化与回撤双改善、13~19/19 胜。",
+        "> **口径分层（2026-12-08，`rule.py` §三）**：本报告左侧绩效是**信号口径**（真实指数/场内 "
+        "`518880`、单边 5bp）；「场外口径」列在进 `exec_gate` 之前先过执行层目标整形"
+        f"（双向 {rule.EXEC_CONFIRM} 日确认 + {rule.EXEC_STEP:.0%} 幅度阈值），再做 "
+        f"{rule.MIN_HOLD_DAYS} 个自然日锁仓；场外持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回费 "
+        f"{rule.REDEEM_FEE_7D:.1%}，卖单顺延（`rule.MIN_HOLD_DAYS=0` 退回场内口径）。"
+        "整层只改目标与成交，不改八态/许可/波动层。两折证据 "
+        "`research/fee7_gate/_fee7_twoway.md`（`lock7_c2_s10`：A股 3/3、七腿 5/7）；"
+        "原 3 年滚动验证见 `_fee7_gate.md`。",
         "> 许可映射（**生效基线 = 规格原表 ⊕ `慢跌` 20%→0**，2026-11-19）："
         + " · ".join(f"{k} {v:.0%}" for k, v in rule.CAP.items())
         + f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。"
@@ -165,11 +168,15 @@ def main():
                  f"{r['expo']:.0%} | {r['acts']} | {pct(r['bh_ann'])} | {pct(r['bh_mdd'])} | "
                  f"{edge:+.2f}pp | {pct(r['ann_exec'])} / {pct(r['mdd_exec'])} |")
 
-    L += ["", "> **「场外口径」列**（2026-12-08 加）：同一套信号，执行换成场外基金 —— "
-              f"仓位先过 {rule.MIN_HOLD_DAYS} 个自然日锁仓（`engine.exec_gate`），"
-              f"破锁部分收 {rule.REDEEM_FEE_7D:.1%} 惩罚费。与左侧「年化/回撤」的差就是"
-              "锁仓代价（卖单顺延 7 天），**不是**信号变差；收益/时滞/货基/5bp 完全同口径。"
-              "分段验证见 `research/fee7_gate/_fee7_gate.md`。"]
+    L += ["", "> **「场外口径」列**（2026-12-09 改）：同一套信号，目标先过 "
+              f"**双向 {rule.EXEC_CONFIRM} 日确认 + {rule.EXEC_STEP:.0%} 幅度阈值**"
+              "（`engine.shape_target`），再过 "
+              f"{rule.MIN_HOLD_DAYS} 个自然日锁仓（`engine.exec_gate`），"
+              f"破锁部分收 {rule.REDEEM_FEE_7D:.1%} 惩罚费。与左侧「年化/回撤」的差包含"
+              "**目标整形 + 锁仓顺延**两层执行代价，**不是**信号变差；"
+              "收益/时滞/货基/5bp 完全同口径。"
+              "⚠ 日报的 `w_exec` 列暂未启用这两层（等口径定型后同步），期间以本列为准。"
+              "两折验证见 `research/fee7_gate/_fee7_twoway.md`。"]
 
     # ---------------- v12.1 vs 规格口径
     if rule.OPT:

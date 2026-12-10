@@ -117,18 +117,19 @@ def main():
     L = [
         "# V17 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）",
         "",
-        "> 规则：`G:\\tradingagents\\hs300_trend\\八态趋势参数规格.md` v1.1；参考实现 "
-        "`hs300_trend/state8_final.py::classify`。文字 → 参数的映射见 `rule.py`，"
+        "> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护）；参考实现快照 "
+        "`../vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify`。"
+        "文字 → 参数的映射见 `rule.py`，"
         "六步判定链见 `engine.py::classify`；本文件复制自 " + _SRC + "，**判定一行未改**。",
         f"> 口径：{_PX_DESC} —— 八态里的回调/反弹强度**必须用量能**，"
         "家族 `data/_long_klines.json` 只有收盘价，故本变种自带 "
         "`data/_etf_cv_klines.json`（收盘 + 成交量）。"
         f"T 日收盘判态、T+1 起承担仓位 · 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
         f"摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
-        "> 许可映射（**生效基线 = 规格原表 ⊕ `慢跌` 20%→0**，2026-11-19）："
+        "> 许可映射（**生效基线 = 规格 v1.2 原表**）："
         + " · ".join(f"{k} {v:.0%}" for k, v in rule.CAP.items())
         + f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。"
-        "规格原值见 §3 的「许可·规格」列（`rule.CAP_SPEC`），除 `慢跌` 外两表一致。",
+        "规格原值见 §3 的「许可·规格」列（`rule.CAP_SPEC`），两表逐格一致。",
         ("> **生效口径 = v12.1 的按标的层**（`rule.OPT=True`）："
          + "；".join(f"{rule.NAMES[l]} {rule.cap_version(l)}"
                     for l in rule.LEGS if rule.cap_version(l).startswith("v12.1"))

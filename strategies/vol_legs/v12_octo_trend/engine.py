@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """V12 · 八态趋势状态机（指标 → 结构 regime → 八态 → 许可上限 → 仓位 → 净值）。
 
-**这是 `hs300_trend/state8_final.py::classify` 的逐句移植**（规格 v1.1 的口径），唯一的三处
+**这是 `state8_final.py::classify` 的逐句移植**（规格 §2 六步判定链），唯一的三处
 改动都写在 `rule.py` 的 docstring 里：标的换成场内 7 腿 OHLCV、八态映射成许可上限、
 升格补 2 日确认。判定流程严格六步，顺序不能变：
 
@@ -75,7 +75,6 @@ def classify(ind, p=None):
     vote_confirm = int(p["vote_confirm"])
     flip_n = int(p["flip_confirm"])
     z_th, rvol_hi, rvol_lo = float(p["z_th"]), float(p["rvol_hi"]), float(p["rvol_lo"])
-    sticky = str(p["regime_mode"]) == "sticky"
 
     c = ind["close"].to_numpy(dtype=float)
     ma_s = ind["ma_s"].to_numpy(dtype=float)
@@ -91,8 +90,6 @@ def classify(ind, p=None):
     s2 = ma_m > ma_m_ref
     s3 = c > ma_l
     vote = s1.astype(int) + s2.astype(int) + s3.astype(int)
-    up_st = s1 & s2 & s3            # 仅 sticky 模式用
-    dn_st = (ma_s < ma_m) & (ma_m < ma_m_ref) & (c < ma_l)
 
     states = np.array([None] * n, dtype=object)
     regimes = np.array([None] * n, dtype=object)
@@ -108,25 +105,17 @@ def classify(ind, p=None):
             regimes[i] = regime
             continue
 
-        # ---- 第 1~2 步：结构 -> regime
-        if sticky:
-            if regime is None:
-                regime = "向上" if up_st[i] else ("向下" if dn_st[i] else None)
-            if regime == "向上" and dn_st[i]:
-                regime, upn, dnn = "向下", 0, 0
-            elif regime == "向下" and up_st[i]:
+        # ---- 第 1~2 步：结构三票 -> 多数决 regime（S>=up_min 计向上票，连续 vote_confirm 日定 regime）
+        if vote[i] >= up_min:
+            vup += 1
+            vdn = 0
+            if vup >= vote_confirm:
                 regime, upn, dnn = "向上", 0, 0
-        else:
-            if vote[i] >= up_min:
-                vup += 1
-                vdn = 0
-                if vup >= vote_confirm:
-                    regime, upn, dnn = "向上", 0, 0
-            else:                                   # S <= up_min-1，即 S<=1
-                vdn += 1
-                vup = 0
-                if vdn >= vote_confirm:
-                    regime, upn, dnn = "向下", 0, 0
+        else:                                       # S <= up_min-1，即 S<=1
+            vdn += 1
+            vup = 0
+            if vdn >= vote_confirm:
+                regime, upn, dnn = "向下", 0, 0
         if regime is None:
             used[i] = None
             regimes[i] = None
@@ -331,6 +320,8 @@ def confirm_target(w, n=None):
     研究侧用它出证据，本函数用于在场外口径落地。
     """
     n = int(rule.EXEC_CONFIRM if n is None else n)
+    if n <= 0:                      # 2026-12-10 起默认 0 = 关闭该层（降频在态层做）
+        return w.copy()
     v = w.to_numpy(dtype=float)
     out = np.empty(len(v))
     cur = float(v[0]) if len(v) else 0.0
@@ -365,10 +356,11 @@ def step_target(w, th=None):
 
 
 def shape_target(w, confirm=None, step=None):
-    """执行层目标整形：**先双向确认、再幅度阈值**，与研究的 `confirm → step_seq` 同序。
+    """执行层目标整形：**先确认、再幅度阈值**，与研究的 `confirm → step_seq` 同序。
 
     `confirm=0` / `step=0` 可单独关掉某一层；参数缺省取 `rule.EXEC_CONFIRM` /
-    `rule.EXEC_STEP`。只改目标序列，不碰八态判定、许可表与波动层。
+    `rule.EXEC_STEP`。**2026-12-10 起 `EXEC_CONFIRM=0`**，默认只剩 10pp 幅度 latch。
+    只改目标序列，不碰八态判定、许可表与波动层。
     """
     n = rule.EXEC_CONFIRM if confirm is None else confirm
     th = rule.EXEC_STEP if step is None else step
@@ -393,6 +385,21 @@ def run_offshore(df, w, min_hold=None, shape=True):
         w = shape_target(w)
     return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
                               rule.TRADING_DAYS, min_hold)
+
+
+def plan(w, px, min_hold=None):
+    """信号口径仓位 -> (整形后目标, 场外可执行仓位)。    **回测与日报的唯一入口**。
+
+    三层依次是（2026-12-10 定，用户指定「回测与每日操作统一走整形后口径」）：
+      ① 信号 `w` = `min(八态许可, 波动层系数)`（升格 2 日确认、降格立即）；
+      ② 整形后目标 = `shape_target(w)`（`EXEC_STEP` 幅度阈值；**`EXEC_CONFIRM` 已于
+         2026-12-10 关闭为 0**，降频改在态层做）；
+      ③ 场外可执行 = `exec_gate(②, px)`（`MIN_HOLD_DAYS` 个自然日锁仓，FIFO 卖单顺延）。
+
+    返回 `(w_shaped, w_exec)`，两者同 index；`w` 本身不改（信号口径要保留作对照）。
+    """
+    wt = shape_target(w)
+    return wt, exec_gate(wt, px, min_hold)
 
 
 def perf(nav):

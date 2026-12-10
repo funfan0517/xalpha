@@ -99,7 +99,7 @@ def load_leg(leg):
         return pd.Series(node.get("tot") or node["nav"],
                          index=pd.to_datetime(node["dates"]), dtype="float64").sort_index()
 
-    px = ser(cfg["idx"])
+    px = ser(cfg["otc"])
     if cfg["proxy"]:
         old = ser(cfg["proxy"])
         cut = px.index[0]
@@ -593,7 +593,7 @@ def main():
         b = perf(base_nav, base_hold)
         b_post = perf(base_nav.loc[cut:], base_hold.loc[cut:])
 
-        L += [f"## {cfg['name']}（`{cfg['idx']}`"
+        L += [f"## {cfg['name']}（`{cfg['otc']}`"
               + (f"，`{cfg['proxy_from']}` 前用 `{cfg['proxy']}` 桥接" if cfg["proxy"] else "")
               + f" · {px.index[0].date()} ~ {px.index[-1].date()} · {len(px)} 根 · "
                 f"后段自 {cut.date()}）", "",

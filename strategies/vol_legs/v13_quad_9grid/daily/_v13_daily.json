@@ -1,5 +1,5 @@
 {
- "date": "2026-12-08",
+ "date": "2026-12-09",
  "dd_trigger": -0.1,
  "hold_days": 15,
  "combo_target": 0.2,
@@ -8,19 +8,19 @@
    "leg": "a500",
    "name": "中证A500",
    "code": "563360",
-   "cell": "向下×未定",
+   "cell": "向下×站上",
    "scope": "核心",
    "S": 0,
    "bg": "向下",
-   "P": "未定",
+   "P": "站上",
    "cap": 0.2,
    "cap_prev": 0.2,
    "act": 0.0,
    "floor": false,
-   "weight": 0.43942826906021,
-   "target": 0.087885653812042,
+   "weight": 0.4394302271142624,
+   "target": 0.08788604542285249,
    "last_act": "2026-09-15",
-   "gap_days": 84,
+   "gap_days": 85,
    "pending_floor": false
   },
   {
@@ -36,10 +36,10 @@
    "cap_prev": 0.2,
    "act": 0.0,
    "floor": false,
-   "weight": 0.5605717309397901,
-   "target": 0.11211434618795801,
+   "weight": 0.5605697728857376,
+   "target": 0.11211395457714753,
    "last_act": "2026-09-15",
-   "gap_days": 84,
+   "gap_days": 85,
    "pending_floor": false
   },
   {
@@ -58,7 +58,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-11-04",
-   "gap_days": 34,
+   "gap_days": 35,
    "pending_floor": false
   },
   {
@@ -77,7 +77,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-11-24",
-   "gap_days": 14,
+   "gap_days": 15,
    "pending_floor": false
   },
   {
@@ -96,7 +96,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-06-03",
-   "gap_days": 188,
+   "gap_days": 189,
    "pending_floor": false
   },
   {
@@ -115,7 +115,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-10-05",
-   "gap_days": 64,
+   "gap_days": 65,
    "pending_floor": false
   },
   {
@@ -130,11 +130,11 @@
    "cap": 0.2,
    "cap_prev": 0.2,
    "act": 0.0,
-   "floor": true,
+   "floor": false,
    "weight": null,
    "target": 0.0,
    "last_act": "2026-02-04",
-   "gap_days": 307,
+   "gap_days": 308,
    "pending_floor": false
   }
  ]

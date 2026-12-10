@@ -1,13 +1,19 @@
 # -*- coding: utf-8 -*-
 """技术指标策略 · 变种 2：MACD + KDJ 波段战法 · 全池回测。
 
-核心：只做「MACD 在零轴上方 + 缩量回踩不破 + KDJ 金叉」，其余不做或快跑。
+核心：只做「MACD 处于多头环境 + KDJ 金叉」，其余不做或快跑。
 口诀：零轴上方金叉干，零轴下方全不沾；回踩不破是关键，背离破轴赶紧跑。
 
-- 入场：DIF>0（零轴上方）且 缩量回踩不破（未创新高 + 收盘>MA20 + 5日均量<20日均量）
-        且 KDJ 金叉（K 上穿 D）。
-- 离场：DIF 跌破 0（破轴即走，「零轴下方全不沾」）。
-- 持有：持仓中零轴上方的 KDJ 死叉不动（对应第 2 种「短期回调可持有」）。
+- 环境：`ENV="dif"`（默认）→ 只看 DIF>0；`ENV="both"` → DIF>0 **且** DEA>0（双线水上）。
+- 入场：多头环境 且 KDJ 金叉（K 上穿 D），**可选**叠加三个过滤（各自独立开关）：
+        `USE_PULLBACK` 未创 PULLBACK_N 日新高、`USE_MA_SUPPORT` 收盘>MA{SUPPORT_MA}、
+        `VOL_MODE` 量能方向（`shrink`=5日均量<20日均量；`expand`=5日均量>VOL_RATIO×20日均量，默认）。
+        三个全关 = 教学图第 1 种组合的原始口径。
+- 离场：任一线跌破零轴即走（`env="dif"` 时即 DIF 跌破 0）。
+- 持有：持仓中水上 KDJ 死叉不动（对应第 2 种「短期回调可持有」）。
+
+参数配比由 `research/param_sweep/_param_sweep.py` 全因子扫描确定，结论见
+`research/param_sweep/_param_sweep_report.md`。
 
 未量化项：顶背离（主观信号）；「放量跌破零轴」由「破轴」一并覆盖。
 
@@ -42,37 +48,91 @@ COHORT_2015 = base.COHORT_2015
 WARMUP = base.WARMUP
 
 VARIANT = "MACD+KDJ"
-PULLBACK_N = 10   # 回踩判定窗口: 收盘 < 近 N 日最高=未创新高(回踩)
-SUPPORT_MA = 20   # 不破支撑: 收盘 > MA20
-BUY_DESC = f"DIF>0（零轴上方）且 缩量回踩不破（未创{PULLBACK_N}日新高 + 收盘>MA{SUPPORT_MA} + 5日均量<20日均量）且 KDJ 金叉"
-SELL_DESC = "DIF 跌破 0（破轴即走）；持仓中零轴上方的 KDJ 死叉不动（短期回调可持有）"
+# ---- 参数（默认值由 research/param_sweep 全因子扫描得出，见该目录报告）----
+ENV = "dif"           # "dif"=只看 DIF>0（默认，2026-12-10 按扫描最优）；"both"=DIF>0 且 DEA>0（双线水上）
+PULLBACK_N = 10       # 回踩判定窗口: 收盘 < 近 N 日最高 = 未创新高(回踩)
+SUPPORT_MA = 20       # 不破支撑: 收盘 > MA{SUPPORT_MA}
+USE_PULLBACK = False  # 回踩过滤开关（扫描结论：负贡献，默认关）
+USE_MA_SUPPORT = True # MA 支撑过滤开关（唯一正贡献项，默认留）
+VOL_MODE = "expand"   # 量能过滤："off" 关 / "shrink" 5日均量<20日均量 / "expand" 5日均量>20日均量×VOL_RATIO
+VOL_RATIO = 1.0       # 放量强度阈值（仅 VOL_MODE="expand" 生效）
 
 
-def build_variant(close, r, pullback_n=PULLBACK_N):
-    """MACD 零轴上方 + 缩量回踩不破 + KDJ 金叉 买入; DIF 跌破 0 卖出。"""
+def describe(pullback_n=PULLBACK_N, support_ma=SUPPORT_MA, env=ENV,
+             use_pullback=USE_PULLBACK, use_ma_support=USE_MA_SUPPORT,
+             vol_mode=VOL_MODE, vol_ratio=VOL_RATIO):
+    """按实际参数生成入场/离场文案（报告与扫描共用，避免两处口径打架）。"""
+    env_txt = "DIF>0 且 DEA>0（双线水上）" if env == "both" else "DIF>0（零轴上方）"
+    conds = []
+    if use_pullback:
+        conds.append(f"未创{pullback_n}日新高（回踩）")
+    if use_ma_support:
+        conds.append(f"收盘>MA{support_ma}")
+    if vol_mode == "shrink":
+        conds.append("5日均量<20日均量（缩量）")
+    elif vol_mode == "expand":
+        conds.append(f"5日均量>{vol_ratio:g}×20日均量（放量）")
+    if conds:
+        buy = f"{env_txt}且 {' 且 '.join(conds)} 且 KDJ 金叉（K 上穿 D）"
+    else:
+        buy = f"{env_txt}且 KDJ 金叉（K 上穿 D）—— 无附加过滤"
+    sell = ("任一线跌破零轴即走（DIF 领先，实际多为 DIF 破轴）" if env == "both"
+            else "DIF 跌破 0（破轴即走）") + "；持仓中水上 KDJ 死叉不动（短期回调可持有）"
+    return buy, sell
+
+
+def build_variant(close, r, pullback_n=PULLBACK_N, support_ma=SUPPORT_MA, env=ENV,
+                  use_pullback=USE_PULLBACK, use_ma_support=USE_MA_SUPPORT,
+                  vol_mode=VOL_MODE, vol_ratio=VOL_RATIO):
+    """多头环境 + KDJ 金叉（可选叠加回踩/MA/量能过滤）买入；跌破零轴卖出。
+
+    env="both"：DIF>0 且 DEA>0 才算多头环境（双线水上），任一线跌破 0 即离场。
+    vol_mode="shrink" 要缩量（5均量<20均量）；"expand" 要放量（5均量>20均量×vol_ratio）。
+    三个过滤全关 = 纯「水上金叉做多」，即教学图第 1 种组合的原始口径。
+    """
     n = len(close)
+    close = np.asarray(close, dtype=float)
     dif, dea = base._arr(r["DIF"]), base._arr(r["DEA"])
     k, d = base._arr(r["K"]), base._arr(r["D"])
-    ma20 = base._arr(r["MA20"])
-    vol = base._arr(r["volume"])
-    vma5 = pd.Series(vol).rolling(5).mean().to_numpy()
-    vma20 = pd.Series(vol).rolling(20).mean().to_numpy()
-    hi = pd.Series(close).rolling(pullback_n).max().to_numpy()
+
+    if use_ma_support:
+        key = "MA%d" % support_ma
+        if key not in r:
+            raise KeyError(f"指标库缺少 {key} 列，无法启用 MA{support_ma} 支撑过滤")
+        support = base._arr(r[key])
+    else:
+        support = None
+
+    if vol_mode in ("shrink", "expand"):
+        vol = base._arr(r["volume"])
+        vma5 = pd.Series(vol).rolling(5).mean().to_numpy()
+        vma20 = pd.Series(vol).rolling(20).mean().to_numpy()
+    else:
+        vma5 = vma20 = None
+
+    hi = pd.Series(close).rolling(pullback_n).max().to_numpy() if use_pullback else None
+
     sig = np.zeros(n, dtype=int)
     p = 0
     for t in range(1, n):
-        need = (dif[t], dea[t], k[t], d[t], k[t - 1], d[t - 1], ma20[t], vma5[t], vma20[t], hi[t])
-        if any(np.isnan(x) for x in need):
+        if np.isnan(dif[t]) or np.isnan(dea[t]) or np.isnan(k[t]) or np.isnan(d[t]) \
+                or np.isnan(k[t - 1]) or np.isnan(d[t - 1]):
             sig[t] = p
             continue
-        golden = k[t] > d[t] and k[t - 1] <= d[t - 1]
-        pullback = close[t] < hi[t]          # 未创新高 = 回踩
-        hold = close[t] > ma20[t]            # 不破支撑
-        shrink = vma5[t] < vma20[t]          # 缩量
+        water = dif[t] > 0 and (dea[t] > 0 if env == "both" else True)
         if p == 0:
-            if dif[t] > 0 and golden and pullback and hold and shrink:
+            ok = water and k[t] > d[t] and k[t - 1] <= d[t - 1]   # KDJ 金叉
+            if ok and use_pullback:
+                ok = not np.isnan(hi[t]) and close[t] < hi[t]      # 未创新高 = 回踩
+            if ok and use_ma_support:
+                ok = not np.isnan(support[t]) and close[t] > support[t]
+            if ok and vol_mode == "shrink":
+                ok = not np.isnan(vma20[t]) and vma5[t] < vma20[t]
+            if ok and vol_mode == "expand":
+                ok = not np.isnan(vma20[t]) and vma5[t] > vma20[t] * vol_ratio
+            if ok:
                 p = 1
-        elif dif[t] < 0:                     # 破轴即走
+        elif dif[t] < 0 or (env == "both" and dea[t] < 0):        # 破轴即走
             p = 0
         sig[t] = p
     return sig
@@ -166,18 +226,23 @@ def main():
     c_bh_dd = np.median([x["bh"]["dd"] for x in cohort])
     c_bh_sh = np.median([x["bh"]["sharpe"] for x in cohort])
 
+    buy_desc, sell_desc = describe()
     L = [
         "# 技术指标策略 · 变种 2：MACD + KDJ 波段战法 · 全池回测",
         "> 全池场内 ETF · 各自全历史（第 61 个交易日起）· 多头/空仓 0-1 · "
         "信号当日收盘成交 · 未计佣金滑点 · 无风险利率 0",
         "",
-        "## 策略规则",
+        "## 策略规则（当前默认参数）",
         "",
-        f"- **入场**：{BUY_DESC}",
-        f"- **离场**：{SELL_DESC}",
-        "- **只做其一**：仅第 1 种组合（零轴上 + KDJ 金叉）；零轴下方一律不做（全不沾）。",
+        f"- **环境**：{('DIF>0 且 DEA>0（双线水上）' if ENV == 'both' else 'DIF>0（零轴上方）')}",
+        f"- **入场**：{buy_desc}",
+        f"- **离场**：{sell_desc}",
+        f"- **开关状态**：`ENV={ENV}` · `USE_PULLBACK={USE_PULLBACK}`(N={PULLBACK_N}) · "
+        f"`USE_MA_SUPPORT={USE_MA_SUPPORT}`(MA{SUPPORT_MA}) · `VOL_MODE={VOL_MODE}`(×{VOL_RATIO:g})",
+        "- **只做其一**：仅第 1 种组合（水上 + KDJ 金叉）；水下金叉一律不做（管住手）。",
         "",
-        "> 说明：顶背离为主观信号，未纳入量化；「放量跌破零轴」由「DIF 跌破 0」一并覆盖。",
+        "> 说明：顶背离为主观信号，未纳入量化；「放量跌破零轴」由「破轴」一并覆盖。",
+        "> 参数配比由 `research/param_sweep/_param_sweep.py` 全因子扫描确定，对照表见同目录报告。",
         "",
         "## 全池汇总（中位数 · 全池）",
         "",

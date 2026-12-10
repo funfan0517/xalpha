@@ -7,10 +7,14 @@
    - 七腿场内 ETF OHLCV（`data/_ohlcv.json`，与 v13/v18 共享；黄金信号用它）；
    - 六条指数腿的**真实指数收盘 + 同源指数量能**（`data/_cn_index_klines.json` /
      `data/_global_index_klines.json`，由 `_idxcache.py` 统一维护）。
-2. 逐腿跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可；
-3. 与昨日许可比较 → 今日动作（**T 日收盘出信号，T+1 收盘前执行**，与 `engine.run` 的 `w.shift(1)` 一致）；
-4. 输出 `_v12_daily.md` / `_v12_daily.json`（后者被 `pipeline/daily_digest.py` 的
-   「变种操作一览」卡读取，字段：`leg/name/action/pos/level_txt`）。
+2. 逐腿跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可 → 信号仓位
+   （`min(许可, 波动层系数)`）；
+3. 信号仓位过执行层整形（`EXEC_STEP` 幅度阈值；`EXEC_CONFIRM` 2026-12-10 起为 0）= **实际仓位**，
+   再过 7 日锁仓 = **场外可执行**（**T 日收盘出信号，T+1 收盘前执行**，与 `engine.run` 的
+   `w.shift(1)` 一致）；
+4. 输出 `_v12_daily.md` / `_v12_daily.json`（后者被 `pipeline/daily_digest.py` 板块2 的
+   「前三组合策略操作参考」列读取，字段 `leg/name/pos/pos_sig/pos_exec/stuck`；
+   v12 自 2026-11-18 起不自出卡）。
 
 报告头写的是**数据日**（各腿末根日期）而不是运行日，并逐腿列出该 bar 在北京时间几点起被视为
 已收盘 —— 七腿跨三个市场（A 股 15:00 / 港股 16:00 / 美股 bar 是美东交易日、收盘在北京次日
@@ -42,6 +46,13 @@ if _V12 not in sys.path:
 import rule           # noqa: E402
 import data as vdata  # noqa: E402
 import engine         # noqa: E402
+
+# `pos` 的整形口径标签（`EXEC_CONFIRM=0` 时只写 s 档，避免产物里出现过期的 c2）
+_SHAPED_TAG = (
+    "shaped_c%d_s%d" % (int(rule.EXEC_CONFIRM), int(round(rule.EXEC_STEP * 100)))
+    if int(rule.EXEC_CONFIRM or 0) > 0
+    else "shaped_s%d" % int(round(rule.EXEC_STEP * 100))
+)
 
 OUT_MD = os.path.join(_HERE, "_v12_daily.md")
 OUT_JSON = os.path.join(_HERE, "_v12_daily.json")
@@ -76,25 +87,29 @@ def main():
             rows.append(dict(leg=leg, name=rule.NAMES[leg], code=rule.LEGS[leg][0],
                              state="暖机", regime="—", z20=None, rvol=None,
                              pos=0.0, pos_prev=0.0, pos_exec=0.0, stuck=0.0,
-                             act=0.0, action="空仓",
+                             pos_sig=0.0, pos_sig_prev=0.0, act_sig=0.0,
+                             act=0.0, action="空仓", waiting=False,
+                             pos_basis="shaped",
                              level_txt="预热不足",
                              scope="执行" if leg in rule.CORE_LEGS else "诊断",
                              note="预热不足"))
             continue
         cx, w = r["cx"], r["w"]
         last, prev = cx.iloc[-1], cx.iloc[-2]
-        pos, pos_prev = float(w.iloc[-1]), float(w.iloc[-2])
-        # 场外可执行口径：不满 7 个自然日的份额不许卖（rule.MIN_HOLD_DAYS）
-        w_exec = engine.exec_gate(w, r["df"]["close"])
+        # 2026-12-10：主口径 = c2+s10 整形后的目标；信号仓位另存一列作对照
+        w_shaped, w_exec = engine.plan(w, r["df"]["close"])
+        pos, pos_prev = float(w_shaped.iloc[-1]), float(w_shaped.iloc[-2])
+        pos_sig, pos_sig_prev = float(w.iloc[-1]), float(w.iloc[-2])
         pos_exec = float(w_exec.iloc[-1])
-        stuck = pos_exec - pos                    # >0 = 卖不掉、可执行仓位仍高于信号目标
-        act = pos - pos_prev
+        stuck = pos_exec - pos                    # >0 = 卖不掉、可执行仓位仍高于整形后目标
+        act, act_sig = pos - pos_prev, pos_sig - pos_sig_prev
         if act > 1e-9:
             action = "加仓"
         elif act < -1e-9:
             action = "减仓"
         else:
             action = "持有" if pos > 1e-9 else "空仓"
+        waiting = abs(act) <= 1e-9 and abs(act_sig) > 1e-9   # 信号变了但没整形过
         state = str(last["state"])
         wv = r.get("w_vol")
         coef = float(wv.iloc[-1]) if wv is not None else None
@@ -106,7 +121,9 @@ def main():
             vs_ma20=float(r["ind"]["close"].iloc[-1] / r["ind"]["ma_s"].iloc[-1] - 1.0) * 100.0,
             burst=bool(last["burst"]), near_ph=bool(last["near_ph"]),
             pos=pos, pos_prev=pos_prev, pos_exec=pos_exec, stuck=stuck,
-            act=act, action=action,
+            pos_sig=pos_sig, pos_sig_prev=pos_sig_prev,
+            act=act, act_sig=act_sig, action=action, waiting=waiting,
+            pos_basis=_SHAPED_TAG,
             level_txt=f"{state} {pos:.0%}",
             cap_prev_state=str(prev["state"]),
             vol_coef=coef,
@@ -137,31 +154,36 @@ def main():
     L = [
         f"# V12 · 八态趋势 · 每日操作（数据日 {data_date.date()}）",
         "",
-        "> 规则：`G:\\tradingagents\\hs300_trend\\八态趋势参数规格.md` v1.1（八态：急涨/慢涨/弱回调/强回调 ｜ "
-        "急跌/慢跌/弱反弹/强反弹）。状态机 `engine.py::classify`，参数 `rule.py`。",
+        "> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护）—— §2 六步判定链 `engine.py::classify`，"
+        "§3 许可数值 `rule.py::CAP_SPEC`。八态：急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹；"
+        "v1.2 = 2026-12-09 把 `慢跌 0%` 写进规格表。",
         "> 口径：**真实指数收盘 + 同源指数量能**（黄金用场内 `518880`；宽基 ETF 自身量是做市噪声，"
         "会把弱回调/强回调的符号做反）。**T 日收盘出信号，T+1 收盘前执行**。",
-        f"> **信号口径 ≠ 执行口径（2026-12-08 定，写进 `rule.py` §三）**：信号 = 真实指数 + 同源指数量能；"
-        f"执行 = **场外基金**（申赎均 T+1 确认，持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回收 "
-        f"{rule.REDEEM_FEE_7D:.1%}）。所以「实际仓位」是信号该到的位置，「场外可执行」是今天实际能减到的"
-        "位置 —— 两者不一致 = 有份额未满 7 天、卖单顺延（`engine.exec_gate`；"
-        "`rule.MIN_HOLD_DAYS=0` 退回场内 ETF 口径）。",
-        f"> 许可映射（生效基线 = 规格 ⊕ `慢跌` 0，2026-11-19）："
+        f"> **三层口径（2026-12-10，`rule.py` §三）**：① **信号** = `min(八态许可, 波动层系数)`；"
+        f"② **整形后目标** = 信号过「{rule.EXEC_STEP:.0%} 幅度阈值」"
+        + (f" + 「{rule.EXEC_CONFIRM} 日双向确认」" if int(rule.EXEC_CONFIRM or 0) > 0 else
+           "（2 日确认已于 2026-12-10 关闭，降频改在八态转换层做）")
+        + "（`engine.shape_target`）；"
+        f"③ **场外可执行** = 整形后目标再过 {rule.MIN_HOLD_DAYS} 个自然日锁仓"
+        f"（`engine.exec_gate`，不满期份额不卖、FIFO 顺延，破锁收 {rule.REDEEM_FEE_7D:.1%}）。"
+        "**下表「实际仓位」= ②，「场外可执行」= ③，① 只留在「信号仓位」列作对照。**"
+        "两种费率口径都保留：场内单边 5bp（信号口径 = 回测 §1 右端列）/ 场外 5bp + 1.5% 惩罚费（本表主口径）。",
+        f"> 许可映射（生效基线 = 规格 v1.2 原表，含 `慢跌` 0）："
         f"{' · '.join(f'{k} {v:.0%}' for k, v in rule.CAP.items())}"
         f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。",
-        ("**生效口径 = v12.1**（`rule.OPT=True`）："
-         + "；".join(f"{rule.NAMES[l]} {rule.cap_version(l)}"
-                    for l in rule.LEGS if rule.cap_version(l).startswith("v12.1"))
-         + "。依据 `research/opt_ashare/` 与 `strategies/vol_legs/research/v12v13_compare/`；"
-           "括号里的许可已按腿生效，`rule.OPT=False` 可回退基线口径。")
+        ("**生效口径**（`rule.OPT=True`，逐腿）："
+         + "；".join(f"{rule.NAMES[l]} {rule.cap_version(l)}" for l in rule.LEGS)
+         + "。依据 `research/opt_ashare/`、`strategies/vol_legs/research/v12v13_compare/` "
+           "与 `research/cap_opt_search/`；写「规格 v1.2 CAP」的腿没有 v12.1 覆盖，"
+           "`rule.OPT=False` 一键回基线。")
         if rule.OPT else "生效口径 = 基线 CAP（`rule.OPT=False`）。",
         ("**波动层（2026-11-20 按腿，`rule.VOL_LAYER`）**："
          + " · ".join(f"{rule.NAMES[l]} {rule.vol_layer_txt(l)}"
                       for l in rule.LEGS if rule.vol_layer_of(l))
          + ("" if all(rule.vol_layer_of(l) for l in rule.LEGS) else
             "；" + " · ".join(rule.NAMES[l] for l in rule.LEGS if not rule.vol_layer_of(l)) + " 不加")
-         + "。**实际仓位 = min(八态许可, 波动层系数)**，系数 ≤ 1 只压上限；"
-         "下表「系数」列是今天生效的那个数，判断「该不该减」看的是**实际仓位**。"
+         + "。**信号仓位 = min(八态许可, 波动层系数)**，系数 ≤ 1 只压上限；"
+         "下表「系数」列是今天生效的那个数，判断「该不该减」看的是**整形后的实际仓位**。"
          "美股两腿走 C5（ER20/10，**无死区**）。依据 `research/er_vol_layer/_er_vol_layer.md`。"
          if rule.OPT else "波动层：未启用（`rule.OPT=False`）。"),
         f"> 执行范围：**{' + '.join(rule.NAMES[l] for l in rule.CORE_LEGS)}**"
@@ -182,8 +204,9 @@ def main():
         "",
     ]
     if todo:
-        L += ["| 腿 | 代码 | 状态（昨日 → 今日） | 实际仓位 | 场外可执行 | 幅度 | 依据 |",
-              "|---|---|---|---:|---:|---:|---|"]
+        L += ["| 腿 | 代码 | 状态（昨日 → 今日） | 信号仓位 | 整形后目标（昨日 → 今日） "
+              "| 场外可执行 | 幅度 | 依据 |",
+              "|---|---|---|---:|---:|---:|---:|---|"]
         for x in todo:
             why = (f"`{x['state']}` 许可 {rule.cap_of(x['state'], leg=x['leg']):.0%}"
                    + (f" · 波动层 {x['vol_coef']:.0%}" if x.get("vol_coef") is not None else "")
@@ -193,11 +216,17 @@ def main():
             if (x.get("stuck") or 0) > 1e-9:
                 ex += f"（锁 {x['stuck'] * 100:.0f}pp）"
             L.append(f"| {x['name']} | `{x['code']}` | {x['cap_prev_state']} → **{x['state']}** | "
-                     f"{x['pos_prev']:.0%} → **{x['pos']:.0%}** | {ex} | "
+                     f"{x['pos_sig']:.0%} | {x['pos_prev']:.0%} → **{x['pos']:.0%}** | {ex} | "
                      f"{x['act'] * 100:+.0f}pp | {why} |")
     else:
+        wait = [x for x in rows if x["scope"] == "执行" and x.get("waiting")]
         x = pending_note[0] if pending_note else None
-        if x:
+        if wait:
+            L.append(f"**信号已变、但幅度不足最小执行档（<{rule.EXEC_STEP:.0%}），今日不动**"
+                     f"（继续持有；信号与目标的差 ≥ {rule.EXEC_STEP:.0%} 时才一次性切换）："
+                     + "；".join(f"{v['name']} 信号 {v['pos_sig']:.0%} / 目标 {v['pos']:.0%}"
+                                 f"（差 {v['act_sig'] * 100:+.0f}pp）" for v in wait) + "。")
+        elif x:
             L.append(f"**无许可变化 —— 维持昨日的 {x['pos']:.0%}**"
                      f"（{x['state']}，z20 {fmt(x['z20'], 2)} · rvol {fmt(x['rvol'], 2)}）。")
         else:
@@ -205,8 +234,8 @@ def main():
 
     L += ["", "## 2. 全腿八态", "",
           "| 腿 | 范围 | 执行标的 | 状态 | regime | z20 | rvol | 距MA20 | 许可 | 系数 "
-          "| 实际仓位 | 场外可执行 | 昨日 | 今日动作 | 量能口径 |",
-          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"]
+          "| 信号仓位 | 整形后目标 | 场外可执行 | 昨日目标 | 今日动作 | 量能口径 |",
+          "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"]
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9
                    else ("持有" if (x.get("pos") or 0) > 1e-9 else "空仓"))
@@ -217,7 +246,8 @@ def main():
         L.append(f"| {x['name']} | {x['scope']} | `{x['code']}` | {x['state']} | {x['regime']} | "
                  f"{fmt(x.get('z20'), 2)} | {fmt(x.get('rvol'), 2)} | "
                  f"{fmt(x.get('vs_ma20'), 1)}% | {rule.cap_of(x['state'], leg=x['leg']):.0%} | "
-                 f"{'—' if coef is None else f'{coef:.0%}'} | {x.get('pos', 0):.0%} | "
+                 f"{'—' if coef is None else f'{coef:.0%}'} | {x.get('pos_sig', 0):.0%} | "
+                 f"{x.get('pos', 0):.0%} | "
                  f"{ex} | {x.get('pos_prev', 0):.0%} | {act_txt} | {x.get('vol', '—')} |")
 
     # 标定腿最近的状态切换流水（固定沪深300，与执行范围解耦）
@@ -241,21 +271,26 @@ def main():
         "- **「许可」是上限语义**：今天读到的许可 = 明天起可以持有的最大带内比例，"
         "不是「明天必须买到这个数」。低于当前持仓就该减，高于当前持仓只是**解锁**加仓资格。",
         *[f"- **参数变更 {d}**：{t}" for d, t in rule.CHANGELOG],
-        "- **八态不是涨跌预测**：`慢跌` 压到 0%（规格 20%，本仓库 2026-11-19 下调）的依据是"
+        "- **八态不是涨跌预测**：`慢跌` 压到 0%（2026-11-19 由 20% 下调，2026-12-09 回写规格 v1.2）的依据是"
         "规格 §3 的长样本 fwd20（−1.00%）与胜率（45%），`急跌` 反而留 50% 的依据是同一张表的"
         "+0.89%（急跌会反抽）。这条不对称是规格的核心结论 —— **不是「跌了就清仓」**："
         "清仓只针对钝刀割肉的慢跌，急跌仍留半仓。",
         "- **七腿都执行，但额度不该等权**：价格/量能已是同源真实指数，`z_th`/`rvol` 仍是"
         "规格在沪深300 上的标定值（规格 §7.4 建议在美股重标；两折样本外无一腿能稳定赢过原值）。"
         "哪条腿值得多给额度看回测 §1c 的 Δ夏普排序 —— 恒生科技是唯一拖累组合的一条。",
-        "- **「许可」与「实际仓位」不是一回事**：`min(八态许可, 波动层系数)`，"
-        "系数由 `vol20` 与 ER 状态决定（A股两腿/恒科带 10pp/5日 死区，美股两腿无死区，"
-        "黄金/科创50 是固定 TV + 死区）。"
-        "所以「许可 100% 却只有 60% 仓位」是正常的 —— 看「实际仓位」决定买卖，"
-        "看「系数」理解为什么。**波动层只压不加**，它不会把仓位推到许可之上。",
+        "- **「许可」/「信号仓位」/「实际仓位」是三件事**：许可 = 八态上限；信号仓位 = "
+        "`min(许可, 波动层系数)`（系数由 `vol20` 与 ER 状态决定，A股两腿/恒科带 10pp/5日 死区、"
+        "美股两腿无死区、黄金/科创50 是固定 TV + 死区）；**实际仓位 = 信号再过整形层**。"
+        "所以「许可 100%、信号 60%、实际 50%」是正常的 —— 买卖看「实际仓位」，"
+        "看「系数」理解波动层、看「信号仓位」理解整形层压了多少。**两层都只压不加**。",
         "- **黄金的量能是 ETF 自身量**：现货黄金没有成交量，`rvol` 只能用 `518880` 的量代理，"
         "所以黄金腿的强弱回调判定比其它六腿弱一档。",
-        f"- **场外执行锁仓（2026-12-08）**：`rule.MIN_HOLD_DAYS={rule.MIN_HOLD_DAYS}` —— "
+        f"- **执行层目标整形（2026-12-10 起进日报）**：信号进锁仓前先过 "
+        f"{rule.EXEC_STEP:.0%} 幅度阈值（`engine.shape_target`，参数 `rule.EXEC_STEP`）。"
+        "**2 日确认（`EXEC_CONFIRM`）已于 2026-12-10 关闭（=0）** —— 降频改在八态转换层做"
+        "（`UP_CONFIRM` / `VOTE_CONFIRM` / 波动层死区），执行层不再额外滞后。"
+        "所以仍会出现「信号变了但实际仓位没动」：那是差幅 < 10pp，不够最小执行档，不是数据没刷新。",
+        f"- **场外执行锁仓**：`rule.MIN_HOLD_DAYS={rule.MIN_HOLD_DAYS}` —— "
         f"不满 {rule.MIN_HOLD_DAYS} 个自然日的份额不能卖（赎回费 {rule.REDEEM_FEE_7D:.1%}），"
         "减仓只卖满期批次（FIFO），没卖掉的部分顺延。「场外可执行」低于「实际仓位」就是在锁仓，"
         "差额会在满 7 天后一次性补减；加仓不受限。依据 `research/fee7_gate/_fee7_gate.md`"
@@ -287,6 +322,10 @@ def main():
         exec_venue=rule.EXEC_VENUE,
         min_hold_days=rule.MIN_HOLD_DAYS,
         redeem_fee_7d=rule.REDEEM_FEE_7D,
+        # 2026-12-10：`pos` 的语义改为「整形后目标」；信号仓位在 `pos_sig`
+        pos_basis=_SHAPED_TAG,
+        exec_confirm=rule.EXEC_CONFIRM,
+        exec_step=rule.EXEC_STEP,
         legs=[{k: (str(v) if isinstance(v, (np.str_,)) else
                    (bool(v) if isinstance(v, (bool, np.bool_)) else
                     (None if isinstance(v, float) and not np.isfinite(v) else v)))
@@ -302,8 +341,10 @@ def main():
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9 else "—")
         ex_txt = (f" 可执行 {x['pos_exec']:.0%}" if (x.get("stuck") or 0) > 1e-9 else "")
+        wait_txt = "  (信号已动/未过整形)" if x.get("waiting") else ""
         print(f"  {x['name']:8s} {x['state']:4s} regime {x.get('regime', '—'):2s} "
-              f"许可 {x.get('pos', 0):4.0%} 动作 {act_txt:>6s}{ex_txt}"
+              f"信号 {x.get('pos_sig', 0):4.0%}→实际 {x.get('pos', 0):4.0%} "
+              f"动作 {act_txt:>6s}{ex_txt}{wait_txt}"
               f"{'  ← 执行' if x['scope'] == '执行' else ''}")
 
 

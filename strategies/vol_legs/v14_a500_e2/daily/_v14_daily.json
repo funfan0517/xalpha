@@ -3,8 +3,8 @@
   "name": "v14 中证A500 · E2 前二等权融合（V3+V12）",
   "status": "★ 研究超越项",
   "leg": "a500",
-  "as_of": "2026-12-08",
-  "generated": "2026-12-09",
+  "as_of": "2026-12-09",
+  "generated": "2026-12-10",
   "rule": {
     "rule": "(V3 MACD+BOLL + V12 八态趋势许可) 等权融合，两条原生引擎各 1/2；执行层 10pp 幅度阈值",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -12,23 +12,23 @@
     "cash_annual": 0.014
   },
   "current_position": 0.0,
-  "next_target": 0.0,
-  "action": "空仓",
+  "next_target": 0.1,
+  "action": "买入 → 10%",
   "legs": [
     {
       "leg": "a500",
       "name": "v14 中证A500 · E2 前二等权融合（V3+V12）",
       "code": "023299",
-      "action": "空仓",
+      "action": "买入 → 10%",
       "state": 0.0,
-      "pending": 0.0,
+      "pending": 0.1,
       "pos": 0.0,
-      "pos_exec": 0.0,
+      "pos_exec": 0.1,
       "stuck": 0.0,
-      "level_txt": "当前 0% → 目标 0%",
-      "level_exec": "场外可执行 0%",
-      "date": "2026-12-08",
-      "close": 4838.15
+      "level_txt": "当前 0% → 目标 10%",
+      "level_exec": "场外可执行 10%",
+      "date": "2026-12-09",
+      "close": 4814.68
     }
   ],
   "recent_flow": [
@@ -49,6 +49,12 @@
       "action": "卖出",
       "from_pct": 0.1,
       "to_pct": 0.0
+    },
+    {
+      "date": "2026-12-09",
+      "action": "买入",
+      "from_pct": 0.0,
+      "to_pct": 0.1
     }
   ],
   "note": "_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：E2 前二等权（V3+V12）★超越最佳，夏普 0.65→0.85、后段 0.32→0.43、换手 42.8→31.6 次/年。"

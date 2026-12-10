@@ -2,8 +2,9 @@
 """V17 · 八态趋势（参数权威源）。
 
 **来源**：`strategies/vol_legs/v12_octo_trend/rule.py` 的副本（2026-11-21 按用户要求
-整套复制进技术指标家族，编号 V17）。规则本体 = `G:\\tradingagents\\hs300_trend\\八态趋势参数规格.md`
-v1.1（参考实现 `hs300_trend/state8_final.py::classify`，本目录 `engine.py::classify` 是它的逐句移植）。
+整套复制进技术指标家族，编号 V17）。规则本体 = `data/_octo_trend_spec.md` **v1.2**（仓库内维护；
+参考实现快照 `strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py`，
+本目录 `engine.py::classify` 是它的逐句移植）。
 
 **唯一的改动是标的池与数据口径**（其余参数、映射、时序、成本一律照搬 v12）：
 
@@ -24,7 +25,8 @@ v1.1（参考实现 `hs300_trend/state8_final.py::classify`，本目录 `engine.
 ## 与规格的关系（三处必须自己定的东西，v12 已定，本变种照搬）
 
 1. **八态 → 仓位许可上限**（`CAP`）：规格通篇是「状态判定」，没写怎么下仓。映射只按规格
-   §3/§4 的后验统计定，不按回测调；**唯一偏离规格的一格是 `慢跌` 20%→0**（2026-11-19，用户指定）。
+   §3/§4 的后验统计定，不按回测调；**`慢跌` = 0% 已是规格 v1.2 的定档**
+   （2026-11-19 由 20% 下调、2026-12-09 写进规格，v12 与本变种同步）。
    「急跌给半仓而不是清仓」是规格 §4② 的直接结论（「急跌 ≠ 危险，慢跌才是」），不按直觉改。
 2. **升格确认 2 日（`UP_CONFIRM`）**：规格的迟滞只在 regime 层（多数决 5 日 + 翻转 2 日），
    态层没有迟滞 —— 急涨/慢涨的分界就是 z20 穿 ±1.2，一天内反复穿越是常态。故补：
@@ -102,32 +104,31 @@ RVOL_LO = 0.85           # 缩量（弱回调必要条件）
 PH_N = 120               # 逼近前高的窗口
 PH_MULT = 0.97           # close ≥ 120 日最高 × 0.97
 FLIP_CONFIRM = 2         # 强回调 / 强反弹 翻转 regime 所需连续日数
-REGIME_MODE = "vote"     # "vote" = 三票多数决 + 确认（规格 v1.1 默认）；"sticky" = 全 AND + 粘滞（v1.0，仅对照）
 VOTE_CONFIRM = 5         # 多数决确认日数（5~10 是平台，1~3 太噪）
 UP_MIN = 2               # S >= 2 → 向上票
 
 # ---------------------------------------------------------------- 二 · 八态 → 许可上限
 STATE_ORDER = ["急涨", "慢涨", "弱回调", "强回调", "急跌", "慢跌", "弱反弹", "强反弹"]
 
-# 规格 §3 的原始映射，每个数字后面是它依据的那一行 fwd20（2010-2026 / 2006-2026）。
+# 规格 §3 的映射（v1.2，2026-12-09 起），每个数字后面是它依据的那一行 fwd20（2010-2026 / 2006-2026）。
 # **只用于对账与报告**（回测 §3 的「许可·规格」列、`daily/_v17_octo_daily.json` 的 `cap_spec`），
-# 不参与执行 —— 执行一律走下面的 `CAP`。**不要改这张表**，它必须与规格逐字一致。
+# 不参与执行 —— 执行一律走下面的 `CAP`。**不要改这张表**，它是 `data/_octo_trend_spec.md` v1.2 的数值部分。
 CAP_SPEC = {
     "急涨": 1.0,      # +1.72% / +3.69%（钱在「急」里，规格 §4①）
     "慢涨": 0.5,      # +0.04% / +0.87%（和随机没区别 -> 不给满仓）
     "弱回调": 1.0,    # +1.07% / +1.84%（未破 MA60 且缩量 = 真正的回调买点）
     "强回调": 0.5,    # +0.35% / +0.71%（趋势可能已坏，只留半仓）
     "急跌": 0.5,      # +1.53% / +0.89%（急跌会反抽，不是危险态 —— 规格 §4②）
-    "慢跌": 0.2,      # −0.73% / −1.00%（钝刀割肉，唯一确定性负期望 -> 观察仓）
+    "慢跌": 0.0,      # −0.73% / −1.00%（钝刀割肉，唯一确定性负期望 -> 空仓；v1.2）
     "弱反弹": 0.2,    # −0.28% / −0.09%（缩量反弹没有参与价值）
     "强反弹": 0.5,    # +0.71% / +1.56%（放量反弹是有效的，但仍在向下 regime 里，只给半仓）
 }
 
-# **生效基线** = 规格原表 ⊕ 唯一一处偏离：`慢跌` 20% → 0（2026-11-19，用户指定，v12 沿用）。
-#   为什么敢偏离：规格按 fwd20 定档，而 `慢跌` 是唯一三档期望全负的态 → 数学最优就是 0，
-#   20% 只是「观察仓」的约定值，不是最优点。别的格子不许照此办理
+# **生效基线** = 规格 v1.2 原表（`慢跌` 0% 已在规格内：2026-11-19 由 20% 下调，2026-12-09 写进规格，v12 沿用）。
+#   依据：规格按 fwd20 定档，而 `慢跌` 是唯一三档期望全负的态 → 数学最优就是 0，
+#   20% 只是「观察仓」的约定值。别的格子不许照此办理
 #   （`弱反弹` 本样本 fwd20 反号也故意没改，见 README §5）。
-CAP = dict(CAP_SPEC, **{"慢跌": 0.0})
+CAP = dict(CAP_SPEC)
 
 # ---------------------------------------------------------------- 二b · v12.1 优化口径（按代码）
 # 来源：`vol_legs/v12_octo_trend/research/opt_ashare/_opt_ashare.md`（2026-11-12，沪深300 + 科创50）。
@@ -214,13 +215,13 @@ def params(leg=None):
     p = dict(ma_short=MA_SHORT, ma_mid=MA_MID, ma_long=MA_LONG, slope_n=SLOPE_N,
              z_th=Z_TH, z_burst=Z_BURST, rvol_hi=RVOL_HI, rvol_lo=RVOL_LO,
              ph_n=PH_N, ph_mult=PH_MULT, flip_confirm=FLIP_CONFIRM,
-             regime_mode=REGIME_MODE, vote_confirm=VOTE_CONFIRM, up_min=UP_MIN)
+             vote_confirm=VOTE_CONFIRM, up_min=UP_MIN)
     p.update(PARAMS_BY_LEG.get(leg) or {})
     return p
 
 
 def cap_map(leg=None):
-    """该标的生效的整张许可表：基线 `CAP`（规格 ⊕ `慢跌` 0）再叠 `CAP_OPT` 的按代码覆盖。"""
+    """该标的生效的整张许可表：基线 `CAP`（规格 v1.2，含 `慢跌` 0）再叠 `CAP_OPT` 的按代码覆盖。"""
     if not OPT or leg is None:
         return CAP
     return CAP_OPT.get(leg, CAP)
@@ -276,10 +277,10 @@ def cap_of(state, leg=None):
 def cap_version(leg=None):
     """一句话描述该标的生效的**整条执行口径**（许可表 + 波动层）。"""
     if not OPT or leg is None:
-        return "规格 CAP（慢跌 0）"
+        return "规格 v1.2 CAP"
     diff = {k: v for k, v in CAP_OPT.get(leg, CAP).items() if abs(v - CAP.get(k, v)) > 1e-9}
     txt = ("v12.1(" + "、".join(f"{k} {v:.0%}" for k, v in diff.items()) + ")"
-           if diff else "规格 CAP（慢跌 0）")
+           if diff else "规格 v1.2 CAP")
     cfg = vol_layer_of(leg)
     return txt + (f" + 波动层 {vol_layer_txt(leg)}" if cfg else "")
 

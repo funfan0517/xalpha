@@ -101,6 +101,8 @@ _lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收�
 | `_mx_valuation_latest.json` | **外部 agent 回填** | 移动/改名会静默打断仓库外流程 |
 | `_breadth_daily.json` | `data/_refresh_breadth.py` 生成 | 市场广度（0.24 MB，2026-11-02） |
 | `_bt_caches/` | 回测缓存（23 csv + 1 json） | 可随时删，重跑重建 |
+| `_octo_trend_spec.md` | **仓库内维护**的规则文本 | 八态趋势判定参数规格 **v1.2**（2026-12-09 起自持；原为仓库外 `G:/tradingagents/hs300_trend/八态趋势参数规格.md` v1.1 的拷贝）。只定义 §2 六步判定链与 §3 后验统计，**不含许可数字** —— 许可数值的权威源是 `strategies/vol_legs/v12_octo_trend/rule.py::CAP_SPEC`（v17 同引）。引用方：`v12_octo_trend`、`v17_octo_trend` |
+| `_hs300_trend_sample_ohlcv.csv` | **外部快照**（只读，349 KB） | 规格标定样本：沪深300 指数 OHLCV，2002-01-04 ~ 2026-11-09，6026 根。只被 `v12_octo_trend/research/probe_spec_port/` 用于移植验伪（对账参考实现），**不进任何回测/信号** |
 | `_daily_digest*.{html,json}`、`_daily_digest_assets/` | **产物**（非数据源） | 由 `pipeline/daily_digest.py` 生成 |
 | `_refresh_data.py` / `_refresh_breadth.py` | 维护脚本 | 本目录唯一的"代码" |
 
@@ -187,3 +189,4 @@ print(f"codes={len(lk)}  dates={min(v['dates'][0] for v in lk.values())} ~ "
 | 日期 | 变更 |
 |---|---|
 | 2026-11-06 | 建立本文件：首次全量审计（结构 / 覆盖 / 两库一致性 / 价格异常 / 量台阶 / QDII 错位 / 口径差） |
+| 2026-12-09 | 新增 `_octo_trend_spec.md`（八态规格 **v1.2**，改仓库内维护）与 `_hs300_trend_sample_ohlcv.csv`（规格标定样本快照）—— 原先只存在于仓库外 `G:/tradingagents/hs300_trend/`。参考实现 `state8_final.py` 按「只服务一个探针」的判据放在 `strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_ref/` |

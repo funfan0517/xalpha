@@ -13,17 +13,27 @@
 2. 每个标的内部，只保留**样本年数 ≥ 该标的最长样本 75%** 的行参与选优
    —— 短样本（如 v13 的科创50 / 恒生科技只有约 5 年）照样列出来，
    但标 `·短样本` 且**不参与选优**，否则「1 年样本 + 夏普 1.5」会挤掉 15 年样本 + 夏普 0.6；
-3. 选优规则：**夏普最高**（同分看年化）。买入持有也是候选 —— 长牛里所有时机策略都跑输时，
+3. 选优规则：**同尺夏普最高**（同分看年化）。买入持有也是候选 —— 长牛里所有时机策略都跑输时，
    「最优策略」就该诚实地是「一直拿着」；
 4. 另列「最高年化」标记（`↑`），因为夏普最优与收益最高常常不是同一支（v3 vs v1/v2）；
 5. 每只标的列**前三名**（`★1 / ★2 / ★3`）—— 第一名常常是「回撤最小」，第二名/第三名才是
    收益端的选择，只看第一名会漏掉真正想买的那支。
 
-## 为什么不自己重算
+## 排名口径 = 同尺重算（2026-12-10 起）
 
-各自的 `backtest/*.md` 才是权威产物（参数、费率、窗口都在里面），本脚本只做**横向汇编**，
-所以产物一更新，重跑本脚本清单就跟着更新。代价是：**各行的样本窗口与费率口径不统一**，
-因此每行都单独标了「样本」与「费率口径」，跨行比较前先看这两列。
+**用户要求：选 ★1 时必须统一按同尺。** 过去本脚本只做横向汇编（读各变种产物里的原生含费夏普），
+而各变种的原生费率（V12/V13 单边 5bp、V7~V10 单边 10bp、A类往返 60bp）、预热窗口、
+是否过执行层 10pp 阈值都不一样 —— 结果就是同一支策略在本文件与
+`research/beat_best/_beat_best_top3.md` 里出现两个数（例：纳指 V12 原生 5bp 下 0.74、
+统一口径后只有 0.68），**★1 会因此换号**。
+
+现在排名一律走 `apply_same_ruler()`：直接复用 `_beat_best_top3.py` 的 `Engines` / `step` /
+`metrics` / `cost_series`，口径 = **真实指数价 · 300 根预热先截窗 · 申购免费、持有不足
+7 个自然日的赎回部分收 1.5%、满 7 天免费（FIFO 批次记账）· 空仓货基 1.40% ·
+先过执行层 10pp 幅度阈值再算指标**。各变种自己的含费夏普保留在「原生夏普」列，仅作对照。
+
+没有同尺实现的变种不参赛（标 `·无同尺`）：`v4`（股债层）、`v7` / `v8`（引擎入口未接同尺）、
+主策略阶梯（组合层产物，无逐腿权重序列）。基准 `BH` 用恒持 1.0 直接算。
 
 产出（本目录 = `strategies/vol_legs/research/best_by_leg/`）：
 - `_best_by_leg.md`    人读清单（一页前三名 + 分标的候选明细 + 未纳入原因 + 口径）
@@ -55,7 +65,17 @@ _ROOT = os.path.dirname(os.path.dirname(_VL))          # 仓库根（推导，�
 if _VL not in sys.path:
     sys.path.insert(0, _VL)
 
+import pandas as pd  # noqa: E402
+
 import rule  # noqa: E402  （参数权威源：腿名 / 执行代码 / 目标带）
+
+# 同尺引擎（2026-12-10 用户要求：选 ★1 必须同一把尺子）。
+# 复用 `research/beat_best/_beat_best_top3.py` 的那一套：赎回费（<7 日 1.5%）、300 根预热先截窗、
+# 执行层 10pp 幅度阈值（`step`），指标记账口径完全一致 —— 否则两份报告的夏普不可比。
+_SRB = os.path.join(_RES, "beat_best")
+if _SRB not in sys.path:
+    sys.path.insert(0, _SRB)
+import _beat_best_top3 as T3  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_best_by_leg.md")
 OUT_JSONL = os.path.join(_HERE, "_best_by_leg.jsonl")
@@ -404,6 +424,67 @@ def collect():
     return rows
 
 
+# ================================================================ 同尺重算
+SR_FIELDS = ("ann", "mdd", "sharpe", "calmar", "vol", "exposure", "trades")
+
+
+def apply_same_ruler(rows):
+    """把参与排名的行换成**同一把尺子**（2026-12-10 用户要求，`选 ★1 必须同尺`）。
+
+    口径与 `research/beat_best/_beat_best_top3.py` 逐项对齐：
+      · 价格：`data.series_for_leg()`（六腿真实指数 + 黄金场内 518880）
+      · 预热 300 根后**先截窗再算信号**（与"全样本算信号再截"不同，这正是过去两份报告对不上的原因之一）
+      · 成本（用户 2026-12-10 指定）：**申购免费；赎回时持有不足 7 个自然日的部分收 1.5%，
+        满 7 天免费**（FIFO 批次记账，`T3.cost_series`）；空仓按货基 1.40%
+      · **先过执行层 10pp 幅度阈值（latch），再算指标** —— 阈值会改变持仓路径，不只是省手续费
+      · 指标记账：`h[t]` 赚 t 日收益、成本按赎回费序列扣（`T3.metrics`）
+
+    原生口径（各变种自己的费率与预热）留在 `nat_*` 字段，正文以「原生夏普」列对照。
+    没有同尺实现的变种不参赛：`v4`（股债层，层次不同）、`v7` / `v8`（引擎入口未接同尺）、
+    主策略阶梯（组合层产物，无逐腿权重序列）；基准 `BH` 用恒持 1.0 直接算。
+    """
+    eng = T3.Engines()
+    for r in rows:
+        r["sr"] = False
+    for leg in LEGS:
+        try:
+            px = T3.vdata.series_for_leg(leg).dropna().astype("float64")
+        except Exception as exc:  # noqa: BLE001
+            print(f"    [同尺] {leg} 取价失败：{type(exc).__name__}: {exc}")
+            continue
+        if len(px) <= T3.WARMUP + 30:
+            continue
+        px = px.loc[px.index[min(T3.WARMUP, len(px) - 2)]:]
+        for r in [x for x in rows if x["leg"] == leg]:
+            vx = r["vx"]
+            if vx == "BH":
+                h = pd.Series(1.0, index=px.index)
+            elif vx in T3.ENGINE_SPECS:
+                try:
+                    h = eng.hold(vx, leg, px)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"    [同尺] {leg}/{vx} 引擎失败：{type(exc).__name__}: {exc}")
+                    continue
+            else:
+                continue
+            h = T3.step(h)
+            f = T3.metrics(h, px)                       # fee=None → 赎回费口径
+            if not (f["sharpe"] == f["sharpe"]):        # NaN
+                continue
+            for k in SR_FIELDS:
+                r["nat_" + k] = r.get(k)
+            d = h.diff().fillna(h)
+            r.update(ann=f["ann"], mdd=f["mdd"], sharpe=f["sharpe"], calmar=f["calmar"],
+                     vol=f["vol"], exposure=f["expo"],
+                     trades=int((d.abs() > 1e-9).sum()))
+            r["start"] = str(px.index[0].date())
+            r["end"] = str(px.index[-1].date())
+            r["years"] = _years(r["start"], r["end"])
+            r["fee"] = "同尺（持有<7日赎回 1.5% + 10pp 阈值）"
+            r["src"] = f"{r['src']} · 同尺重算"
+            r["sr"] = True
+
+
 # ================================================================ 选优
 TOP_N = 3
 
@@ -443,10 +524,10 @@ def pick(rows):
             r["short"] = short
             r["start_gap"] = gap
         eligible = [r for r in mine
-                    if r["layer"] == "leg" and not r["short"]
+                    if r["layer"] == "leg" and r.get("sr") and not r["short"]
                     and (r["bench"] or (r["trades"] or 0) > 0)]
         if not eligible:
-            eligible = [r for r in mine if r["layer"] == "leg" and r["bench"]]
+            eligible = [r for r in mine if r["layer"] == "leg" and r.get("sr") and r["bench"]]
         eligible.sort(key=lambda r: (r["sharpe"] if r["sharpe"] is not None else -99,
                                      r["ann"]), reverse=True)
         for i, r in enumerate(eligible[:TOP_N], 1):
@@ -507,16 +588,19 @@ def render(picked, rows):
     # ---- 一页结论：每标的前三名
     L.append("## 0. 一页结论 · 每只标的的前三名策略")
     L.append("")
-    L.append("排序只看**夏普**（风险调整后收益，同分看年化）。进排名的三个条件：样本 ≥ "
+    L.append("排序只看**同尺夏普**（风险调整后收益，同分看年化）：申购免费、持有不足 7 个自然日赎回 "
+             "1.5%（满 7 天免费）+ 执行层 10pp 阈值 + 300 根预热，见 §3-①。进排名的四个条件：样本 ≥ "
              f"{MIN_YEARS:.0f} 年、起点不晚于该腿最早起点 {MAX_SHORT_GAP:.0f} 年、"
-             "必须是该腿的仓位规则（`·短样本` / `·股债层` / `·诊断` 一律不参赛）。"
+             "必须是该腿的仓位规则、**必须有同尺实现**（`·短样本` / `·股债层` / `·诊断` / "
+             "`·无同尺` 一律不参赛）。"
              "**买入持有基准同样参赛** —— 它占一个名次，说明时机策略不值得做。")
     L.append("")
-    L.append("> 全部为**含费**口径（各自默认费率，见 §3-②）；「相对买入持有」= 年化差（pp/年）。")
+    L.append("> 除「原生夏普」外全部为**同尺**口径；「原生夏普」= 该变种自己产物里的含费夏普，"
+             "仅作对照、**不参与排名**。「相对买入持有」= 同尺年化差（pp/年）。")
     L.append("")
-    L.append("| 标的 | 执行代码 | 名次 | 策略 | 年化 | 最大回撤 | 夏普 | Calmar "
+    L.append("| 标的 | 执行代码 | 名次 | 策略 | 年化 | 最大回撤 | 夏普 | 原生夏普 | Calmar "
              "| 平均仓位 | 笔数 | 样本 | 相对买入持有 |")
-    L.append("|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|")
+    L.append("|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|")
     for leg in LEGS:
         info = picked.get(leg)
         name = rule.LEGS[leg]["name"]
@@ -530,7 +614,8 @@ def render(picked, rows):
             trades = "—" if r["trades"] is None else str(r["trades"])
             yrs = "—" if r["years"] is None else f"{r['years']:.1f}y"
             L.append(f"| **{name}** | `{code}` | **★{i}** | {r['label']} | {pct(r['ann'])} "
-                     f"| {pct(r['mdd'])} | **{f2(r['sharpe'])}** | {f2(r['calmar'])} | {expo} "
+                     f"| {pct(r['mdd'])} | **{f2(r['sharpe'])}** | {f2(r.get('nat_sharpe'))} "
+                     f"| {f2(r['calmar'])} | {expo} "
                      f"| {trades} | {yrs} | {_vs_bh(r, bh)} |")
     L.append("")
     L.append("**及格线：买入持有（同腿价格全历史，不计费）**")
@@ -570,10 +655,11 @@ def render(picked, rows):
     # ---- 分标的明细
     L.append("## 1. 分标的候选明细")
     L.append("")
-    L.append(f"`名次` = 该标的前三名（夏普，且样本 ≥ {MIN_YEARS:.0f} 年、起点不晚于该腿最早起点 "
-             f"{MAX_SHORT_GAP:.0f} 年）；`↑` = 年化最高；`·短样本` = 样本不够只列不选；"
-             "`·诊断` = 该变种没在这条腿上标定阈值（不参赛）；`·股债层` / `·同窗口基准` 同理。"
-             "**本表全部为含费口径**（零费版见各产物 `ann` / `sharpe` 字段）。")
+    L.append(f"`名次` = 该标的前三名（**同尺**夏普，且样本 ≥ {MIN_YEARS:.0f} 年、起点不晚于该腿最早起点 "
+             f"{MAX_SHORT_GAP:.0f} 年）；`↑` = 同尺年化最高；`·短样本` = 样本不够只列不选；"
+             "`·诊断` = 该变种没在这条腿上标定阈值（不参赛）；`·股债层` / `·同窗口基准` 同理；"
+             "`·无同尺` = 没有接同尺引擎、只列不选。"
+             "**本表主指标全为同尺口径**，「原生夏普」列是该变种自己产物里的含费夏普（对照用）。")
     L.append("")
     for leg in LEGS:
         info = picked.get(leg)
@@ -582,15 +668,17 @@ def render(picked, rows):
         L.append(f"### {rule.LEGS[leg]['name']}（`{rule.LEGS[leg]['exec']}` · "
                  f"{rule.LEGS[leg]['role']} · 带 {rule.LEGS[leg]['band']:g}pp）")
         L.append("")
-        L.append("| 策略 | 名次 | 年化 | 最大回撤 | 夏普 | Calmar | 波动 | 平均仓位 | 笔数 | 样本 "
-                 "| 费率口径 | 出处 |")
-        L.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|")
+        L.append("| 策略 | 名次 | 年化 | 最大回撤 | 夏普 | 原生夏普 | Calmar | 波动 | 平均仓位 | 笔数 "
+                 "| 样本 | 费率口径 | 出处 |")
+        L.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|")
         for r in info["rows"]:
             mark = ""
             if info["best_ann"] is not None and r is info["best_ann"]:
                 mark += " ↑"
             if r["short"]:
                 mark += " ·短样本"
+            if not r.get("sr"):
+                mark += " ·无同尺"
             if r["layer"] == "股债":
                 mark += " ·股债层"
             elif r["layer"] == "诊断":
@@ -602,7 +690,7 @@ def render(picked, rows):
             yrs = "—" if r["years"] is None else f"{r['years']:.1f}y"
             expo = "—" if r["exposure"] is None else f"{r['exposure']:.0%}"
             L.append(f"| {r['label']}{mark} | {rank} | {pct(r['ann'])} | {pct(r['mdd'])} "
-                     f"| {f2(r['sharpe'])} "
+                     f"| {f2(r['sharpe'])} | {f2(r.get('nat_sharpe'))} "
                      f"| {f2(r['calmar'])} | {pct(r['vol'])} | {expo} "
                      f"| {trades} | {yrs} | {r['fee']} | `{r['src']}` |")
         L.append("")
@@ -612,6 +700,9 @@ def render(picked, rows):
     L.append("")
     L.append("| 变种 | 为什么不参与排序 |")
     L.append("|---|---|")
+    L.append("| `v7_us_gate` / `v8_golden_cross` / 主策略阶梯 | **没有同尺实现**（2026-12-10 起）："
+             "排名要求同一把尺子（赎回费口径 + 10pp 阈值），这三个还没有接进 `apply_same_ruler()`，"
+             "明细表里保留原生数字并标 `·无同尺`，但**不参与 ★1~★3 排名** |")
     L.append("| `v11_support_pressure` 支撑/压力位 | **事件研究，不是仓位规则**：按文档 §4.3 只报信号日后 "
              "20/60/120 日前向收益，刻意不报年化/回撤/夏普（不是漏写） |")
     L.append("| `v11_support_pressure/gate/` 支撑位闸门 | 回测后**判定不上线**（2026-11-16 真实指数长库复算）："
@@ -647,22 +738,30 @@ def render(picked, rows):
     # ---- 口径
     L.append("## 3. 口径与维护")
     L.append("")
+    L.append("> **① 排名口径 = 同尺重算（2026-12-10 起）**：`apply_same_ruler()` 直接复用 "
+             "`research/beat_best/_beat_best_top3.py` 的 `Engines` / `step` / `metrics` —— "
+             "真实指数价、300 根预热后**先截窗再算信号**、"
+             "**申购免费 / 持有不足 7 个自然日赎回 1.5% / 满 7 天免费（FIFO 批次记账）**、"
+             "空仓货基 1.40%、**先过执行层 10pp 幅度阈值再算指标**。所以本文件与 "
+             "`_beat_best_top3.md` 的同名策略现在是同一个数，`★1` 也就在同一把尺子下选出。"
+             "各变种自己的含费夏普退到「原生夏普」列，仅作对照、**不影响名次**。"
+             "**代价要说清**：这条费率对**短线反复进出**的策略最狠 —— 赎回一笔若不满 7 天就要付 "
+             "1.5%，年化成本可以到 2~3pp（中证A500 的 V12 就是这样）。"
+             "它按「可执行成本」重排了整个榜单：V12 在 A500/沪深300/标普/黄金 上都不再是 ★1。")
+    L.append("")
     L.append("1. **价格口径分三组**：V1 / V2 / V3 / V7~V10 / V12 / V13 / 主策略 = 真实指数"
              "（六条指数腿走真实指数，黄金走场内 518880）；V4 / V6 = 各自固定口径"
              "（V4 沪深300 指数 × ERP，V6 场内 518880）。"
              "跨口径比较时先看「费率口径」列，别把两组的年化直接相减。")
-    L.append("2. **费率一律取含费**：V1 / V2 / V3 的产物把零费当主列（`ann` / `sharpe`）、"
+    L.append("2. **「原生夏普」列一律取含费**：V1 / V2 / V3 的产物把零费当主列（`ann` / `sharpe`）、"
              "含费放在 `ann_fee` / `sharpe_fee`，本清单**取含费**（A 类腿 0.10% 买 + 0.50% 卖）；"
              "V6 / V7~V12 / V13 / 主策略的默认口径本身含费；V4 含月末回锚费用。"
              "差异极大，别忽略：A 类腿一年 12~15 笔、单笔往返 0.6%，一年就吃掉 7~9pp，"
              "能把跑赢买入持有的腿直接打成负的（逐腿「年化拖累」见 v1 报告的「成本」表）。"
              "**但「都含费」≠「费率相同」**：V13 单边 5bp、V7~V10 单边 10bp、A 类往返 60bp、"
-             "黄金场内佣金+滑点约 16bp 往返。2026-11-17 复核（换手线性外推、夏普 ∝（年化−货基）/波动）："
-             "**七条腿里只有标普500 的第一名对费率敏感** —— V13 在自身 5bp 下 0.590，按 10bp 重算 0.578，"
-             "仍高于 V9 的 0.529 / V7 的 0.529；但按 A 类往返 60bp 外推只剩 ≈0.46，"
-             "与 V7 的 0.45~0.49 落在同一档 —— **这一格在真收费口径下不值得挑**（V13 赚的就是低换手）。"
-             "其余六条腿的第一名与第二名的差距都 ≥0.05 且第一名本身不是 5bp 口径（黄金的 V13 只排第 2），"
-             "所以费率口径改不了它们的结论。")
+             "黄金场内佣金+滑点约 16bp 往返。所以这一列**只用来判断「引擎有没有加载错」**，"
+             "不能用来排名 —— 2026-11-17 那版「换手线性外推估费率敏感性」的结论已作废，"
+             "现在由 §3-① 的同尺重算直接给出统一成本下的名次。")
     L.append("3. **样本必须看**：`规则信号用全历史算、统计窗口另截` 是仓库惯例，"
              "各行 `start`/`end` 差异很大（科创50/恒生科技约 5~6 年，"
              "A500/沪深300/美股约 20~22 年，黄金约 12 年；V12 的科创50/恒生科技自 2021 起、"
@@ -693,6 +792,9 @@ def main():
     print("读取各变种回测产物 …")
     rows = collect()
     print(f"共 {len(rows)} 行（标的 × 策略）")
+    print("同尺重算（赎回费 <7日 1.5% + 10pp 阈值 + 300 根预热）…")
+    apply_same_ruler(rows)
+    print(f"  可参赛 {sum(1 for r in rows if r.get('sr'))} 行 / 共 {len(rows)} 行")
     picked = pick(rows)
     md = render(picked, rows)
     with io.open(OUT_MD, "w", encoding="utf-8") as f:

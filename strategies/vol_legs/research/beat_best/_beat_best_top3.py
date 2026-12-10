@@ -37,7 +37,8 @@
    `vol_target.machine` / `vol_layer.state_daily` / `engine.backtest_leg` / `engine.state_machine` /
    `gold.state_b` / `ma20.signal` / `score.run`），用 `pipeline/intraday_preview.py::_isolated` 范式隔离同名模块。
    import 与调用都必须在隔离上下文里（V12 `engine.py:296` 会在**调用时**再 `import data` 并 fail-fast）。
-2. **同尺**：统一价格（`data.series_for_leg`）、统一窗口（预热 300 根）、统一成本（单边 10bp、
+2. **同尺**：统一价格（`data.series_for_leg`）、统一窗口（预热 300 根）、统一成本
+   （**申购免费；赎回时持有不足 7 个自然日的部分收 1.5%，满 7 天免费**，FIFO 批次记账；
    空仓 1.40%），不复用各变种自己的费率。附录另给「原生费率复现」列，验证引擎加载无误。
 3. **★ 双闸门**：候选全样本夏普 ≥ 当前 ★1 + 0.02，且后段（后 40%）夏普 > ★1 后段。
    候选全部是**无参数或单一固定参数**的组合/叠加层，不做网格搜索。
@@ -86,19 +87,25 @@ OUT_PNG = os.path.join(_HERE, "_beat_best_grid.png")
 TD = 252
 CASH_ANNUAL = 0.014
 CASH_D = (1.0 + CASH_ANNUAL) ** (1.0 / TD) - 1.0
-FEE_SIDE = 0.0010          # 统一单边 10bp（v7~v10 惯例；报告内所有候选/单腿共用）
+FEE_BUY = 0.0              # 申购费（2026-12-10 用户指定：免费）
+FEE_REDEEM = 0.015         # 持有不足 FEE_SHORT_DAYS 自然日的赎回费 1.5%
+FEE_SHORT_DAYS = 7         # 满 7 个自然日赎回免费（场外基金赎回费的通行规则）
+FEE_SIDE = 0.0010          # 旧口径「固定单边 10bp」——仅自检表复现原生费率时对照，已不用于排名
 STEP = 0.10                # 执行层幅度阈值：相对当前持仓偏离 ≥10pp 才换仓（2026-12-03 起）
 WARMUP = 300               # 覆盖 V13(290) / V12(270) / V6(250+120) / V3(60)
 CUT = 0.60                 # 前 60% / 后 40%
 GATE = 0.02                # 全样本夏普门槛（排除舍入级伪超越）
 POST_GATE = 0.02           # 后段夏普门槛：后段只赢 0.00x 属噪声，不予采纳
 
-# 当前前三名——逐字抄自 research/best_by_leg/_best_by_leg.md §0（2026-11-20 重跑）
-# key 必须与下方 ENGINE 的 key 一致；第 0 项 = 该腿当前 ★1（基线）
+# 基线前三名——**部署时点（2026-12-09）的 `best_by_leg` §0**，不是当前 §0。
+# key 必须与下方 ENGINE 的 key 一致；第 0 项 = 该腿的基线（部署时的 ★1）。
+# 2026-12-10 费率改成赎回费口径（<7 日 1.5%）后 §0 已整体重排（A500→V9、沪深300→V2、
+#   纳指→V10、标普→V13、科创50/恒科→V3、黄金→V5）。这里**故意不跟着换**：v14~v20 的
+#   部署规则按旧 ★1 定的，换序会让 E2/MIN2/SW 的定义跟着变，那是重新选型而非改口径。
 TOP3 = {
-    "a500": [("v3", "V3 MACD+BOLL"), ("v12", "V12 八态趋势"), ("v2", "V2 BOLL")],
+    "a500": [("v12", "V12 八态趋势"), ("v3", "V3 MACD+BOLL"), ("v2", "V2 BOLL")],
     "hs300": [("v12", "V12 八态趋势"), ("v2", "V2 BOLL"), ("v9", "V9 波动目标")],
-    "ndx": [("v10", "V10 波动层"), ("v12", "V12 八态趋势"), ("v9", "V9 波动目标")],
+    "ndx": [("v12", "V12 八态趋势"), ("v10", "V10 波动层"), ("v9", "V9 波动目标")],
     "spx": [("v12", "V12 八态趋势"), ("v13", "V13 九宫格"), ("v9", "V9 波动目标")],
     "kc50": [("v12", "V12 八态趋势"), ("v2", "V2 BOLL"), ("v3", "V3 MACD+BOLL")],
     "hkt": [("v3", "V3 MACD+BOLL"), ("v9", "V9 波动目标"), ("v2", "V2 BOLL")],
@@ -191,13 +198,59 @@ class Engines:
 
 
 # ---------------------------------------------------------------- 同尺引擎
-def metrics(hold, px, fee=FEE_SIDE):
-    """统一日频记账：h[t] 赚 t 日收益，成本按 |Δh| 单边扣，空仓吃货基。"""
+def cost_series(hold, index):
+    """按**持有期**计赎回费（2026-12-10 用户指定的统一费率口径）。
+
+    规则 = 场外基金的实际赎回费：**申购免费**；赎回时持有**不足 7 个自然日**的部分
+    收 1.5%，满 7 天后免费。同一笔卖出可能部分收费、部分免费，所以按 **FIFO 批次**
+    记账（先买的先卖）：每次加仓记一个批次，减仓时从最早批次开始消耗，
+    对不足 7 天的部分收 `FEE_REDEEM`。
+
+    返回与 `index` 对齐的**成本序列**（单位 = 组合净值占比，与 `|Δh|×费率` 同量纲）。
+    """
+    h = pd.Series(hold).reindex(index).fillna(0.0).astype(float).clip(0.0, 1.0)
+    out = np.zeros(len(h))
+    lots = []                       # [[买入日, 剩余金额], ...]，FIFO
+    prev = 0.0
+    for i, day in enumerate(h.index):
+        cur = float(h.iloc[i])
+        delta = cur - prev
+        if delta > 1e-12:                       # 加仓：申购免费
+            lots.append([day, delta])
+        elif delta < -1e-12:                    # 减仓：按 FIFO 收赎回费
+            need, fee = -delta, 0.0
+            while need > 1e-12 and lots:
+                lot = lots[0]
+                take = min(need, lot[1])
+                if (day - lot[0]).days < FEE_SHORT_DAYS:
+                    fee += take * FEE_REDEEM
+                lot[1] -= take
+                need -= take
+                if lot[1] <= 1e-12:
+                    lots.pop(0)
+            if need > 1e-12:                    # 卖出多于已记批次（窗口首日的在建仓）
+                fee += need * FEE_REDEEM
+            out[i] = fee
+        prev = cur
+    return pd.Series(out, index=h.index)
+
+
+def metrics(hold, px, fee=None):
+    """统一日频记账：h[t] 赚 t 日收益、空仓吃货基，成本见 `cost_series`。
+
+    `fee=None`（默认）= 同尺口径，即**持有不足 7 自然日赎回 1.5%、满 7 天免费**；
+    传标量/tuple 时退回旧的「固定单边费率」算法 —— 只给自检表复现各引擎原生费率用，
+    **不参与任何候选排名**。
+    """
     h = hold.reindex(px.index).fillna(0.0).astype(float).clip(0.0, 1.0)
     ret = px.pct_change().fillna(0.0)
     d = h.diff().fillna(h)
-    cost = d.abs() * fee if not isinstance(fee, tuple) else (
-        d.clip(lower=0.0) * fee[0] + (-d.clip(upper=0.0)) * fee[1])
+    if fee is None:
+        cost = cost_series(h, px.index)
+    elif isinstance(fee, tuple):
+        cost = d.clip(lower=0.0) * fee[0] + (-d.clip(upper=0.0)) * fee[1]
+    else:
+        cost = d.abs() * fee
     r = h * ret + (1.0 - h) * CASH_D - cost
     nav = (1.0 + r).cumprod()
     n = len(r)
@@ -267,12 +320,18 @@ CODES = {"a500": "000510", "hs300": "000300", "ndx": "NDX100", "spx": "SPX500",
 C_NAV, C_HOLD, C_IDX = "#7b52ab", "#8a8a8a", "#5b6b7a"
 
 
-def nav_series(hold, px, fee=FEE_SIDE):
-    """与 `metrics` **同一记账**（h[t] 赚 t 日收益 / |Δh| 单边扣费 / 空仓吃货基）-> 净值。"""
+def nav_series(hold, px, fee=None):
+    """与 `metrics` **同一记账**（h[t] 赚 t 日收益 / 赎回费见 `cost_series` / 空仓吃货基）-> 净值。"""
     h = hold.reindex(px.index).fillna(0.0).astype(float).clip(0.0, 1.0)
     ret = px.pct_change().fillna(0.0)
     d = h.diff().fillna(h)
-    r = h * ret + (1.0 - h) * CASH_D - d.abs() * fee
+    if fee is None:
+        cost = cost_series(h, px.index)
+    elif isinstance(fee, tuple):
+        cost = d.clip(lower=0.0) * fee[0] + (-d.clip(upper=0.0)) * fee[1]
+    else:
+        cost = d.abs() * fee
+    r = h * ret + (1.0 - h) * CASH_D - cost
     return (1.0 + r).cumprod()
 
 
@@ -395,7 +454,8 @@ def rotating(holds, px, look=252):
     for k, h in holds.items():
         hh = h.reindex(px.index).fillna(0.0)
         d = hh.diff().fillna(hh)
-        rets[k] = hh * px.pct_change().fillna(0.0) + (1 - hh) * CASH_D - d.abs() * FEE_SIDE
+        rets[k] = (hh * px.pct_change().fillna(0.0) + (1 - hh) * CASH_D
+                   - cost_series(hh, px.index))
     idx = px.index
     ends = {idx[i] for i in range(len(idx) - 1)
             if (idx[i].year, idx[i].month) != (idx[i + 1].year, idx[i + 1].month)}
@@ -466,11 +526,20 @@ def main():
         "",
         "- 价格：`data.series_for_leg()`（六腿真实指数 + 黄金 518880）；统一预热 "
         f"{WARMUP} 根，前后段切分在样本 {CUT:.0%} 处。",
-        f"- 成本：所有单腿与候选**统一**单边 {FEE_SIDE:.2%}、空仓货基 {CASH_ANNUAL:.2%}、"
-        "T 日收盘决策 → T+1 收益（V9/V10 按引擎自身的 T+2 语义换算成「当日收益对应仓位」后再同尺）。",
+        f"- 成本（2026-12-10 用户指定）：**申购免费；赎回时持有不足 {FEE_SHORT_DAYS} 个自然日的"
+        f"部分收 {FEE_REDEEM:.1%}，满 {FEE_SHORT_DAYS} 天后免费**（FIFO 批次记账，同一笔卖出可能"
+        f"部分收费）；空仓货基 {CASH_ANNUAL:.2%}；T 日收盘决策 → T+1 收益"
+        "（V9/V10 按引擎自身的 T+2 语义换算成「当日收益对应仓位」后再同尺）。",
         f"- **执行层幅度阈值 {STEP:.0%}**（2026-12-03 起）：`|目标仓位 − 当前持仓| ≥ {STEP:.0%}` "
         "才换仓，小偏差维持原仓；**不设时间冷却**（动作够大当天就执行，不会被「刚调过」拖住）。"
         "单腿与候选**一律**套同一阈值，基线因此也换了口径，所以「基线 vs 候选」仍是同尺比较。",
+        "- **基线 = 部署时点的 ★1**（2026-12-09 版 `best_by_leg` §0），不是当前 ★1。"
+        "2026-12-10 费率改成赎回费口径后，`best_by_leg` 的 §0 已整体重排："
+        "中证A500→**V9**、沪深300→**V2**、纳指100→**V10**、标普500→**V13**、"
+        "科创50→**V3**、恒生科技→**V3**、黄金→**V5**（V12 只剩 A500/纳指/科创50 的 ★3）。"
+        "本文件**故意不跟着重锚**：v14~v20 的部署规则（E2 / MIN2 / SW）都是按上面这套旧 ★1 定的，"
+        "一重锚这些候选的定义就变了（如 A500 的 E2 会从 V12+V3 变成 V9+V2），那属于重新选型、"
+        "不是改口径。所以这里的 `Δ夏普` 只表示「相对部署时点的基线」，**不是**相对当前 ★1。",
         "- 阈值前的同一批数字见本文件的上一版（git 历史）与 `research/beat_best_5y` 的阈值列；"
         "阈值主要削掉小仓位的细碎调整（科创50 / 黄金 / 美股波动层），对 0/1 型信号的策略几乎无影响。",
         "- 引擎隔离：`pipeline/intraday_preview.py::_isolated` 范式，import 与调用都在隔离上下文里"
@@ -588,7 +657,8 @@ def main():
     # 落地口径：把「前三名 + 超越项」压成一张照做的清单（七条腿全列，不只列赢家）
     L += ["", "## 落地汇总：七条腿当前用哪支（含超越项）", "",
           "上表只列「能赢的」，本表给**每条腿该用哪一支**：过双闸门的腿用超越项，其余沿用 ★1。"
-          "年化 / 回撤 / 净夏普 / 后段夏普全部为本次同尺重算值（单边 10bp、空仓 1.40%、预热 "
+          "年化 / 回撤 / 净夏普 / 后段夏普全部为本次同尺重算值（申购免费、持有不足 "
+          f"{FEE_SHORT_DAYS} 日赎回 {FEE_REDEEM:.1%}、空仓 1.40%、预热 "
           f"{WARMUP} 根），与 `best_by_leg.md` 的原生费率数字不可逐位对账。"
           "落地代码见 `strategies/vol_legs/README.md` §v14–v20（一策略一标的）。", "",
           "| 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 净夏普 | 后段夏普 |",
@@ -614,8 +684,10 @@ def main():
           "1. **候选是「组合/叠加」，不是新信号源**：E2/E3、双确认、轮动、MA200 切换、TV 上限"
           "用的全是前三名已有的择时信息。能赢说明『怎么把已有的好策略放在一起』还有空间；"
           "不能赢说明当前 ★1 在这条腿上已经贴着这组规则的边界。",
-          "2. **同尺成本会压低所有数字**：统一 10bp 单边对 V13（原生 5bp）和 C 类腿（原生 0 费率）"
-          "是加压，所以自检表的『同尺夏普』会低于 `best_by_leg.md` 的含费数字。"
+          "2. **同尺成本会压低所有数字**：新的赎回费口径（持有不足 7 日 1.5%、满 7 日免费）"
+          "对**高换手**策略（V12 约 96 次/年、V13 的 5bp 原生档）比原来的固定 10bp 更狠，"
+          "对被反复收割的 0/1 策略尤其如此 —— 这是场外基金的真实成本，不是假设。"
+          "所以自检表的『同尺夏普』会低于 `best_by_leg.md` 的含费数字。"
           "**同尺内基线 vs 候选的比较仍成立**，但绝对数不要跨报告对账。",
           "3. **短样本腿要打折看**：科创50 / 恒生科技只有约 6 年，后段 40% 只有 2~3 年；"
           "这两条腿上的任何 ★ 置信度都低于长样本腿。",
@@ -635,7 +707,8 @@ def main():
         f.write("\n".join(L) + "\n")
     print("WROTE", OUT)
     grid(detail, OUT_PNG, "各腿最优策略 · 七腿总览（全历史）",
-         f"口径：单边 10bp、空仓货基 1.40%、T 日收盘决策 → T+1 收益、执行层 {STEP:.0%} 幅度阈值 ｜ "
+         f"口径：申购免费、持有不足 {FEE_SHORT_DAYS} 日赎回 {FEE_REDEEM:.1%}/满 7 日免费、"
+         f"空仓货基 1.40%、T 日收盘决策 → T+1 收益、执行层 {STEP:.0%} 幅度阈值 ｜ "
          "灰线 = 同窗口恒持（不计费） ｜ 采用项取自本报告 §落地汇总"
          "（过双闸门用超越项，否则沿用 ★1） ｜ 机械规则输出，非投资建议")
     for leg, best in wins:

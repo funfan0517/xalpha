@@ -75,7 +75,6 @@ def classify(ind, p=None):
     vote_confirm = int(p["vote_confirm"])
     flip_n = int(p["flip_confirm"])
     z_th, rvol_hi, rvol_lo = float(p["z_th"]), float(p["rvol_hi"]), float(p["rvol_lo"])
-    sticky = str(p["regime_mode"]) == "sticky"
 
     c = ind["close"].to_numpy(dtype=float)
     ma_s = ind["ma_s"].to_numpy(dtype=float)
@@ -91,8 +90,6 @@ def classify(ind, p=None):
     s2 = ma_m > ma_m_ref
     s3 = c > ma_l
     vote = s1.astype(int) + s2.astype(int) + s3.astype(int)
-    up_st = s1 & s2 & s3            # 仅 sticky 模式用
-    dn_st = (ma_s < ma_m) & (ma_m < ma_m_ref) & (c < ma_l)
 
     states = np.array([None] * n, dtype=object)
     regimes = np.array([None] * n, dtype=object)
@@ -108,25 +105,17 @@ def classify(ind, p=None):
             regimes[i] = regime
             continue
 
-        # ---- 第 1~2 步：结构 -> regime
-        if sticky:
-            if regime is None:
-                regime = "向上" if up_st[i] else ("向下" if dn_st[i] else None)
-            if regime == "向上" and dn_st[i]:
-                regime, upn, dnn = "向下", 0, 0
-            elif regime == "向下" and up_st[i]:
+        # ---- 第 1~2 步：结构三票 -> 多数决 regime（S>=up_min 计向上票，连续 vote_confirm 日定 regime）
+        if vote[i] >= up_min:
+            vup += 1
+            vdn = 0
+            if vup >= vote_confirm:
                 regime, upn, dnn = "向上", 0, 0
-        else:
-            if vote[i] >= up_min:
-                vup += 1
-                vdn = 0
-                if vup >= vote_confirm:
-                    regime, upn, dnn = "向上", 0, 0
-            else:                                   # S <= up_min-1，即 S<=1
-                vdn += 1
-                vup = 0
-                if vdn >= vote_confirm:
-                    regime, upn, dnn = "向下", 0, 0
+        else:                                       # S <= up_min-1，即 S<=1
+            vdn += 1
+            vup = 0
+            if vdn >= vote_confirm:
+                regime, upn, dnn = "向下", 0, 0
         if regime is None:
             used[i] = None
             regimes[i] = None

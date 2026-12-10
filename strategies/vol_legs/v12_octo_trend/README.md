@@ -856,7 +856,7 @@ fwd20 +1.74%→+2.66%）—— 但 5.1 年样本、整条夏普反而变差，�
 
 > 口径：当前生效 = `v12.1` + 场外 `s10+lock7`（**`EXEC_CONFIRM=0`** / `EXEC_STEP=10pp` /
 > `MIN_HOLD_DAYS=7`）。**从第一根有效状态起算**（不含 270 根预热），分母为日历年。
-> 「信号调仓」= `engine.actions(w)`；「执行调仓」= 回测 §1 的 `acts_exec`（整形 + 锁仓后实际成交）÷ 年。
+> 「信号调仓」= `engine.actions(w)`；「执行调仓」= 回测 §1 的「调仓」列（整形后实际成交）÷ 年。
 > 「7 日内卖单」= FIFO 批次持有 <7 自然日即卖出（会踩 1.5% 惩罚费），按
 > `research/fee7_gate/_fee7_gate.py::exec_sim` 的 `n_sell_small` 统计。
 

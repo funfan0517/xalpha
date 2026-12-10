@@ -6,7 +6,7 @@
 1. 刷新数据（默认联网增量；`--no-refresh` 复用缓存）：家族 54 只场内 ETF 的
    **收盘 + 成交量**（`data/_etf_cv_klines.json`，本策略自有库）。
 2. 逐标的跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可；
-3. 与昨日许可比较 → 今日动作（**T 日收盘出信号，T+1 收盘前执行**，与 `engine.run` 的 `w.shift(1)` 一致）；
+3. 与昨日许可比较 → 今日动作（**T 日收盘出信号，T+1 日收盘成交**，与 `engine.run` 的 `w.shift(2)` 一致）；
 4. 输出 `_v17_octo_daily.md` / `_v17_octo_daily.json`。
 
 **执行范围 = 全池 54 只**（`rule.CORE_LEGS`），额度分配按回测 §1c 的 Δ夏普排，别等权。
@@ -118,7 +118,7 @@ def main():
         "整套规则复制自 `strategies/vol_legs/v12_octo_trend`（2026-11-21）。",
         "> 口径：**场内 ETF 前复权收盘 + ETF 自身成交量**（`data/_etf_cv_klines.json`）。"
         "⚠ v12 用的是同源指数量能；本变种没有 54 只标的的指数量能，宽基/QDII 的量含做市噪声，"
-        "「弱回调 − 强回调」分离度可能反号（回测 §3 如实体现）。**T 日收盘出信号，T+1 收盘前执行**。",
+        "「弱回调 − 强回调」分离度可能反号（回测 §3 如实体现）。**T 日收盘出信号，T+1 日收盘成交**。",
         f"> **信号口径 ≠ 执行口径（2026-12-08，同 v12）**：信号 = 场内 ETF 前复权 + 自身量；"
         f"执行 = **场外基金**（申赎 T+1 确认，持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回收 "
         f"{rule.REDEEM_FEE_7D:.1%}）。「场外可执行」低于「实际仓位」= 有份额未满 7 天、卖单顺延"
@@ -264,7 +264,7 @@ def main():
         f.write(json.dumps(payload, ensure_ascii=False, indent=1))
 
     print("操作表:", OUT_MD)
-    print(f"  信号日 {date.date()}（T+1 收盘前执行） · 执行范围 {len(rule.CORE_LEGS)} 只")
+    print(f"  信号日 {date.date()}（T+1 日收盘成交） · 执行范围 {len(rule.CORE_LEGS)} 只")
     for x in rows:
         act_txt = (f"{x['act'] * 100:+.0f}pp" if abs(x.get("act") or 0) > 1e-9 else "—")
         print(f"  {x['name']:14s} {x['state']:4s} regime {x.get('regime', '—'):2s} "

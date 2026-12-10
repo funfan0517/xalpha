@@ -28,9 +28,9 @@ for _p in (_HERE, _STRAT, _VL):
 from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "spx"
-LABEL = "v17 标普500 · V12 八态趋势（当前 ★1）"
-STATUS = "研究确认无提升"
-RULE_TXT = "V12 八态趋势 → 带内仓位许可上限（原生 engine.backtest_leg，v12.1 生效口径）"
+LABEL = "v17 标普500 · EQ13 一三名等权（V12+V9）"
+STATUS = "用户指定（2026-12-10）"
+RULE_TXT = "(V12 八态趋势许可 + V9 波动率目标) 等权融合，两条原生引擎各 1/2；执行层 10pp 幅度阈值"
 PARAMS = {}
 
 def load(leg=LEG):
@@ -41,7 +41,8 @@ def load(leg=LEG):
 def weight(px):
     """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
-    return step(bridge.v12(px, LEG))
+    w = (bridge.v12(px, LEG) + bridge.v9(px, LEG)) / 2.0
+    return step(w.reindex(px.index).fillna(0.0).clip(0.0, 1.0))
 
 
 def run(px, sig=None, cash=None, fee=None):

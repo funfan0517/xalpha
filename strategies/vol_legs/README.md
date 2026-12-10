@@ -265,12 +265,9 @@ strategies/vol_legs/
 ├── scan.py        # 每日操作报告 + 信号 JSON + 固定 7 腿名单
 ├── _plot_leg_core.py  # 跨变种共享的单腿图渲染器（各变种 research/_plot_leg.py 只传 SPEC）
 ├── research/      # 跨变种专项研究，**每个研究一个子目录**（脚本 + 该研究的 md/png/jsonl 同放一处）：
-│                  #   全历史口径：
-│                  #   best_by_leg/（**各标的策略表现 × 前三名**：只读各变种产物汇编，含年化/回撤/夏普）、
-│                  #   beat_best/（**单标的「超过当前最优」搜索**：原生引擎基线 + 组合层候选 + 双闸门）；
-│                  #   窗口口径（2026-11-23 新增，调原生引擎重算净值再切窗）：
-│                  #   best_by_leg_5y/（近 5 年榜，薄壳复用 3y 逻辑；3y 版在同目录 _best_by_leg_3y.py）、
-│                  #   beat_best_5y/（近 5 年窗口下的超越项，基线取自 5y 榜）
+│                  #   leg_rank/（**一个流程两段**：① 逐腿同尺重排前三 ② 用前三构造组合候选；
+│                  #            7 日锁仓 + 10pp 阈值 + 300 根预热、含 v22 → _leg_rank.{md,jsonl} + 图）、
+│                  #   leg_rank_5y/（同一份代码换 5 年窗口的薄壳 → _leg_rank_5y.*）
 ├── data/          # _val_inputs.json(人工回填: FOMC、PB/ERP 分位、保险丝、QDII 额度)
 ├── backtest/      # _vol_legs_bt.md / .json
 ├── daily/         # _vol_legs_report.md / _vol_legs_signal.json / _universe_vol_legs_active.{md,json}
@@ -297,6 +294,10 @@ strategies/vol_legs/
     v13_quad_9grid/
                        # 趋势许可九宫格（S 0~3 × 站上/未定/跌破 → 许可上限），七腿真实指数
                        # （rule/engine/data/backtest，**无 daily**）
+    v22_macd_kdj/      # 七腿 MACD+KDJ 波段（2026-12-10 从 tech_indicators/v2_macd_kdj 复制）：
+                       # DIF>0 + 收盘>MA20 + 放量 + KDJ 金叉 → 0/1 择时，DIF 破轴离场；
+                       # macd_kdj.py / backtest.py / daily / research/plot；
+                       # **研究变种，不上看板、不进每日调度**
 ```
 
 > **原 `v13_volume_notes/`（成交量操盘笔记）已于 2026-11-09 迁入
@@ -702,7 +703,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 单腿年化差在 ±3pp 内属噪声，别与全历史版逐位对比。
 
 > **各标的「策略表现 × 前三名」清单**：见
-> [`research/best_by_leg/_best_by_leg.md`](research/best_by_leg/_best_by_leg.md)
+> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md)
 > —— 把上面这些对比收敛成一页决策表：**七只标的各列前三名（按夏普）+ 年化 / 最大回撤 / 夏普 / Calmar /
 > 平均仓位 / 样本 / 相对买入持有**，外加每只标的的完整候选明细（谁在什么窗口、什么费率口径下排第几）。
 > 口径：**只读各变种回测产物、不重跑回测**，全部取**含费**字段（V1-1/V2/V3 的零费主列不用，
@@ -713,11 +714,11 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 2026-11-19 起 **`v5_gold_score`（V5 黄金仓位）也参赛**：它回答的同样是「投给黄金的这笔钱该拿几成」，
 > 与 V6 各行同层可比（费率档不同，清单里有列）；`v21_livermore_keypoint` 则**整支不进本清单**
 > （按用户 2026-11-19 指令，规则未稳定，只留自己目录的回测）。
-> 跑一次：`python strategies/vol_legs/research/best_by_leg/_best_by_leg.py`
+> 跑一次：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`
 > （任一变种回测产物更新后重跑即可刷新）。
 
 > **再往前推一步：能不能超过上面的「当前最优」** —— 见
-> [`research/beat_best/_beat_best.md`](research/beat_best/_beat_best.md)
+> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md)
 > （2026-11-13）。七条腿各自照规则**重写基线并同尺重算**（同一份真实指数收盘、申 0.10%/赎 0.50%、
 > 空仓 1.40%、T+1 收盘成交），再跑 15 档候选 + 参数邻域检验。结论：**只有科创50 能被超越**
 > —— `V3 信号 × 波动上限 20%`（C8）夏普 0.67 → **0.81**、回撤 −10.74% → **−5.27%**，邻域 3/3；
@@ -725,12 +726,12 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 其余六条腿的「最佳候选」与基线差距都在 0.05 以内 —— **现有的 V2/V9/V3/V6-B 就是这几类简单
 > 规则的局部最优**，加方向层（V9+年线）、松出场（V2+年线）、压缩过滤、跟踪止损全部更差。
 > 再往前只能换信息源（估值分位 / 量能 / 宏观），且必须先做「发布日 vs 可得日」错位检验。
-> 跑一次：`python strategies/vol_legs/research/beat_best/_beat_best.py`
+> 跑一次：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`
 
 > **当前各标的最优策略（含超越项）与表现** —— 七条腿一页落地清单（年化 / 回撤 / 净夏普 / 后段夏普）见
-> [`research/beat_best/_beat_best_top3.md`](research/beat_best/_beat_best_top3.md) §「落地汇总」。
-> 这一版口径已升级（逐日权重取自各变种**原生引擎**、基线取 `best_by_leg.md` §0 的当前前三名），
-> **取代上面 2026-11-13 手写基线版（`_beat_best.md`）的「只有科创50 能被超越」结论**。
+> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md) §「落地汇总」。
+> 这一版口径已升级（逐日权重取自各变种**原生引擎**、基线取合并报告第一段选出的前三名），
+> **取代上面 2026-11-13 手写基线版（已废弃）的「只有科创50 能被超越」结论**。
 > 同尺口径（单边 10bp / 空仓 1.40% / 预热 300 根，行情库截至 2026-11-25 的最新一次重跑；与前文各轮次
 > 读数有 ±0.01 级漂移，属样本后延，不是结论变化）下分成两类：
 > **① 五条研究超越项** —— 中证A500 **E2 前二等权 `(V3+V12)/2`**：夏普 0.66 → **0.85** / 年化 +8.65% /
@@ -747,13 +748,13 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 三条原始赢家（A500/沪深300/纳指）的毛夏普同步抬升（0.74→0.96 / 0.98→1.01 / 0.81→0.89），属信号层面的改进。
 > 落地形态即下方 §v14–v20：**V14 = E2、V15 = MIN2、V16 = SW、V18 = E2×TV20（研究最优 TV10，用户决定不动）、
 > V17 / V19 = ★1 原样、V20 = E2×TV15（研究最优 TV10，取折中档）**。
-> 以上均为**同尺重算值**，与 `best_by_leg.md` 里各变种**原生费率**的含费数字不可逐位对账。
-> 图：`research/beat_best/_beat_best_grid.png` —— 七腿各一格，「**采用策略**净值 vs 同窗口恒持」
+> 以上均为**同尺重算值**，与第一段里各变种**原生费率**的含费数字不可逐位对账。
+> 图：`research/leg_rank/_leg_rank_grid.png` —— 七腿各一格，「**采用策略**净值 vs 同窗口恒持」
 > （版式对齐 `v12_octo_trend/research/_v12_grid_all.png`，可直接并排看），重跑主脚本即刷新。
 
 > **2026-12-03 重跑：全部单腿与候选在执行层加 10pp 幅度阈值** ——
 > `|目标仓位 − 当前持仓| ≥ 10pp` 才换仓，**不设时间冷却**（函数
-> `research/beat_best/_beat_best_top3.py::step`，两版研究共用）。七腿的**采用项一个都没变**
+> `research/leg_rank/_combo.py::step`，两版研究共用）。七腿的**采用项一个都没变**
 > （E2 / MIN2 / SW / V12 / E2×TV20 / V3 / E2×TV10），变的只是可执行频率（阈值前 → 后，次/年）：
 > A500 E2 42.8 → **31.6**（夏普 0.85 → 0.85）；沪深300 MIN2 19.2 → **16.8**（0.93 → 0.93）；
 > 纳指 SW 33.1 → **26.7**（0.81 → 0.80）；标普 V12 39.9 → **23.4**（0.56 → 0.57）；
@@ -771,22 +772,19 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 科创50 E2×TV20 0.93 → **0.94**；恒科 V3 0.28（无超越项）；黄金 E2×TV10 1.09 → **1.12**（落地仍取 TV15）。
 > v16 / v17 的 `backtest.py`、日报、README 已同步重跑；v14/v15/v18/v19/v20 的 v12 腿未变，产物一并重跑确认无差异。
 
-> **窗口敏感性：同一批策略换成近 3 年 / 近 5 年窗口再排一次** ——
-> [`research/best_by_leg/_best_by_leg_3y.md`](research/best_by_leg/_best_by_leg_3y.md)、
-> [`research/best_by_leg_5y/_best_by_leg_5y.md`](research/best_by_leg_5y/_best_by_leg_5y.md)。
-> 各变种产物只落**汇总指标、没有净值序列**，无法从 20 年汇总里扣出 3/5 年，所以这两份
-> **调各变种原生引擎重算全历史单腿净值再切窗**（信号全历史算、统计只截窗口，窗口首日收益计入）。
-> 费率与滞后**沿用各自原生口径** → 与上面全历史榜的差异**只来自窗口**，可以直接对照。
-> 5 年窗口含 2022 年熊市（A 股与美股同步大跌、港股续跌），3 年窗口不含 —— 排名会互换，
-> **两榜都进前三的才算稳**（V12 在 6 条腿上稳、V2/V3 各 2 条）。样本仅 3/5 年，
-> 夏普标准误 ≈ ±0.3 / ±0.22，0.05 以内视为并列。
-> 跑一次：`python strategies/vol_legs/research/best_by_leg/_best_by_leg_3y.py` 与
-> `python strategies/vol_legs/research/best_by_leg_5y/_best_by_leg_5y.py`
-> （5y 是薄壳，只覆盖窗口参数，逻辑复用 3y，避免两份脚本各跑偏一套）。
+> **窗口敏感性：同一套流程换成近五年窗口再排一次** ——
+> [`research/leg_rank_5y/_leg_rank_5y.md`](research/leg_rank_5y/_leg_rank_5y.md)。
+> **2026-12-10 起只保留 5 年窗口（3 年版已停用）**：薄壳只覆盖窗口参数，逻辑复用
+> `research/leg_rank/_leg_rank.py`，口径（7 日锁仓 + 10pp 阈值 + 300 根预热）与全历史版**完全一致**
+> —— 两版的差异**只来自样本区间**，可直接对照。
+> 5 年窗口含 2022 年熊市（A 股与美股同步大跌、港股续跌），排名会与全历史版互换；
+> **两窗口都进前三的才算稳**。样本仅 5 年，夏普标准误 ≈ ±0.22，0.05 以内视为并列。
+> 跑一次：`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`
+> （先跑全历史版也行，两者互不依赖）。
 
 > **窗口版的超越项研究** ——
-> [`research/beat_best_5y/_beat_best_5y.md`](research/beat_best_5y/_beat_best_5y.md)：
-> 基线与候选评估都放进近 5 年窗口，同尺单边 10bp、**与全历史版完全同一套候选与双闸门**。
+> [`research/leg_rank_5y/_leg_rank_5y.md`](research/leg_rank_5y/_leg_rank_5y.md)：
+> 基线与候选评估都放进近 5 年窗口，同一套 **7 日锁仓** 口径、**与全历史版完全相同的候选与双闸门**。
 > ⚠ 定位是「**窗口敏感性检验**」，不是落地建议 —— ★1 与超越项用的是同一段数据（双重使用），
 > 后段 40%（约 2 年）也仍在窗口内，挡不住整段过拟合。
 > 价值在于跨窗口比对（**2026-12-03 加 10pp 执行层阈值后重跑**）：**纳指100（MA200→V12）与
@@ -800,11 +798,11 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > ⚠ TV10 的跨窗口一致性只覆盖 518880（2014 起、含汇率与溢价）；同一技法在 **XAU 19.5 年**
 > 上做单腿检验时是**反向**的（V5×TV10 夏普 0.79 → 0.72、回撤 −13.9% → −19.3%），
 > 所以黄金的 TV10 只能算「两窗口同向、但缺跨资产支持」，落地前应先补 XAU 对照。
-> ⚠ 统一 10bp 会重罚零费 C 类腿（A500/科创50/恒科的 V1~V3）与 V12/V13（原生 5bp），
-> 报告的「同尺夏普」列会明显低于 5y 榜的含费数字；这类伪超越在表里标 `·成本效应`。
-> 跑一次：`python strategies/vol_legs/research/beat_best_5y/_beat_best_5y.py`
+> ⚠ 2026-12-10 起口径统一为 **7 日锁仓**（不再有「费率档」差异造成的伪超越）：
+> 表里仍标 `·成本效应` 的项，现在表示「差异来自锁仓顺延的滞后」，不是费率不同。
+> 跑一次：`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`
 > （先跑 5y 榜，它读那里的 jsonl 当基线）。
-> 图：`research/beat_best_5y/_beat_best_5y_grid.png` —— 同一版式换成近 5 年窗口
+> 图：`research/leg_rank_5y/_leg_rank_5y_grid.png` —— 同一版式换成近 5 年窗口
 > （对照 `v12_octo_trend/research/_v12_grid_all_5y.png`），绘图函数复用全历史版的 `grid()`。
 >
 > **看板（2026-11-23 用户要求）**：每日操作报告板块2 已挂一张「近五年口径」对照卡 ——
@@ -823,8 +821,8 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 
 ## v14–v20 · 单标的专用策略（2026-11-18 新增；2026-12-03 全部加执行层 10pp 幅度阈值）
 
-七条腿各一个策略，一策略一标的。来源：`research/best_by_leg/_best_by_leg.md` §0 的 ★1 与
-`research/beat_best/_beat_best_top3.md` 的双闸门结论；逐日权重经 `_top3_bridge.py` 调各变种**原生引擎**，不重写规则。
+七条腿各一个策略，一策略一标的。来源：`research/leg_rank/_leg_rank.md` §0 的 ★1 与
+`research/leg_rank/_leg_rank.md` 的双闸门结论；逐日权重经 `_top3_bridge.py` 调各变种**原生引擎**，不重写规则。
 **2026-12-03 起 `engine.weight()` 末段统一过 `_top3_bridge.step()`**：目标与当前持仓偏离不足 10pp 不换仓
 （无时间冷却；研究报告与回测用同一函数，换手/夏普可逐位对账）。
 
@@ -879,7 +877,7 @@ FRED `DFII10` 实际利率）。V14 同步改名 `v14_a500_v3` → `v14_a500_e3`
 **为什么不进看板**：用户要求「新增策略未稳定前不要加到每日操作报告中」。规则只有
 2 笔沪深300 建仓，7 腿样本里只有美股两腿真正加分 —— 先留在回测与研究里。
 
-**也不进 `research/best_by_leg` 清单**（用户 2026-11-19 明确「完全不进研究」）：单腿只有纳指
+**也不进每腿排行榜（`research/leg_rank`）**（用户 2026-11-19 明确「完全不进研究」）：单腿只有纳指
 0.75 略高于 V10 的 0.73、回撤却深 8pp，其余六腿全面落后，放进榜单只会制造噪声。
 
 结论摘要（详见该目录 `README.md`、`research/_sweep.md`、`backtest/_v21_7legs.md`）：

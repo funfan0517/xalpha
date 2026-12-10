@@ -38,11 +38,11 @@ for _p in (_HERE, _STRAT, _VL):
 from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "gold"
-LABEL = "v20 黄金 · (V5 + V12)/2 × 波动上限 TV15%"
+LABEL = "v20 黄金 · (V5 + V12)/2 × 波动上限 TV10%"
 STATUS = "★ 研究超越项（E2×TV15）"
-RULE_TXT = ("(V5 黄金仓位 + V12 八态趋势) 等权 × 波动上限 TV15%（σ20，5 日冷却 / 5pp 死区）；"
+RULE_TXT = ("(V5 黄金仓位 + V12 八态趋势) 等权 × 波动上限 TV10%（σ20，5 日冷却 / 5pp 死区）；"
             "T 日收盘信号 → T+1 收盘成交")
-PARAMS = {"VOL_TARGET": 0.10, "VOL_WINDOW": 90, "TV": 0.15, "TV_WIN": 20, "BLEND": "E2"}
+PARAMS = {"VOL_TARGET": 0.10, "VOL_WINDOW": 90, "TV": 0.10, "TV_WIN": 20, "BLEND": "E2"}
 
 
 def load(leg=LEG):

@@ -20,7 +20,8 @@
 - 「弱回调」= `close > MA60` **且** `rvol ≤ 0.85`（双条件缺一不可，规格 §4③）；
 - 「强反弹」只认放量 `rvol ≥ 1.2`，**前高不进判定**（规格 §4③：前高单独用样本仅 39~45 天）。
 
-时序：T 日收盘判态、T+1 起承担仓位（`w.shift(1)`），退出用 `w.diff()` 计费 —— 与 v12 同。
+时序：T 日收盘判态、**T+1 日收盘成交**（`w.shift(2)`，2026-12-10 与家族统一口径），
+退出用 `w.diff()` 计费并同步滞后一期 —— 与 v12 的 `w.shift(1)`（T 日收盘成交）不同，见 `run()`。
 """
 import os
 
@@ -290,8 +291,12 @@ def vol_layer(df, w, cfg):
 def run(df, w):
     px = df["close"]
     ret = px.pct_change().fillna(0.0)
-    w_eff = w.shift(1).fillna(0.0)              # T 日收盘判态，T+1 起承担收益
-    dw = w.diff().fillna(w).abs()
+    # ★ 执行口径（2026-12-10 全家族统一）: T 日收盘判态 -> **T+1 日收盘成交**。
+    #   w_eff[t] = w[t-2] = 「t 日实际持仓」（成交于 t-1 收盘），收益从 t-1→t 段起承担;
+    #   旧口径 w.shift(1) 等价于「T 日收盘价成交」，比实盘乐观一个隔夜跳空。
+    w_eff = w.shift(2).fillna(0.0)
+    #   换手费用同步滞后一期，记在成交日 t（T 日决策 -> T+1 日成交）。
+    dw = w.diff().fillna(w).abs().shift(1).fillna(0.0)
     cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
     port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE
     return (1.0 + port).cumprod()
@@ -316,7 +321,7 @@ def run_offshore(df, w, min_hold=None):
     与 `run()` 唯一差别是仓位先过持有期门槛；收益、T+1 时滞、货基、单边 5bp 同口径。
     """
     return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
-                              rule.TRADING_DAYS, min_hold)
+                              rule.TRADING_DAYS, min_hold, lag=2)   # T+1 收盘成交（2026-12-10 统一）
 
 
 def perf(nav):

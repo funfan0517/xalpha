@@ -1,12 +1,12 @@
 {
   "strategy": "v19",
-  "name": "v19 恒生科技 · V3 MACD+BOLL（当前 ★1）",
-  "status": "研究确认无提升",
+  "name": "v19 恒生科技 · E2×TV15 波动上限",
+  "status": "★ 双闸门通过（2026-12-10 重跑）",
   "leg": "hkt",
   "as_of": "2026-12-09",
   "generated": "2026-12-10",
   "rule": {
-    "rule": "V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%",
+    "rule": "E2 前二等权（V3 MACD+BOLL + V2 BOLL 突破）+ 波动上限 TV15%",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
     "fee_side": 0.001,
     "cash_annual": 0.014
@@ -17,7 +17,7 @@
   "legs": [
     {
       "leg": "hkt",
-      "name": "v19 恒生科技 · V3 MACD+BOLL（当前 ★1）",
+      "name": "v19 恒生科技 · E2×TV15 波动上限",
       "code": "012805",
       "action": "空仓",
       "state": 0.0,
@@ -32,5 +32,5 @@
     }
   ],
   "recent_flow": [],
-  "note": "_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：候选夏普都趴在基线附近；保持当前 ★1 V3（夏普 0.28、换手 10.6→8.2 次/年）。"
+  "note": "_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：候选夏普都趴在基线附近；E2×TV15 同尺夏普 0.33→**0.51**、后段 0.17→**0.30**，过双闸门（2026-12-10 重跑）。"
 }

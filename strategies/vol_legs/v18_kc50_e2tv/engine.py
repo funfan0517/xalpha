@@ -29,9 +29,9 @@ for _p in (_HERE, _STRAT, _VL):
 from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "kc50"
-LABEL = "v18 科创50 · E2×TV20 波动上限"
+LABEL = "v18 科创50 · E2×TV15 波动上限"
 STATUS = "★ 研究超越项"
-PARAMS = {"TV": 0.20, "TV_WIN": 20}
+PARAMS = {"TV": 0.15, "TV_WIN": 20}
 
 def load(leg=LEG):
     """该腿信号价：真实指数收盘（黄金 = 518880 场内 ETF）。"""
@@ -45,10 +45,10 @@ def weight(px):
     夏普 0.90 → **0.93**、后段 1.81 → 1.88（`_beat_best_top3.md` 2026-12-03）。
     """
     px = px.astype("float64")
-    a = bridge.v2(px, LEG)
-    b = bridge.v12(px, LEG)
+    a = bridge.v12(px, LEG)
+    b = bridge.v3(px, LEG)
     e2 = ((a + b) / 2.0).reindex(px.index).fillna(0.0)
-    cap = bridge.cap_for_decision(px, tv=0.20)
+    cap = bridge.cap_for_decision(px, tv=0.15)
     return step((e2 * cap).reindex(px.index).fillna(0.0).clip(0.0, 1.0))
 
 

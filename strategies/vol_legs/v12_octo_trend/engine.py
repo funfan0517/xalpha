@@ -288,12 +288,13 @@ def vol_layer(df, w, cfg):
 
 # ---------------------------------------------------------------- 净值与指标
 def run(df, w):
+    """净值：T 日收盘判态、T+1 起承担收益；成本**只有**「不足 7 自然日赎回 1.5%」。"""
     px = df["close"]
     ret = px.pct_change().fillna(0.0)
     w_eff = w.shift(1).fillna(0.0)              # T 日收盘判态，T+1 起承担收益
-    dw = w.diff().fillna(w).abs()
+    pen = _EXEC.penalty(w, px.index, rule.MIN_HOLD_DAYS)
     cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
-    port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE
+    port = w_eff * ret + (1.0 - w_eff) * cash_d - pen
     return (1.0 + port).cumprod()
 
 
@@ -373,30 +374,34 @@ def shape_target(w, confirm=None, step=None):
 
 def run_offshore(df, w, min_hold=None, shape=True):
     """**场外执行口径**净值：目标先整形（`EXEC_CONFIRM` + `EXEC_STEP`），再过
-    `exec_gate`（7 日锁仓），最后按 FIFO 批次计 1.5% 惩罚费。
+    `exec_gate`（7 日锁仓：不满期份额不卖、FIFO 顺延，破锁才收 1.5%）。
 
     与 `run()` 的差别：① 执行层目标整形（2026-12-09 起，`shape=False` 可关掉回到旧口径）；
     ② 仓位先过持有期门槛（锁仓本身不产生成本，破锁才收 `rule.REDEEM_FEE_7D`）。
     收益、时滞、货基、单边 5bp 完全同口径，可直接对账。
+    **2026-12-10 二次修订（用户指定）：唯一口径 = `s10+lock7`（锁仓，不是「照卖收费」）。**
+    实测（同一份 s10 整形目标，七腿全样本）锁仓口径 7/7 优于「照卖付 1.5%」：
+    七腿等权 年化 8.16% vs 5.56%、夏普 1.12 vs 0.72、回撤 -5.41% vs -5.60%。
     FIFO/锁仓实现落在 `strategies/_exec_gate.py`（跨策略唯一实现）；**目标整形是 v12 自己的**，
     共享模块与日报均未改动。
     """
     if shape:
         w = shape_target(w)
     return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
-                              rule.TRADING_DAYS, min_hold)
+                              rule.TRADING_DAYS, min_hold, lock=True)
 
 
 def plan(w, px, min_hold=None):
-    """信号口径仓位 -> (整形后目标, 场外可执行仓位)。    **回测与日报的唯一入口**。
+    """信号仓位 -> (整形后目标, 可执行仓位)。    **回测与日报的唯一入口**。
 
-    三层依次是（2026-12-10 定，用户指定「回测与每日操作统一走整形后口径」）：
+    三层（2026-12-10 起只有这一个口径 = `s10+lock7`）：
       ① 信号 `w` = `min(八态许可, 波动层系数)`（升格 2 日确认、降格立即）；
-      ② 整形后目标 = `shape_target(w)`（`EXEC_STEP` 幅度阈值；**`EXEC_CONFIRM` 已于
-         2026-12-10 关闭为 0**，降频改在态层做）；
-      ③ 场外可执行 = `exec_gate(②, px)`（`MIN_HOLD_DAYS` 个自然日锁仓，FIFO 卖单顺延）。
+      ② 整形后目标 = `shape_target(w)`（`EXEC_STEP` 幅度阈值；`EXEC_CONFIRM` 已于
+         2026-12-10 关闭为 0，降频改在态层做）；
+      ③ 场外可执行 = `exec_gate(②)`（持有不足 `rule.MIN_HOLD_DAYS` 自然日的份额不许卖，
+         FIFO 顺延到满期；加仓不受限）。
 
-    返回 `(w_shaped, w_exec)`，两者同 index；`w` 本身不改（信号口径要保留作对照）。
+    ② 与 ③ 的差就是「今天还在锁仓、减不到目标」的部分，日报的 `stuck` 列即 `③ − ②`。
     """
     wt = shape_target(w)
     return wt, exec_gate(wt, px, min_hold)

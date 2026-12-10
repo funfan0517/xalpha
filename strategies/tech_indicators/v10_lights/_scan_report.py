@@ -109,7 +109,7 @@ def main():
          f"> 规则: 门槛层 {' + '.join(glab.get(g, g) for g in cfg.gates)} 全过，"
          f"且得分 ≥ {cfg.enter_min:g}"
          f"{('，且 ' + '、'.join(f'{rule.LIGHT_NAMES.get(k, k)}≥{v:g}' for k, v in cfg.enter_required.items())) if cfg.enter_required else ''}"
-         f" → 目标建仓；否则目标空仓。信号变化在**次日开盘**执行（无前视）。",
+         f" → 目标建仓；否则目标空仓。信号变化在**次日收盘**执行（无前视，2026-12-10 与家族统一口径）。",
          f"> 成功 {len(good)} 只 / 失败 {len(bad)} 只 · 门槛全过 {len(good) - len(gateless)} 只"
          f" · 目标建仓 **{len(buys)}** 只", ""]
 
@@ -118,8 +118,8 @@ def main():
           "| 场内 | 主题 | 分级 | 得分 | 目标仓位 | 建议动作 | 未通过门槛 |",
           "|---|---|---|---|---|---|---|"]
     for r in sorted(good, key=lambda r: (-r["score"], r["inner"])):
-        act = ("次日开盘买入/持有" if r["target"] > 0
-               else f"次日开盘清仓（{r['why']}）")
+        act = ("次日收盘买入/持有" if r["target"] > 0
+               else f"次日收盘清仓（{r['why']}）")
         fail = "、".join(rule.LIGHT_NAMES.get(g, g) if g in rule.LIGHT_NAMES
                         else next((x[1] for x in r["gates"] if x[0] == g), g)
                         for g in r["failed"]) or "—"

@@ -10,10 +10,11 @@ r"""执行引擎 —— 亮灯策略的唯一状态机实现。
 | 事件制 + 分批仓位 + 风控 | 独立入/出场条件 | 1/3~1 三档 | 1 | 8% | 10 日 |
 
 公共口径（无前视）:
-  * 第 t 日**收盘**算出信号 -> 第 t+1 日**开盘**成交;
+  * 第 t 日**收盘**算出信号 -> 第 t+1 日**收盘**成交（2026-12-10 起与家族统一;
+    `exec_at="open"` 可回退到旧的次日开盘口径）;
   * 只有「窗口日」才动作: (t - begin) % rebal == 0; rebal=1 即每日评估;
   * 成本: 单边 fee（买入/卖出各扣一次）; 期末持仓按最新收盘估值;
-  * 持仓期间越界（回撤止损 / 持仓到期）同样在次日开盘离场;
+  * 持仓期间越界（回撤止损 / 持仓到期）同样在次日收盘离场;
   * 卖出当日不回补, 至少等下一个窗口日的信号（三个策略都是这个语义）。
 """
 import numpy as np
@@ -21,7 +22,7 @@ import numpy as np
 
 def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
                trail_stop=None, max_hold=None, block_same_day_reentry=True,
-               fee=0.0003, high_px=None, take_profit=None):
+               fee=0.0003, high_px=None, take_profit=None, exec_at="close"):
     """逐标的状态机。
 
     参数
@@ -34,9 +35,10 @@ def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
              建仓时投入 cash × weight，其余留作现金 —— 支持分档仓位。
     rebal  : 评估节律（交易日）。1=每日评估; N>1=每 N 个交易日一个窗口,
              窗口之间只做持仓期越界检查之外的「不动作」。
-    trail_stop : None=不设; 否则为回撤止损比例（持仓期最高收盘价回撤达此值 -> 次日开盘离场）。
-    max_hold   : None=不设; 否则为最长持仓交易日数（到期 -> 次日开盘离场）。
-    block_same_day_reentry : 卖出当日不再用同一开盘价回补（默认 True）。
+    trail_stop : None=不设; 否则为回撤止损比例（持仓期最高收盘价回撤达此值 -> 次日收盘离场）。
+    max_hold   : None=不设; 否则为最长持仓交易日数（到期 -> 次日收盘离场）。
+    block_same_day_reentry : 卖出当日不再用同一价格回补（默认 True）。
+    exec_at    : "close"（默认，T+1 收盘成交）/ "open"（旧口径，T+1 开盘成交）。
 
     返回
     ----
@@ -47,7 +49,10 @@ def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
       holding   : 期末是否持仓。
       pos_log   : 每交易日是否持仓（供「持仓日 vs 空仓日」择时诊断）。
     """
-    n = len(open_px)
+    # ★ 成交价（2026-12-10 起默认 close）: 信号第 t 日收盘算出、第 t+1 日成交。
+    #   exec_at="close" = T+1 收盘成交（与家族其它策略统一）；"open" = 旧的 T+1 开盘口径。
+    px = np.asarray(close_px if exec_at == "close" else open_px, dtype=float)
+    n = len(px)
     enter = np.asarray(enter, dtype=bool)
     exit_ = np.asarray(exit_, dtype=bool)
     w_arr = None if weight is None else np.asarray(weight, dtype=float)
@@ -91,22 +96,22 @@ def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
                            and (i - entry_i) >= max_hold)
                 if exit_[prev] or trail or expired:
                     fe = _fee(i)
-                    cash = cash + shares * open_px[i] * (1 - fe)
+                    cash = cash + shares * px[i] * (1 - fe)
                     shares = 0.0
                     just_sold = True
                     if entry_px is not None and entry_px > 0:
                         trades.append(dict(
                             entry_i=entry_i, exit_i=i, bars=int(i - entry_i),
-                            ret=open_px[i] / entry_px * (1 - entry_fee) * (1 - fe) - 1.0))
+                            ret=px[i] / entry_px * (1 - entry_fee) * (1 - fe) - 1.0))
                     entry_i, entry_px, entry_fee, peak = None, None, 0.0, None
             if shares == 0 and not (block_same_day_reentry and just_sold) and enter[prev]:
                 wgt = 1.0 if w_arr is None else float(w_arr[prev])
                 if wgt > 0:
                     fe = _fee(i)
                     invest = cash * wgt
-                    shares = invest * (1 - fe) / open_px[i]
+                    shares = invest * (1 - fe) / px[i]
                     cash -= invest
-                    entry_i, entry_px, entry_fee, peak = i, open_px[i], fe, close_px[i]
+                    entry_i, entry_px, entry_fee, peak = i, px[i], fe, close_px[i]
 
         if shares > 0 and peak is not None:
             peak = max(peak, close_px[i])

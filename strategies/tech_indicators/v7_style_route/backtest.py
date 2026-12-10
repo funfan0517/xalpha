@@ -64,14 +64,21 @@ TRAIN_END, TEST_START = "2023-12-31", "2024-01-01"
 
 
 def load_meta():
+    """场内代码 -> {name, style}。
+
+    ⚠ 风格列取**行末列 `f[-1]`**，不写中间的固定下标：`_universe.md` 的表格是
+    「…|说明/选择理由|备注|风格|」，风格恒为最后一列（见文件头「基金风格（每行末尾列）」）。
+    2026-12-10 修：原用 `f[9]`，在新增「备注」列后取到的是备注文本（如 `R4,8.2 亿`），
+    与四档风格全不匹配 → 训练期映射退化成 `{}`、路由静默变成「全池 MACD」。
+    """
     m = {}
     p = os.path.join(_ROOT, "data", "_universe.md")
     for line in open(p, encoding="utf-8"):
         if not line.startswith("|"):
             continue
         f = [x.strip() for x in line.strip().strip("|").split("|")]
-        if len(f) >= 10 and len(f[4]) == 6 and f[4].isdigit():
-            m[f[4]] = {"name": f[5], "style": f[9] or "其他"}
+        if len(f) >= 6 and len(f[4]) == 6 and f[4].isdigit():
+            m[f[4]] = {"name": f[5], "style": f[-1] or "其他"}
     return m
 
 
@@ -232,8 +239,19 @@ def main():
         f"- 样本外：路由（训练期映射）夏普 **{a_oos_train['sharpe']:.2f}**，"
         f"最佳统一策略（{best_oos_lb}）{oos_uni[best_oos_lb]['sharpe']:.2f}，买入持有 {a_oos_bh['sharpe']:.2f}。",
         "> ⚠️ 路由映射本身由**同一历史**归纳得到，存在样本内偏好；只有「训练期映射」那一行是样本外。"
-        "「全样本映射」用了检验期信息，「最佳统一策略」又是按 OOS 挑的最高者（这对路由是**不利**的偏差方向）"
-        "—— 即便如此路由仍输给 MACD，所以「路由无增量」这个结论是稳的。",
+        "「全样本映射」用了检验期信息，「最佳统一策略」又是按 OOS 挑的最高者（这对路由是**不利**的偏差方向）。",
+        f"- **结论**：全样本路由夏普 {a_route['sharpe']:.2f} "
+        f"{'高于' if a_route['sharpe'] > a_uni[best_full_lb]['sharpe'] else '低于'}"
+        f"最佳统一策略（{best_full_lb}）{a_uni[best_full_lb]['sharpe']:.2f}；"
+        f"样本外（训练期映射）{a_oos_train['sharpe']:.2f} "
+        f"{'高于' if a_oos_train['sharpe'] > oos_uni[best_oos_lb]['sharpe'] else '低于'}"
+        f"最佳统一策略 {oos_uni[best_oos_lb]['sharpe']:.2f}"
+        f"{'、高于' if a_oos_train['sharpe'] > a_oos_bh['sharpe'] else '、低于'}"
+        f"买入持有 {a_oos_bh['sharpe']:.2f} —— "
+        + ("**路由有增量**（旧口径「路由无增量」的结论在 T+1 收盘成交下不成立）。"
+           if a_route["sharpe"] > a_uni[best_full_lb]["sharpe"]
+           and a_oos_train["sharpe"] > oos_uni[best_oos_lb]["sharpe"]
+           else "路由**无增量**。"),
         "",
         "> 口径：单笔=建/平仓收盘价收益（未计费用）；无风险利率 0。**模拟结果，非投资建议。**",
     ]

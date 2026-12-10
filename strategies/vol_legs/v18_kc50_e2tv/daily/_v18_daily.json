@@ -1,6 +1,6 @@
 {
   "strategy": "v18",
-  "name": "v18 科创50 · E2×TV20 波动上限",
+  "name": "v18 科创50 · E2×TV15 波动上限",
   "status": "★ 研究超越项",
   "leg": "kc50",
   "as_of": "2026-12-09",
@@ -11,22 +11,22 @@
     "fee_side": 0.001,
     "cash_annual": 0.014
   },
-  "current_position": 0.0,
-  "next_target": 0.0,
-  "action": "空仓",
+  "current_position": 0.0269,
+  "next_target": 0.0269,
+  "action": "买入并持有",
   "legs": [
     {
       "leg": "kc50",
-      "name": "v18 科创50 · E2×TV20 波动上限",
+      "name": "v18 科创50 · E2×TV15 波动上限",
       "code": "011609",
-      "action": "空仓",
-      "state": 0.0,
-      "pending": 0.0,
-      "pos": 0.0,
-      "pos_exec": 0.0,
+      "action": "买入并持有",
+      "state": 0.0269,
+      "pending": 0.0269,
+      "pos": 0.0269,
+      "pos_exec": 0.0269,
       "stuck": 0.0,
-      "level_txt": "当前 0% → 目标 0%",
-      "level_exec": "场外可执行 0%",
+      "level_txt": "当前 3% → 目标 3%",
+      "level_exec": "场外可执行 3%",
       "date": "2026-12-09",
       "close": 1381.0
     }

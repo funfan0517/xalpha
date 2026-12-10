@@ -208,6 +208,28 @@ def main():
         ("量能=缩量", effect(lambda r_: r_["vol_mode"] == "shrink"), "对照 放量+不筛"),
     ]
 
+    # ---- 配对差：同一 env/回踩/MA 下，量能档位 vs「不筛」的逐标的差异 ----
+    # 横截面中位夏普会把「少数标的跃升」算成「整体变好」，配对差才是普遍性的证据。
+    def pair_stats(env, up, um, vm):
+        key_off = f"{env}|{int(up)}|{int(um)}|off"
+        key_cur = f"{env}|{int(up)}|{int(um)}|{vm}"
+        ref = {x["code"]: x["m"]["sharpe"] for x in all_rows[key_off]}
+        cur = {x["code"]: x["m"]["sharpe"] for x in all_rows[key_cur]}
+        longs = {x["code"]: x["long"] for x in all_rows[key_cur]}
+        cs = sorted(set(ref) & set(cur))
+        d = [cur[c] - ref[c] for c in cs]
+        dl = [cur[c] - ref[c] for c in cs if longs[c]]
+        return {"n": len(cs), "win": sum(x > 0 for x in d), "med": float(np.median(d)),
+                "mean": float(np.mean(d)), "n_long": len(dl), "win_long": sum(x > 0 for x in dl),
+                "med_long": float(np.median(dl)) if dl else 0.0}
+
+    pairs = []
+    for env, up, um, tag in [(best["env"], best["use_pullback"], best["use_ma_support"], "最优配比"),
+                             ("dif", False, True, "dif|无回踩|MA20"),
+                             ("both", False, True, "both|无回踩|MA20")]:
+        for vm in ("shrink", "expand"):
+            pairs.append({"cfg": tag, "vol": vm, **pair_stats(env, up, um, vm)})
+
     # ---- 产品 ----
     def dump(obj):
         return json.dumps(obj, ensure_ascii=False)
@@ -230,6 +252,10 @@ def main():
             f.write(dump({"stage": "2c", "param": "vol_ratio（放量强制开）",
                           **{k: (round(v, 4) if isinstance(v, float) else v)
                              for k, v in r_.items()}}) + "\n")
+        for p_ in pairs:
+            f.write(dump({"stage": "3", "param": "vol vs off 配对差",
+                          **{k: (round(v, 4) if isinstance(v, float) else v)
+                             for k, v in p_.items()}}) + "\n")
 
     bh_rows = all_rows[label(best)]
     bh_ann = float(np.median([x["bh"]["ann"] for x in bh_rows]))
@@ -330,29 +356,47 @@ def main():
                  f"{r_['sharpe']:.3f} | {r_['exposure']:.0%} | {r_['trades']} | "
                  f"{r_['sharpe_long']:.2f} |")
 
-    best_exp = g(best["env"], best["use_pullback"], best["use_ma_support"], "expand")
     L += [
         "",
-        "## 五、结论",
+        "## 五、配对差：量能档位 vs「不筛」（逐标的夏普差，而非横截面中位数）",
+        "",
+        "> 横截面「中位夏普」是 54 个**水平值**的中位数，少数标的跃升就能把它抬高，"
+        "不能证明「多数标的变好」。配对差逐个标的差值再取中位数，才是普遍性证据。",
+        "",
+        "| 配比 | 量能 | 标的数 | 胜/负 | 配对中位Δ | 配对均值Δ | 长历史胜/负 | 长历史配对Δ |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for p_ in pairs:
+        L.append(f"| {p_['cfg']} | {VOL_TAG[p_['vol']]} | {p_['n']} | "
+                 f"{p_['win']}/{p_['n'] - p_['win']} | {p_['med']:+.3f} | {p_['mean']:+.3f} | "
+                 f"{p_['win_long']}/{p_['n_long'] - p_['win_long']} | {p_['med_long']:+.3f} |")
+
+    best_exp = g(best["env"], best["use_pullback"], best["use_ma_support"], "expand")
+    pe = [p_ for p_ in pairs if p_["vol"] == "expand" and p_["cfg"] == "dif|无回踩|MA20"][0]
+    L += [
+        "",
+        "## 六、结论",
         "",
         f"1. **全因子最优 `{label(best)}`**：中位夏普 {best['sharpe']:.3f}、年化 {base.pct(best['ann'])}、"
         f"回撤 {base.pct(best['dd'])}、曝光 {best['exposure']:.0%}、交易 {best['trades']} 笔；"
         f"上一版默认 `{PREV_KEY}` 为 {prev['sharpe']:.3f}，旧口径 `{BASE_KEY}` 为 {old['sharpe']:.3f}。",
         "",
-        f"2. **放量 vs 缩量**：主效应 放量 {d_exp:+.3f}、缩量 {d_shr:+.3f}。"
-        f"在最优环境 dif 下同配比对比：放量 `{label(best_exp)}` 中位夏普 {best_exp['sharpe']:.3f}"
-        f"（年化 {base.pct(best_exp['ann'])}、回撤 {base.pct(best_exp['dd'])}、"
-        f"曝光 {best_exp['exposure']:.0%}、交易 {best_exp['trades']}），"
-        f"不筛量能 `{PREV_KEY}` 为 {prev['sharpe']:.3f}，"
-        f"缩量 `{label(old)}` 为 {old['sharpe']:.3f}。"
-        f"→ 放量相对不筛量能 {('更好' if best_exp['sharpe'] > prev['sharpe'] else '更差')}"
-        f" {abs(best_exp['sharpe'] - prev['sharpe']):.3f} 夏普。",
+        f"2. **放量把横截面中位夏普抬高了，但配对差是负的**：主效应（横截面）放量 {d_exp:+.3f}、"
+        f"缩量 {d_shr:+.3f}；可在 dif|无回踩|MA20 下逐标的配对，放量只赢 {pe['win']}/{pe['n']} 只、"
+        f"配对中位差 {pe['med']:+.3f}、均值 {pe['mean']:+.3f}"
+        f"（长历史 {pe['win_long']}/{pe['n_long']}、中位 {pe['med_long']:+.3f}）。"
+        "两者不矛盾：放量让少数标的（如 563360、512100、159218）夏普明显跃升，"
+        "同时让多数标的略微变差，中位数被前者拿走。**这类改动不算普遍性提升。**",
         f"3. **放量阈值**：1.0× / 1.1× / 1.2× / 1.5× 的中位夏普分别为 "
         f"{' / '.join(f'{x:.3f}' for x in [r_['sharpe'] for r_ in sens_vr])}，"
-        "阈值越高、交易越少，方向上看不出单调改进就说明是被噪声驱动。",
+        "阈值越高、交易越少且越来越差，1.0× 已是边界。",
         f"4. 其他因子维持上一版结论：环境 both {d_env:+.3f}、回踩 {d_pb:+.3f}、MA20 {d_ma:+.3f}。",
         f"5. **绝对水平别忘**：最优也只有 {best['sharpe']:.3f}，买入持有中位 夏普 {bh_sh:.2f} / "
         f"年化 {base.pct(bh_ann)} / 回撤 {base.pct(bh_dd)}；这类择时的作用是压回撤，不是提收益。",
+        "6. 选型建议按**用途**分：①「全池平均执行」→ 配对差为负，取 `off`；"
+        "②「只做策略确实有效的少数标的」→ 决策指标不是全池中位数，而是篮子内表现，"
+        "见 `research/basket_select/_basket_select_report.md`（前 70% 选池、后 30% 验证，"
+        "该口径下 `expand` 在有效篮子上更好）；③「横截面排名择优」→ `expand` 的高分区更厚。",
         "",
         "> 机械规则输出，**非投资建议**。",
     ]

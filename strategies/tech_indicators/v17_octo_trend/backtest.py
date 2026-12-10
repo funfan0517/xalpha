@@ -2,10 +2,13 @@
 """V17 · 八态趋势 · 家族 54 只场内 ETF 回测。
 
 从 `vol_legs/v12_octo_trend/backtest.py` 复制（2026-11-21，用户要求把 v12 搬进本家族）：
-**分析与判定口径不变**，改的只有两处 ——
+**八态判定与分析口径不变**，改的有三处 ——
 - 标的：七腿 → `../_pool.py` 的 54 只场内 ETF（`data/_universe.md` 前四类）；
 - 数据：真实指数收盘 + 同源指数量能 → 场内 ETF 前复权收盘 + **ETF 自身成交量**
-  （`data/_etf_cv_klines.json`；家族没有 54 只标的的指数量能库）。
+  （`data/_etf_cv_klines.json`；家族没有 54 只标的的指数量能库）；
+- **净值时序（2026-12-10）**：`engine.run` 由 v12 的 `w.shift(1)`（T 日收盘成交）改为
+  `w.shift(2)`（**T+1 日收盘成交**），与 tech_indicators 全家族统一。因此这里的年化/夏普
+  与 v12 的报告**不同口径，不可直接横比**（同一策略下新口径普遍低一个隔夜跳空）。
 
 产出（本目录 `backtest/`）：
 - `_v17_octo_bt.md`     逐标的 + 组合 + 八态后验 + 当前状态
@@ -124,7 +127,7 @@ def main():
         f"> 口径：{_PX_DESC} —— 八态里的回调/反弹强度**必须用量能**，"
         "家族 `data/_long_klines.json` 只有收盘价，故本变种自带 "
         "`data/_etf_cv_klines.json`（收盘 + 成交量）。"
-        f"T 日收盘判态、T+1 起承担仓位 · 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
+        f"T 日收盘判态、**T+1 日收盘成交**（2026-12-10 与家族统一，`w.shift(2)`）· 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
         f"摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
         "> 许可映射（**生效基线 = 规格 v1.2 原表**）："
         + " · ".join(f"{k} {v:.0%}" for k, v in rule.CAP.items())

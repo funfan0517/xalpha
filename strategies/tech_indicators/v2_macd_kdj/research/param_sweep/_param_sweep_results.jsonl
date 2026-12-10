@@ -32,3 +32,9 @@
 {"stage": "2c", "param": "vol_ratio（放量强制开）", "vol_ratio": 1.1, "ann": 0.0194, "dd": -0.2976, "sharpe": 0.1464, "exposure": 0.2759, "beat_ret": 0.5, "beat_dd": 0.9074, "trades": 741, "win_rate": 0.3981, "n_funds": 54, "sharpe_long": 0.1766}
 {"stage": "2c", "param": "vol_ratio（放量强制开）", "vol_ratio": 1.2, "ann": 0.0091, "dd": -0.2325, "sharpe": 0.068, "exposure": 0.2139, "beat_ret": 0.4815, "beat_dd": 0.9444, "trades": 577, "win_rate": 0.4107, "n_funds": 54, "sharpe_long": 0.2308}
 {"stage": "2c", "param": "vol_ratio（放量强制开）", "vol_ratio": 1.5, "ann": -0.0005, "dd": -0.1801, "sharpe": -0.0102, "exposure": 0.0751, "beat_ret": 0.4074, "beat_dd": 1.0, "trades": 225, "win_rate": 0.3733, "n_funds": 54, "sharpe_long": -0.1224}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "最优配比", "vol": "shrink", "n": 54, "win": 26, "med": -0.0215, "mean": -0.1138, "n_long": 13, "win_long": 7, "med_long": 0.019}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "最优配比", "vol": "expand", "n": 54, "win": 22, "med": -0.0469, "mean": -0.0227, "n_long": 13, "win_long": 5, "med_long": -0.0865}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "dif|无回踩|MA20", "vol": "shrink", "n": 54, "win": 26, "med": -0.0215, "mean": -0.1138, "n_long": 13, "win_long": 7, "med_long": 0.019}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "dif|无回踩|MA20", "vol": "expand", "n": 54, "win": 22, "med": -0.0469, "mean": -0.0227, "n_long": 13, "win_long": 5, "med_long": -0.0865}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "both|无回踩|MA20", "vol": "shrink", "n": 54, "win": 22, "med": -0.042, "mean": -0.117, "n_long": 13, "win_long": 6, "med_long": -0.0038}
+{"stage": "3", "param": "vol vs off 配对差", "cfg": "both|无回踩|MA20", "vol": "expand", "n": 54, "win": 22, "med": -0.0261, "mean": -0.0144, "n_long": 13, "win_long": 5, "med_long": -0.0331}

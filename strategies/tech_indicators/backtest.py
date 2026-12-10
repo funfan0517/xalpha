@@ -9,8 +9,9 @@
 本文件只做三件事：**按名分发规则**（`signal()` / `build_signals()`）、**回测与统计**、
 以及五大策略并排对照报告。
 
-口径：
-- 目标仓位 0/1（多头/空仓），信号当日收盘成交，收盘价对收盘价计收益；
+口径（2026-12-10 起全家族统一为「T 日收盘出信号 → T+1 日收盘成交」）：
+- 目标仓位 0/1（多头/空仓）；`sig[t]` 是第 t 日收盘算出的信号，**第 t+1 日收盘成交**
+  （`pos[t] = sig[t-1]`，收益按 `pos[t-1] * ret[t]` 计），比旧的「信号日收盘成交」多一个隔夜跳空；
 - 信号仅用当日及之前的指标（无未来函数）；
 - 未计佣金 / 滑点；无风险利率按 0 计；年化按 252 交易日；
 - 每只标的从其自身可用区间的第 61 个交易日（MA60 预热完成）起回测。
@@ -53,6 +54,11 @@ ANN = 252
 RF = 0.0
 WARMUP = 60
 COHORT_2015 = "2015-01-06"
+
+# ★ 执行口径（2026-12-10 全家族统一）：信号 T 日收盘出，T+1 日收盘成交。
+#   1 = 延后 1 个交易日成交；0 = 旧的「信号日收盘价同时做信号与成交价」口径
+#   （实盘不可执行，仅用于和历史产物对账，勿回退）。
+EXEC_LAG = 1
 
 STRAT = ["MA", "VOL", "MACD", "KDJ", "BOLL"]
 STRAT_DESC = {
@@ -160,14 +166,26 @@ def _trades_log(sig, close, dates, code, s):
 
 
 def backtest(close, sig, dates, code, s=WARMUP):
+    """0/1 多头/空仓回测（T 日收盘出信号 → T+1 日收盘成交）。
+
+    `sig[t]` = 第 t 日收盘算出的信号；`pos[t] = sig[t-EXEC_LAG]` = 第 t 日收盘
+    成交后实际持有的仓位。收益按 `pos[t-1] * ret[t]` 计，故信号日与成交日之间
+    多承担一个隔夜跳空 —— 这是**可执行**口径（旧的 `sig[t-1] * ret[t]` 是
+    「信号日收盘价同时做信号与成交价」，实盘做不到）。
+    """
     n = len(close)
+    sig = np.asarray(sig, dtype=float).ravel()
+    lag = max(int(EXEC_LAG), 0)
+    pos = np.zeros(n, dtype=float)
+    if n > s + lag:
+        pos[s + lag:] = sig[s:n - lag]              # pos[t] = sig[t - lag]
     eq = [1.0]
     for t in range(s + 1, n):
         r = close[t] / close[t - 1] - 1
-        eq.append(eq[-1] * (1 + sig[t - 1] * r))
-    trades = _trades_log(sig, close, dates, code, s)
+        eq.append(eq[-1] * (1 + pos[t - 1] * r))
+    trades = _trades_log(pos, close, dates, code, s)
     m = _metrics(eq, trades)
-    m["exposure"] = float(np.mean(sig[s:n]))
+    m["exposure"] = float(np.mean(pos[s:n]))
     return m, eq, trades
 
 
@@ -254,7 +272,7 @@ def main():
     L = [
         "# 技术指标五大策略 · 全池回测",
         f"> {len(results['MA'])} 只场内 ETF（_universe.md 前四类）· 各自全历史（第 61 个交易日起）· 多头/空仓 0-1 · "
-        f"信号当日收盘成交 · 未计佣金滑点 · 无风险利率 0",
+        f"信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0",
         "",
         "## 策略规则",
         "",
@@ -309,8 +327,9 @@ def main():
         L += section_lines(pooled, title=f"单笔交易统计（全池合并 · {s}）")
 
     L += ["",
-          "> 口径：单笔=建/平仓收盘价收益（未计费用）；胜率=盈利笔数/总笔数；盈亏比=平均盈利/|平均亏损|；"
-          "利润因子=总盈利/|总亏损|。夏普按无风险利率 0 计。**模拟结果，非投资建议。**"]
+          "> 口径：信号 T 日收盘出、T+1 日收盘成交（`EXEC_LAG=1`）；单笔=建/平仓收盘价收益（未计费用）；"
+          "胜率=盈利笔数/总笔数；盈亏比=平均盈利/|平均亏损|；利润因子=总盈利/|总亏损|。"
+          "夏普按无风险利率 0 计。**模拟结果，非投资建议。**"]
 
     with open(os.path.join(OUTDIR, "_tech_indicators_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))

@@ -1206,7 +1206,7 @@ _VOL_FILL = "收盘"
 _VOL_FIGS = [
     # v14~v20：七条腿各一张长期图（近三年图不进看板，见各策略 research/）。
     ("strategies/vol_legs/v14_a500_e2/research/_v14_a500.png",
-     f"**中证A500**（执行 `023299` · {_VOL_PRICE}）· V14 E2 前二等权融合（V3+V12）★ 研究超越项"
+     f"**中证A500**（执行 `023299` · {_VOL_PRICE}）· V14 E2 前二等权融合（V12+V9）· 用户指定"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
     ("strategies/vol_legs/v15_hs300_min2/research/_v15_hs300.png",
      f"**沪深300**（执行 `000051` · {_VOL_PRICE}）· V15 MIN2 双确认：min(V2 BOLL 突破, V12 八态趋势许可)"
@@ -1215,16 +1215,16 @@ _VOL_FIGS = [
      f"**纳指100**（执行 `270042` · {_VOL_PRICE}）· V16 MA200 切换：上=V10 波动层 / 下=V12 八态趋势"
      "（★ 研究超越项；MA 100~250 邻域仍过线）· 执行层 10pp 阈值 · 长期图（近三年版在策略目录 research/ 下）"),
     ("strategies/vol_legs/v17_spx_v12/research/_v17_spx.png",
-     f"**标普500**（执行 `017641` · {_VOL_PRICE}）· V17 V12 八态趋势（当前 ★1；研究确认无提升）"
+     f"**标普500**（执行 `017641` · {_VOL_PRICE}）· V17 EQ13 一三名等权（V12+V9）· 用户指定"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
     ("strategies/vol_legs/v18_kc50_e2tv/research/_v18_kc50.png",
-     f"**科创50**（执行 `011609` · {_VOL_PRICE}）· V18 (V2 + V12 等权融合) × 波动上限 TV20%"
+     f"**科创50**（执行 `011609` · {_VOL_PRICE}）· V18 (V12 + V3 等权融合) × 波动上限 TV15%"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
     ("strategies/vol_legs/v19_hkt_v3/research/_v19_hkt.png",
-     f"**恒生科技**（执行 `012805` · {_VOL_PRICE}）· V19 V3 MACD+BOLL（原生引擎），当前 ★1；研究确认无提升"
+     f"**恒生科技**（执行 `012805` · {_VOL_PRICE}）· V19 `(V3 + V2)/2 × 波动上限 TV15%`，★ 双闸门超越项"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
     ("strategies/vol_legs/v20_gold_v5/research/_v20_gold.png",
-     f"**黄金**（执行 `518880` · {_VOL_PRICE}）· V20 `(V5 + V12)/2 × 波动上限 TV15%`，★ 研究超越项"
+     f"**黄金**（执行 `518880` · {_VOL_PRICE}）· V20 `(V5 + V12)/2 × 波动上限 TV10%`，★ 双闸门超越项"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
 ]
 
@@ -1232,12 +1232,12 @@ _VOL_FIGS = [
 # ---------------------------------------------------------------- 前三组合策略参考
 # 板块2 第 4 列「前三组合策略操作参考」= 该腿**当前前三名**（★1~★3）各自今天的仓位。
 # 两个数据源：
-#   ① 前三名 = `_best_by_leg.jsonl` 的 `rank` 字段，由 `best_by_leg/_best_by_leg.py` 生成，
-#      与 `_best_by_leg.md` §0 同源 —— 这里**不自己按夏普排序**，免得和研究报告出现两套口径；
+#   ① 前三名 = `_leg_rank.jsonl` 的 `rank` 字段，由 `leg_rank/_leg_rank.py` 生成，
+#      与 `_leg_rank.md` §0 同源 —— 这里**不自己按夏普排序**，免得和研究报告出现两套口径；
 #   ② 各基础引擎今日在该腿的仓位 = 各变种自己的 `daily/_*_daily.json`。
 # 前三名会随研究重跑而换号（2026-11-19 改 v12 口径后沪深300/标普/科创的 ★1 都翻过），
 # 所以映射从产物读，不写死在代码里。
-_BEST_BY_LEG = "strategies/vol_legs/research/best_by_leg/_best_by_leg.jsonl"
+_BEST_BY_LEG = "strategies/vol_legs/research/leg_rank/_leg_rank.jsonl"
 
 # 基础引擎 -> (daily 产物, 用哪个字段当「仓位」)。口径差异是历史遗留，逐个注明：
 #   v1            纯 MA20 的 0/1 信号，pos 就是真实仓位（满仓=1）
@@ -1268,7 +1268,7 @@ _VOL_FILE_CACHE = {}
 def _vol_file(rel):
     """读一个产物（json / jsonl）：先按当前 `_ROOT`，读不到再退回**真实仓库根**。
 
-    预演版只把「会被盘中重算」的产物搬进临时树，`research/best_by_leg/_best_by_leg.jsonl`
+    预演版只把「会被盘中重算」的产物搬进临时树，`research/leg_rank/_leg_rank.jsonl`
     这类研究产物和没被重算的基础引擎 daily 都还在仓库里 —— 只认 `_ROOT` 会让第 4 列整列
     变成「—」（2026-11-24 首次预演就是这样）。不存在返回 None。
     """
@@ -1668,7 +1668,7 @@ def parse_vol_variants(_cfg):
              "②动作 = 今日有无待成交（买入 / 卖出 / 无动作）；"
              "③目标仓位 = 动作状态 + 「当前 → 目标」（`level_txt`）；"
              "④前三组合策略操作参考 = 该腿**当前前三名**（★1~★3，按含费夏普，读 "
-             "`research/best_by_leg/_best_by_leg.jsonl` 的 `rank`）各自今天在该腿的仓位。"
+             "`research/leg_rank/_leg_rank.jsonl` 的 `rank`）各自今天在该腿的仓位。"
              "**该列是基础引擎的裸决策仓位，未过 2026-12-03 起的 10pp 执行阈值**"
              "（第 ③ 列的 v14~v20 已过阈值），两列不是同一执行口径 —— 只可对照「谁在场、在场多少」，"
              "不要相减或相加（例如 v18 目标 0% 与它第 ④ 列的 V2 100% 并不矛盾：后者没走 cap 层与阈值）。"
@@ -1679,17 +1679,20 @@ def parse_vol_variants(_cfg):
              "这些基础引擎产物由 `run_daily_vol_legs.ps1` 第 4 步每日刷新"
              "（2026-12-01 用户要求：v12 曾停在 11-24，导致第 ④ 列与 5y 卡数字打架）。"
              "2026-11-18 起本卡只列 **v14~v20 七个单标的专用策略**（一策略一腿）："
-             "v14 中证A500=E2(V3+V12)、v15 沪深300=MIN2(V12∩V2)、"
+             "**2026-12-10 七条腿按 `research/leg_rank/_leg_rank.md` §7 的采用项重写**："
+            "v14 中证A500=E2(V12+V9)、v15 沪深300=MIN2(V12∩V2)、"
              "v16 纳指100=MA200 切换（上=V10 波动层 / 下=V12 八态）、"
-             "v17 标普500=V12、v18 科创50=E2×TV20、v19 恒生科技=V3、"
-             "v20 黄金=V5（风险预算 × 实际利率闸门）。"
+             "v17 标普500=EQ13(V12+V9 等权)、v18 科创50=E2(V12+V3)×TV15、v19 恒生科技=E2(V3+V2)×TV15、"
+             "v20 黄金=E2(V5+V12)×TV10。"
+            "**v14 / v17 是用户 2026-12-10 指定项**（未过双闸门：v14 后段 0.50 < 基线 0.55、"
+            "v17 夏普 0.60 < 基线 0.64），其余五条为双闸门超越项或原 ★1。"
              "**2026-11-19 研究重跑**：v12 把「慢跌」改到 0% 后，沪深300/标普500/科创50 的 ★1 都换成 V12；"
              "黄金腿纳入重构后的 v5_gold_score 后 ★1 换成 V5。"
              "**2026-11-20**：v12 的美股两腿改 C5（无死区）后，纳指 ★2 由 V9 换成 V12，"
              "`SW MA200→V12` 成为纳指的超越项，v16 据此由「纯 V10」改为「MA200 切换」；"
-             "v14(E2)/v15(MIN2)/v16(SW-v12)/v18(E2×TV20) 是 `research/beat_best/_beat_best_top3.md` 的研究超越项；"
-             "v17/v19 两条是「研究确认无提升、保持当前 ★1」的单标的封装；"
-             "v20 就是 best_by_leg §0 的黄金 ★1 本身（重跑后无候选通过双闸门）。"
+             "v14(E2)/v15(MIN2)/v16(SW-v12)/v18(E2×TV15)/v19(E2×TV15)/v20(E2×TV10) 是 `research/leg_rank/_leg_rank.md` 的采用项；"
+             "v17 是用户指定的 EQ13，v15/v16 仍是原 ★1 / 双闸门超越项；"
+             "口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%。"
              "**2026-12-09**：v12 的 `CAP_OPT` 收窄（标普500 撤回覆盖、纳指100 只留 `强回调 80`，"
              "见 `v12_octo_trend/research/cap_opt_search/`）后研究重跑 —— **七条腿的采用项不变**；"
              "v15 的 `E3 前三等权` 同尺 0.94 略高于 MIN2 0.93（差 0.01，暂不换），"
@@ -1713,9 +1716,9 @@ def parse_vol_variants(_cfg):
 
 # ---------------------------------------------------------------- 波动类 · 近五年口径
 # 2026-11-23 用户要求：板块2 再挂一张「近五年口径」卡，显示每个标的最优策略与仓位占比。
-# 数据来自研究产物 `research/beat_best_5y/_daily_positions_5y.json`（由
+# 数据来自研究产物 `research/leg_rank_5y/_daily_positions_5y.json`（由
 # `_daily_positions_5y.py` 手跑生成），看板**不解析 md**（列宽/文案一改就断）。
-_VOL_5Y_JSON = "strategies/vol_legs/research/beat_best_5y/_daily_positions_5y.json"
+_VOL_5Y_JSON = "strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.json"
 
 
 def parse_vol_5y(_cfg):
@@ -1731,7 +1734,7 @@ def parse_vol_5y(_cfg):
         return _entry(
             "vol_5y", "波动类 · 近五年口径（研究对照）", None, "待刷新", "none",
             "未找到近五年口径产物", [],
-            note="需手跑 `python strategies/vol_legs/research/beat_best_5y/"
+            note="需手跑 `python strategies/vol_legs/research/leg_rank_5y/"
                  "_daily_positions_5y.py` 生成 json 后在看板显示",
             error=f"missing {_VOL_5Y_JSON}")
     d = json.loads(_read(full))
@@ -1792,7 +1795,7 @@ def parse_vol_5y(_cfg):
              "超越项经同尺单边 10bp + 双闸门筛选。与上一张 v14~v20 冲突时**以 v14~v20 为准**"
              "（那是全历史口径的落地封装）；本卡只用于观察「近五年口径会选什么、今天留多少」。"
              "A500 / 沪深300 的超越技法跨窗口不复现，不宜单独作为执行依据。"
-             "**本卡同样含 10pp 执行阈值**（`_daily_positions_5y.py` 调 `beat_best/_beat_best_top3.py::step`），"
+             "**本卡同样含 10pp 执行阈值**（`_daily_positions_5y.py` 调 `leg_rank/_combo.py::step`），"
              "所以「当前 → 目标」只在偏离 ≥10pp 时才变动；采用项是**近五年窗口**的最优，"
              "与上一张卡（全历史）可能不同 —— 例如科创50 本卡是 `E2×TV15`、v18 是 `E2×TV20`。"
              "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"

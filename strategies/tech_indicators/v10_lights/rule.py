@@ -657,12 +657,16 @@ def build_signals(f, cfg):
                 high=f["h"].to_numpy(float))
 
 
-def run_engine(open_px, close_px, sig, begin=0, cfg=None):
-    """转发 lights.engine.run_engine（enter/exit/weight/风控/rebal 全部来自 cfg）。"""
+def run_engine(open_px, close_px, sig, begin=0, cfg=None, exec_at="close"):
+    """转发 lights.engine.run_engine（enter/exit/weight/风控/rebal 全部来自 cfg）。
+
+    `exec_at="close"`（默认，2026-12-10 起）：信号 t 日收盘出、**t+1 日收盘成交**；
+    `"open"` 为旧的 t+1 开盘成交口径（仅研究对账用）。
+    """
     cfg = cfg or ACTIVE
     return _eng.run_engine(
         open_px, close_px, enter=sig["enter"], exit_=sig["exit"], begin=begin,
         weight=sig["weight"], rebal=cfg.rebal, trail_stop=cfg.trail_stop,
         max_hold=cfg.max_hold, block_same_day_reentry=True,
         fee=sig.get("cost", cfg.fee),          # 逐日成本（含滑点）; slip_k_bp=0 时即标量佣金
-        high_px=sig.get("high"), take_profit=cfg.take_profit)
+        high_px=sig.get("high"), take_profit=cfg.take_profit, exec_at=exec_at)

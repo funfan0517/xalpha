@@ -159,11 +159,11 @@ foreach ($b in @(Invoke-PyParallel -Scripts $baseScans)) {
 }
 
 # ---- 板块2「近五年口径」对照卡：只刷「今日目标仓位」，**不重跑排名研究** ----
-# 重跑 `_beat_best_5y.py` 要 ~40s 且会改写研究产物；落地清单沿用上次的 `_beat_best_5y.jsonl`。
+# 重跑 `_leg_rank_5y.py` 要 ~40s 且会改写研究产物；落地清单沿用上次的 `_leg_rank_5y_adopted.jsonl`。
 # 卡片（pipeline/daily_digest.py::parse_vol_5y）读 `_daily_positions_5y.json`，
 # 该 json 里带生成时间与行情日，过期会在卡片 badge 上标「⚠ 过期 N 天」。
-Write-Host "  - beat_best_5y 今日目标仓位（看板板块2 5y 对照卡）..."
-python -W ignore (Join-Path $PSScriptRoot "strategies\vol_legs\research\beat_best_5y\_daily_positions_5y.py")
+Write-Host "  - leg_rank_5y 今日目标仓位（看板板块2 5y 对照卡）..."
+python -W ignore (Join-Path $PSScriptRoot "strategies\vol_legs\research\leg_rank_5y\_daily_positions_5y.py")
 if ($LASTEXITCODE -ne 0) { Write-Warning "5y 仓位快照失败（exit $LASTEXITCODE）— 看板将沿用上次 json" }
 
 Write-Host ""

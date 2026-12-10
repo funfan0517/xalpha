@@ -235,13 +235,15 @@ def main():
 
     L = [
         "# 技术指标策略 · 变种 6：打分制 · Walk-Forward 样本外验证",
-        "> 全池场内 ETF · 多头/空仓 0-1 · 信号当日收盘成交 · 未计佣金滑点 · 无风险利率 0",
+        "> 全池场内 ETF · 多头/空仓 0-1 · 信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0",
         "",
         "## 策略与验证方法",
         "",
         f"- **打分制**：{DESC}。",
         f"- **参数网格**：enter∈{{2,3,4}} × exit∈{{1,2,3}}（仅取 exit < enter，{len(PARAMS)} 组）；"
-        f"**取中位夏普最优组 enter={best_param[0]} / exit={best_param[1]}** 作为采用参数。",
+        f"**网格最优组（中位夏普最高）= enter={best_param[0]} / exit={best_param[1]}**；"
+        f"当前 `DEFAULT_PARAM` = {DEFAULT_PARAM[0]} / {DEFAULT_PARAM[1]}"
+        f"（{'一致' if tuple(DEFAULT_PARAM) == tuple(best_param) else '不一致：默认值来自旧口径，改口径后最优已迁移，是否同步待定'}）。",
         f"- **锚定式滚动**：测试年 {TEST_YEARS[0]}..{TEST_YEARS[-1]}，训练=该年之前全部历史；选择指标=全池中位夏普（仅用训练期）。",
         "- **样本外拼接**：逐年用训练期选出、其后固定不变的参数，拼成连续 OOS 净值。",
         "",

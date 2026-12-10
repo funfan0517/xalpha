@@ -12,10 +12,11 @@
    这是我们判断"移植没写错"的唯一硬证据；
 3. **当前状态**：最新一根 bar 的态、regime、z20、rvol、许可，直接对接每日操作。
 
-**主口径 = 场外执行口径（2026-12-10，用户指定）**：`EXEC_STEP` 目标整形（10pp 幅度 latch；
-`EXEC_CONFIRM` 同日关闭为 0）+ `lock7` 锁仓 + 1.5% 惩罚赎回费（`engine.run_offshore`）。
-信号口径（`engine.run`，单边 5bp、无锁仓）保留为对照列 —— 两种费率口径都算得出来，
-但对外结论一律读执行口径。
+**唯一口径 = `s10+lock7` 场外执行口径（2026-12-10 用户指定）**：`EXEC_STEP` 目标整形
+（10pp 幅度 latch；`EXEC_CONFIRM` 同日关闭为 0）+ 7 自然日锁仓（不满期份额不卖、FIFO 顺延，
+破锁才收 1.5%，见 `engine.run_offshore(lock=True)`）。
+报告**只出这一种口径**，不再并列信号口径（`engine.run`，单边 5bp）对照列 ——
+对外结论只有「今天实际能成交的仓位」这一套数字。
 
 用法：`python strategies/vol_legs/v12_octo_trend/backtest.py`
 """
@@ -60,12 +61,12 @@ def bh(leg, start):
 
 
 def exec_txt():
-    """整形层口径的短标签（`EXEC_CONFIRM` 可被 `rule` 关成 0，标签要跟着变）。"""
+    """唯一口径的短标签（`EXEC_CONFIRM` 可被 `rule` 关成 0，标签要跟着变）。"""
     parts = []
     if rule.EXEC_CONFIRM and int(rule.EXEC_CONFIRM) > 0:
         parts.append(f"c{int(rule.EXEC_CONFIRM)}")
     parts.append(f"s{rule.EXEC_STEP * 100:.0f}")
-    return "+".join(parts) + "+lock7"
+    return "+".join(parts) + f"+lock{rule.MIN_HOLD_DAYS}"
 
 
 def combo(navs, equal_vol=False):
@@ -90,7 +91,7 @@ def main():
     dfs = {leg: vdata.frame(leg) for leg in legs}
 
     results, rows, cur = {}, [], []
-    navs_ex, navs_sig = {}, {}
+    navs_ex = {}
     for leg in legs:
         r = engine.backtest_leg(leg, df=dfs[leg])
         rs = engine.backtest_leg(leg, df=dfs[leg], opt=False)   # 规格口径（对照）
@@ -104,35 +105,32 @@ def main():
                              bh_ann=None, note=f"预热不足（需 {rule.WARMUP} 根）"))
             continue
         b = bh(leg, r["start"])
-        # ---- 主口径 = 场外执行口径：c2+s10 整形 -> lock7 锁仓 -> 1.5% 惩罚费
+        # ---- 唯一口径：整形（10pp latch）-> 按批次持有期计「7 日内赎回 1.5%」
         w_s, w_x = engine.plan(r["w"], dfs[leg]["close"])
         nav_ex = engine.run_offshore(dfs[leg], w_s, shape=False).loc[r["start"]:]
         pf_ex = engine.perf(nav_ex)
-        pf_sig = r["perf"]
-        # 规格口径（`OPT=False`）也过同一执行层，才能与主口径逐腿对比
+        # 规格口径（`OPT=False`）同口径重算，供 §1b 对照
         w_ss, _ = engine.plan(rs["w"], dfs[leg]["close"])
         pf_sx = engine.perf(engine.run_offshore(dfs[leg], w_ss, shape=False).loc[r["start"]:])
-        navs_ex[leg], navs_sig[leg] = nav_ex, r["nav"]
+        navs_ex[leg] = nav_ex
         rows.append(dict(leg=leg, name=r["name"], bars=r["bars"], scope=scope,
                          start=str(r["start"].date()), end=str(r["end"].date()),
-                         # ---- 信号口径（`engine.run`，单边 5bp、无锁仓）：
-                         #      `ann/mdd/sharpe/expo/acts` 保持这个语义，因为
-                         #      `research/best_by_leg` 要拿它跟其它变种同尺排名。
-                         ann=pf_sig["ann"], mdd=pf_sig["mdd"], sharpe=pf_sig["sharpe"],
-                         expo=r["expo"], acts=len(r["acts"]),
-                         # ---- 场外执行口径（主口径）：c2+s10 整形 + lock7 + 1.5% 破锁费
+                         ann=pf_ex["ann"], mdd=pf_ex["mdd"], sharpe=pf_ex["sharpe"],
+                         expo=float(w_x.loc[r["start"]:].mean()),
+                         acts=len(engine.actions(w_x.loc[r["start"]:])),
+                         # 兼容字段（历史下游读 `*_exec`）：现在与上面同值
                          ann_exec=pf_ex["ann"], mdd_exec=pf_ex["mdd"],
                          sharpe_exec=pf_ex["sharpe"],
                          expo_exec=float(w_x.loc[r["start"]:].mean()),
                          acts_exec=len(engine.actions(w_x.loc[r["start"]:])),
-                         # ---- 规格口径（OPT=False）：信号 / 执行各一套，供 §1b 对照
-                         ann_spec=rs["perf"]["ann"], mdd_spec=rs["perf"]["mdd"],
-                         sharpe_spec=rs["perf"]["sharpe"],
+                         # 规格口径（OPT=False），同一费率口径
+                         ann_spec=pf_sx["ann"], mdd_spec=pf_sx["mdd"],
+                         sharpe_spec=pf_sx["sharpe"],
                          ann_spec_exec=pf_sx["ann"], mdd_spec_exec=pf_sx["mdd"],
                          sharpe_spec_exec=pf_sx["sharpe"],
                          bh_ann=b["ann"], bh_mdd=b["mdd"], bh_sharpe=b["sharpe"],
                          cap=r["cap_txt"],
-                         basis="exec_" + exec_txt().replace("+", "_"), note=""))
+                         basis=exec_txt().replace("+", "_").replace(" ", ""), note=""))
         last = r["cx"].iloc[-1]
         cur.append(dict(leg=leg, name=r["name"], state=last["state"],
                         regime=last["regime"], z20=float(last["z20"]),
@@ -156,16 +154,17 @@ def main():
           "分离度符号会反）；黄金无非指数可用，退回 `518880` 自身量。"
         + f"T 日收盘判态、T+1 起承担仓位 · 空仓计货基 {rule.CASH_ANNUAL:.2%} · "
         f"摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
-        "> **口径分层（2026-12-10，`rule.py` §三）**：本报告**主口径 = 场外执行口径** —— "
+        "> **口径（2026-12-10，`rule.py` §三）**：本报告**只有一套口径 = `s10+lock7` 场外执行口径** —— "
         f"信号先过目标整形（{rule.EXEC_STEP:.0%} 幅度阈值 latch"
         + (f" + {rule.EXEC_CONFIRM} 日确认" if int(rule.EXEC_CONFIRM or 0) > 0 else
            "；2 日确认已于 2026-12-10 关闭，降频改在态层做")
-        + "，`engine.shape_target`），再过 "
-        f"{rule.MIN_HOLD_DAYS} 个自然日锁仓（`engine.exec_gate`，FIFO 顺延），破锁部分收 "
-        f"{rule.REDEEM_FEE_7D:.1%} 惩罚费，另加单边 {rule.FEE_SIDE * 1e4:.1f}bp。"
-        "右端「信号口径」列保留 `engine.run`（单边 5bp、无锁仓、无整形）作对照 —— "
-        "**两种费率口径都保留**，但选腿/定额度只读执行口径。"
-        "整层只改目标与成交，不改八态/许可/波动层。两折证据 "
+        + f"，`engine.shape_target`），再过 {rule.MIN_HOLD_DAYS} 个自然日锁仓（`engine.exec_gate`："
+        "不满期份额**不许卖**、卖单 FIFO 顺延到满期，加仓不受限），破锁才收 "
+        f"{rule.REDEEM_FEE_7D:.1%}；申购免费、满 7 天赎回免费，佣金/滑点 = "
+        f"{rule.FEE_SIDE * 1e4:.1f}bp。"
+        "信号口径（`engine.run`，单边 5bp）不再并列成列，结论只读这套可成交数字。"
+        "整层只改目标与成交，不改八态/许可/波动层。锁仓 vs「照卖收 1.5%」的同日实测见 "
+        "`rule.CHANGELOG`（七腿 7/7 锁仓更优）；两折证据 "
         "`research/fee7_gate/_fee7_twoway.md`（历史 `lock7_c2_s10`：A股 3/3、七腿 5/7）；"
         "原 3 年滚动验证见 `_fee7_gate.md`。",
         "> 许可映射（**生效基线 = 规格 v1.2 原表**）："
@@ -188,35 +187,34 @@ def main():
          "美股两腿走 C5（ER20/10，**无死区**）。证据 `research/er_vol_layer/_er_vol_layer.md`。"
          if rule.OPT else "> 波动层：未启用（`rule.OPT=False`）。"),
         "",
-        f"## 1. 逐腿（**场外执行口径** = {exec_txt()}；右端「信号口径」作对照）",
+        f"## 1. 逐腿（**场外执行口径** = {exec_txt()}）",
         "",
         f"> 执行范围 = **{' / '.join(rule.NAMES[l] for l in rule.CORE_LEGS)}**"
         "（`rule.CORE_LEGS`；2026-11-18 由「只做沪深300」扩到全七腿）。"
-        "「Δ夏普」= 执行口径夏普 − 同窗口恒持夏普 —— **Δ夏普为正**才说明择时改善风险调整后收益。"
-        "「调仓 信号→执行」分别是 `engine.actions(w)` 与「整形 + 锁仓」后的实际成交次数。",
+        "「Δ夏普」= 择时夏普 − 同窗口恒持夏普 —— **Δ夏普为正**才说明择时改善风险调整后收益。"
+        "「调仓」= 整形后可执行目标的换手次数（`engine.actions` 作用在整形后的目标上）。",
         "",
-        "| 腿 | 范围 | 样本 | 年化 | 最大回撤 | 夏普 | Δ夏普 | 平均仓位 | 调仓 信号→执行 "
-        "| 恒持年化 | 恒持回撤 | 信号口径（年化 / 回撤 / 夏普） |",
-        "|---|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|",
+        "| 腿 | 范围 | 样本 | 年化 | 最大回撤 | 夏普 | Δ夏普 | 平均仓位 | 调仓 "
+        "| 恒持年化 | 恒持回撤 |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
         if r["ann"] is None:
-            L.append(f"| {r['name']} | {r['scope']} | {r['bars']} 根 | — | — | — | — | — | — "
-                     "| — | — | — | " + f"{r['note']} |")
+            L.append(f"| {r['name']} | {r['scope']} | {r['bars']} 根（{r['note']}） "
+                     "| — | — | — | — | — | — | — | — |")
             continue
-        dsh = r["sharpe_exec"] - r["bh_sharpe"]
+        dsh = r["sharpe"] - r["bh_sharpe"]
         L.append(f"| {r['name']} | {r['scope']} | {r['start']} ~ {r['end']}（{r['bars']} 根） | "
-                 f"{pct(r['ann_exec'])} | {pct(r['mdd_exec'])} | {r['sharpe_exec']:.2f} | {dsh:+.2f} | "
-                 f"{r['expo_exec']:.0%} | {r['acts']}→{r['acts_exec']} | "
-                 f"{pct(r['bh_ann'])} | {pct(r['bh_mdd'])} | "
-                 f"{pct(r['ann'])} / {pct(r['mdd'])} / {r['sharpe']:.2f} |")
+                 f"{pct(r['ann'])} | {pct(r['mdd'])} | {r['sharpe']:.2f} | {dsh:+.2f} | "
+                 f"{r['expo']:.0%} | {r['acts']} | "
+                 f"{pct(r['bh_ann'])} | {pct(r['bh_mdd'])} |")
 
-    L += ["", "> **读法**（2026-12-10 改）：左侧年化/回撤/夏普/Δ夏普/平均仓位/调仓全部是 "
-              f"**{exec_txt()} 执行口径**（`engine.plan` + `engine.run_offshore`）；右端「信号口径」"
-              "是 `engine.run`（单边 5bp、无锁仓、无整形）。两者收益/时滞/货基/单边 5bp 完全同口径，"
-              "差别只有「目标整形 + 7 日锁仓 + 1.5% 破锁费」——**这不是信号变差，是可成交口径**。"
-              "恒持列不计惩罚费（0 换手从不触发），所以 Δ夏普 略偏保守（执行口径多付了执行代价）。"
-              "两折验证与逐腿数字见 `research/fee7_gate/_fee7_twoway.md`。"]
+    L += ["", "> **读法**（2026-12-10，只保留一种口径）：年化/回撤/夏普/Δ夏普/平均仓位/调仓全部是 "
+             f"**{exec_txt()}** 口径 —— 信号先过 {rule.EXEC_STEP:.0%} 幅度阈值整形，"
+             f"再叠 {rule.MIN_HOLD_DAYS} 个自然日锁仓：不满期份额不卖、卖单 FIFO 顺延"
+             f"（正常路径零赎回费，破锁才收 {rule.REDEEM_FEE_7D:.1%}），无佣金滑点。"
+             "平均仓位与调仓都按**可执行仓位**算（锁仓会压住一部分减仓）。"
+             "恒持列从不触发锁仓与费用，所以 Δ夏普 与择时口径严格可比。"]
 
     # ---------------- v12.1 vs 规格口径
     if rule.OPT:
@@ -271,22 +269,20 @@ def main():
     L += ["", "## 2. 组合层（七腿等权 / 等波动，**执行口径**）", "",
           "> A500 已换真实指数（`SH000510`，2005 起），样本不再是过去的 1 年，故**进组合**；"
           "但它与沪深300 成分重叠约八成、结论高度相关，等权配权等于给 A股宽基加了近两倍权重。"
-          f"组合层同样用 **{exec_txt()}** 的逐腿净值（先整形再锁仓），下面附信号口径作对照。", ""]
+          f"组合层同样用 **{exec_txt()}** 的逐腿净值（先整形、再 7 日锁仓顺延），"
+          "不另附信号口径对照。", ""]
     bhs = {}
     for l in navs_ex:
         px = dfs[l]["close"].loc[results[l]["start"]:]
         bhs[l] = px / px.iloc[0]
     for ev, lbl in ((False, "等权"), (True, "等波动")):
         n1 = combo(navs_ex, ev)
-        n0 = combo(navs_sig, ev)
         n2 = combo(bhs, ev)
         if n1 is None:
             continue
-        p1, p0, p2 = engine.perf(n1), engine.perf(n0), engine.perf(n2)
+        p1, p2 = engine.perf(n1), engine.perf(n2)
         L.append(f"- **八态 · {lbl}（执行口径）**：累计 {pct(p1['cum'], 1)} · 年化 {pct(p1['ann'])} · "
                  f"最大回撤 {pct(p1['mdd'])} · 夏普 {p1['sharpe']:.2f} · 样本 {p1['days']} 根")
-        L.append(f"  - 信号口径（5bp、无锁仓）对照：年化 {pct(p0['ann'])} · "
-                 f"最大回撤 {pct(p0['mdd'])} · 夏普 {p0['sharpe']:.2f}")
         L.append(f"  - 恒持对照：累计 {pct(p2['cum'], 1)} · 年化 {pct(p2['ann'])} · "
                  f"最大回撤 {pct(p2['mdd'])} · 夏普 {p2['sharpe']:.2f}")
 
@@ -386,11 +382,16 @@ def main():
         "科创50 的 ER 净贡献是 **−0.31**，它要的是死区不是 ER（原 σ覆盖 25% 已被替换）；"
         "黄金的波动是脉冲式的，死区让它错过降仓窗口，所以用**更低的固定 TV10** 而不是 ER；"
         "美股两腿的八态层已把平均许可压到 ~47%，再叠一层是二次压缩。",
-        f"10. **主口径自 2026-12-10 起是场外执行口径**（`{exec_txt()}`，用户指定）："
-        "报告所有结论列都按「今天实际能成交的仓位」算，信号口径只在右端与组合层附对照。"
-        "jsonl 的 `ann/mdd/sharpe/acts/expo` **仍保留信号口径** —— 那是跨变种同尺比较的口径"
-        "（`research/best_by_leg` 直接读它）；执行口径在 `ann_exec/mdd_exec/sharpe_exec/acts_exec/expo_exec`，"
-        "规格基线（`OPT=False`）在 `*_spec` 与 `*_spec_exec`（信号 / 执行各一套）。",
+        f"10. **唯一口径自 2026-12-10 起是 `{exec_txt()}` 场外执行口径**（用户指定）："
+        "报告不再给「信号口径」对照列，所有数字都按「今天实际能成交的仓位」算 —— "
+        f"信号先过 {rule.EXEC_STEP:.0%} 幅度阈值整形，再过 {rule.MIN_HOLD_DAYS} 个自然日锁仓"
+        "（不满期份额不卖、FIFO 顺延，破锁才收 "
+        f"{rule.REDEEM_FEE_7D:.1%}，正常路径零费用）。"
+        "同日实测：锁仓 vs「照卖收 1.5%」七腿 7/7 更优（七腿等权 夏普 1.12 vs 0.72），"
+        "所以不再有「照卖但付费」这一套。"
+        "jsonl 的 `ann/mdd/sharpe/acts/expo` **就是这套执行口径**，"
+        "`ann_exec/mdd_exec/sharpe_exec/acts_exec/expo_exec` 只是同值的兼容别名"
+        "（`research/best_by_leg` 等下游按旧字段名读）；规格基线（`OPT=False`）在 `*_spec`。",
         "",
         "> 机械规则输出，非投资建议。",
     ]
@@ -406,10 +407,9 @@ def main():
         if r["ann"] is None:
             print(f"  {r['name']:8s} 跳过：{r['note']}")
             continue
-        print(f"  {r['name']:8s} 执行口径 年化 {pct(r['ann_exec']):>8s} · 回撤 {pct(r['mdd_exec']):>8s} · "
-              f"夏普 {r['sharpe_exec']:4.2f} · 平均仓位 {r['expo_exec']:.0%} · "
-              f"调仓 {r['acts']}→{r['acts_exec']} · 恒持 {pct(r['bh_ann'])} · "
-              f"信号口径 年化 {pct(r['ann'])}")
+        print(f"  {r['name']:8s} 执行口径 年化 {pct(r['ann']):>8s} · 回撤 {pct(r['mdd']):>8s} · "
+              f"夏普 {r['sharpe']:4.2f} · 平均仓位 {r['expo']:.0%} · "
+              f"调仓 {r['acts']} · 恒持 {pct(r['bh_ann'])}")
 
 
 if __name__ == "__main__":

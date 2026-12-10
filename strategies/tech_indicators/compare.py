@@ -49,8 +49,8 @@ def _load_style():
         if not line.startswith("|"):
             continue
         f = [x.strip() for x in line.strip().strip("|").split("|")]
-        if len(f) >= 10 and len(f[4]) == 6 and f[4].isdigit():
-            m[f[4]] = f[9] or "其他"
+        if len(f) >= 6 and len(f[4]) == 6 and f[4].isdigit():
+            m[f[4]] = f[-1] or "其他"      # 风格恒为行末列，勿写中间下标（见 v7::load_meta 注释）
     return m
 
 
@@ -134,8 +134,8 @@ def main():
 
     L = [
         "# 技术指标策略 · 全家族横向对比",
-        f"> {len(results[labels[0]])} 只场内 ETF（_universe.md 前四类）· 各自全历史（第 61 交易日起）· 多头/空仓 0-1 · 信号当日收盘成交 · "
-        "未计佣金滑点 · 无风险利率 0 · 同一引擎统一重算。",
+        f"> {len(results[labels[0]])} 只场内 ETF（_universe.md 前四类）· 各自全历史（第 61 交易日起）· 多头/空仓 0-1 · "
+        "信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0 · 同一引擎统一重算。",
         "",
         f"## 全池中位数对照（{len(results[labels[0]])} 只）",
         "",

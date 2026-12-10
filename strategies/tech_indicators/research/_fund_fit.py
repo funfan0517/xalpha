@@ -60,7 +60,7 @@ def load_meta():
             continue
         f = [x.strip() for x in line.strip().strip("|").split("|")]
         if len(f) >= 10 and len(f[4]) == 6 and f[4].isdigit():
-            m[f[4]] = {"name": f[5], "theme": f[1], "style": f[9] or "其他"}
+            m[f[4]] = {"name": f[5], "theme": f[1], "style": f[-1] or "其他"}   # 风格恒为行末列
     return m
 
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v19 每日操作：恒生科技 · V3 MACD+BOLL（当前 ★1）。
+"""v19 每日操作：恒生科技 · E2(V3+V2)×TV15 波动上限。
 
 T 日盘后算决策 → T+1 收盘前执行。只读本地缓存，不联网刷新（与 v2/v13 同纪律）。
 产物：`daily/_<v>_daily.md` / `.json`。机械规则输出，非投资建议。
@@ -68,25 +68,26 @@ def main():
 
     snap = dict(strategy="v19", name=engine.LABEL, status=engine.STATUS,
                 leg=engine.LEG, as_of=date, generated=str(pd.Timestamp.now().date()),
-                rule=dict(rule="V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%", trade_at="T 日收盘信号 → T+1 收盘成交",
+                rule=dict(rule="E2 前二等权（V3 MACD+BOLL + V2 BOLL 突破）+ 波动上限 TV15%", trade_at="T 日收盘信号 → T+1 收盘成交",
                           fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL),
                 current_position=round(prev, 4), next_target=round(cur, 4),
                 action=action, legs=[leg], recent_flow=recent,
                 note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：候选夏普都趴在基线附近；"
-                     "保持当前 ★1 V3（夏普 0.28、换手 10.6→8.2 次/年）。")
+                     "E2×TV15 同尺夏普 0.33→**0.51**、后段 0.17→**0.30**，过双闸门（2026-12-10 重跑）。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 
     L = ["# v19 每日操作 · 恒生科技", "",
-         f"> **研究确认无提升** · 数据截至 {date} · T 日盘后出信号、T+1 收盘前执行。", "",
+         f"> **★ 双闸门超越项（E2×TV15）** · 数据截至 {date} · T 日盘后出信号、T+1 收盘前执行。", "",
          "## 今日动作", "",
          f"- 当前持仓：**{prev:.0%}**；次日目标仓位：**{cur:.0%}**；动作：**{action}**。",
          f"- 场外可执行：**{pos_exec:.0%}**"
          + (f"（锁 {stuck * 100:.0f}pp：有份额未满 {_EXEC.MIN_HOLD_DAYS} 天，卖单顺延）"
             if stuck > 1e-9 else "（与目标一致）") + "。",
-         f"- 标的：恒生科技（`012805`，真实指数口径）；策略：V3 MACD+BOLL（当前 ★1）。", "",
-         "## 规则", "", "V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%。", "",
-         f"> {engine.STATUS}。_beat_best_top3.md：全腿候选夏普都趴在基线附近；保持当前 ★1 V3。", "",
+         f"- 标的：恒生科技（`012805`，真实指数口径）；策略：E2 前二等权（V3 + V2）/ 2 × 波动上限 TV15%。", "",
+         "## 规则", "", "E2 前二等权（V3 MACD+BOLL + V2 BOLL 突破）/ 2，再乘波动上限 TV15%（σ20，5 日冷却 / 5pp 死区）。", "",
+         f"> {engine.STATUS}。2026-12-10 重跑：`research/leg_rank/_leg_rank.md` §7 采用 E2×TV15 "
+        "（恒科前三 = V3 / V2 / V1，E2 取前二）。", "",
          "## 近期信号流水", "",
          "| 日期 | 动作 | 仓位变化 |", "|---|---|---:|"]
     if recent:

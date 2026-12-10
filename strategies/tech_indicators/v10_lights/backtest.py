@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """亮灯策略 · 逐标的回测。
 
-口径: 第 t 日收盘算信号 -> 第 t+1 日开盘成交（无前视）; 单边 cfg.fee; 期末按最新收盘估值。
+口径: 第 t 日收盘算信号 -> **第 t+1 日收盘成交**（2026-12-10 与家族统一；无前视）;
+      单边 cfg.fee; 期末按最新收盘估值。
 标的: 唯一池 data/_universe.md「有场内对应」的行; 每只标的用自己的交易日序列（不 ffill）。
 样本: SAMPLE_FROM(2016-09-01) 起, 窗口内样本 >= cfg.min_bars(120) 交易日。
 
@@ -40,7 +41,7 @@ def run_one(df, code, cfg, begin):
     """单标的 -> 结果 dict（None = 数据不足）。"""
     f = rule.compute_factors(df, cfg, code)
     sig = rule.build_signals(f, cfg)
-    o = df["open"].to_numpy(float)
+    o = df["open"].to_numpy(float)          # 仅供 exec_at="open" 的研究对照，默认成交价用收盘
     c = df["close"].to_numpy(float)
     if len(c) - begin < cfg.min_bars:
         return None

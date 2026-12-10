@@ -30,13 +30,36 @@
 | 环境 both（双线水上）vs dif | **−0.043**（配对全负） | 默认取 `dif` —— DEA 落后 DIF，双线上水只是把入场推迟 |
 | 回踩过滤（未创新高） | **−0.066** | 默认**关** —— 砍掉的正是金叉后第一波 |
 | MA20 支撑 | +0.018（噪声级） | 默认**留** —— 方向为正但幅度小 |
-| **放量（5均量>20均量）** | **+0.040** | 默认**开** —— 唯一量能方向为正；缩量为 −0.047 |
+| **放量（5均量>20均量）** | **+0.040**（横截面） | 默认**开** —— 横截面为正，但配对差为负（见下） |
 
 - **现行默认 = 全因子最优 `dif|0|1|expand`**：中位夏普 0.185、年化 +2.28%、回撤 −31.18%、曝光 33%、
   930 笔、合计胜率 +38.06%；长历史子样本夏普 0.17。
 - 换成放量的效果（同配比，只动量能）：不筛 0.136 / 缩量 0.135 / **放量 0.185** ——
   年化略降（2.54%→2.28%）但回撤从 −34.14% 收到 −31.18%，夏普 +0.049。
+- ⚠ **全池口径下它不是普遍改善**：逐标的配对（放量 vs 不筛）只赢 **22/54**，
+  配对中位差 **−0.047**，长历史 5/13、中位 −0.087。原因是全池里大半标的策略本来无效，
+  放量在那堆标的上下折腾只是噪音；真正要看的口径见下节。
 - 放量阈值别调高：×1.0 = 0.185、×1.1 = 0.146、×1.2 = 0.068、×1.5 = −0.010（曝光崩到 8%）。
+
+## 只做「有效标的」时的口径（`research/basket_select/`）
+
+用法为「只在该策略确实有效的标的上执行」时，决策指标是**篮子内表现**，不是全池中位数。
+做法：每只标的用自己历史前 70% 选池（策略夏普 > 买入持有夏普、前段年化>0、≥2 笔），
+后 30% 验证。详见 `research/basket_select/_basket_select_report.md`。
+
+| 配置 | 入选 | 后段夏普中位 | 后段夏普均值 | 后段跑赢 BH |
+|---|---|---|---|---|
+| off | 23 只 | 0.004 | 0.147 | 12/23 |
+| **expand（现行默认）** | 21 只 | **0.368** | 0.300 | **18/21** |
+
+- 同一个 `off` 篮子里换放量：后段夏普中位 **0.004 → 0.211**，逐标的胜出 **14/23**，配对中位差 **+0.060**。
+  → **如果只做有效标的，放量是明确的正贡献**，与全池配对差为负并不矛盾（分母不同）。
+- 有效标的集中在**行业/主题 ETF**：新能源(516160)、光伏(515790)、化工(159870)、创业板(159915/159949)、
+  稀土(516780)、游戏(159869)、白酒(161725)、白银(161226)、日经(513880)。
+- 宽基（510300/510050/510210/512100）基本无效（后段夏普接近 0），
+  159201/159566/159218 是「前段高夏普、后段失效」的典型，别硬留。
+- 全样本 top10 平均夏普：off 0.804 vs expand 0.758 —— 事后挑标的上界差不多，
+  说明放量的价值在**选池的稳定性**，不在拉高天花板。
 - 放量对 `env=both` 同样有效：`both|0|1|expand` 0.138 vs `both|0|1|off` 0.097。
 - 旧口径 `dif|1|1|shrink`（回踩+MA+缩量）：0.051 —— 主要收益来自**去掉回踩 + 改放量**。
 - 买入持有中位：夏普 0.07、年化 +1.72%、回撤 −50.18%。策略的贡献是**压回撤**（89% 标的小于 BH），
@@ -53,6 +76,7 @@
 ```powershell
 python strategies/tech_indicators/v2_macd_kdj/backtest.py
 python strategies/tech_indicators/v2_macd_kdj/research/param_sweep/_param_sweep.py
+python strategies/tech_indicators/v2_macd_kdj/research/basket_select/_basket_select.py
 ```
 
 ## 产物
@@ -60,8 +84,10 @@ python strategies/tech_indicators/v2_macd_kdj/research/param_sweep/_param_sweep.
 - `backtest/_v2_macd_kdj_report.md` —— 变种 vs 基础策略 vs 买入持有
 - `backtest/_v2_macd_kdj_results.jsonl` —— 逐基金明细
 - `backtest/_v2_macd_kdj_510300.png` —— 代表标的净值对比图
-- `research/param_sweep/_param_sweep_report.md` —— 参数配比全因子 + 敏感度 + 主效应
-- `research/param_sweep/_param_sweep_results.jsonl` —— 24 组 + 数值参数的逐组指标
+- `research/param_sweep/_param_sweep_report.md` —— 参数配比全因子 + 敏感度 + 主效应 + 配对差
+- `research/param_sweep/_param_sweep_results.jsonl` —— 24 组 + 数值参数 + 配对差的逐组指标
 - `research/param_sweep/_param_sweep_sharpe.png` —— 24 组中位夏普条形图
+- `research/basket_select/_basket_select_report.md` —— 前 70% 选池 / 后 30% 验证的篮子分析
+- `research/basket_select/_basket_select_results.jsonl` —— 逐标的选池与分段指标
 
 > 机械规则输出，**非投资建议**。

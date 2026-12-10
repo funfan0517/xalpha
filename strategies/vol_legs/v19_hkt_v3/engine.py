@@ -26,9 +26,9 @@ for _p in (_HERE, _STRAT, _VL):
 from _top3_bridge import CASH_ANNUAL, FEE_SIDE, STEP, WARMUP, bridge, step  # noqa: E402
 
 LEG = "hkt"
-LABEL = "v19 恒生科技 · V3 MACD+BOLL（当前 ★1）"
-STATUS = "研究确认无提升"
-PARAMS = {"TV": 0.20, "TV_WIN": 20}
+LABEL = "v19 恒生科技 · E2×TV15 波动上限"
+STATUS = "★ 双闸门通过（2026-12-10 重跑）"
+PARAMS = {"TV": 0.15, "TV_WIN": 20}
 
 def load(leg=LEG):
     """该腿信号价：真实指数收盘（黄金 = 518880 场内 ETF）。"""
@@ -38,7 +38,9 @@ def load(leg=LEG):
 def weight(px):
     """t 日收盘决策仓位 ∈ [0,1]（含 T+1 时滞前的最后一步 + 执行层 10pp 阈值）。"""
     px = px.astype("float64")
-    return step(bridge.v3(px, LEG))
+    e2 = ((bridge.v3(px, LEG) + bridge.v2(px, LEG)) / 2.0).reindex(px.index).fillna(0.0)
+    cap = bridge.cap_for_decision(px, tv=float(PARAMS["TV"]))
+    return step((e2 * cap).reindex(px.index).fillna(0.0).clip(0.0, 1.0))
 
 
 def run(px, sig=None, cash=None, fee=None):

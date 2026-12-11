@@ -10,9 +10,22 @@
 - **可外推（OOS）**：top3 只由**训练段 ≤2022-12-31** 的 Δ年化 排出，检验段 2023+ 只跑一次。
   只有这一套能用来判断「组合是否真有增量」。
 
-策略集合限定为「同一行情库、同一 T+1 收盘口径」可直接比较的 11 条：
-基线 MA/VOL/MACD/KDJ/BOLL + v1~v6 + 买入持有。D 表里的 v7（路由）、v16/v17/v18/v22
-（不同池/不同预热/样本内调参）不在这套统一口径里，故不混进组合。
+候选策略集合（2026-12-11 用户指定，**9 条**）：
+v2 MACD+KDJ / v3 MACD+BOLL / v4 BOLL_KDJ_MACD / v6 打分制 / v7 风格路由 /
+v11 MA / v13 MACD / v17 八态 / v22 布林+RSI。买入持有只作 Δ年化基准，不参与排名。
+
+口径说明（用户 2026-12-11 要求「强行统一接口、接受口径差异」）：
+- v2/v3/v4/v6 走各自 `build_variant/build_score(close, r)`，与家族引擎同库同预热；
+- v11/v13 就是基线的 MA/MACD（`base.signal`），同库同预热；
+- v7 用其固定风格路由表 `ROUTE`（风格→策略），逐标的按 `style` 取对应 sig；ROUTE 是人工先验、
+  不看检验段收益，但它的官方分期是 2023/2024，与本研究 2022/2023 不同 —— 报告标注；
+- v17 把八态判定接到**统一行情库**（close 取自 `_long_klines.json`，volume 取自
+  `_indicators_hist.json`），不再读自有 `_etf_cv_klines.json`；预热仍是 v17 的 270 根
+  （前 270 根 sig=0），与本研究 60 根不一致 —— 报告标注；
+- v22 把买卖点 + 3 年上市过滤 + 90 根超时复刻成逐日 0/1 仓位，指标自算（RSI20 去止损）；
+  预热 22 根、上市 3 年内空仓，与本研究口径不一致 —— 报告标注。
+所有候选统一走 `base.backtest(close, sig, dates, code)`（T+1 收盘成交、5bp + 货基 1.40%、
+365 日历日），**信号生成口径的差异如实标注，不假装同口径**。
 
 产物（相对本文件）：_combo_per_leg_report.md、_combo_per_leg.jsonl。
 模拟结果，非投资建议。研究产物，**不进每日看板/调度**。
@@ -26,6 +39,7 @@ import os
 import sys
 
 import numpy as np
+import pandas as pd
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
@@ -35,6 +49,7 @@ except Exception:  # noqa: BLE001
 _HERE = os.path.dirname(os.path.abspath(__file__))          # research/combo_per_leg
 _RES = os.path.dirname(_HERE)                                # research
 _PARENT = os.path.dirname(_RES)                              # strategies/tech_indicators
+_STRAT = os.path.dirname(_PARENT)                            # strategies/
 _ROOT = os.path.dirname(os.path.dirname(_PARENT))            # 仓库根
 for _p in (_ROOT, _PARENT):
     if _p not in sys.path:
@@ -50,22 +65,49 @@ def _load(path, name):
     return m
 
 
+_BARE = ("data", "rule", "engine", "backtest", "vdata", "_exec_gate")
+
+
+def _isolated_load(path, name, pre=None):
+    """隔离加载带裸模块名依赖的策略（仓库有 5 个 data.py + 多个 rule.py）。
+
+    清掉裸名 -> 按 `pre` 注入指定依赖 -> 加载 -> 恢复原状；模块对象内部持有的引用不受影响。
+    """
+    saved = {k: sys.modules.get(k) for k in _BARE}
+    for k in _BARE:
+        sys.modules.pop(k, None)
+    for nm, mod in (pre or {}).items():
+        sys.modules[nm] = mod
+    try:
+        spec = importlib.util.spec_from_file_location(name, path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    finally:
+        for k in _BARE:
+            v = saved.get(k)
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
 base = _load(os.path.join(_PARENT, "backtest.py"), "cpl_base")
 V = {n: _load(os.path.join(_PARENT, n, "backtest.py"), "cpl_" + n)
-     for n in ["v1_kdj_ma10", "v2_macd_kdj", "v3_macd_boll",
-               "v4_boll_kdj_macd", "v5_regime_switch", "v6_score_wf"]}
+     for n in ["v2_macd_kdj", "v3_macd_boll", "v4_boll_kdj_macd", "v6_score_wf"]}
+V7 = _isolated_load(os.path.join(_PARENT, "v7_style_route", "backtest.py"), "cpl_v7")
+V17_RULE = _isolated_load(os.path.join(_PARENT, "v17_octo_trend", "rule.py"), "cpl_v17_rule")
+V17_ENG = _isolated_load(os.path.join(_PARENT, "v17_octo_trend", "engine.py"),
+                         "cpl_v17_engine", pre={"rule": V17_RULE})
+V22_DATA = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "data.py"), "cpl_v22_data")
+V22_ENG = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "engine.py"),
+                         "cpl_v22_engine", pre={"data": V22_DATA})
 
-ITEMS = [
-    ("MA", "MA"), ("VOL", "VOL"), ("MACD", "MACD"), ("KDJ", "KDJ"), ("BOLL", "BOLL"),
-    ("v1 KDJ+MA10", V["v1_kdj_ma10"].build_variant),
-    ("v2 MACD+KDJ", V["v2_macd_kdj"].build_variant),
-    ("v3 MACD+BOLL", V["v3_macd_boll"].build_variant),
-    ("v4 BOLL_KDJ_MACD", V["v4_boll_kdj_macd"].build_variant),
-    ("v5 Regime切换", V["v5_regime_switch"].sig_regime),
-    ("v6 打分制", V["v6_score_wf"].build_score),
-]
 BH = "买入持有"
-LABELS = [lb for lb, _ in ITEMS] + [BH]
+V7_ROUTE = V7.ROUTE
+V7_META = V7.load_meta()
+LABELS = ["v2 MACD+KDJ", "v3 MACD+BOLL", "v4 BOLL_KDJ_MACD", "v6 打分制",
+          "v7 风格路由", "v11 MA", "v13 MACD", "v17 八态", "v22 布林RSI"]
 COMBOS = ["TOP1", "TOP2_AVG", "TOP3_AVG", "TOP3_W", "TOP2_OR", "TOP3_POS"]
 TRAIN_END, TEST_START = "2022-12-31", "2023-01-01"
 FULL = ("1900-01-01", "9999-12-31")
@@ -76,11 +118,70 @@ OUT_MD = os.path.join(_HERE, "_combo_per_leg_report.md")
 OUT_JSONL = os.path.join(_HERE, "_combo_per_leg.jsonl")
 
 
-def _sig_set(close, r):
-    out = {}
-    for lb, fn in ITEMS:
-        sig = base.signal(lb, close, r) if isinstance(fn, str) else fn(close, r)
-        out[lb] = np.asarray(sig, dtype=float)
+def _v7_sig(close, r, code):
+    """v7 风格路由：逐标的按 style 取固定路由策略的 sig（无未来函数）。"""
+    style = V7_META.get(code, {}).get("style", "其他")
+    lb = V7_ROUTE.get(style, "MACD")
+    if lb == BH:
+        return np.ones(len(close), dtype=float)
+    if lb in ("MA", "VOL", "MACD", "KDJ", "BOLL"):
+        return base.signal(lb, close, r)
+    return V["v3_macd_boll"].build_variant(close, r)
+
+
+def _v17_sig(close, r, code, dates):
+    """v17 八态：接到统一行情库（close/volume 都来自 combo 的 r），预热仍 270 根。"""
+    vol = base._arr(r.get("volume", [np.nan] * len(close)))
+    df = pd.DataFrame({"close": np.asarray(close, dtype=float), "volume": vol},
+                      index=pd.to_datetime(dates))
+    p = V17_RULE.params(code)
+    ind = V17_ENG.indicators(df, p)
+    cx = V17_ENG.classify(ind, p)
+    w = V17_ENG.positions(cx["state"], cap_map=V17_RULE.cap_map(code))
+    cfg = V17_RULE.vol_layer_of(code)
+    if cfg:
+        w = V17_ENG.vol_layer(df, w, cfg)
+    return np.nan_to_num(np.asarray(w, dtype=float), nan=0.0)
+
+
+def _v22_sig(close, r, code, dates):
+    """v22 布林+RSI：把买卖点 + 3 年上市过滤 + 90 根超时复刻成逐日 0/1 仓位。"""
+    p = V22_ENG.PARAMS
+    s = pd.Series(np.asarray(close, dtype=float))
+    ind = V22_ENG.indicators(s, p)
+    buy, sell = ind["buy"].to_numpy(), ind["sell"].to_numpy()
+    n = len(close)
+    warm = max(int(p["boll_win"]), int(p["rsi_win"])) + 2
+    dt = pd.to_datetime(dates)
+    list_ok = dt[0] + pd.DateOffset(years=int(p["list_years"]))
+    sig = np.zeros(n, dtype=float)
+    pos, entry = False, -1
+    for t in range(warm, n - 1):
+        if dt[t] < list_ok:
+            continue
+        if not pos:
+            if bool(buy[t]):
+                pos, entry = True, t
+        elif bool(sell[t]) or (t - entry) >= int(p["timeout"]):
+            pos = False
+        sig[t] = 1.0 if pos else 0.0
+    return sig
+
+
+def _sig_set(close, r, code, dates):
+    """9 条候选的逐日目标仓位 + 买入持有基准。"""
+    out = {
+        "v2 MACD+KDJ": V["v2_macd_kdj"].build_variant(close, r),
+        "v3 MACD+BOLL": V["v3_macd_boll"].build_variant(close, r),
+        "v4 BOLL_KDJ_MACD": V["v4_boll_kdj_macd"].build_variant(close, r),
+        "v6 打分制": V["v6_score_wf"].build_score(close, r),
+        "v7 风格路由": _v7_sig(close, r, code),
+        "v11 MA": base.signal("MA", close, r),
+        "v13 MACD": base.signal("MACD", close, r),
+        "v17 八态": _v17_sig(close, r, code, dates),
+        "v22 布林RSI": _v22_sig(close, r, code, dates),
+    }
+    out = {k: np.asarray(v, dtype=float) for k, v in out.items()}
     out[BH] = np.ones(len(close), dtype=float)
     return out
 
@@ -142,7 +243,7 @@ def main():
         dates = lk[code]["dates"]
         if len(close) != len(dates) or len(close) <= base.WARMUP + MIN_DAYS:
             continue
-        sigs = _sig_set(close, r)
+        sigs = _sig_set(close, r, code, dates)
         res = {}
         for lb, sig in sigs.items():
             if lb == BH:
@@ -229,8 +330,8 @@ def main():
     L = [
         "# 技术指标策略 · 逐标的「top1 / top3 组合」探索", "",
         f"> 由 `strategies/tech_indicators/research/combo_per_leg/_combo_per_leg.py` 生成（{asof}）。",
-        f"> {len(rows)} 只标的 · 策略集 = 基线5 + v1~v6 + 买入持有 · T+1 收盘成交 · "
-        "单边 5bp + 空仓货基 1.40% · 年化 365 日历日、夏普 rf=0。", "",
+        f"> {len(rows)} 只标的 · 候选 = v2/v3/v4/v6/v7/v11/v13/v17/v22（买入持有只作 Δ年化基准）· "
+        "统一走 T+1 收盘成交 · 单边 5bp + 空仓货基 1.40% · 年化 365 日历日、夏普 rf=0。", "",
         "## 0. 结论速览", "",
         f"- **可外推口径（top3 只用训练段 ≤{TRAIN_END} 排，检验段 {TEST_START}+ 只跑一次）**："
         f"检验段中位夏普最高的组合是 **{best_name}**"
@@ -239,15 +340,14 @@ def main():
            f"夏普胜率 {duel[best_name]['sh']:.0%}、回撤更浅 {duel[best_name]['dd']:.0%}）"
            if best else "（无足够样本）")
         + "——增益主要在稳定性，不是年化。",
-        "- **样本内那套（top3 用全样本排，等同 D 表口径）的数字只作参考**：它提前知道哪些策略"
+        "- **样本内那套（top3 用全样本排）的数字只作参考**：它提前知道哪些策略"
         "在检验段表现好，不能拿来证明组合有增量。",
         f"- 检验段逐标的对照见 §4，逐只 top3 与组合明细在 `_combo_per_leg.jsonl`。", "",
         "## 1. 方法", "",
-        "- 候选策略：MA / VOL / MACD / KDJ / BOLL + v1~v6 + 买入持有，"
-        "共 11 条，全部来自同一份 `data/_long_klines.json`，同一 T+1 收盘口径。",
+        "- 候选：v2 MACD+KDJ / v3 MACD+BOLL / v4 BOLL_KDJ_MACD / v6 打分制 / v7 风格路由 / "
+        "v11 MA / v13 MACD / v17 八态 / v22 布林+RSI，共 9 条；买入持有只作 Δ年化基准，不参与排名。",
         "- 排名：每只标的、每个窗口内按 `Δ年化 = 策略年化 − 同窗口买入持有年化` 降序，"
-        "夏普作次级；取前 3 名。D 表里的 v7（路由）、v16/v17/v18/v22 因池/预热/调参口径不同，"
-        "不混进这套统一比较。",
+        "夏普作次级；取前 3 名。",
         "- 组合 = 对**目标仓位序列**做算术/极值合成（不是对净值合成），换手费按合成后的"
         "`|Δw|` 重新计，因此组合不会白拿分散收益。",
         "- 两段窗口：训练 ≤2022-12-31 用于选 top3；检验 2023-01-01 起只评估一次。"
@@ -285,8 +385,7 @@ def main():
     L += ["", "> 胜率 = 该组合在同一只标的、同一窗口击败 TOP1 的比例；"
           "年化差中位 = 逐标的(组合年化 − TOP1 年化)取中位（单位 pp），与「中位年化之差」"
           "不是一回事，分布偏斜时方向可能相反。TOP1 是基准，故不列。"
-          "另外 4 只 2023 年后上市的标的（159218 / 159698 / 159326 / 159566）"
-          "没有训练段可排 top3，未纳入 OOS 对照。", ""]
+          "训练段不足 60 个交易日的标的（多为近年上市）未纳入 OOS 对照。", ""]
 
     L += ["## 5. 逐标的明细（检验段，可外推口径）", "",
           "| 标的 | 主题 | 训练段top3 | 检验段TOP1 年化/夏普 | 最佳组合 年化/夏普 |",
@@ -307,11 +406,17 @@ def main():
     L += ["", "## 6. 边界与读法", "",
           "- D 表的「top3」是 18×31 个格子里的极值，带多重比较偏差；本研究的**样本内参考**"
           "继承这个偏差，**可外推口径**才把选择限制在 2022 年底之前。",
+          "- **口径差异（用户 2026-12-11 要求强行统一接口，如实标注）**："
+          "v7 的 `ROUTE` 是人工先验的风格→策略映射（不看检验段收益），但其官方分期是 "
+          "2023/2024，与本研究 2022/2023 不同；v17 的八态判定被接到统一行情库"
+          "（close + volume 均取自家族库），预热仍是 270 根、前 270 根 sig=0（早期空仓，"
+          "Δ年化被压低）；v22 的买卖点按家族库自算，预热 22 根、上市 3 年内空仓、90 根超时。"
+          "这三条与其它候选**不是严格同口径**，排名与组合结果只作探索，不能当严格横比。",
           "- v6 打分制的阈值本身是训练段网格选出来的，训练段结果偏乐观；检验段数字也不算"
           "严格样本外，只是「选择步骤不未来函数」。",
           "- 组合按目标仓位平均，遇到「一个满仓、一个空仓」会变成半仓，不是分散到不同资产；"
           "它在同标的上只是降低择时噪声，不能降低单一标的的 beta。",
-          "- 检验段约 3.9 年、31 只标的，配对胜率的置信区间仍宽；不要把 1~2pp 的差距当结论。",
+          "- 配对胜率的置信区间仍宽；不要把 1~2pp 的差距当结论。",
           "- 机械规则输出，非投资建议。研究产物，不进每日操作看板。", ""]
 
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:

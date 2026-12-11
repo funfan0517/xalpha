@@ -20,7 +20,7 @@
 - 2026-10-28 之前是内池全部 55 只（含债券那 1 只），当日改为前四类。
 - **2026-12-11 按用户要求收窄到第三类「A 股行业主题」（31 只）** —— 只在纯行业主题上做同名策略横比；
   前四类 54 只口径仅作历史对照（v22 当日曾短暂扩回前四类，同日已收回、跟随家族）。
-- 各变种 README 里的结论数字是**该变种定稿时**那次回测的结果；池口径/数据更新后，以各自 backtest/_*_report.md（以及 _comparison_report.md）的最新数字为准。
+- 各变种 README 里的结论数字是**该变种定稿时**那次回测的结果；池口径/数据更新后，以各自 backtest/_*_report.md（以及 research/strategy_compare/_comparison_report.md）的最新数字为准。
 
 > 2026-10-28 起，这五个单指标策略的**规则本体已各自迁入变种目录**（`v11_ma/` ~ `v15_boll/`
 > 的 `rule.py`）；本目录的 `backtest.py` 退化为**引擎 + 按名分发**（`signal()` / `build_signals()`）。
@@ -99,7 +99,8 @@
 > `daily/_daily_scan.py`）复制进本家族，按用户要求把标的从七腿扩到**家族全池场内 ETF**
 > （2026-12-11 起第三类 31 只，此前前四类 54 只）。
 > 判定链是规格 v1.1 的六步（三票多数决 5 日确认 → 八态 → 许可上限 → 波动层只压上限），输出**仓位比例**而非 0/1，
-> 故**不进 `compare.py`、不进每日 6 策略表**。⚠ **最大的已知折扣**：v12 用「真实指数收盘 + 同源指数量能」，
+> 故**不进每日 6 策略表**；2026-12-11 起以「强行统一接口」口径进入 `research/strategy_compare/` 的 9 策略研究对比
+> （预热仍 270 根、判定接家族库，报告已标注口径差异，非严格同口径）。⚠ **最大的已知折扣**：v12 用「真实指数收盘 + 同源指数量能」，
 > 本变种没有这些标的的指数量能，只能用 **ETF 自身成交量** —— 宽基/QDII 的量由做市与申赎套利主导，
 > 「弱回调 − 强回调」分离度会反号（回测 §3 如实呈现）。**成本/年化已与家族统一**
 > （单边 5bp + 空仓货基 1.40% + 365 日历日 + 仓位 0%~100%），可与本家族其它变种横比；
@@ -129,7 +130,7 @@
 ```powershell
 python strategies/tech_indicators/backtest.py        # 五大基线并排对照（根报告）
 python strategies/tech_indicators/v11_ma/backtest.py # 任一单指标变种单独跑（v11~v15 同构）
-python strategies/tech_indicators/compare.py         # 全家族横截面（基线五 + v1~v7）
+python strategies/tech_indicators/research/strategy_compare/compare.py         # 9 策略横截面（v2/3/4/6/7/11/13/17/22 统一重算）
 python strategies/tech_indicators/v16_trin/backtest.py   # TRIN 市场广度择时（需先建 data/_breadth_daily.json）
 python data/_refresh_breadth.py --full                   # 上一条的前置：回补全市场广度库
 python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓家族池 ETF 的收盘 + 成交量（data/_etf_cv_klines.json）
@@ -188,12 +189,16 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 > 训练期映射与全样本映射差异不小，当参考不当结论。
 > V6 的全样本网格最优在新口径下仍是 `4/3`，`DEFAULT_PARAM` 仍为 `4/2`（待定）。
 
-> **全策略综合对比见 `_comparison_all.md`**（`python strategies/tech_indicators/compare_all.py`）：
-> **A 表** = 家族池逐标的横截面（2026-12-11 起第三类 31 只），覆盖基线五 + v1~v7 + v9 + v10 + v16 + v17 + v18 + v22；
-> **B 表** = 组合/市场级单条净值，覆盖 v16 主口径（510300）、v16 池内 3 只、v18 上线 3 腿、v22 组合层。
+> **综合对比已迁到研究子目录**：`research/strategy_compare/`，脚本 `compare.py` / `compare_all.py`，
+> 产物 `_comparison_report.md` / `_comparison_all.md`（2026-12-11 用户要求，候选收窄为 9 策略统一重算）。
+> 候选 = v2 MACD+KDJ / v3 MACD+BOLL / v4 BOLL_KDJ_MACD / v6 打分 / v7 风格路由 /
+> v11 MA / v13 MACD / v17 八态 / v22 布林RSI；买入持有只作基准。
+> **A 表** = 家族池逐标的横截面（第三类 31 只）9 策略统一重算中位数；
+> **B 表** = 只保留 v22 组合层产物一行（口径不同，不与 A 表混读）；
 > **C 表** = 每个策略适用的标的（跑赢恒持 ≥3pp 且回撤更浅）；**D 表** = 每个标的的 top3 策略；
-> **E 节** = 策略分层（优秀/可用/观察/淘汰）与逐标的建议。A/B 两表不可混读：A 表看逐标的中位数，B 表看真实资金曲线。
-> `compare.py` / `_comparison_report.md` 只保留基线五 + v1~v7 的同引擎横截面，作为 A 表的子集。
+> **E 节** = 策略分层（优秀/可用/观察/淘汰）与逐标的建议。
+> v7 路由分期 2023/2024、v17 预热 270 根接家族库、v22 指标自算+3 年过滤 —— 这三条信号口径与其它候选不同，报告已标注，只作探索。
+> `compare.py` / `_comparison_report.md` 是同一 9 策略矩阵的全池中位数 + 代表标的净值表。
 
 ## v16 TRIN（市场广度择时 · 不进每日 6 策略表）
 

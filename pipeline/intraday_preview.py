@@ -467,6 +467,7 @@ def preview_tech(rt):
 
     rec.base.load = load
     rec.OUT = _tpath("strategies/tech_indicators/daily/_daily_recommend.md")
+    rec.WRITE_PER_STRATEGY = False   # 逐策略 daily/ 产物只由正式版写，预演不碰正式树
     # V17 是状态机型：产物已由 _stage_v17() 复制进临时树，汇总脚本必须读那份
     # （读回正式树会把 T-1 的仓位挂上 🟢）。V22 无盘中源，沿用上一收盘，靠卡片 🟡 标注。
     rec.V17_FILE = _tpath(os.path.join("strategies", "tech_indicators",

@@ -65,6 +65,16 @@ V17_FILE = os.path.join(_PARENT, "v17_octo_trend", "daily", "_v17_octo_daily.jso
 V17_BT = os.path.join(_PARENT, "v17_octo_trend", "backtest", "_v17_octo_bt.jsonl")
 V22_FILE = os.path.join(_PARENT, "v22_boll_rsi_reversion", "daily", "_v22_daily.json")
 
+# 每个策略自己的 daily/ 目录（2026-12-11 用户要求「其他没有的也创建一下」）；
+# v17/v22 已有各自的每日脚本与产物，不在这里覆盖。
+STRAT_DIR = {
+    "V2": "v2_macd_kdj", "V3": "v3_macd_boll", "V4": "v4_boll_kdj_macd",
+    "V5": "v5_regime_switch", "V6": "v6_score_wf", "V7": "v7_style_route",
+    "V11": "v11_ma", "V13": "v13_macd", "V15": "v15_boll",
+}
+# 盘中预演把整族汇总写进临时树，但不能顺手覆盖正式树的逐策略产物 —— 预演里关掉。
+WRITE_PER_STRATEGY = True
+
 BH = "买入持有"
 V3_LB = "v3 MACD+BOLL"
 ROUTE = {"避险": BH, "防御": "BOLL", "中枢": "MACD", "进攻": V3_LB, "其他": "MACD"}
@@ -218,13 +228,44 @@ def mk_table(items):
            + " | ★跑赢躺平(Δ年化) |",
            "|---|---|---|---|---|---|" + "---|" * (len(STRATS) + 1)]
     for x in sorted(items, key=lambda z: z["code"]):
-        acts = " | ".join(x["a"][k] for k in STRATS)
+        # 非 ★ 策略在这只标的上不出动作（否则看板会把「★并集行上的全部动作」
+        # 当成有效标的动作统计，和「动作汇总」对不上）
+        acts = " | ".join(x["a"][k] if (x["edge"].get(k) is not None and x["edge"][k] > 0)
+                          else "—" for k in STRATS)
         marks = [f"{k}★{x['edge'][k] * 100:+.1f}pp" for k in STRATS
                  if x["edge"].get(k) is not None and x["edge"][k] > 0]
         out.append(f"| {x['code']} | {x['name']} | {x['close']:.3f} | {x['fresh']} | "
                    f"{x['style']} | {x['route']} | {acts} | "
                    f"{'、'.join(marks) if marks else '—'} |")
     return out
+
+
+def _write_per_strategy(rows, asof):
+    """把每个策略的 ★ 有效标的拆到它自己的 daily/ 目录（家族汇总仍是权威源）。"""
+    for k, d in STRAT_DIR.items():
+        sub = sorted([x for x in rows if x["edge"].get(k) is not None and x["edge"][k] > 0],
+                     key=lambda z: -z["edge"][k])
+        out_dir = os.path.join(_PARENT, d, "daily")
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, f"_{d}_daily.md")
+        lines = [
+            f"# {STRAT_NAME[k]} · 每日操作（{asof}）", "",
+            f"> 由 `strategies/tech_indicators/daily/_daily_recommend.py` 生成；"
+            f"只列 ★ 有效标的（全历史策略年化 > 买入持有年化，附 Δpp）。",
+            f"> 家族 11 策略汇总：`strategies/tech_indicators/daily/_daily_recommend.md`。"
+            "T 日收盘出信号 → T+1 收盘成交；机械规则，非投资建议。", "",
+            f"**★ 有效标的 {len(sub)} 只**", "",
+            "| 动作 | 代码 | 名称 | Δ年化 | 收盘 | 数据 |",
+            "|---|---|---|---:|---:|---|",
+        ]
+        for v in ("买入", "卖出", "持有", "空仓", "观察", "否决"):
+            for x in sub:
+                if x["a"][k] == v:
+                    lines.append(f"| {v} | {x['code']} | {x['name']} | "
+                                 f"{x['edge'][k] * 100:+.1f}pp | {x['close']:.3f} | {x['fresh']} |")
+        lines += ["", "> ★ 是历史优势，不是今日买卖信号；非 ★ 标的不在本清单。", ""]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
 
 
 def main():
@@ -300,6 +341,8 @@ def main():
 
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
+    if WRITE_PER_STRATEGY:
+        _write_per_strategy(rows, maxdate)
     print("汇总:", OUT)
     print("最新交易日:", maxdate, "| ★并集", len(eff), "| 陈旧", len(stale), "| 失败", len(fails))
     for k in STRATS:

@@ -35,6 +35,7 @@ if ($LASTEXITCODE -ne 0) { throw "tech_indicators daily failed" }
 Write-Host "[4/4] 完成"
 Write-Host ""
 Write-Host "Done. 汇总: strategies\tech_indicators\daily\_daily_recommend.md"
+Write-Host "      逐策略: strategies\tech_indicators\v2_macd_kdj/daily, v3_macd_boll/daily, v4_boll_kdj_macd/daily, v5_regime_switch/daily, v6_score_wf/daily, v7_style_route/daily, v11_ma/daily, v13_macd/daily, v15_boll/daily"
 Write-Host "      V22: strategies\tech_indicators\v22_boll_rsi_reversion\daily\_v22_daily.md"
 Write-Host "      V17: strategies\tech_indicators\v17_octo_trend\daily\_v17_octo_daily.md"
 Write-Host "      看板: data\_daily_digest.html 板块5（v9/v10 的 dashboard html 需手动跑 _scan_report.py）"

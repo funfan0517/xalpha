@@ -77,21 +77,36 @@ BUY_DESC = (f"DIF>0 且红柱近{HIST_N}日放大(HIST[t]>0 且 HIST[t]>HIST[t-{
             f"近{VOL_CONFIRM_N}日至少一天量≥前{VOL_N}日均量×{VOL_MULT:g}")
 SELL_DESC = "DIF<0（MACD 转到水下）或 收盘跌破 BOLL 中轨（二选一）"
 
+BUY_ALL = ("macd", "boll", "kdj", "vol")     # 默认四条全开（= 源策略原口径）
+SELL_MODES = ("or", "dif", "mid", "and", "none")
+
 
 def params(**kw):
-    """参数打包：敏感性扫描用 `**{...}` 覆盖，不改模块常量。"""
+    """参数打包：消融/扫描用 `**{...}` 覆盖，不改模块常量。
+
+    `BUY` = 参与买入的条件键元组（`macd`/`boll`/`kdj`/`vol`），默认四条全开；
+    传 `()` 表示永不买入（空仓下界对照）。`SELL_MODE` 取 `or`/`dif`/`mid`/`and`/`none`，
+    默认 `or` = 源策略的「DIF<0 或跌破中轨」。
+    """
     p = dict(VOL_MULT=VOL_MULT, VOL_N=VOL_N, VOL_CONFIRM_N=VOL_CONFIRM_N,
              KDJ_CONFIRM_N=KDJ_CONFIRM_N, HIST_N=HIST_N, TOUCH_N=TOUCH_N,
              MID_TREND_N=MID_TREND_N, WARMUP=WARMUP, COST=COST,
-             CASH_ANNUAL=CASH_ANNUAL)
+             CASH_ANNUAL=CASH_ANNUAL, BUY=BUY_ALL, SELL_MODE="or")
     p.update(kw)
+    if p["SELL_MODE"] not in SELL_MODES:
+        raise ValueError(f"SELL_MODE 必须是 {SELL_MODES} 之一，收到 {p['SELL_MODE']!r}")
     return p
 
 
 def describe(p=None):
+    """规则一句话（报告 / 消融共用）。"""
     p = p or params()
-    return (f"{BUY_DESC}（四条同时成立）",
-            SELL_DESC)
+    parts = {"macd": "MACD DIF>0+红柱放大", "boll": "BOLL 回踩中轨站稳+中轨上行",
+             "kdj": "KDJ 近5日金叉", "vol": "近3日放量≥1.2×前5均量"}
+    buy = " + ".join(parts[k] for k in p["BUY"]) if p["BUY"] else "永不买入"
+    sell = {"or": "DIF<0 或跌破中轨", "dif": "仅 DIF<0", "mid": "仅跌破中轨",
+            "and": "DIF<0 且跌破中轨", "none": "不设卖出（买入后一直持有）"}[p["SELL_MODE"]]
+    return buy, sell
 
 
 # ---------------------------------------------------------------- 数据与指标
@@ -181,9 +196,22 @@ def target_series(leg, p=None):
             out[t] = pos
             continue
 
-        sell = dif[t] < 0 or close[t] < mid[t]
+        sell_dif = dif[t] < 0
+        sell_mid = close[t] < mid[t]
+        mode = p["SELL_MODE"]
+        if mode == "or":
+            sell = sell_dif or sell_mid
+        elif mode == "and":
+            sell = sell_dif and sell_mid
+        elif mode == "dif":
+            sell = sell_dif
+        elif mode == "mid":
+            sell = sell_mid
+        else:  # none
+            sell = False
         if pos == 0:
-            if all(flags[key][t] for key in ("macd", "boll", "kdj", "vol")):
+            keys = p.get("BUY", BUY_ALL)
+            if keys and all(flags[key][t] for key in keys):
                 pos = 1
         elif sell:
             pos = 0

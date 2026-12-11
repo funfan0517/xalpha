@@ -53,8 +53,27 @@ python strategies/vol_legs/v23_boll_kdj_macd/boll_kdj_macd.py   # 自检：逐�
 
 ## 5. 产物
 
-- `backtest/_v23_boll_kdj_macd_bt.md` —— 逐腿默认档 vs 买入持有 + 四条硬断言
+- `backtest/_v23_boll_kdj_macd_bt.md` —— 逐腿默认档 vs 买入持有 + 五条硬断言
 - `backtest/_v23_boll_kdj_macd_bt.jsonl` —— 逐腿明细
 - `backtest/_v23_boll_kdj_macd_a500.png` —— 代表标的净值对比
+
+## 6. 条件消融实验（2026-12-11）
+
+[`research/ablation/_ablation.md`](research/ablation/_ablation.md) —— 买入四条件做留一法 + 单条件法，
+卖出二选一拆 OR/DIF/MID/AND/NONE，另附 5×5 交叉表、样本对半分段与 5/10/20bp 成本敏感性。
+跑一次：`python strategies/vol_legs/v23_boll_kdj_macd/research/ablation/_ablation.py`。
+
+摘要（七腿中位 Δ夏普，FULL = +0.26）：
+
+- **MACD 是唯一不可替代的买入条件**：去掉后 -0.11（Δfull -0.37），去掉其余三条只掉 ≤0.07；
+- **BOLL 管回撤**：去掉后中位回撤 -12.36% → -19.19%；单用 BOLL 夏普 +0.29 但换手 23.6/年；
+- **KDJ / VOL 是过滤器而非 alpha 源**：单用分别 -0.43 / -0.23，换手 97.4 / 48.0 每年；
+- **卖出侧 DIF<0 完全冗余**：七腿持仓期内「DIF<0 但价仍在中轨上」共 0 天，MID-only 与默认 OR 逐位相同；
+  真正起作用的卖出条件只有「收盘跌破 BOLL 中轨」（DIF-only 回撤 -22.15% vs OR -12.36%）；
+- **限定**：FULL 的前/后半段 Δ夏普 -0.12 / +0.12 符号翻转，整体正增量主要来自后半段；
+  但「去掉 MACD 变差」在两段都成立，且 5~20bp 成本下排序不变。
+
+`boll_kdj_macd.py::params()` 新增 `BUY` / `SELL_MODE` 开关仅供消融使用，默认 `BUY=BUY_ALL`、
+`SELL_MODE="or"`，与源策略口径逐位一致（已回归验证回测数字未变）。
 
 > 机械规则输出，非投资建议。

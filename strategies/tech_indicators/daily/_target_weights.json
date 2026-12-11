@@ -1,0 +1,82 @@
+{
+ "as_of": "2026-12-10",
+ "variant": "tech_weekly_top5",
+ "params": {
+  "hold_max": 5,
+  "buffer": 8,
+  "gate_half": 0.5,
+  "score": {
+   "mom60_ras": 0.4,
+   "mom20": 0.3,
+   "macd_agree": 0.3
+  },
+  "start": "2018-02-12",
+  "fee_side": 0.0005,
+  "cash_annual": 0.014
+ },
+ "state": {
+  "gate": "半仓",
+  "gate_coef": 0.5,
+  "gross_pp": 30.0,
+  "cash_pp": 70.0,
+  "n": 3
+ },
+ "actions": {
+  "buy": 0,
+  "sell": 0,
+  "keep": 3,
+  "exit": 0
+ },
+ "weights": {
+  "159928": {
+   "code": "159928",
+   "name": "消费ETF汇添富",
+   "theme": "主要消费",
+   "weight": 0.1,
+   "weight_pp": 10.0,
+   "prev": 0.1,
+   "change_pp": 0.0,
+   "amount_10w": 10000.0,
+   "action": "不动",
+   "rank": 1,
+   "score": 0.9903,
+   "ras": 0.576,
+   "mom20": 0.0855,
+   "agree": true
+  },
+  "161725": {
+   "code": "161725",
+   "name": "白酒基金LOF",
+   "theme": "白酒",
+   "weight": 0.1,
+   "weight_pp": 10.0,
+   "prev": 0.1,
+   "change_pp": 0.0,
+   "amount_10w": 10000.0,
+   "action": "不动",
+   "rank": 2,
+   "score": 0.9871,
+   "ras": 0.54,
+   "mom20": 0.1184,
+   "agree": true
+  },
+  "159996": {
+   "code": "159996",
+   "name": "家电ETF国泰",
+   "theme": "家电",
+   "weight": 0.1,
+   "weight_pp": 10.0,
+   "prev": 0.1,
+   "change_pp": 0.0,
+   "amount_10w": 10000.0,
+   "action": "不动",
+   "rank": 3,
+   "score": 0.929,
+   "ras": -0.058,
+   "mom20": 0.0487,
+   "agree": true
+  }
+ },
+ "exited": [],
+ "note": "周频：每周最后一个交易日收盘出信号、下一交易日收盘成交，周内不动手。候选 = V3 信号 1 且 close>MA60 且 MA20>MA60；得分 = 0.4×rank(60日收益/波动) + 0.3×rank(20日收益) + 0.3×(MACD 同向)；每只 1/5，少于 5 只就少买；池级 MA200 闸门关时整体 ×0.5。机械规则，非投资建议。"
+}

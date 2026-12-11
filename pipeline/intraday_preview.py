@@ -332,6 +332,14 @@ def _mark_v17(entry):
                       + str(r.get("d") or ""))
 
 
+def _mark_v22(entry):
+    """V22 没有盘中源（独立的 RSI/%b 面板与自身行情库），沿用上一收盘，标 🟡。"""
+    for r in entry.get("rows") or []:
+        if r.get("c") == "V22 超跌":
+            r["d"] = ("🟡 上一收盘口径（V22 无盘中源，沿用上一收盘产物）\n"
+                      + str(r.get("d") or ""))
+
+
 def _mark_v9(entry):
     """给 V9 行打 🟡：五票确认里含「放量上涨」，盘中量是半成品，本卡不重算它。"""
     for r in entry.get("rows") or []:
@@ -411,13 +419,13 @@ def _preview_v10(rt):
 
 
 def preview_tech(rt):
-    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 _daily_recommend.py。
+    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 11 策略每日汇总。
 
     库末根是上一交易日（只存已收盘），所以是**追加**今日 bar，不是替换末根。
-    MACD/V3/V6/V7 在进程内重算；V10 由 `_preview_v10` 单独重扫（它有自己的面板与缓存）。
+    V2~V7/V11/V13/V15 在进程内重算；V17 读 staging 后的当日产物，V22 无盘中源沿用上一收盘（🟡）。
+    2026-12-11 起 v9/v10 不在每日表里，故不再跑 `_preview_v10`。
     """
     _stage_v17()
-    v10_out = _preview_v10(rt)
     rec = _mp("ip_tech", os.path.join(_ROOT, "strategies", "tech_indicators",
                                       "daily", "_daily_recommend.py"))
     # 1) 关掉刷新（ensure_fresh 会写 _long_klines.json / _indicators_hist.json）
@@ -459,9 +467,10 @@ def preview_tech(rt):
 
     rec.base.load = load
     rec.OUT = _tpath("strategies/tech_indicators/daily/_daily_recommend.md")
-    # V9/V10 是状态机型，日期与名单都从各自 scan 产物读：V10 换成盘中重扫那一份
-    # （正式版按收盘口径，V10 只到 T-1；不换的话这格会显示昨天的仓位却挂着 🟢）
-    rec.V10_FILE = v10_out
+    # V17 是状态机型：产物已由 _stage_v17() 复制进临时树，汇总脚本必须读那份
+    # （读回正式树会把 T-1 的仓位挂上 🟢）。V22 无盘中源，沿用上一收盘，靠卡片 🟡 标注。
+    rec.V17_FILE = _tpath(os.path.join("strategies", "tech_indicators",
+                                      "v17_octo_trend", "daily", "_v17_octo_daily.json"))
     with _argv(["daily_recommend", "--no-refresh"]):
         rec.main()
     try:
@@ -866,13 +875,12 @@ def main():
                     break
     if "tech_indicators" in entries:
         entries["tech_indicators"]["note"] += (
-            "\n\n> **本卡盘中口径**：MACD / V3 / V6 / V7 与 **V10 亮灯** 用 T+0 盘中价重算（V10 每次预演"
-            "重扫一遍，今天那根 bar 的成交量按交易进度折算成全天口径）；"
-            "**V9 右侧** 与 **V17 八态** 是 🟡 上一收盘口径 —— 它们的关键票都依赖「放量上涨 / "
-            "`rvol` 强弱档」，盘中量只有全天 5~6 成，重算会把「弱回调 ↔ 强回调」「放量 ↔ 缩量」"
-            "系统性判反，所以只沿用上一收盘产物。逐行标注见明细首行。")
+            "\n\n> **本卡盘中口径（2026-12-11 起 11 策略）**：V2/V3/V4/V5/V6/V7/V11/V13/V15 "
+            "用 T+0 盘中价在主引擎内重算；**V17 八态**（`rvol` 强弱档依赖完整日成交量）与 "
+            "**V22 超跌**（没有盘中源）是 🟡 上一收盘口径，只沿用各自产物。"
+            "逐行标注见明细首行。★ 是历史年化跑赢躺平的标记，与盘中价无关。")
         _mark_v17(entries["tech_indicators"])
-        _mark_v9(entries["tech_indicators"])
+        _mark_v22(entries["tech_indicators"])
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
     for key in ("permanent", "vol_legs", "dividend", "dividend_v9", "bond_cash",

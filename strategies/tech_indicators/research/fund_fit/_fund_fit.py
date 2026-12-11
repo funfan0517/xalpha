@@ -18,9 +18,10 @@ try:
 except Exception:  # noqa
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_PARENT = os.path.dirname(_HERE)                    # strategies/tech_indicators
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))   # 仓库根
+_HERE = os.path.dirname(os.path.abspath(__file__))                   # research/fund_fit
+_RES = os.path.dirname(_HERE)                                       # research
+_PARENT = os.path.dirname(_RES)                                     # strategies/tech_indicators
+_ROOT = os.path.dirname(os.path.dirname(_PARENT))                   # 仓库根
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 

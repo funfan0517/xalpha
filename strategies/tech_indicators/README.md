@@ -135,7 +135,22 @@ python data/_refresh_breadth.py --full                   # 上一条的前置：
 python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓家族池 ETF 的收盘 + 成交量（data/_etf_cv_klines.json）
 python strategies/tech_indicators/v17_octo_trend/backtest.py         # V17 八态趋势全池回测（逐标的 + 组合 + 八态后验）
 python strategies/tech_indicators/v17_octo_trend/daily/_daily_scan.py   # V17 每日仓位（家族池八态 · 产出 md/json）
+python strategies/tech_indicators/daily/_target_weights.py              # 组合目标权重（v22 超跌 + V3 趋势两 sleeve 合成）
 ```
+
+## 组合目标权重（板块5 的拟改造，2026-12-11 起先只产产物）
+
+`daily/_target_weights.py` 把「按策略挑标的」换成「输出一个组合的目标权重」：A sleeve 用
+`v22_boll_rsi_reversion` 的当日持仓（单票 `1/15`、最多 15 只），B sleeve 用 V3 信号全池等权 ×
+15% 波动率目标 × 池级 MA200 闸门（不达标 ×0.5），两条按 50:50 分钱，再套单标的 15% / 同主题 30% 上限。
+
+- 产物：`daily/_target_weights.json`（今日目标权重 + 变动 + 闸门/波动状态）、
+  `daily/_target_weights_report.md`（全样本 + 训练段/检验段对照）。
+- 检验段（2023-01~2026-12）50:50 合成夏普 1.08 / 回撤 −6.5%，同窗 31 只等权躺平 0.18 / −29.6%；
+  训练段（2018-2022）0.46 vs 0.27。
+- ⚠ A sleeve 的夏普来自**低波动**（年化波动 4%~6%），本质「货基 + 小仓位超跌」；
+  合成夏普主要由 `QUOTA_A` 决定，不是「哪个策略更准」。
+- 尚未接入看板与每日调度（2026-12-11 用户同意先只产产物）；上板前要在检验段窗口外再验一次。
 
 ## 每日操作（固定 6 策略）
 

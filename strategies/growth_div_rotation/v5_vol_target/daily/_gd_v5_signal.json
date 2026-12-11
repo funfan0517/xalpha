@@ -1,11 +1,11 @@
 {
  "strategy": "growth_div_rotation/v5_vol_target",
- "as_of": "2026-12-09",
- "generated": "2026-12-10 14:48",
- "bars": 4013,
+ "as_of": "2026-12-10",
+ "generated": "2026-12-11 14:38",
+ "bars": 4014,
  "start": "2010-06-01",
- "R": 0.4184,
- "R_prev": 0.4223,
+ "R": 0.4239,
+ "R_prev": 0.4184,
  "low": 0.35,
  "high": 0.65,
  "weights": {
@@ -32,20 +32,20 @@
   },
   "scale": 0.985,
   "throttled": false,
-  "gap": 4,
-  "wait": 6
+  "gap": 5,
+  "wait": 5
  },
  "scale": 0.985,
- "vol": 0.1005,
+ "vol": 0.0998,
  "target_vol": 0.18,
  "deadband": 0.15,
  "trend": {
   "growth_broken": true,
   "div_broken": true,
-  "ma_growth": 3355.48,
-  "ma_div": 5582.92,
-  "growth_close": 2304.29,
-  "div_close": 5507.42
+  "ma_growth": 3350.58,
+  "ma_div": 5581.87,
+  "growth_close": 2339.31,
+  "div_close": 5518.56
  },
  "action": "不动",
  "reason": "三层目标与当前权重一致，无需调仓",

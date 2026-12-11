@@ -4,7 +4,7 @@
 按基金风格拆解，比较「路由选择」与「各策略」在全样本 / 样本外(2024+) 的中位夏普，
 定位拖累来源；并列出逐基金拖累最重的标的。
 
-产物：research/_v7_diag_report.md。模拟结果，非投资建议。
+产物（相对本文件）：_v7_diag_report.md。模拟结果，非投资建议。
 """
 import importlib.util
 import os
@@ -18,9 +18,10 @@ try:
 except Exception:  # noqa
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_PARENT = os.path.dirname(_HERE)
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))
+_HERE = os.path.dirname(os.path.abspath(__file__))                   # research/v7_diag
+_RES = os.path.dirname(_HERE)                                       # research
+_PARENT = os.path.dirname(_RES)                                     # strategies/tech_indicators
+_ROOT = os.path.dirname(os.path.dirname(_PARENT))                   # 仓库根
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 

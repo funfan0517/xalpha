@@ -3,8 +3,8 @@
   "name": "v19 恒生科技 · E2×TV15 波动上限",
   "status": "★ 双闸门通过（2026-12-10 重跑）",
   "leg": "hkt",
-  "as_of": "2026-12-09",
-  "generated": "2026-12-10",
+  "as_of": "2026-12-10",
+  "generated": "2026-12-11",
   "rule": {
     "rule": "E2 前二等权（V3 MACD+BOLL + V2 BOLL 突破）+ 波动上限 TV15%",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
@@ -27,8 +27,8 @@
       "stuck": 0.0,
       "level_txt": "当前 0% → 目标 0%",
       "level_exec": "场外可执行 0%",
-      "date": "2026-12-09",
-      "close": 3523.02
+      "date": "2026-12-10",
+      "close": 3549.1
     }
   ],
   "recent_flow": [],

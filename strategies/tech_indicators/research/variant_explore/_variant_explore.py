@@ -2,9 +2,10 @@
 """技术指标策略 · 变体探索：在 v3(突破) / v4(抄底) 基础上叠加止损、趋势过滤、打分制。
 
 一次性对比多个候选规则，找出比现有变种更优的方向。只读复用基线引擎，不改动基线/变种文件。
-产物：research/_variant_explore_report.md。模拟结果，非投资建议。
+产物（相对本文件）：_variant_explore_report.md、_variant_explore_510300.png。模拟结果，非投资建议。
 """
 import importlib.util
+import json
 import os
 import sys
 
@@ -16,9 +17,10 @@ try:
 except Exception:  # noqa
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_PARENT = os.path.dirname(_HERE)                    # strategies/tech_indicators
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))   # 仓库根
+_HERE = os.path.dirname(os.path.abspath(__file__))                   # research/variant_explore
+_RES = os.path.dirname(_HERE)                                       # research
+_PARENT = os.path.dirname(_RES)                                     # strategies/tech_indicators
+_ROOT = os.path.dirname(os.path.dirname(_PARENT))                   # 仓库根
 
 def _load_module(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -141,6 +143,13 @@ def _row(label, a):
 
 def main():
     ind, lk = base.load()
+    # 代表标的 510300 已被当前 31 只池（_pool）剔除，但本课题的历史对照固定用它：
+    # 行情库 lk 未过滤，直接从原始指标库单独补回，避免报告里代表标的那节静默消失。
+    if "510300" in lk and "510300" not in ind:
+        raw = json.load(open(os.path.join(base.DATA, "_indicators_hist.json"), encoding="utf-8"))
+        raw.pop("_meta", None)
+        if "510300" in raw:
+            ind["510300"] = raw["510300"]
     rows = {k: [] for k in CAND}
     macd_rows = []
     curves, dates_510300 = {}, None
@@ -167,7 +176,8 @@ def main():
     longset = {c for c in ind if lk[c]["dates"][0] <= COHORT_2015}
     L = [
         "# 技术指标策略 · 变体探索（止损 / 趋势过滤 / 打分制）",
-        "> 全池场内 ETF · 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
+        "> 当前 31 只池 + 代表标的 510300（已出池，单独补回）· 各自最长可用历史（指标预热后）"
+        " · 仓位比例 0%~100% · "
         "信号 T 日收盘出 / T+1 收盘成交 · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0",
         "",
         "## 全池汇总（中位数 · 全池）",

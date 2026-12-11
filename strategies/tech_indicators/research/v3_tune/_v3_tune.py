@@ -4,7 +4,7 @@
 v3 现状：DIF>0 且 DIF>DEA 且 布林带宽放大 且 收盘上穿布林上轨 → 买；DIF死叉 或 下穿中轨 → 卖。
 本脚本扫描其可调点：布林窗口/倍数、开口定义、出场规则、跟踪止损，找更优配置并做样本外交叉检验。
 
-产物：research/_v3_tune_report.md。模拟结果，非投资建议。
+产物（相对本文件）：_v3_tune_report.md。模拟结果，非投资建议。
 """
 import importlib.util
 import os
@@ -18,9 +18,10 @@ try:
 except Exception:  # noqa
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_PARENT = os.path.dirname(_HERE)
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))
+_HERE = os.path.dirname(os.path.abspath(__file__))                   # research/v3_tune
+_RES = os.path.dirname(_HERE)                                       # research
+_PARENT = os.path.dirname(_RES)                                     # strategies/tech_indicators
+_ROOT = os.path.dirname(os.path.dirname(_PARENT))                   # 仓库根
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 

@@ -1680,22 +1680,21 @@
       "pipeline_mode": "full_pool"
     },
     "tech_indicators": {
-      "name": "技术指标（大策略家族 · 每日固定 6 策略 MACD/V3/V6/V7/V9/V10）",
-      "source_methodology": "strategies/tech_indicators/README.md（基线五指标 + v1~v7/v9/v10 变种；每日操作固定跑 MACD/V3/V6/V7/V9/V10）",
+      "name": "技术指标（11 策略每日操作汇总 · 只列各策略有效标的 ★）",
+      "source_methodology": "strategies/tech_indicators/README.md（基线五 + v2~v7/v11/v13/v15/v17/v22；每日汇总固定 11 策略，★ = 该策略全历史年化跑赢买入持有）",
       "universe": {
         "offshore_pool": "data/_universe.md",
         "inner_mapping": "data/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py)",
         "note": "全池场内 ETF（当前 31 只）全部出信号, 不做 A/B 分级（见 select.criteria）"
       },
       "rules": [
-        "MACD（基础）: DIF 上穿 DEA（金叉）买入 · DIF 下穿 DEA（死叉）卖出",
-        "V3 MACD+BOLL（变种3）: DIF>0 且 DIF>DEA 且 布林开口放大 且 收盘上穿上轨买入 · MACD 死叉 或 收盘下穿布林中轨卖出；布林窗口随 ER 在 20↔30 自适应",
-        "V6 打分制（变种6 · 4 票）: ①价>MA20且价>MA60 ②DIF>DEA且DIF>0 ③K>D ④放量上涨(价涨且量>5日均量) —— 四票求和, 票数>=4 买入、<=2 卖出（阈值 = 参数网格「中位夏普」最优）",
-        "V7 风格路由（变种7）: 按 data/_universe.md 风格列自动选策略 —— 避险→买入持有 · 防御→BOLL · 中枢/其他→MACD · 进攻→V3",
-        "V9 右侧买入（变种9 · 状态机型）: 五票全过（结构止跌 / 结构翻越 / 均线转向 / 零轴上多头 / 放量上涨）且未被硬否决 = 右侧买点，四票标观察",
-        "V10 亮灯（变种10 · 状态机型）: 门槛层（流动性/成立年限/中期趋势/暴涨/追高/资金衰竭/指标就绪）全过 + 灯评分达 enter_min 与必备灯 → 目标仓位>0，否则空仓",
-        "★ 每日操作固定为以上六个策略各跑一遍（见 daily.strategies），增删只改 strategies/tech_indicators/daily/_daily_recommend.py::STRATS；V9/V10 的信号由各自 scan.py 先落盘、汇总脚本只读产物（状态机型自带 rule/engine，不在主引擎内重算）",
-        "V16 TRIN（变种16 · 市场广度择时, 不进每日 6 策略表）: 全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日开盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%; 输入是全市场涨跌家数/涨跌成交额 data/_breadth_daily.json（由 data/_refresh_breadth.py --full / --update 维护），输出是市场级单一信号而非逐只标的列"
+        "V2 MACD+KDJ / V3 MACD+BOLL / V4 BOLL+KDJ+MACD / V5 Regime切换 / V6 打分制(≥4/≤2) / V7 风格路由: 各自 v*/backtest.py 的规则本体, T+1 收盘成交, 与根引擎同一口径",
+        "V11 MA / V13 MACD / V15 BOLL: 基线三指标, 规则本体在 v11_ma/v13_macd/v15_boll 的 rule.py, 由根引擎按名分发",
+        "V17 八态趋势（仓位分档）: 读 v17_octo_trend/daily/_v17_octo_daily.json, 加仓→买入 / 减仓→卖出; 年化差取 _v17_octo_bt.jsonl 的 ann−bh_ann",
+        "V22 BOLL+RSI 超跌回归: 读 v22_boll_rsi_reversion/daily/_v22_daily.json 的 action/edge_ann（首笔成交起算）",
+        "★ 有效标的 = 该策略全历史「策略年化 > 买入持有年化」；每日汇总**只列各策略的 ★ 标的**（见 daily.strategies），★ 不是今日买卖信号",
+        "增删策略只改 strategies/tech_indicators/daily/_daily_recommend.py::STRATS 并同步本文件 daily.strategies；V17/V22 是状态机型，读各自产物不重算",
+        "V16 TRIN（市场广度择时, 不进每日表）: 全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日开盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%"
       ],
       "thresholds": {
         "v6_enter": 4,
@@ -1718,7 +1717,7 @@
         "out_active_md": "strategies/tech_indicators/daily/_active.md",
         "out_active_json": "strategies/tech_indicators/daily/_active.json",
         "min_sample_years": 0.0,
-        "criteria": "不做 A/B 分级: 六个策略对全池（当前 31 只）全部出信号（阈值由回测网格取优, 不逐码筛选标的）"
+        "criteria": "不做 A/B 分级: 11 个策略对全池（当前 31 只）各自筛出历史跑赢躺平的 ★ 标的, 每日汇总只列这些 ★ 标的的动作（阈值由各自回测取优, 不逐码网格调参）"
       },
       "daily": {
         "enabled": true,
@@ -1726,18 +1725,23 @@
         "block": "tech",
         "codes": [],
         "strategies": [
-          "MACD",
+          "V2",
           "V3",
+          "V4",
+          "V5",
           "V6",
           "V7",
-          "V9",
-          "V10"
+          "V11",
+          "V13",
+          "V15",
+          "V17",
+          "V22"
         ],
         "runner": "run_daily_tech_indicators.ps1",
         "signal_report": "strategies/tech_indicators/daily/_daily_recommend.md",
         "automation": "(未创建)"
       },
-      "note": "2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。",
+      "note": "2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。 **2026-12-11 每日操作改版（用户指令, 原话「每日操作改为v2/3/4/5/6/7/11/13/15/17/22等策略的每日操作汇总（只显示各策略有效标的即可（带星号））」）**: 六策略全池表改为 11 策略汇总, 每个策略只列 ★ 有效标的（全历史策略年化 > 买入持有年化, 附 Δpp）; V2~V7/V11/V13/V15 用当日行情现算, V17/V22 读各自每日产物与回测年化差（状态机型不重算）。v9/v10 不再进每日表与 runner。",
       "pipeline_mode": "full_pool"
     },
     "v17_octo_trend": {

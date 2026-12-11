@@ -648,8 +648,8 @@ def parse_tech_indicators(_cfg):
     pool_codes = {cells[0] for cells in detail if len(cells) >= 6 + ncol}
     group = {n: {"buy": [], "sell": [], "hold": [], "none": [], "watch": [], "avoid": []}
              for n in names}
-    amap = {"买入": "buy", "卖出": "sell", "持有": "hold",
-            "观察": "watch", "否决": "avoid", "空仓": "none"}
+    amap = {"买入": "buy", "加仓": "buy", "卖出": "sell", "减仓": "sell",
+            "持有": "hold", "观察": "watch", "否决": "avoid", "空仓": "none"}
     pool = 0
     for cells in detail:
         if len(cells) < 6 + ncol:
@@ -661,8 +661,10 @@ def parse_tech_indicators(_cfg):
 
     # 行标签：MACD/V3/V6/V7 保持原样，两个状态机变种补上人话后缀（解析仍用原名匹配表头）
     # ⚠ V6/V7 的样本外检验不通过（见各变种报告），标签带 ⚠ 防止与 MACD 等权误读
-    disp = {"V6": "V6 打分制 ⚠", "V7": "V7 风格路由 ⚠",
-            "V9": "V9 右侧", "V10": "V10 亮灯"}
+    disp = {"V2": "V2 MACD+KDJ", "V3": "V3 MACD+BOLL", "V4": "V4 BOLL+KDJ+MACD",
+            "V5": "V5 Regime切换", "V6": "V6 打分制 ⚠", "V7": "V7 风格路由 ⚠",
+            "V11": "V11 MA", "V13": "V13 MACD", "V15": "V15 BOLL",
+            "V17": "V17 八态", "V22": "V22 超跌"}
     # 样本外证据：只写「过不过」，具体数字留在策略报告里，避免看板变成论文
     risk = {"V6": "样本外夏普 0.14，低于 MACD 0.54",
             "V7": "真实样本外 0.41，低于 MACD 0.53"}
@@ -697,9 +699,9 @@ def parse_tech_indicators(_cfg):
 
     n_buy = sum(len(group[n]["buy"]) for n in names)
     n_sell = sum(len(group[n]["sell"]) for n in names)
-    # V17 八态趋势不单独出卡（daily.card=false），只在 6 策略表下面加一行。
-    # 徽标仍只统计上面 6 个指标策略 —— V17 是仓位分档、口径不同，混进来会让「买 N / 卖 M」失真。
-    v17 = _v17_row()
+    # V17 只有在它**不在** daily.strategies 里时才挂成附加行（2026-12-11 起用户要求
+    # 把 V17 并进 11 策略每日汇总，主表已有 V17 行，再追加就重复了）。
+    v17 = None if "V17" in names else _v17_row()
     active = [r for r in rows if r["act"] in ("buy", "sell")]
     if v17:
         rows.append(v17[0])
@@ -740,9 +742,10 @@ def parse_tech_indicators(_cfg):
     return _entry(
         "tech_indicators", f"技术指标（{ncol} 策略）", as_of, badge, tone, summary, rows,
         stats,
-        note="解析自 _daily_recommend.md（该策略只落 markdown）；每行是一个指标策略对全池的操作汇总。"
-             "⚠ V6/V7 的样本外检验不通过（WF 夏普 0.14 / 真实 OOS 0.41，均低于 MACD 0.54），"
-             "保留在表里只为观察，**不要与 MACD 等权使用**；「N 策略共振」把这两列剔除后才有意义。"
+        note="解析自 _daily_recommend.md（该策略只落 markdown）；2026-12-11 起每行只列"
+             "该策略的 ★ 有效标的（全历史策略年化 > 买入持有年化，附 Δpp），★ 不是今日买卖信号。"
+             "⚠ V6 不宜当独立 alpha；V17 是仓位分档、V22 是超跌回归且未稳定，"
+             "与其余 0/1 策略不可等权/直接互比。"
              + v17_note
              + mis_note,
         src=_rel(path),

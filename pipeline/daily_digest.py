@@ -661,10 +661,9 @@ def parse_tech_indicators(_cfg):
 
     # 行标签：MACD/V3/V6/V7 保持原样，两个状态机变种补上人话后缀（解析仍用原名匹配表头）
     # ⚠ V6/V7 的样本外检验不通过（见各变种报告），标签带 ⚠ 防止与 MACD 等权误读
-    disp = {"V2": "V2 MACD+KDJ", "V3": "V3 MACD+BOLL", "V4": "V4 BOLL+KDJ+MACD",
-            "V5": "V5 Regime切换", "V6": "V6 打分制 ⚠", "V7": "V7 风格路由 ⚠",
-            "V11": "V11 MA", "V13": "V13 MACD", "V15": "V15 BOLL",
-            "V17": "V17 八态", "V22": "V22 超跌"}
+    disp = {"V2": "V2 MACD+KDJ", "V3": "V3 MACD+BOLL",
+            "V6": "V6 打分制 ⚠", "V7": "V7 风格路由 ⚠",
+            "V11": "V11 MA", "V17": "V17 八态", "V22": "V22 超跌"}
     # 样本外证据：只写「过不过」，具体数字留在策略报告里，避免看板变成论文
     risk = {"V6": "样本外夏普 0.14，低于 MACD 0.54",
             "V7": "真实样本外 0.41，低于 MACD 0.53"}
@@ -700,7 +699,7 @@ def parse_tech_indicators(_cfg):
     n_buy = sum(len(group[n]["buy"]) for n in names)
     n_sell = sum(len(group[n]["sell"]) for n in names)
     # V17 只有在它**不在** daily.strategies 里时才挂成附加行（2026-12-11 起用户要求
-    # 把 V17 并进 11 策略每日汇总，主表已有 V17 行，再追加就重复了）。
+    # 把 V17 并进每日汇总，主表已有 V17 行，再追加就重复了）。
     v17 = None if "V17" in names else _v17_row()
     active = [r for r in rows if r["act"] in ("buy", "sell")]
     if v17:
@@ -714,7 +713,7 @@ def parse_tech_indicators(_cfg):
         summary = f"{ncol} 策略对全池 {pool} 只均无买入/卖出信号"
     if v17:
         summary += f" · V17 八态 加 {v17[1]} · 减 {v17[2]}"
-    # 六列的数据日并不相同：MACD/V3/V6/V7 用当日行情，V9/V10 是状态机型、各自 scan 的落盘日
+    # 各列数据日并不相同：V2/V3/V6/V7/V11 用当日行情，V17/V22 是状态机型、各自 scan 的落盘日
     head_txt = "\n".join(lines[:8])
     m9 = re.search(r"v9\s*数据日\D*(\d{4}-\d{2}-\d{2})", head_txt, re.I)
     m10 = re.search(r"v10\s*数据日\D*(\d{4}-\d{2}-\d{2})", head_txt, re.I)
@@ -737,7 +736,7 @@ def parse_tech_indicators(_cfg):
                     "明细分四行：加仓 / 减仓 / 允许持有（急涨 100% / 慢涨 50% / 弱回调 100% / "
                     "强反弹 50%）/ 八态统计。「允许持有」只表示**可以拿**，"
                     "不是买入指令，实际仓位还要过波动层与升格确认。"
-                    "与上面 6 个指标策略口径不同，读数不可直接互比；逐只状态见 "
+                    "与上面 7 个策略口径不同，读数不可直接互比；逐只状态见 "
                     "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.md。")
     return _entry(
         "tech_indicators", f"技术指标（{ncol} 策略）", as_of, badge, tone, summary, rows,

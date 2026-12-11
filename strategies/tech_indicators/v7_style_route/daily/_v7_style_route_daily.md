@@ -1,7 +1,7 @@
 # 变种7 风格路由 · 每日操作（2026-12-11）
 
 > 由 `strategies/tech_indicators/daily/_daily_recommend.py` 生成；只列 ★ 有效标的（全历史策略年化 > 买入持有年化，附 Δpp）。
-> 家族 11 策略汇总：`strategies/tech_indicators/daily/_daily_recommend.md`。T 日收盘出信号 → T+1 收盘成交；机械规则，非投资建议。
+> 家族 7 策略汇总：`strategies/tech_indicators/daily/_daily_recommend.md`。T 日收盘出信号 → T+1 收盘成交；机械规则，非投资建议。
 
 **★ 有效标的 25 只**
 

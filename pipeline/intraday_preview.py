@@ -419,11 +419,11 @@ def _preview_v10(rt):
 
 
 def preview_tech(rt):
-    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 11 策略每日汇总。
+    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 7 策略每日汇总。
 
     库末根是上一交易日（只存已收盘），所以是**追加**今日 bar，不是替换末根。
-    V2~V7/V11/V13/V15 在进程内重算；V17 读 staging 后的当日产物，V22 无盘中源沿用上一收盘（🟡）。
-    2026-12-11 起 v9/v10 不在每日表里，故不再跑 `_preview_v10`。
+    V2/V3/V6/V7/V11 在进程内重算；V17 读 staging 后的当日产物，V22 无盘中源沿用上一收盘（🟡）。
+    2026-12-11 起 v9/v10 与 v4/v5/v13/v15 均不在每日表里，故不再跑 `_preview_v10`。
     """
     _stage_v17()
     rec = _mp("ip_tech", os.path.join(_ROOT, "strategies", "tech_indicators",
@@ -876,9 +876,10 @@ def main():
                     break
     if "tech_indicators" in entries:
         entries["tech_indicators"]["note"] += (
-            "\n\n> **本卡盘中口径（2026-12-11 起 11 策略）**：V2/V3/V4/V5/V6/V7/V11/V13/V15 "
+            "\n\n> **本卡盘中口径（2026-12-11 起 7 策略）**：V2/V3/V6/V7/V11 "
             "用 T+0 盘中价在主引擎内重算；**V17 八态**（`rvol` 强弱档依赖完整日成交量）与 "
             "**V22 超跌**（没有盘中源）是 🟡 上一收盘口径，只沿用各自产物。"
+            "V4/V5/V13/V15 已于 2026-12-11 按用户指令移出每日表与看板。"
             "逐行标注见明细首行。★ 是历史年化跑赢躺平的标记，与盘中价无关。")
         _mark_v17(entries["tech_indicators"])
         _mark_v22(entries["tech_indicators"])

@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
-"""技术指标策略 · 每日操作汇总（11 策略 · 只列各策略的「有效标的 ★」）。
+"""技术指标策略 · 每日操作汇总（7 策略 · 只列各策略的「有效标的 ★」）。
 
 2026-12-11 用户指令：每日操作改为 V2/V3/V4/V5/V6/V7/V11/V13/V15/V17/V22
 的每日操作汇总，**只显示各策略有效标的即可（带星号）**。
+2026-12-11 用户再次指令：从每日操作与看板移除 V4/V5/V13/V15，保留 7 策略
+V2/V3/V6/V7/V11/V17/V22（四个变体的回测/研究产物不动，仍可手动跑）。
 
 「有效标的 ★」口径（参考 v22）：该标的在该策略的**全历史**回测里
 「策略年化 − 买入持有年化 > 0」。Δ年化一并显示，星号只代表历史优势，不是今日信号。
 
 策略来源：
-- V2~V7：各自 `v*/backtest.py` 的 build_variant / sig_regime；V7 按风格路由；
-- V11/V13/V15：基线 MA / MACD / BOLL（规则本体在 v11~v15 的 rule.py，由根引擎分发）；
+- V2/V3/V6/V7：各自 `v*/backtest.py` 的 build_variant / build_score；V7 按风格路由；
+- V11：基线 MA（规则本体在 v11_ma 的 rule.py，由根引擎分发）；
 - V17：八态趋势仓位分档，读 `v17_octo_trend/daily/_v17_octo_daily.json`；
   「加仓→买入 / 减仓→卖出」，年化差取 `v17_octo_bt.jsonl` 的 ann−bh_ann；
 - V22：BOLL+RSI 超跌回归，读 `v22_boll_rsi_reversion/daily/_v22_daily.json`
@@ -47,8 +49,6 @@ def _load(path, name):
 base = _load(os.path.join(_PARENT, "backtest.py"), "ti_base")
 V2 = _load(os.path.join(_PARENT, "v2_macd_kdj", "backtest.py"), "ti_v2")
 V3 = _load(os.path.join(_PARENT, "v3_macd_boll", "backtest.py"), "ti_v3")
-V4 = _load(os.path.join(_PARENT, "v4_boll_kdj_macd", "backtest.py"), "ti_v4")
-V5 = _load(os.path.join(_PARENT, "v5_regime_switch", "backtest.py"), "ti_v5")
 V6 = _load(os.path.join(_PARENT, "v6_score_wf", "backtest.py"), "ti_v6")
 
 sys.path.insert(0, os.path.join(_ROOT, "data"))
@@ -58,7 +58,7 @@ DATA = base.DATA
 OUT = os.path.join(_HERE, "_daily_recommend.md")
 
 # 看板策略列顺序 = 这里的顺序；改这里要同步 pipeline/strategies.json::daily.strategies
-STRATS = ["V2", "V3", "V4", "V5", "V6", "V7", "V11", "V13", "V15", "V17", "V22"]
+STRATS = ["V2", "V3", "V6", "V7", "V11", "V17", "V22"]
 HEAD = STRATS
 STATE_STRATS = ("V17", "V22")
 V17_FILE = os.path.join(_PARENT, "v17_octo_trend", "daily", "_v17_octo_daily.json")
@@ -68,9 +68,8 @@ V22_FILE = os.path.join(_PARENT, "v22_boll_rsi_reversion", "daily", "_v22_daily.
 # 每个策略自己的 daily/ 目录（2026-12-11 用户要求「其他没有的也创建一下」）；
 # v17/v22 已有各自的每日脚本与产物，不在这里覆盖。
 STRAT_DIR = {
-    "V2": "v2_macd_kdj", "V3": "v3_macd_boll", "V4": "v4_boll_kdj_macd",
-    "V5": "v5_regime_switch", "V6": "v6_score_wf", "V7": "v7_style_route",
-    "V11": "v11_ma", "V13": "v13_macd", "V15": "v15_boll",
+    "V2": "v2_macd_kdj", "V3": "v3_macd_boll",
+    "V6": "v6_score_wf", "V7": "v7_style_route", "V11": "v11_ma",
 }
 # 盘中预演把整族汇总写进临时树，但不能顺手覆盖正式树的逐策略产物 —— 预演里关掉。
 WRITE_PER_STRATEGY = True
@@ -81,24 +80,19 @@ ROUTE = {"避险": BH, "防御": "BOLL", "中枢": "MACD", "进攻": V3_LB, "其
 V6_E, V6_X = V6.DEFAULT_PARAM
 
 STRAT_NAME = {
-    "V2": "变种2 MACD+KDJ", "V3": "变种3 MACD+BOLL", "V4": "变种4 BOLL+KDJ+MACD",
-    "V5": "变种5 Regime切换", "V6": f"变种6 打分制(≥{V6_E}/≤{V6_X}) ⚠",
+    "V2": "变种2 MACD+KDJ", "V3": "变种3 MACD+BOLL",
+    "V6": f"变种6 打分制(≥{V6_E}/≤{V6_X}) ⚠",
     "V7": "变种7 风格路由", "V11": "基线 MA（金叉/死叉 + MA60）",
-    "V13": "基线 MACD（金叉/死叉）", "V15": "基线 BOLL（均值回归）",
     "V17": "变种17 八态趋势（仓位分档）", "V22": "变种22 BOLL+RSI 超跌回归",
 }
 RULE_DESC = {
     "V2": "MACD 与 KDJ 同时看多买入，任意死叉卖出",
     "V3": "DIF>0 且 DIF>DEA 且 布林开口放大 且 收盘上穿上轨买入 · "
           "MACD 死叉 或 收盘下穿布林中轨卖出",
-    "V4": "BOLL / KDJ / MACD 三票共振买入，任一转空卖出",
-    "V5": "按波动状态在趋势/均值回归间切换",
     "V6": f"4 项看多票数（价>MA20且>MA60 · DIF>DEA且DIF>0 · K>D · 放量上涨）求和，"
           f"票数≥{V6_E} 买入、≤{V6_X} 卖出",
     "V7": "按风格路由：避险→买入持有 · 防御→BOLL · 中枢/其他→MACD · 进攻→V3",
     "V11": "收盘上穿 MA20 且价>MA60 买入 · 下穿 MA20 卖出",
-    "V13": "DIF 上穿 DEA 买入 · 死叉卖出",
-    "V15": "价格触及/跌破布林下轨买入 · 回归中轨卖出",
     "V17": "八态 → 目标仓位比例；加仓/减仓按 pos 变化，盘中量能不全时不重算",
     "V22": "BOLL20/2 且 %b<0.1 且 RSI20<30 买入 · %b>0.9 或 RSI20>70 卖出",
 }
@@ -136,13 +130,12 @@ def sig_bh(close, _r):
 
 
 def build_all(close, r, style):
-    """V2~V7 / V11 / V13 / V15 的信号序列 + V7 实际路由。"""
+    """V2/V3/V6/V7/V11 的信号序列 + V7 实际路由（V17/V22 读产物，不在本函数）。"""
     bs = base.build_signals(close, r)
     sigs = {
         "V2": V2.build_variant(close, r), "V3": V3.build_variant(close, r),
-        "V4": V4.build_variant(close, r), "V5": V5.sig_regime(close, r),
         "V6": V6.build_score(close, r),
-        "V11": bs["MA"], "V13": bs["MACD"], "V15": bs["BOLL"],
+        "V11": bs["MA"],
     }
     route = ROUTE.get(style, "MACD")
     if route == BH:
@@ -223,7 +216,7 @@ def load_state():
 
 
 def mk_table(items):
-    """看板解析器读前 6 列 + 11 个策略列；★ 列放最后，不参与动作解析。"""
+    """看板解析器读前 6 列 + len(STRATS) 个策略列；★ 列放最后，不参与动作解析。"""
     out = ["| 代码 | 名称 | 收盘 | 数据 | 风格 | V7 路由 | " + " | ".join(HEAD)
            + " | ★跑赢躺平(Δ年化) |",
            "|---|---|---|---|---|---|" + "---|" * (len(STRATS) + 1)]
@@ -252,7 +245,7 @@ def _write_per_strategy(rows, asof):
             f"# {STRAT_NAME[k]} · 每日操作（{asof}）", "",
             f"> 由 `strategies/tech_indicators/daily/_daily_recommend.py` 生成；"
             f"只列 ★ 有效标的（全历史策略年化 > 买入持有年化，附 Δpp）。",
-            f"> 家族 11 策略汇总：`strategies/tech_indicators/daily/_daily_recommend.md`。"
+            f"> 家族 7 策略汇总：`strategies/tech_indicators/daily/_daily_recommend.md`。"
             "T 日收盘出信号 → T+1 收盘成交；机械规则，非投资建议。", "",
             f"**★ 有效标的 {len(sub)} 只**", "",
             "| 动作 | 代码 | 名称 | Δ年化 | 收盘 | 数据 |",

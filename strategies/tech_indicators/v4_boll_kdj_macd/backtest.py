@@ -1,17 +1,18 @@
 # -*- coding: utf-8 -*-
-"""技术指标策略 · 变种 4：BOLL_KDJ_MACD（布林 + KDJ + MACD 三共振）· 全池回测。
+"""技术指标策略 · 变种 4：BOLL_KDJ_MACD（网上「黄金三角」版）· 全池回测。
 
-分工：布林带定空间（下轨支撑/上轨压力/中轨方向）、MACD 定趋势动能、KDJ 定情绪时机；
-三者共振以提高抄底/逃顶判断胜率。它是辅助判断工具，不是稳赚公式。
+按网上流传的「用 MACD 定方向、BOLL 框范围、KDJ 抓时机、成交量验真伪」重写。
+纯同日四条件在全池只有约 1 笔交易，故按「共振」的时序语义加确认窗，信号仍只用当日及以前数据：
 
-- 抄底买入：价格接近布林下轨 + MACD 金叉 + KDJ 超卖拐头金叉，三者共振。
-- 逃顶卖出：价格接近布林上轨 + MACD 死叉 + KDJ 超买拐头死叉，三者共振。
+- 买入：MACD 零轴上（DIF>0、DEA>0、HIST>0）且红柱近 3 日放大；BOLL 近 10 日曾回踩中轨、
+  今收重新站上中轨且未超上轨、中轨 10 日上行；KDJ 近 3 日出现 K 上穿 D（不设 K 值区间）；
+  近 3 日至少一天成交量 ≥ 前 5 日均量 × 1.5。
+- 卖出（同日三共振）：红柱缩短（HIST>0 且今日<昨日）+ 收盘跌破 BOLL 中轨 +
+  K 下穿 D（不设 K 值区间）。
 
-通道位置 bpos = (收盘 - 下轨) / (上轨 - 下轨)。
-未量化项：MACD 底/顶背离（主观信号）。
-
-本脚本**复用基线** ../../backtest.py 的引擎与 5 个基础策略（只读导入，不修改基线文件），
-额外加入本变种并与之对照；产物落在本目录 backtest/ 下。模拟结果，非投资建议。
+MACD 顶/底背离、主力资金流、均线三金叉「黄金三角」形态均为主观/另一套战法，未纳入本版。
+沿用基线引擎的 T+1 收盘成交、0~100% 仓位、单边 5bp、空仓货基 1.40% 口径；
+产物落在本目录 backtest/ 下。模拟结果，非投资建议。
 """
 import importlib.util
 import json
@@ -41,40 +42,57 @@ COHORT_2015 = base.COHORT_2015
 WARMUP = base.WARMUP
 
 VARIANT = "BOLL_KDJ_MACD"
-BUY_POS = 0.20    # 接近下轨: 通道位置 <= 20%
-SELL_POS = 0.80   # 接近上轨: 通道位置 >= 80%
-KWIN = 10         # 情绪窗口: 近 KWIN 日 K 曾进入超卖/超买
-RES = 10          # 共振窗口: 近 RES 日曾触及下/上轨
-BUY_DESC = (f"价格接近布林下轨(近{RES}日通道位置曾≤{BUY_POS:.0%}) 且 MACD 金叉(DIF>DEA) "
-            f"且 KDJ 超卖拐头金叉(近{KWIN}日 K<20 且现 K>D)")
-SELL_DESC = (f"价格接近布林上轨(近{RES}日通道位置曾≥{SELL_POS:.0%}) 且 MACD 死叉(DIF<DEA) "
-             f"且 KDJ 超买拐头死叉(近{KWIN}日 K>80 且现 K<D)")
+VOL_MULT = 1.5                      # 近 3 日至少一天量 ≥ 前 5 日均量 × 1.5
+VOL_N = 5
+CONFIRM_N = 3                       # 红柱/KDJ 金叉/放量的确认窗口
+TREND_N = 10                        # 中轨上行 + 近 10 日回踩中轨
+BUY_DESC = (f"MACD 零轴上(DIF>0 且 DEA>0)且红柱近{CONFIRM_N}日放大；BOLL 近{TREND_N}日曾回踩中轨、"
+            f"今收重新站上中轨且未超上轨、中轨{TREND_N}日上行；"
+            f"KDJ 近{CONFIRM_N}日 K上穿D（不设 K 值区间）；"
+            f"近{CONFIRM_N}日至少一天量≥前{VOL_N}日均量×{VOL_MULT:g}")
+SELL_DESC = (f"MACD 红柱缩短(HIST>0 且今日<昨日) 且 收盘跌破 BOLL 中轨 "
+             f"且 KDJ K下穿D（不设 K 值区间，同日三共振）")
 
 
-def build_variant(close, r, buy_pos=BUY_POS, sell_pos=SELL_POS, kwin=KWIN, res=RES):
-    """BOLL_KDJ_MACD: 布林空间 + MACD 动能 + KDJ 情绪 三共振抄底/逃顶。"""
+def build_variant(close, r, vol_mult=VOL_MULT, vol_n=VOL_N,
+                  confirm_n=CONFIRM_N, trend_n=TREND_N):
+    """网上「黄金三角」版：MACD 定方向 + BOLL 中轨支撑 + KDJ 时机 + 量能确认（带时序确认窗）。"""
     n = len(close)
-    dif, dea = base._arr(r["DIF"]), base._arr(r["DEA"])
+    dif, dea, hist = base._arr(r["DIF"]), base._arr(r["DEA"]), base._arr(r["HIST"])
     k, d = base._arr(r["K"]), base._arr(r["D"])
     upper, mid, lower = base._arr(r["BOLL_UPPER"]), base._arr(r["BOLL_MID"]), base._arr(r["BOLL_LOWER"])
-    bpos = pd.Series((close - lower) / (upper - lower))
-    kmin = pd.Series(k).rolling(kwin).min().to_numpy()
-    kmax = pd.Series(k).rolling(kwin).max().to_numpy()
-    low_recent = bpos.rolling(res).min().to_numpy() <= buy_pos
-    high_recent = bpos.rolling(res).max().to_numpy() >= sell_pos
+    vol = base._arr(r["volume"])
+
+    vol_ref = pd.Series(vol).shift(1).rolling(vol_n, min_periods=vol_n).mean().to_numpy()
+    vol_hot = pd.Series(np.where(vol_ref > 0, vol >= vol_mult * vol_ref, False)).rolling(
+        confirm_n, min_periods=1).max().to_numpy() > 0
+    kdj_cross = pd.Series((k > d) & (np.r_[np.nan, k[:-1]] <= np.r_[np.nan, d[:-1]])).rolling(
+        confirm_n, min_periods=1).max().to_numpy() > 0
+    touch_mid = pd.Series(close - mid).rolling(trend_n, min_periods=trend_n).min().shift(1).to_numpy() <= 0
+
     sig = np.zeros(n, dtype=int)
     p = 0
     for t in range(1, n):
-        need = (dif[t], dea[t], k[t], d[t], upper[t], lower[t], kmin[t], kmax[t])
-        if any(np.isnan(x) for x in need) or np.isnan(low_recent[t]) or np.isnan(high_recent[t]):
+        need = (dif[t], dea[t], hist[t], hist[t - confirm_n], k[t], d[t], k[t - 1], d[t - 1],
+                upper[t], mid[t], mid[t - trend_n], vol[t], vol_ref[t])
+        if t <= trend_n or any(np.isnan(x) for x in need):
             sig[t] = p
             continue
+
+        buy_macd = (dif[t] > 0 and dea[t] > 0 and hist[t] > 0 and hist[t] > hist[t - confirm_n])
+        buy_boll = (mid[t] <= close[t] <= upper[t] and mid[t] > mid[t - trend_n] and touch_mid[t])
+        buy_kdj = bool(kdj_cross[t])
+        buy_vol = bool(vol_hot[t])
+
+        sell_macd = hist[t] > 0 and hist[t] < hist[t - 1]
+        sell_boll = close[t] < mid[t]
+        sell_kdj = k[t] < d[t] and k[t - 1] >= d[t - 1]
+
         if p == 0:
-            if (low_recent[t] and dif[t] > dea[t] and k[t] > d[t] and kmin[t] < 20):
+            if buy_macd and buy_boll and buy_kdj and buy_vol:
                 p = 1
-        else:
-            if (high_recent[t] and dif[t] < dea[t] and k[t] < d[t] and kmax[t] > 80):
-                p = 0
+        elif sell_macd and sell_boll and sell_kdj:
+            p = 0
         sig[t] = p
     return sig
 
@@ -103,7 +121,7 @@ def _plot(dates, curves, path, code="池内代表"):
         if kk in curves:
             ax.plot(x, curves[kk], label=("买入持有" if kk == "BH" else kk),
                     color=colors.get(kk), linewidth=1.4)
-    ax.set_title(f"{code} · BOLL_KDJ_MACD 变种 vs 基础策略 vs 买入持有（净值, 起=1）")
+    ax.set_title(f"{code} · BOLL_KDJ_MACD（黄金三角版）vs 基础策略 vs 买入持有（净值, 起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend()
@@ -169,17 +187,20 @@ def main():
     c_bh_sh = np.median([x["bh"]["sharpe"] for x in cohort])
 
     L = [
-        "# 技术指标策略 · 变种 4：BOLL_KDJ_MACD（布林+KDJ+MACD 三共振）· 全池回测",
+        "# 技术指标策略 · 变种 4：BOLL_KDJ_MACD（网上黄金三角版）· 全池回测",
         "> 全池场内 ETF · 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
         "信号 T 日收盘出、**T+1 日收盘成交** · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0",
         "",
-        "## 策略规则",
+        "## 策略规则（MACD 定方向 / BOLL 框范围 / KDJ 抓时机 / 成交量验真伪）",
         "",
-        f"- **抄底买入**：{BUY_DESC}",
-        f"- **逃顶卖出**：{SELL_DESC}",
-        "- **分工**：布林定空间、MACD 定动能、KDJ 定情绪，三者共振。",
+        f"- **买入**：{BUY_DESC}",
+        f"- **卖出**：{SELL_DESC}",
+        f"- **量化映射**：MACD 背离/红柱主观判断 → 零轴上且 HIST 近{CONFIRM_N}日放大；BOLL 中轨支撑 → 近{TREND_N}日曾回踩中轨、今收站上中轨且中轨上行；"
+        f"KDJ 时机 → 近{CONFIRM_N}日 K 上穿 D（不设 K 值区间）；"
+        f"量能 → 近{CONFIRM_N}日至少一天量≥前{VOL_N}日均量×{VOL_MULT:g}。",
         "",
-        "> 说明：MACD 底/顶背离为主观信号，未纳入量化。",
+        "> 说明：纯同日四条件全池仅约 1 笔，故按「共振」的时序语义加确认窗，信号仍无未来函数；"
+        "MACD 顶/底背离、均线三金叉「黄金三角」形态、主力资金流未纳入；卖出为同日三共振、不要求放量。",
         "",
         "## 全池汇总（中位数 · 全池）",
         "",

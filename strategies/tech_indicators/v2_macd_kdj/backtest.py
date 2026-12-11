@@ -7,7 +7,8 @@
 - 环境：`ENV="dif"`（默认）→ 只看 DIF>0；`ENV="both"` → DIF>0 **且** DEA>0（双线水上）。
 - 入场：多头环境 且 KDJ 金叉（K 上穿 D），**可选**叠加三个过滤（各自独立开关）：
         `USE_PULLBACK` 未创 PULLBACK_N 日新高、`USE_MA_SUPPORT` 收盘>MA{SUPPORT_MA}、
-        `VOL_MODE` 量能方向（`shrink`=5日均量<20日均量；`expand`=5日均量>VOL_RATIO×20日均量，默认）。
+        `VOL_MODE` 量能方向（`shrink`=5日均量<20日均量；`expand`=5日均量>VOL_RATIO×20日均量；
+        2026-12-11 起默认 `off` 不筛量能，与 vol_legs V22 的关闭决定同步）。
         三个全关 = 教学图第 1 种组合的原始口径。
 - 离场：任一线跌破零轴即走（`env="dif"` 时即 DIF 跌破 0）。
 - 持有：持仓中水上 KDJ 死叉不动（对应第 2 种「短期回调可持有」）。
@@ -54,7 +55,7 @@ PULLBACK_N = 10       # 回踩判定窗口: 收盘 < 近 N 日最高 = 未创新
 SUPPORT_MA = 20       # 不破支撑: 收盘 > MA{SUPPORT_MA}
 USE_PULLBACK = False  # 回踩过滤开关（扫描结论：负贡献，默认关）
 USE_MA_SUPPORT = True # MA 支撑过滤开关（唯一正贡献项，默认留）
-VOL_MODE = "expand"   # 量能过滤："off" 关 / "shrink" 5日均量<20日均量 / "expand" 5日均量>20日均量×VOL_RATIO
+VOL_MODE = "off"      # 量能过滤："off" 不筛（2026-12-11 用户要求去掉量能筛选，与 vol_legs V22 一致）/ "shrink" 缩量 / "expand" 放量
 VOL_RATIO = 1.0       # 放量强度阈值（仅 VOL_MODE="expand" 生效）
 
 

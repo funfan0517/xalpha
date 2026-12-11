@@ -298,6 +298,11 @@ strategies/vol_legs/
                        # DIF>0 + 收盘>MA20 + 放量 + KDJ 金叉 → 0/1 择时，DIF 破轴离场；
                        # macd_kdj.py / backtest.py / daily / research/plot；
                        # **研究变种，不上看板、不进每日调度**
+    v23_boll_kdj_macd/ # 七腿 BOLL+KDJ+MACD 黄金三角（2026-12-11 从 tech_indicators/v4_boll_kdj_macd 复制）：
+                       # 买入四重共振（DIF>0+红柱放大 / BOLL 回踩中轨站稳 / 近5日KDJ金叉 / 近3日放量1.2×），
+                       # 卖出 DIF<0 或 跌破中轨；规则参数与源策略一致，数据层换七腿真实指数，
+                       # boll_kdj_macd.py / backtest.py / backtest/_v23_*；
+                       # **研究副本，不上看板、不进每日调度**（未稳定前不接四处的上板清单）
 ```
 
 > **原 `v13_volume_notes/`（成交量操盘笔记）已于 2026-11-09 迁入

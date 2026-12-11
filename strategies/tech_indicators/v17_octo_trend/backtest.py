@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""V17 · 八态趋势 · 家族 54 只场内 ETF 回测。
+"""V17 · 八态趋势 · 家族场内 ETF 回测（标的池见 `../_pool.py`）。
 
 从 `vol_legs/v12_octo_trend/backtest.py` 复制（2026-11-21，用户要求把 v12 搬进本家族）：
 **八态判定与分析口径不变**，改的有三处 ——
-- 标的：七腿 → `../_pool.py` 的 54 只场内 ETF（`data/_universe.md` 前四类）；
+- 标的：七腿 → `../_pool.py` 的家族场内 ETF（`data/_universe.md` 第三类，
+  2026-12-11 起 31 只；此前是前四类 54 只）；
 - 数据：真实指数收盘 + 同源指数量能 → 场内 ETF 前复权收盘 + **ETF 自身成交量**
-  （`data/_etf_cv_klines.json`；家族没有 54 只标的的指数量能库）；
+  （`data/_etf_cv_klines.json`；家族没有这些标的的指数量能库）；
 - **净值时序（2026-12-10）**：`engine.run` 由 v12 的 `w.shift(1)`（T 日收盘成交）改为
   `w.shift(2)`（**T+1 日收盘成交**），与 tech_indicators 全家族统一。因此这里的年化/夏普
   与 v12 的报告**不同口径，不可直接横比**（同一策略下新口径普遍低一个隔夜跳空）。
@@ -116,7 +117,9 @@ def main():
                         rvol=float(last["rvol"]), w=float(r["w"].iloc[-1]),
                         expo=r["expo"], end=str(r["end"].date())))
 
-    n_opt = sum(1 for l in rule.LEGS if rule.vol_layer_of(l))
+    opt_legs = [l for l in rule.LEGS if rule.cap_version(l).startswith("v12.1")]
+    vol_cfg = [l for l in rule.LEGS if rule.vol_layer_of(l)]
+    n_opt = len(vol_cfg)
     L = [
         "# V17 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）",
         "",
@@ -135,22 +138,24 @@ def main():
         + f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即）。"
         "规格原值见 §3 的「许可·规格」列（`rule.CAP_SPEC`），两表逐格一致。",
         ("> **生效口径 = v12.1 的按标的层**（`rule.OPT=True`）："
-         + "；".join(f"{rule.NAMES[l]} {rule.cap_version(l)}"
-                    for l in rule.LEGS if rule.cap_version(l).startswith("v12.1"))
+         + ("；".join(f"{rule.NAMES[l]} {rule.cap_version(l)}" for l in opt_legs)
+            if opt_legs else
+            f"**当前池 {len(rule.LEGS)} 只里没有一只带 v12.1 配置**"
+            "（那些配置只挂在原来的七只宽基/QDII ETF 上，2026-12-11 收窄池后全部落在池外）")
          + "。⚠ 这些配置**只在原来那七只 ETF 上有证据，且证据来自 v12 的指数口径**；"
          "本变种是 ETF 量能口径、参数未重标 → 只能当「结构保留」。"
          "其余标的走基线 `CAP`、不加波动层。")
         if rule.OPT else "> **生效口径 = 规格 CAP**（`rule.OPT=False`）。",
         (f"> **波动层（按标的，`rule.VOL_LAYER`，{n_opt}/{len(rule.LEGS)} 只有配置）**："
-         + " · ".join(f"{rule.NAMES[l]} {rule.vol_layer_txt(l)}"
-                      for l in rule.LEGS if rule.vol_layer_of(l))
+         + (" · ".join(f"{rule.NAMES[l]} {rule.vol_layer_txt(l)}" for l in vol_cfg)
+            if vol_cfg else "当前池内无配置 → **波动层实际不生效**（`min(八态许可, 1.0)`）")
          + "。形态恒为 `min(八态许可, 波动层系数)`，**只压上限**；死区只作用于系数本身。"
          f"依据 {_V12RES}/er_vol_layer/_er_vol_layer.md（指数口径）。")
         if rule.OPT else "> 波动层：未启用（`rule.OPT=False`）。",
         "",
         f"## 1. 逐标的（按当前生效口径 · {len(rows)} 只）",
         "",
-        "> 执行范围 = **全池**（`rule.CORE_LEGS`，54 只场内 ETF）。"
+        f"> 执行范围 = **全池**（`rule.CORE_LEGS`，{len(rule.CORE_LEGS)} 只场内 ETF）。"
         "「Δ夏普 / Δ年化」= 与同窗口恒持的差 —— **Δ夏普为正**才说明择时改善风险调整后收益。",
         "",
         "| 标的 | 范围 | 样本 | 年化 | 最大回撤 | 夏普 | Δ夏普 | 平均许可 | 调仓 "
@@ -244,14 +249,18 @@ def main():
                  f"最大回撤 {pct(p2['mdd'])} · 夏普 {p2['sharpe']:.2f}")
 
     # ---------------- 八态后验（口径验伪）
-    core = rule.CALIB_LEG          # 规格的标定腿（510300）
+    # 规格标定腿 510300 不在第三类 31 只池时，回退到池内第一只（2026-12-11）
+    core = rule.CALIB_LEG if rule.CALIB_LEG in results else rule.CORE_LEGS[0]
     rc = results.get(core)
     L += ["", f"## 3. 八态后验（本库口径 · {rule.NAMES.get(core, core)} 全样本）", "",
           "规格 §3 的两张表在这里重算一遍。**用途是验口径而不是炫技**：数字不必逐位等于规格"
-          + "（标的是 `510300` 场内 ETF 前复权、样本 2013 起；规格标定用沪深300 指数 2010-2026 / 2006-2026）。",
+          + f"（本表标的 = `{core}` {rule.NAMES.get(core, core)} 场内 ETF 前复权，样本见 §1；"
+          + "规格标定用沪深300 指数 2010-2026 / 2006-2026）。",
           "⚠ **本变种的量能是 ETF 自身成交量**，不是 v12 用的 `SH000300` 指数量能。v12 实测："
           "用 ETF 自身量时「弱回调 − 强回调」分离度是 **−0.77pp（反号）**，换指数量能才 +1.20pp。"
-          "所以下表**该组为负不是移植错误，是量能口径的折扣**；其余三组仍应与规格同号。", ""]
+          "所以「弱回调−强回调」「强反弹−弱反弹」为负属已知的量能口径折扣；"
+          "结构与速度两组（急涨−慢涨、急跌−慢跌）的符号则是标定腿是否还可比的硬指标"
+          "（规格在沪深300 上分别是 **+1.69pp / +2.27pp**）。", ""]
     if rc is not None and rc["nav"] is not None:
         ss = engine.state_stats(rc["df"]["close"].loc[rc["start"]:],
                                 rc["cx"].loc[rc["start"]:])
@@ -268,10 +277,16 @@ def main():
             L.append(f"| {p['a']} − {p['b']} | {p['dfwd'] * 100:+.2f}pp | "
                      f"{p['dwin'] * 100:+.1f}pp | {p['na']}/{p['nb']} |")
         neg = [f"{p['a']}−{p['b']}" for p in ss["pairs"] if p["dfwd"] <= 0]
-        L += ["", ("> **有配对为负：" + "、".join(neg) + "**。"
-                   if neg else "> 四组全部为正。")
-              + "若只有「弱回调 − 强回调」为负，就是上面说的量能口径折扣（宽基 ETF 的做市噪声）；"
-              "若「急涨 − 慢涨」或「急跌 − 慢跌」也反号，才需要查移植与预热量。", ]
+        tail = ("> **有配对为负：" + "、".join(neg) + "**。" if neg else "> 四组全部为正。")
+        tail += "量能两组（弱回调−强回调、强反弹−弱反弹）为负 = 上面说的口径折扣，不必查移植；"
+        if core == rule.CALIB_LEG:
+            tail += "结构与速度两组反号才需要查移植与预热量。"
+        else:
+            tail += ("结构与速度两组本该与规格同号（沪深300 上 +1.69pp / +2.27pp）—— "
+                     f"本表标定腿是 `{core}` {rule.NAMES.get(core, core)}，"
+                     f"规格的标定腿 `{rule.CALIB_LEG}` 不在当前池内，"
+                     "**这里的符号差异是标的差异，不能当移植错误**；要验口径请回 vol_legs 的指数口径。")
+        L += ["", tail]
 
     L += ["", "**其余标的的 fwd20（同一套规则铺到全池，作对照；口径验伪仍只看标定腿）**：", "",
           "| 标的 | " + " | ".join(rule.STATE_ORDER) + " |",
@@ -303,10 +318,13 @@ def main():
         "## 5. 读法（先看这里再看数字）",
         "",
         "1. **这是 v12 八态趋势的扩池版**：参数、映射、时序、成本全部照搬 "
-        f"`strategies/vol_legs/v12_octo_trend`；唯一的结构差异是标的池（七腿 → 54 只）"
+        f"`strategies/vol_legs/v12_octo_trend`；唯一的结构差异是标的池（七腿 → {len(rule.CORE_LEGS)} 只）"
         "与量能口径（指数量能 → ETF 自身量）。**所以本报告的数字不可与 v12 的 7 腿结果逐位比较。**",
-        f"2. **后验表（§3）只画标定腿 {rule.NAMES.get(core, core)}**（`rule.CALIB_LEG` = 规格的标定样本）；"
-        "其余标的的 fwd20 在 §3 末尾做诊断。",
+        (f"2. **后验表（§3）只画标定腿 {rule.NAMES.get(core, core)}**"
+         + ("（`rule.CALIB_LEG` = 规格的标定样本）；"
+            if core == rule.CALIB_LEG else
+            f"（`rule.CALIB_LEG` = {rule.CALIB_LEG} 不在当前标的池内，按约定回退到池内第一只）；")
+         + "其余标的的 fwd20 在 §3 末尾做诊断。"),
         "3. **八态是「状态判定」，不是择时信号**：它回答「现在是哪种趋势」，"
         "仓位映射是按规格后验统计加的一层。评价它的第一标准是**§3 的分离度是否还成立**，"
         "第二标准才是年化 —— 而本变种的分离度受 ETF 量能口径限制，宽基那一组大概率不成立，"
@@ -321,11 +339,12 @@ def main():
         "7. **§3 里有一格与规格不一致，而且故意没改**：`弱反弹` 的映射仍按规格压到 20%，"
         "不拿本样本的后验数据反推参数。",
         "8. **v12.1 的两层只保留结构**：`CAP_OPT` 与 `VOL_LAYER` 只在原来那七只 ETF 上有配置，"
-        "证据来自指数口径、本变种未重标 → 其余 47 只走基线 `CAP`、不加波动层；"
+        f"证据来自指数口径、本变种未重标 → 其余 {len(rule.LEGS) - n_opt} 只走基线 `CAP`、不加波动层；"
         "`rule.OPT=False` 一键回退到纯规格口径（全池都不加）。",
-        "9. **54 只里有多少只真的适合套八态，本报告不替你做结论**：§1c 的 Δ夏普排序就是答案的起点，"
-        "但 ETF 自身量对宽基/QDII 的污染是**系统性**的，不能靠排名洗掉。"
-        "要恢复 v12 的指数口径，只能回 vol_legs（那边有 `_idxcache` 的指数量能）。",
+        f"9. **{len(rule.CORE_LEGS)} 只里有多少只真的适合套八态，本报告不替你做结论**："
+        "§1c 的 Δ夏普排序就是答案的起点，但 ETF 自身量含做市/申赎噪声 —— "
+        "宽基/QDII 那部分污染已随 2026-12-11 收窄池移出，行业主题的申赎与套利噪声仍在，"
+        "不能靠排名洗掉。要恢复 v12 的指数口径，只能回 vol_legs（那边有 `_idxcache` 的指数量能）。",
         "",
         "> 机械规则输出，非投资建议。",
     ]

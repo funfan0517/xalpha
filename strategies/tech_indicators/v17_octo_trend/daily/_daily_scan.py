@@ -3,13 +3,13 @@
 
 流程：
 
-1. 刷新数据（默认联网增量；`--no-refresh` 复用缓存）：家族 54 只场内 ETF 的
-   **收盘 + 成交量**（`data/_etf_cv_klines.json`，本策略自有库）。
+1. 刷新数据（默认联网增量；`--no-refresh` 复用缓存）：家族场内 ETF（`../_pool.py`，
+   2026-12-11 起第三类 31 只）的**收盘 + 成交量**（`data/_etf_cv_klines.json`，本策略自有库）。
 2. 逐标的跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可；
 3. 与昨日许可比较 → 今日动作（**T 日收盘出信号，T+1 日收盘成交**，与 `engine.run` 的 `w.shift(2)` 一致）；
 4. 输出 `_v17_octo_daily.md` / `_v17_octo_daily.json`。
 
-**执行范围 = 全池 54 只**（`rule.CORE_LEGS`），额度分配按回测 §1c 的 Δ夏普排，别等权。
+**执行范围 = 全池**（`rule.CORE_LEGS`，当前 31 只），额度分配按回测 §1c 的 Δ夏普排，别等权。
 ⚠ 本变种的量能是 **ETF 自身量**（不是 v12 的同源指数量能），宽基/QDII 的强弱分档含做市噪声；
 上板（进每日操作报告）需用户明确同意 —— 当前 `strategies.json::daily.enabled=false`。
 """
@@ -44,7 +44,8 @@ def fmt(x, nd=0):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="V17 八态趋势 · 每日操作（54 只场内 ETF）")
+    ap = argparse.ArgumentParser(
+        description=f"V17 八态趋势 · 每日操作（{len(rule.CORE_LEGS)} 只场内 ETF）")
     ap.add_argument("--no-refresh", action="store_true", help="不联网，直接用缓存")
     args = ap.parse_args()
 
@@ -117,7 +118,7 @@ def main():
         "急跌/慢跌/弱反弹/强反弹）。状态机 `engine.py::classify`，参数 `rule.py`。"
         "整套规则复制自 `strategies/vol_legs/v12_octo_trend`（2026-11-21）。",
         "> 口径：**场内 ETF 前复权收盘 + ETF 自身成交量**（`data/_etf_cv_klines.json`）。"
-        "⚠ v12 用的是同源指数量能；本变种没有 54 只标的的指数量能，宽基/QDII 的量含做市噪声，"
+        "⚠ v12 用的是同源指数量能；本变种没有这些标的的指数量能，量能里含做市/套利噪声，"
         "「弱回调 − 强回调」分离度可能反号（回测 §3 如实体现）。**T 日收盘出信号，T+1 日收盘成交**。",
         f"> **信号口径 ≠ 执行口径（2026-12-08，同 v12）**：信号 = 场内 ETF 前复权 + 自身量；"
         f"执行 = **场外基金**（申赎 T+1 确认，持有不足 {rule.MIN_HOLD_DAYS} 个自然日赎回收 "
@@ -133,7 +134,7 @@ def main():
          + "。⚠ 这些配置只在原来那七只 ETF 上有证据、且证据来自指数口径，本变种未重标 → 结构保留；"
            "其余标的走基线 `CAP`、不加波动层。`rule.OPT=False` 可回退纯规格口径。")
         if rule.OPT else "> 生效口径 = 基线 CAP（`rule.OPT=False`）。",
-        f"> 执行范围：**全池 {len(rule.CORE_LEGS)} 只场内 ETF**（`rule.CORE_LEGS` = `../_pool.py` 前四类）。"
+        f"> 执行范围：**全池 {len(rule.CORE_LEGS)} 只场内 ETF**（`rule.CORE_LEGS` = `../_pool.py` 第三类）。"
         "`z_th`/`rvol` 是规格在沪深300 上的标定值，未按标的重标；额度按回测 §1c 的 Δ夏普排，别等权。",
         "",
         "## 1. 今日动作（执行范围）",
@@ -199,7 +200,7 @@ def main():
         L.append("今日全池没有标的落在急涨 / 慢涨 / 弱回调。")
 
     # 标定腿最近的状态切换流水（固定沪深300，与执行范围解耦）
-    core = rule.CALIB_LEG
+    core = rule.CALIB_LEG if rule.CALIB_LEG in results else rule.CORE_LEGS[0]
     rc = results.get(core)
     L += ["", f"## 3. 标定腿（{rule.NAMES.get(core, core)}）的状态流水（最近 8 次切换）", ""]
     if rc is not None and rc["start"] is not None:
@@ -222,10 +223,12 @@ def main():
         "- **八态不是涨跌预测**：`慢跌` 压到 0%（2026-11-19 由 20% 下调，2026-12-09 回写规格 v1.2）的依据是"
         "规格 §3 的长样本 fwd20（−1.00%）与胜率（45%），`急跌` 反而留 50% 的依据是同一张表的"
         "+0.89%（急跌会反抽）。这条不对称是规格的核心结论 —— **不是「跌了就清仓」**。",
-        "- **全池执行，但额度不该等权**：54 只宽基高度重叠（A500/沪深300/上证50/中证500…），"
-        "等权等于给 A股宽基加很大权重。看法回测 §1c 的 Δ夏普排序决定「谁多做、谁只做参照」。",
-        "- **量能口径是本变种最大折扣**：ETF 自身量在宽基/QDII 上由做市与申赎套利主导，"
-        "`rvol` 的强弱分档会偏噪声；只有主题/行业 ETF 比较贴 v12 的指数口径。"
+        f"- **全池执行，但额度不该等权**：{len(rule.CORE_LEGS)} 只行业主题彼此高度重叠"
+        "（通信/AI/软件/半导体…），等权等于给同一条产业逻辑加很大的权重。"
+        "看法回测 §1c 的 Δ夏普排序决定「谁多做、谁只做参照」。",
+        "- **量能口径仍是本变种最大折扣**：ETF 自身量含做市与申赎套利的噪声。"
+        "2026-12-11 池子收窄到第三类行业主题后，宽基/QDII 那部分污染已移出，"
+        "但不等于 v12 的指数口径；`rvol` 的强弱分档仍可能偏噪声。"
         "看到「强回调/强反弹」判得和直觉不符，先怀疑量能，不要改参数。",
         "- **「许可」与「实际仓位」不是一回事**：`min(八态许可, 波动层系数)`；"
         "系数由 `vol20` 与 ER 状态决定（只压不加）。「许可 100% 却只有 60% 仓位」是正常的。",
@@ -247,7 +250,7 @@ def main():
         changelog=[dict(date=d, note=t) for d, t in rule.CHANGELOG],
         vol_layer={l: rule.vol_layer_of(l) for l in rule.LEGS if rule.vol_layer_of(l)},
         vol_layer_txt={l: rule.vol_layer_txt(l) for l in rule.LEGS},
-        # 持有许可名单（急涨/慢涨/弱回调）：看板一行摘要要列名字，避免再扫 54 行 legs
+        # 持有许可名单（急涨/慢涨/弱回调）：看板一行摘要要列名字，避免再扫全池 legs
         hold_ok=[dict(code=x.get("code"), name=x.get("name"), state=x.get("state"),
                       cap=float(rule.cap_of(x["state"], leg=x["leg"])),
                       pos=float(x.get("pos") or 0.0))

@@ -103,7 +103,8 @@ def main():
     ind, lk = base.load()
     labels = [x[0] for x in STRATS]
     results = {lb: [] for lb in labels}
-    curves, dates510 = {}, None
+    REF = base._pool.rows()[0]["code"]      # 代表标的：池内第一只
+    curves, dates_ref = {}, None
     for code, r in ind.items():
         if code not in lk:
             continue
@@ -120,10 +121,10 @@ def main():
                 sig = bsigs[lb] if lb in bsigs else fn(close, r)
             m, eq, tr = base.backtest(close, sig, dates, code)
             results[lb].append({"code": code, "m": m, "bh": bh, "trades": tr})
-            if code == "510300":
+            if code == REF:
                 curves[lb] = eq
-        if code == "510300":
-            dates510 = dates[base.WARMUP:]
+        if code == REF:
+            dates_ref = dates[base.WARMUP:]
             curves["买入持有"] = bh_eq
 
     bh_rows = [{"code": r["code"],
@@ -150,16 +151,16 @@ def main():
 
     L += [
         "",
-        "## 代表标的 510300 沪深300ETF（2015-01-05 起）",
+        f"## 代表标的 {REF}（池内第一只）",
         "",
         "| 策略 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    v510 = {x["code"]: x for x in results[labels[0]]}["510300"]["bh"]
+    v510 = {x["code"]: x for x in results[labels[0]]}[REF]["bh"]
     L.append(f"| 买入持有 | {base.pct(v510['ann'])} | {base.pct(v510['dd'])} | {v510['sharpe']:.2f} | "
              f"{base.pct(v510['total'])} | {v510['calmar']:.2f} | 1 | — | — |")
     for lb in labels:
-        m = {x["code"]: x for x in results[lb]}["510300"]["m"]
+        m = {x["code"]: x for x in results[lb]}[REF]["m"]
         L.append(f"| {lb} | {base.pct(m['ann'])} | {base.pct(m['dd'])} | {m['sharpe']:.2f} | "
                  f"{base.pct(m['total'])} | {m['calmar']:.2f} | {m['n']} | "
                  f"{base.pct(m['win_rate'])} | {m['payoff']:.2f} |")
@@ -189,10 +190,10 @@ def main():
         f.write("\n".join(L))
     print("报告:", os.path.join(_HERE, "_comparison_report.md"))
 
-    _plot(dates510, curves, os.path.join(_HERE, "_comparison_510300.png"))
+    _plot(dates_ref, curves, os.path.join(_HERE, f"_comparison_{REF}.png"), REF)
 
 
-def _plot(dates, curves, path):
+def _plot(dates, curves, path, code="池内代表"):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -210,7 +211,7 @@ def _plot(dates, curves, path):
             lw = 2.2 if lb == "买入持有" else 1.3
             ax.plot(x, curves[lb], label=lb, linewidth=lw,
                     color="#888" if lb == "买入持有" else None)
-    ax.set_title("510300 沪深300ETF · 全家族策略净值对比（起=1）")
+    ax.set_title(f"{code} · 全家族策略净值对比（起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend(ncol=2, fontsize=8)

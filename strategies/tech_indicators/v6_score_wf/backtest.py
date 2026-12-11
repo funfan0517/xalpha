@@ -99,7 +99,7 @@ def _row(label, a):
             f"{a['pooled']['n']} | {a['pooled']['profit_factor']:.2f} |")
 
 
-def _plot(dates, curves, path, fixed_label):
+def _plot(dates, curves, path, fixed_label, code="池内代表"):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -115,7 +115,7 @@ def _plot(dates, curves, path, fixed_label):
     for kk in ["买入持有", "基线MACD", fixed_label, "打分制(WF)"]:
         if kk in curves:
             ax.plot(x, curves[kk], label=kk, color=colors.get(kk), linewidth=1.5)
-    ax.set_title("510300 沪深300ETF · 打分制 Walk-Forward vs 网格最优固定参数 vs 买入持有（OOS 2019 起, 净值=1）")
+    ax.set_title(f"{code} · 打分制 Walk-Forward vs 网格最优固定参数 vs 买入持有（OOS 2019 起, 净值=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend()
@@ -126,6 +126,7 @@ def _plot(dates, curves, path, fixed_label):
 
 
 def main():
+    REF = base._pool.rows()[0]["code"]      # 代表标的：池内第一只
     ind, lk = base.load()
     # 预计算：每只标的、每个参数的全历史信号与净值
     store = {}
@@ -174,7 +175,7 @@ def main():
 
     # 样本外（OOS）拼接
     wf_rows, fixed_rows, macd_rows = [], [], []
-    curves, dates_510300 = {}, None
+    curves, dates_ref = {}, None
     for code, st in store.items():
         close, dates = st["close"], st["dates"]
         oos0 = _idx_ge(dates, OOS_START)
@@ -192,8 +193,8 @@ def main():
         mf, eqf, trf = base.backtest(close, st["sigs"][best_param], dates, code, s=oos0)
         fixed_rows.append({"code": code, "m": mf, "bh": bh, "trades": trf})
 
-        if code == "510300":
-            dates_510300 = dates[oos0:]
+        if code == REF:
+            dates_ref = dates[oos0:]
             curves["打分制(WF)"] = eq
             curves[fixed_label] = eqf
             curves["买入持有"] = bh_eq
@@ -211,7 +212,7 @@ def main():
         m, eq, tr = base.backtest(close, sig, dates, code, s=oos0)
         bh, _ = base.backtest_bh(close, dates, code, s=oos0)
         macd_rows.append({"code": code, "m": m, "bh": bh, "trades": tr})
-        if code == "510300":
+        if code == REF:
             curves["基线MACD"] = eq
 
     os.makedirs(OUTDIR, exist_ok=True)
@@ -292,9 +293,9 @@ def main():
     L += ["", "## 代表标的：510300 沪深300ETF（OOS 2019 起）", "",
           "| 口径 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
           "|---|---|---|---|---|---|---|---|---|"]
-    m510 = {x["code"]: x for x in wf_rows}["510300"]
-    mf510 = {x["code"]: x for x in fixed_rows}["510300"]
-    mm510 = {x["code"]: x for x in macd_rows}["510300"]
+    m510 = {x["code"]: x for x in wf_rows}[REF]
+    mf510 = {x["code"]: x for x in fixed_rows}[REF]
+    mm510 = {x["code"]: x for x in macd_rows}[REF]
     L.append(f"| 买入持有 | {base.pct(m510['bh']['ann'])} | {base.pct(m510['bh']['dd'])} | {m510['bh']['sharpe']:.2f} | "
              f"{base.pct(m510['bh']['total'])} | {m510['bh']['calmar']:.2f} | 1 | — | — |")
     for lab, m in (("打分制(WF)", m510["m"]),
@@ -310,7 +311,7 @@ def main():
 
     with open(os.path.join(OUTDIR, "_v6_score_wf_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
-    _plot(dates_510300, curves, os.path.join(OUTDIR, "_v6_score_wf_510300.png"), fixed_label)
+    _plot(dates_ref, curves, os.path.join(OUTDIR, f"_v6_score_wf_{REF}.png"), REF, fixed_label)
     print("报告:", os.path.join(OUTDIR, "_v6_score_wf_report.md"))
     print("全样本最优参数:", best_param)
 

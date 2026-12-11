@@ -78,7 +78,7 @@ def _row(label, a):
             f"{a['pooled']['n']} | {base.pct(a['pooled']['win_rate'])} |")
 
 
-def _plot(dates, curves, path):
+def _plot(dates, curves, path, code="池内代表"):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -96,7 +96,7 @@ def _plot(dates, curves, path):
         if kk in curves:
             ax.plot(x, curves[kk], label=("买入持有" if kk == "BH" else kk),
                     color=colors.get(kk), linewidth=1.4)
-    ax.set_title("510300 沪深300ETF · KDJ+MA10 变种 vs 基础策略 vs 买入持有（净值, 起=1）")
+    ax.set_title(f"{code} · KDJ+MA10 变种 vs 基础策略 vs 买入持有（净值, 起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend()
@@ -107,10 +107,11 @@ def _plot(dates, curves, path):
 
 
 def main():
+    REF = base._pool.rows()[0]["code"]      # 代表标的：池内第一只
     ind, lk = base.load()
     var_rows = []
     baserows = {s: [] for s in base.STRAT}
-    curves, dates_510300 = {}, None
+    curves, dates_ref = {}, None
 
     for code, r in ind.items():
         close = base._arr(lk[code]["close"])
@@ -129,8 +130,8 @@ def main():
             baserows[s].append({"code": code, "m": m5, "bh": bh, "trades": tr5})
             base_curves[s] = eq5
 
-        if code == "510300":
-            dates_510300 = dates[WARMUP:]
+        if code == REF:
+            dates_ref = dates[WARMUP:]
             curves = {"BH": bh_eq, VARIANT: eq}
             curves.update(base_curves)
 
@@ -196,10 +197,10 @@ def main():
         L.append(_row(s, a_cbase[s]))
     L.append(f"| 买入持有(基准) | {base.pct(c_bh_ann)} | {base.pct(c_bh_dd)} | {c_bh_sh:.2f} | 100% | — | — | 1 | — |")
 
-    L += ["", "## 代表标的：510300 沪深300ETF（2015-01-05 起）", "",
+    L += ["", f"## 代表标的：{REF}（池内第一只）", "",
           "| 口径 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
           "|---|---|---|---|---|---|---|---|---|"]
-    v510 = {x["code"]: x for x in var_rows}["510300"]
+    v510 = {x["code"]: x for x in var_rows}[REF]
     bh510, m510 = v510["bh"], v510["m"]
     L.append(f"| 买入持有 | {base.pct(bh510['ann'])} | {base.pct(bh510['dd'])} | {bh510['sharpe']:.2f} | "
              f"{base.pct(bh510['total'])} | {bh510['calmar']:.2f} | 1 | — | — |")
@@ -207,7 +208,7 @@ def main():
              f"{base.pct(m510['total'])} | {m510['calmar']:.2f} | {m510['n']} | "
              f"{base.pct(m510['win_rate'])} | {m510['payoff']:.2f} |")
     for s in base.STRAT:
-        m5 = {x["code"]: x for x in baserows[s]}["510300"]["m"]
+        m5 = {x["code"]: x for x in baserows[s]}[REF]["m"]
         L.append(f"| {s} | {base.pct(m5['ann'])} | {base.pct(m5['dd'])} | {m5['sharpe']:.2f} | "
                  f"{base.pct(m5['total'])} | {m5['calmar']:.2f} | {m5['n']} | "
                  f"{base.pct(m5['win_rate'])} | {m5['payoff']:.2f} |")
@@ -219,7 +220,7 @@ def main():
     with open(os.path.join(OUTDIR, "_v1_kdj_ma10_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
 
-    _plot(dates_510300, curves, os.path.join(OUTDIR, "_v1_kdj_ma10_510300.png"))
+    _plot(dates_ref, curves, os.path.join(OUTDIR, f"_v1_kdj_ma10_{REF}.png"), REF)
     print("报告:", os.path.join(OUTDIR, "_v1_kdj_ma10_report.md"))
     print("结果:", os.path.join(OUTDIR, "_v1_kdj_ma10_results.jsonl"))
 

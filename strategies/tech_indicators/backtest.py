@@ -231,8 +231,9 @@ def _md(strat_rows):
 def main():
     ind, lk = load()
     results = {s: [] for s in STRAT}
-    equity_510300 = None
-    dates_510300 = None
+    REF = _pool.rows()[0]["code"]          # 代表标的：池内第一只（2026-12-11 起池为第三类 31 只）
+    equity_ref = None
+    dates_ref = None
 
     for code, r in ind.items():
         if code not in lk:
@@ -247,13 +248,13 @@ def main():
         for s in STRAT:
             m, eq, trades = backtest(close, sigs[s], dates, code)
             results[s].append({"code": code, "m": m, "bh": bh, "trades": trades})
-            if code == "510300":
-                equity_510300 = equity_510300 or {}
-                equity_510300[s] = eq
+            if code == REF:
+                equity_ref = equity_ref or {}
+                equity_ref[s] = eq
 
-        if code == "510300":
-            dates_510300 = dates[WARMUP:]
-            equity_510300["BH"] = bh_eq
+        if code == REF:
+            dates_ref = dates[WARMUP:]
+            equity_ref["BH"] = bh_eq
 
     os.makedirs(OUTDIR, exist_ok=True)
 
@@ -312,16 +313,16 @@ def main():
     c_bh_sh = np.median([r["bh"]["sharpe"] for r in cohort["MA"]])
     L.append(f"| 买入持有(基准) | {pct(c_bh_ann)} | {pct(c_bh_dd)} | {c_bh_sh:.2f} | 100% | — | — | 1 | — |")
 
-    # 代表标的 510300
-    L += ["", "## 代表标的：510300 沪深300ETF（2015-01-05 起）", "",
+    # 代表标的（池内第一只）
+    L += ["", f"## 代表标的：{REF}（池内第一只）", "",
           "| 口径 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
           "|---|---|---|---|---|---|---|---|---|"]
     row_map = {r["code"]: r for r in results["MA"]}
-    bh = row_map["510300"]["bh"]
+    bh = row_map[REF]["bh"]
     L.append(f"| 买入持有 | {pct(bh['ann'])} | {pct(bh['dd'])} | {bh['sharpe']:.2f} | "
              f"{pct(bh['total'])} | {bh['calmar']:.2f} | 1 | — | — |")
     for s in STRAT:
-        m = {r["code"]: r for r in results[s]}["510300"]["m"]
+        m = {r["code"]: r for r in results[s]}[REF]["m"]
         L.append(f"| {s} | {pct(m['ann'])} | {pct(m['dd'])} | {m['sharpe']:.2f} | "
                  f"{pct(m['total'])} | {m['calmar']:.2f} | {m['n']} | {pct(m['win_rate'])} | {m['payoff']:.2f} |")
 
@@ -339,14 +340,14 @@ def main():
     with open(os.path.join(OUTDIR, "_tech_indicators_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
 
-    _plot_510300(dates_510300, equity_510300,
-                 os.path.join(OUTDIR, "_tech_indicators_510300.png"))
+    _plot_510300(dates_ref, equity_ref,
+                 os.path.join(OUTDIR, f"_tech_indicators_{REF}.png"), REF)
 
     print("报告:", os.path.join(OUTDIR, "_tech_indicators_report.md"))
     print("结果:", os.path.join(OUTDIR, "_tech_indicators_results.jsonl"))
 
 
-def _plot_510300(dates, curves, path):
+def _plot_510300(dates, curves, path, code="池内代表"):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -364,7 +365,7 @@ def _plot_510300(dates, curves, path):
         if k in curves:
             ax.plot(x, curves[k], label=("买入持有" if k == "BH" else k),
                     color=colors.get(k), linewidth=1.4)
-    ax.set_title("510300 沪深300ETF · 五大指标策略 vs 买入持有（净值, 起=1）")
+    ax.set_title(f"{code} · 五大指标策略 vs 买入持有（净值, 起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend()

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v22 回测入口 · 家族全池 ETF（优化版为主口径，视频原版做对照）。
 
-标的池 = `data/_universe.md` 前四类的 54 只场内 ETF（见 `data.py`，2026-12-11 与家族统一）。
+标的池 = 家族统一池 `../_pool.py`（`data/_universe.md` 第三类 A 股行业主题，2026-12-11 起 31 只）。
 默认口径 = `engine.PARAMS`（RSI20 + 无止损，见 `research/_optimize.md`）；
 对照 = `engine.PARAMS_BASE`（视频原版 RSI14 + 10% 止损）。
 
@@ -138,7 +138,7 @@ def main():
     row = dict(
         strategy="v22", name="家族全池 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）",
         status="用户视频口径 + 2026-12-10 优化 · 未稳定 · 只回测",
-        pool="data/_universe.md 前四类的场内 ETF（54 只，2026-12-11 与家族统一）",
+        pool=f"家族统一池（_pool.py 第三类，{len(codes)} 只）",
         caliber="优化版 RSI20 / 无止损（PARAMS）；对照视频原版 RSI14 / 10% 止损（PARAMS_BASE）",
         start=str(nav_eff.index[0].date()), end=str(nav_eff.index[-1].date()), codes=len(codes),
         ann=round(m["ann"], 4), mdd=round(m["mdd"], 4), sharpe=round(m["sharpe"], 3),
@@ -174,11 +174,12 @@ def main():
     L = [
         "# v22 回测报告 · 家族全池 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）", "",
         f"> 由 `strategies/tech_indicators/v22_boll_rsi_reversion/backtest.py` 生成。"
-        f"**用户视频口径 + 2026-12-10 参数优化，未稳定，只回测。**标的池 = `_universe.md` 前四类"
-        f"的 54 只场内 ETF（2026-12-11 与家族统一）；默认口径 = RSI20 / 无止损（`research/_optimize.md`）。非投资建议。", "",
+        f"**用户视频口径 + 2026-12-10 参数优化，未稳定，只回测。**标的池 = 家族统一池 "
+        f"`../_pool.py`（`_universe.md` 第三类行业主题，{len(codes)} 只）；"
+        f"默认口径 = RSI20 / 无止损（`research/_optimize.md`）。非投资建议。", "",
         "## 规则（优化版）", "",
         "| 环节 | 落定口径 |", "|---|---|",
-        "| 标的池 | `data/_universe.md` 前四类的 54 只场内 ETF（`_long_klines.json`，2026-12-11 统一） |",
+        f"| 标的池 | 家族统一池 `../_pool.py`（`_universe.md` 第三类，{len(codes)} 只；`_long_klines.json`） |",
         "| 买入 | T 日收盘 `%b < 0.1` 且 **`RSI20` < 30** → T+1 收盘成交 |",
         "| 卖出 | `%b > 0.9` 或 **`RSI20` > 70**，或持仓 ≥ 90 日 → T+1 收盘成交 |",
         "| 风控 | **不设止损**（优化后）；持仓 ≥ 90 根超时 |",

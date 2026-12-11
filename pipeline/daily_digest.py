@@ -561,7 +561,7 @@ def _v17_row():
 
     明细**分四行**（2026-11-24 用户要求，`td.d` 用 `white-space:pre-line` 渲染）：
     加仓 / 减仓 / 允许持有（急涨/慢涨/弱回调/强反弹）/ 八态统计（含平均仓位）。
-    54 只逐只状态在 ``v17_octo_trend/daily/_v17_octo_daily.md``，不搬进汇总看板。
+    全池逐只状态在 ``v17_octo_trend/daily/_v17_octo_daily.md``，不搬进汇总看板。
     产物缺失时返回 ``None``（卡片照常出，不因 V17 缺数而失败）。
     """
     meta = ((_DOC.get("strategies") or {}).get("v17_octo_trend") or {})
@@ -730,7 +730,7 @@ def parse_tech_indicators(_cfg):
         stats += [["V17 八态 加/减", f"{v17[1]} / {v17[2]}"],
                   ["V17 持有许可", f"{v17[5]} 只"],
                   ["V17 平均仓位", f"{v17[3]:.0%}"]]
-        v17_note = ("最后一行「V17 八态」是 vol_legs v12 八态趋势的扩池版（54 只场内 ETF，"
+        v17_note = (f"最后一行「V17 八态」是 vol_legs v12 八态趋势的扩池版（{pool} 只场内 ETF，"
                     "**ETF 自身量能**口径）：八态 → 仓位比例（非 0/1 择时）。"
                     "明细分四行：加仓 / 减仓 / 允许持有（急涨 100% / 慢涨 50% / 弱回调 100% / "
                     "强反弹 50%）/ 八态统计。「允许持有」只表示**可以拿**，"
@@ -2723,7 +2723,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
       if(q) return true;                      // 搜索时忽略「只看有动作」
       // 小表不筛选：池子固定的策略（7 腿 / 5 只红利 / 9 项基准）空仓行的读数本身就是
       // 决策依据，且一共才几行；老归档没有 all_rows 字段也按小表处理。
-      // 大表（如 54 只全池）才需要「只看有动作」把噪声收起来。
+      // 大表（如全池逐只）才需要「只看有动作」把噪声收起来。
       if(onlyAct.checked && r.act === 'none' && !s.all_rows && (s.rows || []).length > 10) return false;
       return true;
     });

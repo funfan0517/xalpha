@@ -23,7 +23,7 @@
 | **2 变种卡（v14~v20）** | 🟠 A股/港股 5 腿重算 · 🟢 美股 2 腿 | 见下「盘中注入」 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
 | 4 红利 V4/V9 | 🟡 无盘中源 | 场外累计净值 + 月度估值分位 |
-| 5 技术指标 | 🟢 54 只 ETF 追加今日盘中 bar + 重算全套指标 | `_long_klines.json` + `xa.get_rt` |
+| 5 技术指标 | 🟢 家族池 ETF（2026-12-11 起 31 只）追加今日盘中 bar + 重算全套指标 | `_long_klines.json` + `xa.get_rt` |
 
 **盘中注入（唯一的机制，`strategies/vol_legs/_idxcache.py::frame`）**：环境变量
 `XALPHA_INTRADAY_BARS` 携带 `{leg: {date, close, volume}}`，`frame()` 在出口把今日 bar
@@ -346,7 +346,7 @@ _V10_CACHE_REL = "strategies/tech_indicators/v10_lights/data/_lights_klines.json
 
 
 def _preview_v10(rt):
-    """V10 亮灯：先把 54 只 ETF 接上盘中价，再重扫一遍，产物写临时树。
+    """V10 亮灯：先把家族池 ETF 接上盘中价，再重扫一遍，产物写临时树。
 
     正式流程自 2026-12-02 起只吃**已收盘** bar（`v10_lights/data.py::load_panels`
     默认 trim，半根成交量只有全天 5~6 成，会让量比/资金衰竭/放量上涨失真），
@@ -411,7 +411,7 @@ def _preview_v10(rt):
 
 
 def preview_tech(rt):
-    """把 54 只 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 _daily_recommend.py。
+    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 _daily_recommend.py。
 
     库末根是上一交易日（只存已收盘），所以是**追加**今日 bar，不是替换末根。
     MACD/V3/V6/V7 在进程内重算；V10 由 `_preview_v10` 单独重扫（它有自己的面板与缓存）。

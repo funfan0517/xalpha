@@ -1,22 +1,25 @@
 # tech_indicators · 技术指标五大策略回测
 
-对 `data/_universe.md` **前四类**（宽基/另类 · 全球QDII · A股行业 · 策略/商品）中有场内
-对应、且 `data/_indicators_hist.json` 有数据的 **54 只场内 ETF**，分别按 **MA / VOL / MACD / KDJ / BOLL** 五个指标策略做全历史回测。
+对 `data/_universe.md` **第三类「A 股行业主题」**中有场内对应、且 `data/_indicators_hist.json`
+有数据的**场内 ETF（2026-12-11 起 31 只）**，分别按 **MA / VOL / MACD / KDJ / BOLL** 五个指标策略做全历史回测。
+（2026-12-11 之前是前四类 54 只；当日按用户要求收窄到第三类，纯行业主题上做同名策略横比。）
 
 ## 标的池（v1~v15 统一，唯一来源 `data/_universe.md`）
 
-| 类 | 名称 | 场内只数 |
-|---|---|---|
-| 一 | 宽基指数 / 另类 | 12 |
-| 二 | 全球 / 跨境 QDII | 7 |
-| 三 | A 股行业主题 | 31 |
-| 四 | 策略因子 / 商品 | 4 |
-| **合计** | | **54** |
+| 类 | 名称 | 场内只数 | 是否入池 |
+|---|---|---|---|
+| 一 | 宽基指数 / 另类 | 12 | 否（2026-12-11 起） |
+| 二 | 全球 / 跨境 QDII | 7 | 否（同日） |
+| 三 | A 股行业主题 | 31 | **是（当前池）** |
+| 四 | 策略因子 / 商品 | 4 | 否（同日） |
+| **合计** | | **31**（前四类口径为 54） | |
 
 - **不纳入**第五类「主动/量化」（无场内代理）与第六类「债券」（`511260 十年国债ETF`，风险属性与权益择时不同源）。
 - 池的唯一实现是 `_pool.py`（引擎 `backtest.py::load()` 与 v9/v10 的 `data.py` 都走它）；
   **改池子只改 `data/_universe.md`**，代码里不放硬编码代码。
 - 2026-10-28 之前是内池全部 55 只（含债券那 1 只），当日改为前四类。
+- **2026-12-11 按用户要求收窄到第三类「A 股行业主题」（31 只）** —— 只在纯行业主题上做同名策略横比；
+  前四类 54 只口径仅作历史对照（v22 当日曾短暂扩回前四类，同日已收回、跟随家族）。
 - 各变种 README 里的结论数字是**该变种定稿时**那次回测的结果；池口径/数据更新后，以各自 backtest/_*_report.md（以及 _comparison_report.md）的最新数字为准。
 
 > 2026-10-28 起，这五个单指标策略的**规则本体已各自迁入变种目录**（`v11_ma/` ~ `v15_boll/`
@@ -68,9 +71,9 @@
 | **v14** | `v14_kdj/` | K 上穿 D 且 K<20 买入 · K 下穿 D 且 K>80 卖出（单指标基线 **KDJ**） |
 | **v15** | `v15_boll/` | 触及/跌破下轨买入 · 触及/升破上轨卖出（单指标基线 **BOLL**） |
 | **v16** | `v16_trin/` | **TRIN（阿姆氏指标）市场广度择时**：全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日收盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%（状态机型，自带广度库 `data/_breadth_daily.json`） |
-| **v17** | `v17_octo_trend/` | **八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）**：三票多数决 + 5 日确认定结构 regime，态由 z20/rvol/关键位判定 → 八态映射成许可上限 → 波动层只压上限；套全池 54 只场内 ETF，输出**仓位比例**（非 0/1）。规则整套复制自 `vol_legs/v12_octo_trend`（2026-11-21），价格/量能改用 ETF 日线 `data/_etf_cv_klines.json`（收盘 + 成交量） |
+| **v17** | `v17_octo_trend/` | **八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）**：三票多数决 + 5 日确认定结构 regime，态由 z20/rvol/关键位判定 → 八态映射成许可上限 → 波动层只压上限；套全池场内 ETF（2026-12-11 起第三类 31 只），输出**仓位比例**（非 0/1）。规则整套复制自 `vol_legs/v12_octo_trend`（2026-11-21），价格/量能改用 ETF 日线 `data/_etf_cv_klines.json`（收盘 + 成交量） |
 | **v18** | `v18_volume_notes/` | **成交量操盘笔记（高量锚点 + 3 日观察窗）**：高量日 D0 → 定 S（实体低点）/ R（近 3 个锚点实体高点）→ 窗内按价/量/形态给 观/减/清/上车，输出**带内仓位** {0/0.5/1.0}；只套 7 只量价腿（`588000`/`513180`/`518880` 为上线池），OHLCV 口径、T+1 开盘成交（原 `vol_legs/v13_volume_notes`，2026-11-09 迁入改名 V18） |
-| **v22** | `v22_boll_rsi_reversion/` | **BOLL20/2 + RSI20 超跌均值回归**：`%b<0.1` 且 `RSI20<30` → T+1 收盘买，`%b>0.9` 或 `RSI20>70` 或 90 日超时 → T+1 收盘卖；54 只全池逐票独立分仓，组合最多 15 只等权（2026-12-11 池与家族统一） |
+| **v22** | `v22_boll_rsi_reversion/` | **BOLL20/2 + RSI20 超跌均值回归**：`%b<0.1` 且 `RSI20<30` → T+1 收盘买，`%b>0.9` 或 `RSI20>70` 或 90 日超时 → T+1 收盘卖；全池逐票独立分仓，组合最多 15 只等权（2026-12-11 起跟随家族池 = 第三类 31 只） |
 
 > 本家族的每日操作是固定 **6 策略（MACD / V3 / V6 / V7 / V9 / V10）**；v1~v6 为手动入口。
 > **v9 / v10 是「状态机型」变种**：自带 `rule.py` / `engine.py` / `scan.py` / 分级报告，需要 OHLCV 与门槛判定，**不进入 `compare.py` 的单信号横截面表**（那套引擎按 `(close, 指标)` 重算，口径不可比）；它们的信号由各自 `scan.py` 先落盘、每日汇总脚本只读产物。
@@ -93,10 +96,11 @@
 
 > **v17 槽位已于 2026-11-21 换成「八态趋势」** —— 见 `v17_octo_trend/`：原 v17（趋势四象限闸门）同日删除，
 > 由 `vol_legs/v12_octo_trend` 的**整套规则**（`rule.py` / `engine.py` / `data.py` / `backtest.py` /
-> `daily/_daily_scan.py`）复制进本家族，按用户要求把标的从七腿扩到**家族全池 54 只场内 ETF**。
+> `daily/_daily_scan.py`）复制进本家族，按用户要求把标的从七腿扩到**家族全池场内 ETF**
+> （2026-12-11 起第三类 31 只，此前前四类 54 只）。
 > 判定链是规格 v1.1 的六步（三票多数决 5 日确认 → 八态 → 许可上限 → 波动层只压上限），输出**仓位比例**而非 0/1，
 > 故**不进 `compare.py`、不进每日 6 策略表**。⚠ **最大的已知折扣**：v12 用「真实指数收盘 + 同源指数量能」，
-> 本变种没有 54 只标的的指数量能，只能用 **ETF 自身成交量** —— 宽基/QDII 的量由做市与申赎套利主导，
+> 本变种没有这些标的的指数量能，只能用 **ETF 自身成交量** —— 宽基/QDII 的量由做市与申赎套利主导，
 > 「弱回调 − 强回调」分离度会反号（回测 §3 如实呈现）。**成本/年化已与家族统一**
 > （单边 5bp + 空仓货基 1.40% + 365 日历日 + 仓位 0%~100%），可与本家族其它变种横比；
 > 但与 `vol_legs/v12` 的旧口径报告不可直接横比。**2026-11-21 按用户要求上板**：`daily.enabled = true`、
@@ -113,9 +117,9 @@
 > `vol_legs/v1_2_ma_trend_pv/ohlcv.py` 已随 V1-2 于 2026-11-10 删除，
 > **现在唯一的写入方是本目录的 `v18_volume_notes/ohlcv.py`**（`vol_legs/v13_quad_9grid` 只读）；
 > 写入方都在 15:05 前裁掉当日半成品 bar。
-> **2026-12-11 新增全池横截面**：`_ohlcv.json` 已从 7 腿扩到 **54 只**，`backtest_pool.py` 把规则逐票套到全池
-> （单票满仓、T+1 开盘），中位年化 **-1.18%**、仅 **20%** 标的跑赢买入持有 —— 从数据上印证
-> 「宽基/QDII 不接」的边界；逐票行进 `_comparison_all.md` 的 A 表。
+> **2026-12-11 新增全池横截面**：`_ohlcv.json` 已从 7 腿扩到**家族全池（当前第三类 31 只）**，
+> `backtest_pool.py` 把规则逐票套到全池（单票满仓、T+1 开盘），中位年化 **-1.60%**、
+> 仅 **29%** 标的跑赢买入持有 —— 从数据上印证「宽基/QDII 不接」的边界；逐票行进 `_comparison_all.md` 的 A 表。
 > **回测结论：不上线** —— 上线池三腿年化 +1.92% vs 同曝光买入持有 +9.22%（回撤 -19.89% vs -36.75%），
 > 即「只降仓位、不产生超额」；故**不进每日 6 策略表、未注册 `pipeline/strategies.json`**，
 > 需要时手跑 `v18_volume_notes/backtest.py`、`backtest_pool.py` 与 `daily/_daily_scan.py`。
@@ -128,9 +132,9 @@ python strategies/tech_indicators/v11_ma/backtest.py # 任一单指标变种单�
 python strategies/tech_indicators/compare.py         # 全家族横截面（基线五 + v1~v7）
 python strategies/tech_indicators/v16_trin/backtest.py   # TRIN 市场广度择时（需先建 data/_breadth_daily.json）
 python data/_refresh_breadth.py --full                   # 上一条的前置：回补全市场广度库
-python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓 54 只 ETF 的收盘 + 成交量（data/_etf_cv_klines.json）
+python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓家族池 ETF 的收盘 + 成交量（data/_etf_cv_klines.json）
 python strategies/tech_indicators/v17_octo_trend/backtest.py         # V17 八态趋势全池回测（逐标的 + 组合 + 八态后验）
-python strategies/tech_indicators/v17_octo_trend/daily/_daily_scan.py   # V17 每日仓位（54 只八态 · 产出 md/json）
+python strategies/tech_indicators/v17_octo_trend/daily/_daily_scan.py   # V17 每日仓位（家族池八态 · 产出 md/json）
 ```
 
 ## 每日操作（固定 6 策略）
@@ -145,7 +149,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 拆开看则是 5 步：`v9_right_side/scan.py` → `v9_right_side/_scan_report.py` → `v10_lights/scan.py` → `v10_lights/_scan_report.py` → `daily/_daily_recommend.py`。
 
 - **先刷新行情**：`data/_refresh_data.py` 拉最新日线并重算指标；刷新失败的标的会被标 `❌`，陈旧数据标 `⚠️ 陈旧(日期)`，不作为最新信号。
-- 基于最新一根 K 线，对 54 只场内 ETF（前四类）输出六个策略的当日动作（买入 0→1 / 卖出 1→0 / 持有 / 空仓；v9 的「观察/否决」与 v10 的「建仓」另计「其他」列），并给出 6 策略共振名单。
+- 基于最新一根 K 线，对家族池场内 ETF（2026-12-11 起第三类 31 只）输出六个策略的当日动作（买入 0→1 / 卖出 1→0 / 持有 / 空仓；v9 的「观察/否决」与 v10 的「建仓」另计「其他」列），并给出 6 策略共振名单。
 - 六个策略的增删只改 `_daily_recommend.py` 顶部的 `STRATS` 一处（**并同步 `pipeline/strategies.json` 的 `daily.strategies`**，看板解析器按它动态取列）；MACD/V3/V6/V7 复用各变种自己的实现，v9/v10 读各自 `daily/*_scan_out.jsonl`，不重复维护。
 - 产物：`daily/_daily_recommend.md`。
 
@@ -156,7 +160,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 | **V6** | 变种 6 打分制 | 4 项看多票数 ≥4 买、≤2 卖（阈值 = 参数网格最优） | ⚠ **WF OOS 夏普 0.23**，远低于 MACD 0.42 |
 | **V7** | 变种 7 风格路由 | 按风格自动选：避险→买入持有 · 防御→BOLL · 中枢/其他→MACD · 进攻→V3 | **训练期映射 OOS 0.54** vs 最佳统一 v3 0.52 / BH 0.39（2024+ 窗口） |
 | **V9** | 变种 9 右侧买入 | 五票确认（缺一票标「观察」，等次日不埋伏）；硬否决：5 日涨幅 >12% / 20 日均额 <0.3 亿 | 中位年化 +2.24% vs BH +2.48%，换回撤 |
-| **V10** | 变种 10 亮灯 | 门槛全过 + 灯评分达 enter_min 且必备灯达标 → 目标仓位 >0；否则空仓 | 54 只 +0.1% vs BH +2.6%（≈0） |
+| **V10** | 变种 10 亮灯 | 门槛全过 + 灯评分达 enter_min 且必备灯达标 → 目标仓位 >0；否则空仓 | 31 只中位 −0.3% vs 恒持 −0.7%，跑赢 39%（≈无增量，全池中位 Δ 为负） |
 
 > **执行口径：T 日收盘出信号 → T+1 日收盘成交**（v16 主口径 / v18 因有开盘价仍按 T+1 开盘）。
 > 2026-12-10 二次统一：六列与全家族其余变种一起改为**单边 5bp + 空仓货基 1.40% +
@@ -170,9 +174,10 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 > V6 的全样本网格最优在新口径下仍是 `4/3`，`DEFAULT_PARAM` 仍为 `4/2`（待定）。
 
 > **全策略综合对比见 `_comparison_all.md`**（`python strategies/tech_indicators/compare_all.py`）：
-> **A 表** = 54 只逐标的横截面，覆盖基线五 + v1~v7 + v9 + v10 + v17 + v22；
+> **A 表** = 家族池逐标的横截面（2026-12-11 起第三类 31 只），覆盖基线五 + v1~v7 + v9 + v10 + v16 + v17 + v18 + v22；
 > **B 表** = 组合/市场级单条净值，覆盖 v16 主口径（510300）、v16 池内 3 只、v18 上线 3 腿、v22 组合层。
-> 两表不可混读：A 表看逐标的中位数，B 表看真实资金曲线。
+> **C 表** = 每个策略适用的标的（跑赢恒持 ≥3pp 且回撤更浅）；**D 表** = 每个标的的 top3 策略；
+> **E 节** = 策略分层（优秀/可用/观察/淘汰）与逐标的建议。A/B 两表不可混读：A 表看逐标的中位数，B 表看真实资金曲线。
 > `compare.py` / `_comparison_report.md` 只保留基线五 + v1~v7 的同引擎横截面，作为 A 表的子集。
 
 ## v16 TRIN（市场广度择时 · 不进每日 6 策略表）
@@ -185,8 +190,8 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
   胜率 53.6%、择时边际 +13.2bp/日；买入持有 510300 为 +3.34% / -52.97%。**只降回撤、不增收益**，
   且 1.4 在参数曲面上是「越高越差」的斜坡而不是平台 —— 详见 `v16_trin/backtest/_v16_report.md`。
 - **横截面口径（2026-12-11，进 A 表）**：`v16_trin/backtest_xs.py` 把同一个 TRIN `buy` 序列
-  **逐票**套到 54 只池（单票满仓、T+1 收盘、5bp+货基+365、第 61 根起）：
-  中位年化 **+0.88%**、跑赢自身买入持有 **44%**、回撤更小 100%、882 笔、胜率 54.1%。
+  **逐票**套到家族池（单票满仓、T+1 收盘、5bp+货基+365、第 61 根起；2026-12-11 起 31 只）：
+  中位年化 **+0.38%**、跑赢自身买入持有 **55%**、回撤更小 100%、442 笔、胜率 49.8%。
   逐票行 `backtest/_v16_xs_bt.jsonl` 供 `_comparison_all.md` 的 A 表。
   这不是「选股」，是「同一市场信号 × 不同标的」的横截面，与 B 表的 510300/池内 3 只口径互补。
 - 每日读数：`python strategies/tech_indicators/v16_trin/scan.py` → `v16_trin/daily/_v16_signal.md`。

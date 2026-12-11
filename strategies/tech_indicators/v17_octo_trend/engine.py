@@ -2,7 +2,7 @@
 """V17 · 八态趋势状态机（指标 → 结构 regime → 八态 → 许可上限 → 仓位 → 净值）。
 
 从 `vol_legs/v12_octo_trend/engine.py` 复制，**判定逻辑一行未改**；相对的改动只有两处，
-都写在 `rule.py` 的 docstring 里：标的换成家族 54 只场内 ETF（收盘 + ETF 自身成交量）、
+都写在 `rule.py` 的 docstring 里：标的换成家族场内 ETF（收盘 + ETF 自身成交量）、
 数据来自 `data.frame(code)`。判定流程严格六步，顺序不能变：
 
   1. 结构（长期层）：三票 `s1 = MA20>MA60` · `s2 = MA60 > MA60[−20]` · `s3 = close > MA250`，

@@ -84,10 +84,11 @@ def main(base, key, sig_fn, here):
 
     variant = key
     outdir = os.path.join(here, "backtest")
+    REF = base._pool.rows()[0]["code"]      # 代表标的：池内第一只
     ind, lk = base.load()
     rows = []
     baserows = {s: [] for s in base.STRAT}
-    curves, dates_510300 = {}, None
+    curves, dates_ref = {}, None
 
     for code, r in ind.items():
         if code not in lk:
@@ -111,8 +112,8 @@ def main(base, key, sig_fn, here):
             baserows[s].append({"code": code, "m": m5, "bh": bh, "trades": tr5})
             bc[s] = eq5
 
-        if code == "510300":
-            dates_510300 = dates[base.WARMUP:]
+        if code == REF:
+            dates_ref = dates[base.WARMUP:]
             curves = {"BH": bh_eq, variant: eq}
             curves.update(bc)
 
@@ -173,10 +174,10 @@ def main(base, key, sig_fn, here):
     L.append(f"| 买入持有(基准) | {base.pct(c_bh_ann)} | {base.pct(c_bh_dd)} | {c_bh_sh:.2f} | "
              f"100% | — | — | 1 | — |")
 
-    L += ["", "## 代表标的：510300 沪深300ETF（2015-01-05 起）", "",
+    L += ["", f"## 代表标的：{REF}（池内第一只）", "",
           "| 口径 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
           "|---|---|---|---|---|---|---|---|---|"]
-    v510 = {x["code"]: x for x in rows}["510300"]
+    v510 = {x["code"]: x for x in rows}[REF]
     bh510, m510 = v510["bh"], v510["m"]
     L.append(f"| 买入持有 | {base.pct(bh510['ann'])} | {base.pct(bh510['dd'])} | "
              f"{bh510['sharpe']:.2f} | {base.pct(bh510['total'])} | {bh510['calmar']:.2f} | 1 | — | — |")
@@ -186,7 +187,7 @@ def main(base, key, sig_fn, here):
     for s in base.STRAT:
         if s == variant:
             continue
-        m5 = {x["code"]: x for x in baserows[s]}["510300"]["m"]
+        m5 = {x["code"]: x for x in baserows[s]}[REF]["m"]
         L.append(f"| {s} | {base.pct(m5['ann'])} | {base.pct(m5['dd'])} | {m5['sharpe']:.2f} | "
                  f"{base.pct(m5['total'])} | {m5['calmar']:.2f} | {m5['n']} | "
                  f"{base.pct(m5['win_rate'])} | {m5['payoff']:.2f} |")
@@ -200,9 +201,9 @@ def main(base, key, sig_fn, here):
     rpt = os.path.join(outdir, f"_{variant}_report.md")
     with open(rpt, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
-    if dates_510300:
-        _plot(dates_510300, curves, os.path.join(outdir, f"_{variant}_510300.png"),
-              f"510300 沪深300ETF · {variant} vs 其余基线 vs 买入持有（净值, 起=1）")
+    if dates_ref:
+        _plot(dates_ref, curves, os.path.join(outdir, f"_{variant}_{REF}.png"),
+              f"{REF} · {variant} vs 其余基线 vs 买入持有（净值, 起=1）")
 
     print("报告:", rpt)
     print("结果:", os.path.join(outdir, f"_{variant}_results.jsonl"))

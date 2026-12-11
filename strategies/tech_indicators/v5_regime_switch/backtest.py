@@ -159,7 +159,7 @@ def _row(label, a):
             f"{a['pooled']['n']} | {a['pooled']['profit_factor']:.2f} |")
 
 
-def _plot(dates, curves, path):
+def _plot(dates, curves, path, code="池内代表"):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -175,7 +175,7 @@ def _plot(dates, curves, path):
     for kk in ["买入持有", "基线MACD", "v3突破", "v4抄底", "Regime切换"]:
         if kk in curves:
             ax.plot(x, curves[kk], label=kk, color=colors.get(kk), linewidth=1.5)
-    ax.set_title("510300 沪深300ETF · Regime切换 vs v3/v4 vs 买入持有（净值, 起=1）")
+    ax.set_title(f"{code} · Regime切换 vs v3/v4 vs 买入持有（净值, 起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend()
@@ -186,10 +186,11 @@ def _plot(dates, curves, path):
 
 
 def main():
+    REF = base._pool.rows()[0]["code"]      # 代表标的：池内第一只
     ind, lk = base.load()
     rows = {"Regime切换": [], "v3突破": [], "v4抄底": []}
     baserows = {s: [] for s in base.STRAT}
-    curves, dates_510300 = {}, None
+    curves, dates_ref = {}, None
 
     for code, r in ind.items():
         close = base._arr(lk[code]["close"])
@@ -200,16 +201,16 @@ def main():
         for name, fn in (("Regime切换", sig_regime), ("v3突破", sig_v3), ("v4抄底", sig_v4)):
             m, eq, tr = base.backtest(close, fn(close, r), dates, code)
             rows[name].append({"code": code, "m": m, "bh": bh, "trades": tr})
-            if code == "510300":
+            if code == REF:
                 curves[name] = eq
         sigs = base.build_signals(close, r)
         for s in base.STRAT:
             m5, eq5, tr5 = base.backtest(close, sigs[s], dates, code)
             baserows[s].append({"code": code, "m": m5, "bh": bh, "trades": tr5})
-            if code == "510300" and s == "MACD":
+            if code == REF and s == "MACD":
                 curves["基线MACD"] = eq5
-        if code == "510300":
-            dates_510300 = dates[WARMUP:]
+        if code == REF:
+            dates_ref = dates[WARMUP:]
             curves["买入持有"] = bh_eq
 
     os.makedirs(OUTDIR, exist_ok=True)
@@ -292,14 +293,14 @@ def main():
           "「震荡空仓」虽把回撤降到 -15%，但收益代价过大。说明 ER 这类滞后状态指标切换会带来边界反复。",
           ]
 
-    L += ["", "## 代表标的：510300 沪深300ETF（2015-01-05 起）", "",
+    L += ["", f"## 代表标的：{REF}（池内第一只）", "",
           "| 口径 | 年化 | 最大回撤 | 夏普 | 总收益 | 卡玛比率 | 交易 | 胜率 | 盈亏比 |",
           "|---|---|---|---|---|---|---|---|---|"]
-    bh510 = {x["code"]: x for x in rows[VARIANT]}["510300"]["bh"]
+    bh510 = {x["code"]: x for x in rows[VARIANT]}[REF]["bh"]
     L.append(f"| 买入持有 | {base.pct(bh510['ann'])} | {base.pct(bh510['dd'])} | {bh510['sharpe']:.2f} | "
              f"{base.pct(bh510['total'])} | {bh510['calmar']:.2f} | 1 | — | — |")
     for name in [VARIANT, "v3突破", "v4抄底"]:
-        m = {x["code"]: x for x in rows[name]}["510300"]["m"]
+        m = {x["code"]: x for x in rows[name]}[REF]["m"]
         L.append(f"| {name} | {base.pct(m['ann'])} | {base.pct(m['dd'])} | {m['sharpe']:.2f} | "
                  f"{base.pct(m['total'])} | {m['calmar']:.2f} | {m['n']} | "
                  f"{base.pct(m['win_rate'])} | {m['payoff']:.2f} |")
@@ -310,7 +311,7 @@ def main():
 
     with open(os.path.join(OUTDIR, "_v5_regime_switch_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
-    _plot(dates_510300, curves, os.path.join(OUTDIR, "_v5_regime_switch_510300.png"))
+    _plot(dates_ref, curves, os.path.join(OUTDIR, f"_v5_regime_switch_{REF}.png"), REF)
     print("报告:", os.path.join(OUTDIR, "_v5_regime_switch_report.md"))
 
 

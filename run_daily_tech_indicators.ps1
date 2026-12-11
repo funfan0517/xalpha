@@ -37,7 +37,7 @@ Write-Host "[4/6] 生成技术指标每日操作建议 (MACD / V3 / V6 / V7 / V9
 python -W ignore strategies\tech_indicators\daily\_daily_recommend.py
 if ($LASTEXITCODE -ne 0) { throw "tech_indicators daily failed" }
 
-Write-Host "[5/6] 变种17 八态趋势 · 每日仓位 (54 只 ETF, 联网增量刷新约 45s)..."
+Write-Host "[5/6] 变种17 八态趋势 · 每日仓位 (家族池 ETF, 联网增量刷新约 1min)..."
 python -W ignore strategies\tech_indicators\v17_octo_trend\daily\_daily_scan.py
 if ($LASTEXITCODE -ne 0) { throw "v17 daily scan failed" }
 
@@ -47,7 +47,7 @@ Write-Host "Done. 报告: strategies\tech_indicators\daily\_daily_recommend.md"
 Write-Host "      V22: strategies\tech_indicators\v22_boll_rsi_reversion\daily\_v22_daily.md"
 Write-Host "      V17: strategies\tech_indicators\v17_octo_trend\daily\_v17_octo_daily.md"
 Write-Host "      看板: data\_daily_digest.html 板块5（v9/v10 的 dashboard html 需手动跑 _scan_report.py）"
-Write-Host "[i] 固定 6 策略各跑一遍, 全池 = _universe.md 前四类(54 只)不做 A/B 分级; 信号用收盘(盘后), 执行用次日开盘."
+Write-Host "[i] 固定 6 策略各跑一遍, 全池 = _universe.md 第三类(31 只, 见 _pool.py)不做 A/B 分级; 信号用收盘(盘后), 执行用 T+1 收盘."
 Write-Host "[i] v9/v10 是状态机型变种, 由各自 scan.py 先落盘, 汇总脚本只读产物."
 Write-Host "[i] v22 = 第三类 31 只行业主题 ETF, 逐只动作 + ★(年化差>0, 策略跑赢躺平)."
 Write-Host "[i] 机械规则, 非投资建议."

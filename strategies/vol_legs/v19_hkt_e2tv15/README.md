@@ -16,7 +16,7 @@ V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%。t �
 ## 文件
 
 ```
-v19_hkt_v3/
+v19_hkt_e2tv15/
 ├── engine.py            # LEG / weight() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -30,10 +30,10 @@ v19_hkt_v3/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v19_hkt_v3/backtest.py
-python strategies/vol_legs/v19_hkt_v3/daily/_daily_scan.py
-python strategies/vol_legs/v19_hkt_v3/research/_plot_leg.py
-python strategies/vol_legs/v19_hkt_v3/research/_plot_leg.py --years 3
+python strategies/vol_legs/v19_hkt_e2tv15/backtest.py
+python strategies/vol_legs/v19_hkt_e2tv15/daily/_daily_scan.py
+python strategies/vol_legs/v19_hkt_e2tv15/research/_plot_leg.py
+python strategies/vol_legs/v19_hkt_e2tv15/research/_plot_leg.py --years 3
 ```
 
 机械规则输出，非投资建议。

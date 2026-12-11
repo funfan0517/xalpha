@@ -1,6 +1,6 @@
 # v18 回测报告 · 科创50
 
-> 由 `strategies/vol_legs/v18_kc50_e2tv/backtest.py` 生成。**★ 研究超越项**。
+> 由 `strategies/vol_legs/v18_kc50_e2tv15/backtest.py` 生成。**★ 研究超越项**。
 
 ## 规则
 

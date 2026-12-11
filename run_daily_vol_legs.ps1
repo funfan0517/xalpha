@@ -26,7 +26,7 @@
 #   v4 的 daily_scan、各引擎的 9 张图、v12 状态图、v14~v20 的 _3y.png —— 需要时手动跑（示例）:
 #     python strategies\vol_legs\v4_erp_band\daily\_daily_scan.py --refresh
 #     python strategies\vol_legs\v2_boll_breakout\research\_plot_leg.py --leg a500 --leg hs300 --leg kc50
-#     python strategies\vol_legs\v14_a500_e2\research\_plot_leg.py --years 3   # 近三年图同理
+#     python strategies\vol_legs\v14_a500_e2_v12v9\research\_plot_leg.py --years 3   # 近三年图同理
 # 已退出默认流程(需要时手动跑):
 #   python strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py        # 第 4 步已跑，此处仅作单跑入口; V1-2 已于 2026-11-10 删除
 #   python strategies\vol_legs\v7_us_gate\daily\_daily_scan.py       # V7 年线闸门(全七腿, 月末)
@@ -99,13 +99,13 @@ if ($LASTEXITCODE -ne 0) { throw "vol_legs scan failed" }
 Write-Host ""
 Write-Host "[2/4] Recomputing v14~v20 single-leg variants (7 parallel python processes) ..."
 $legScans = @(
-    "strategies\vol_legs\v14_a500_e2\daily\_daily_scan.py",
-    "strategies\vol_legs\v15_hs300_min2\daily\_daily_scan.py",
-    "strategies\vol_legs\v16_ndx_sw\daily\_daily_scan.py",
-    "strategies\vol_legs\v17_spx_v12\daily\_daily_scan.py",
-    "strategies\vol_legs\v18_kc50_e2tv\daily\_daily_scan.py",
-    "strategies\vol_legs\v19_hkt_v3\daily\_daily_scan.py",
-    "strategies\vol_legs\v20_gold_v5\daily\_daily_scan.py"
+    "strategies\vol_legs\v14_a500_e2_v12v9\daily\_daily_scan.py",
+    "strategies\vol_legs\v15_hs300_min2_v12v2\daily\_daily_scan.py",
+    "strategies\vol_legs\v16_ndx_sw_v12\daily\_daily_scan.py",
+    "strategies\vol_legs\v17_spx_eq_v12v10\daily\_daily_scan.py",
+    "strategies\vol_legs\v18_kc50_e2tv15\daily\_daily_scan.py",
+    "strategies\vol_legs\v19_hkt_e2tv15\daily\_daily_scan.py",
+    "strategies\vol_legs\v20_gold_e2tv10\daily\_daily_scan.py"
 )
 foreach ($b in @(Invoke-PyParallel -Scripts $legScans)) {
     Write-Warning "$b failed - 保留上次产物"
@@ -116,17 +116,17 @@ Write-Host ""
 Write-Host "[3/4] Refreshing 7 figure-wall PNGs (v14~v20 long) ..."
 
 Write-Host "  - v14 中证A500 长期图(串行预热 matplotlib) ..."
-python -W ignore strategies\vol_legs\v14_a500_e2\research\_plot_leg.py
+python -W ignore strategies\vol_legs\v14_a500_e2_v12v9\research\_plot_leg.py
 if ($LASTEXITCODE -ne 0) { Write-Warning "v14 plot failed (exit $LASTEXITCODE) - 保留上次的图" }
 
 Write-Host "  - v15~v20 六张长期图并行（6 个 python 进程）..."
 $legFigs = @(
-    "strategies\vol_legs\v15_hs300_min2\research\_plot_leg.py",
-    "strategies\vol_legs\v16_ndx_sw\research\_plot_leg.py",
-    "strategies\vol_legs\v17_spx_v12\research\_plot_leg.py",
-    "strategies\vol_legs\v18_kc50_e2tv\research\_plot_leg.py",
-    "strategies\vol_legs\v19_hkt_v3\research\_plot_leg.py",
-    "strategies\vol_legs\v20_gold_v5\research\_plot_leg.py"
+    "strategies\vol_legs\v15_hs300_min2_v12v2\research\_plot_leg.py",
+    "strategies\vol_legs\v16_ndx_sw_v12\research\_plot_leg.py",
+    "strategies\vol_legs\v17_spx_eq_v12v10\research\_plot_leg.py",
+    "strategies\vol_legs\v18_kc50_e2tv15\research\_plot_leg.py",
+    "strategies\vol_legs\v19_hkt_e2tv15\research\_plot_leg.py",
+    "strategies\vol_legs\v20_gold_e2tv10\research\_plot_leg.py"
 )
 foreach ($b in @(Invoke-PyParallel -Scripts $legFigs)) {
     Write-Warning "$b failed - 保留上次的图"

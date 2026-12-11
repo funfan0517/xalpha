@@ -19,13 +19,13 @@
     v14 a500  E2 前二等权 (V12+V9)/2 ................. 用户指定（后段 0.50 < 0.55）
     v15 hs300  MIN2 双确认 (V12∩V2) .................. ★ 超越项
     v16 ndx    MA200 切换（上=V10 / 下=V12）........... ★ 超越项
-    v17 spx    EQ13 一三名等权 (V12+V9)/2 ............. 用户指定（夏普 0.60 < 基线 0.64）
+    v17 spx    EQ_V12_V10 等权 (V12+V10)/2 ............. 用户指定（2026-12-11 改；未过双闸门）
     v18 kc50   E2(V12+V3)×TV15 波动上限 ............... ★ 超越项
     v19 hkt    E2(V3+V2)×TV15 波动上限 ................ ★ 超越项
     v20 gold   E2(V5+V12)×TV10 波动上限 ............... ★ 超越项
 
 ⚠ v14 在 2026-11-19 换过两次：上午 E3（V3+V2+V12，因 v12 慢跌改 0%）、下午改 E2
-（V3+V12，因 v12 波动层按腿后 A500 的 ★2/★3 互换）。目录名同步 `v14_a500_e3` → `v14_a500_e2`。
+（V3+V12，因 v12 波动层按腿后 A500 的 ★2/★3 互换）。目录名同步 `v14_a500_e3` → `v14_a500_e2_v12v9`。
 
 **2026-12-09**：v12 的 `CAP_OPT` 收窄（标普500 撤回覆盖、纳指100 只留 `强回调 80`，
 见 `v12_octo_trend/research/cap_opt_search/`）后本桥重跑 —— **七条腿的采用项不变**，
@@ -115,11 +115,11 @@ _SPECS = {
 # v21 自带 engine.py 且不走 bridge，但它同样会污染 `import engine` 的解析结果，一并摘掉。
 _SHADOW_DIRS = {
     os.path.join(_HERE, d) for d in (
-        "v14_a500_e2", "v15_hs300_min2", "v16_ndx_sw", "v17_spx_v12",
-        "v18_kc50_e2tv", "v19_hkt_v3", "v20_gold_v5", "v21_livermore_keypoint")
+        "v14_a500_e2_v12v9", "v15_hs300_min2_v12v2", "v16_ndx_sw_v12", "v17_spx_eq_v12v10",
+        "v18_kc50_e2tv15", "v19_hkt_e2tv15", "v20_gold_e2tv10", "v21_livermore_keypoint")
 } | {os.path.join(_HERE, d, "research") for d in (
-        "v14_a500_e2", "v15_hs300_min2", "v16_ndx_sw", "v17_spx_v12",
-        "v18_kc50_e2tv", "v19_hkt_v3", "v20_gold_v5", "v21_livermore_keypoint")}
+        "v14_a500_e2_v12v9", "v15_hs300_min2_v12v2", "v16_ndx_sw_v12", "v17_spx_eq_v12v10",
+        "v18_kc50_e2tv15", "v19_hkt_e2tv15", "v20_gold_e2tv10", "v21_livermore_keypoint")}
 
 
 @contextlib.contextmanager

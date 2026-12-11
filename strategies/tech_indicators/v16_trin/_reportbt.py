@@ -95,7 +95,7 @@ def plot(summary):
     ax = axes[0][0]
     ax.plot(d1, idx["nav"], color="#c62828", lw=1.5, label="TRIN 择时")
     ax.plot(d1, idx["base"], color="#90a4ae", lw=1.2, label="510300 买入持有")
-    ax.set_title("主口径：510300（次日开盘成交）")
+    ax.set_title("主口径：510300（次日收盘成交）")
     ax.legend(loc="upper left")
     ax.grid(alpha=0.25)
 
@@ -184,8 +184,8 @@ def build():
     # 买入持有的波动/夏普：从 summary 的 base 净值补算
     base = np.asarray(summary["index"]["base"], float)
     dr = np.diff(base) / base[:-1]
-    mb["vol"] = float(np.std(dr, ddof=0) * np.sqrt(252))
-    mb["sharpe"] = float(np.mean(dr) / np.std(dr, ddof=0) * np.sqrt(252)) if np.std(dr) > 0 else 0.0
+    mb["vol"] = float(np.std(dr, ddof=0) * np.sqrt(365))
+    mb["sharpe"] = float(np.mean(dr) / np.std(dr, ddof=0) * np.sqrt(365)) if np.std(dr) > 0 else 0.0
     win = summary["window"]
 
     L = [
@@ -193,11 +193,12 @@ def build():
         "",
         f"> 生成时间：{datetime.now():%Y-%m-%d %H:%M} · 参数标签 `{rule.LABEL}` · "
         f"脚本 `strategies/tech_indicators/v16_trin/backtest.py`",
-        f"> 信号：全市场 **TRIN 5 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日** → 次日买入，"
+        f"> 信号：全市场 **TRIN 5 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日** → 次日收盘买入，"
         f"持有 {rule.HOLD_DAYS} 个交易日后收盘卖出，收盘跌破 -{rule.STOP:.0%} 止损，其余时间空仓",
         f"> 数据：`data/_breadth_daily.json`（沪深 A 股聚合，TRIN 分母口径 `{rule.FIELD}`）"
         f" + `v16_trin/data/_v16_vehicle.json`（510300 前复权 OHLC）",
-        f"> 样本：{win['start']} ~ {win['end']}（{win['days']} 个交易日）· 单边费率 {rule.FEE:.2%} · 不计滑点",
+        f"> 样本：{win['start']} ~ {win['end']}（按标的最长可用历史）· 单边 {rule.FEE:.2%} + 空仓货基 1.40% · "
+        f"年化/波动/夏普按 365 日历日 · 仓位 0%~100% · 不计滑点",
         "",
         "## 一、主口径（视频参数 · 510300 沪深300ETF）",
         "",
@@ -232,8 +233,8 @@ def build():
           f"| 盈亏比 | {num(p['t_stats']['payoff'])} | — |",
           f"| 择时边际 | {p['timing_edge'] * 1e4:+.1f}bp | — |",
           "",
-          "> 执行口径差异：池子口径只能用共享十年库的**收盘价**，成交价 = 信号次日收盘；"
-          "主口径用 510300 的**开盘价**，与视频一致。两行不可直接比大小。",
+          "> 执行口径：主口径与池子口径**均为信号次日收盘成交**（2026-12-11 统一）；"
+          "差别只在执行标的（单一 510300 vs 54 只池内选 3 只等权）。",
           ]
 
     picks = summary.get("pool_picks") or []
@@ -267,7 +268,7 @@ def build():
         "这一层本质上是「跌得多的先买」，并不构成 alpha。",
         "6. **已知边界**：①广度库的股票列表是**当前**存续标的，退市股历史缺失（存活偏差，早年家数略少）；"
         "②沪深 A 股口径不含北交所/B 股；③涨跌方向用前复权收盘自算，除权日不会被误记成暴跌；"
-        "④单边 0.03% 佣金、未计滑点与冲击成本；⑤参数网格是样本内扫描，"
+        "④单边 0.05% 佣金、未计滑点与冲击成本，空仓按货基 1.40% 计息；⑤参数网格是样本内扫描，"
         "用它挑最优格等于过拟合，只能用来判断「参数的形状」；⑥单边熊市里 TRIN 会钝化"
         "（连续高位可以更高），本策略没有趋势过滤，这一点与视频描述一致。",
         "",

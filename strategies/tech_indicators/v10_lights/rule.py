@@ -52,6 +52,7 @@ for _p in (_STRAT, _DIR):
 from v10_lights import data as _data    # noqa: E402
 from v10_lights import engine as _eng   # noqa: E402
 from v10_lights import factors as fx    # noqa: E402
+import _cost  # noqa: E402  家族统一口径（成本/货基/365 日历日）
 
 POOL = _data.POOL
 CATS = _data.CATS
@@ -412,7 +413,7 @@ def base_config(**kw):
         trail_stop=None,
         max_hold=None,
         take_profit=None,                 # 限价止盈（如 0.02 = 涨 2% 即挂单卖出）
-        fee=0.0003,
+        fee=_cost.FEE_SIDE,                # 家族统一单边 5bp（2026-12-10）
         # 滑点（单边, bp）: 额外成本 = slip_k_bp / sqrt(20日均额 / 1亿)。
         # 0 = 只收佣金（合并前的口径, 也是所有已公布回测数字的口径）。
         # 用来回答「放宽流动性门槛到底能不能赚钱」—— 不建模冲击成本时它是不可信的。
@@ -507,7 +508,7 @@ def cost_array(f, cfg):
 
     滑点模型: extra_bp = slip_k_bp / sqrt(20日均额 / 1亿)，上限 slip_cap_bp。
     标定直觉（slip_k_bp=6）: 10亿 -> 1.9bp；1亿 -> 6bp；5000万 -> 8.5bp；
-    2000万 -> 13.4bp；500万 -> 26.8bp 的**额外**成本，叠加 3bp 佣金。
+    2000万 -> 13.4bp；500万 -> 26.8bp 的**额外**成本，叠加 5bp 佣金。
     slip_k_bp=0 时直接返回标量佣金，与合并前口径完全一致（不影响任何既有数字）。
     """
     if not cfg.slip_k_bp:

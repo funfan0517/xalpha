@@ -9,12 +9,13 @@
 本文件只做三件事：**按名分发规则**（`signal()` / `build_signals()`）、**回测与统计**、
 以及五大策略并排对照报告。
 
-口径（2026-12-10 起全家族统一为「T 日收盘出信号 → T+1 日收盘成交」）：
-- 目标仓位 0/1（多头/空仓）；`sig[t]` 是第 t 日收盘算出的信号，**第 t+1 日收盘成交**
-  （`pos[t] = sig[t-1]`，收益按 `pos[t-1] * ret[t]` 计），比旧的「信号日收盘成交」多一个隔夜跳空；
+口径（2026-12-10 二次统一，权威源 `_cost.py`）：
+- 目标仓位为**比例 0%~100%**；事件型信号取 0% 或 100% 两端；`sig[t]` 第 t 日收盘算出，
+  **第 t+1 日收盘成交**（`pos[t] = sig[t-1]`），收益按 `pos[t-1] * ret[t]` 计；
+- 单边成本 **5bp**（按 `|Δw|` 计），空仓部分按货基 **1.40% 年化逐日计息**（365 日历日折算）；
+- 年化收益 / 波动 / 夏普 / Calmar 一律按 **365 日历日**，无风险利率按 0 计；
 - 信号仅用当日及之前的指标（无未来函数）；
-- 未计佣金 / 滑点；无风险利率按 0 计；年化按 252 交易日；
-- 每只标的从其自身可用区间的第 61 个交易日（MA60 预热完成）起回测。
+- 每只标的从其自身最长可用历史起算（指标预热完成后），样本起点不作统一。
 
 产物（相对本文件）：
 - backtest/_tech_indicators_report.md
@@ -47,13 +48,16 @@ if _HERE not in sys.path:                       # 供 _pool 同目录导入
 from pipeline.bt_stats import trade_stats, section_lines, pct  # noqa: E402
 import _refresh_data  # noqa: E402  公用行情刷新器(data/)
 import _pool  # noqa: E402  家族标的池（data/_universe.md 前四类）
+import _cost  # noqa: E402  家族统一口径（成本/货基/365 日历日/仓位 0~100%）
 
 DATA = os.path.join(_ROOT, "data")
 OUTDIR = os.path.join(_HERE, "backtest")
-ANN = 252
+ANN = int(_cost.DAYS_PER_YEAR)
 RF = 0.0
 WARMUP = 60
 COHORT_2015 = "2015-01-06"
+FEE_SIDE = _cost.FEE_SIDE
+CASH_PER_BAR = _cost.CASH_PER_BAR
 
 # ★ 执行口径（2026-12-10 全家族统一）：信号 T 日收盘出，T+1 日收盘成交。
 #   1 = 延后 1 个交易日成交；0 = 旧的「信号日收盘价同时做信号与成交价」口径
@@ -132,69 +136,69 @@ def build_signals(close, r):
     return {s: _rule(s).signal(close, r) for s in STRAT}
 
 
-def _metrics(eq, trades):
+def _metrics(eq, trades, dates=None):
     eq = np.asarray(eq, dtype=float)
-    n = len(eq) - 1
-    total = eq[-1] - 1
-    ann = eq[-1] ** (ANN / n) - 1 if n > 0 and eq[-1] > 0 else 0.0
-    dr = eq[1:] / eq[:-1] - 1
-    vol = float(dr.std(ddof=1)) * np.sqrt(ANN) if len(dr) > 1 else 0.0
-    sharpe = (ann - RF) / vol if vol > 0 else 0.0
-    dd = float((eq / np.maximum.accumulate(eq) - 1).min())
-    calmar = ann / abs(dd) if dd < 0 else 0.0
+    m = _cost.perf(eq, dates=dates, periods=ANN)
     ts = trade_stats(trades)
-    return {"total": float(total), "ann": float(ann), "vol": vol, "sharpe": float(sharpe),
-            "dd": dd, "calmar": float(calmar), "n": ts["n"], "win_rate": ts["win_rate"],
-            "avg_win": ts["avg_win"], "avg_loss": ts["avg_loss"],
-            "payoff": ts["payoff"], "profit_factor": ts["profit_factor"]}
+    m.update({"dd": m["mdd"], "n": ts["n"], "win_rate": ts["win_rate"],
+              "avg_win": ts["avg_win"], "avg_loss": ts["avg_loss"],
+              "payoff": ts["payoff"], "profit_factor": ts["profit_factor"]})
+    return m
 
 
-def _trades_log(sig, close, dates, code, s):
+def _trades_log(sig, close, dates, code, s, fee=FEE_SIDE):
     n = len(close)
     trades, entry = [], None
+    k = (1.0 - fee) ** 2                            # 建/平各付一次单边费
+
+    def _ret(i, j):
+        return close[j] / close[i] * k - 1.0
+
     for t in range(s, n):
-        if entry is None and sig[t] == 1:
+        if entry is None and sig[t] > 0:
             entry = t
-        elif entry is not None and sig[t] == 0:
+        elif entry is not None and sig[t] <= 0:
             trades.append({"code": code, "entry_date": dates[entry], "exit_date": dates[t],
-                           "bars": t - entry, "ret": close[t] / close[entry] - 1})
+                           "bars": t - entry, "ret": _ret(entry, t)})
             entry = None
     if entry is not None:
         trades.append({"code": code, "entry_date": dates[entry], "exit_date": dates[-1],
-                       "bars": (n - 1) - entry, "ret": close[-1] / close[entry] - 1})
+                       "bars": (n - 1) - entry, "ret": _ret(entry, n - 1)})
     return trades
 
 
 def backtest(close, sig, dates, code, s=WARMUP):
-    """0/1 多头/空仓回测（T 日收盘出信号 → T+1 日收盘成交）。
+    """仓位比例回测（T 日收盘出信号 → T+1 日收盘成交）。
 
-    `sig[t]` = 第 t 日收盘算出的信号；`pos[t] = sig[t-EXEC_LAG]` = 第 t 日收盘
-    成交后实际持有的仓位。收益按 `pos[t-1] * ret[t]` 计，故信号日与成交日之间
-    多承担一个隔夜跳空 —— 这是**可执行**口径（旧的 `sig[t-1] * ret[t]` 是
-    「信号日收盘价同时做信号与成交价」，实盘做不到）。
+    `sig[t]` = 第 t 日收盘算出的目标仓位比例（0~1）；`pos[t] = sig[t-EXEC_LAG]`
+    = 第 t 日收盘成交后实际持有比例。每段收益：
+    `w*r + (1-w)*cash_daily - |Δw|*fee`，换手费记在成交日。
     """
     n = len(close)
     sig = np.asarray(sig, dtype=float).ravel()
     lag = max(int(EXEC_LAG), 0)
     pos = np.zeros(n, dtype=float)
     if n > s + lag:
-        pos[s + lag:] = sig[s:n - lag]              # pos[t] = sig[t - lag]
+        pos[s + lag:] = np.clip(sig[s:n - lag], 0.0, 1.0)   # 仓位比例 0~100%
     eq = [1.0]
     for t in range(s + 1, n):
+        w_prev = pos[t - 2] if t >= 2 else 0.0
+        w = pos[t - 1]
         r = close[t] / close[t - 1] - 1
-        eq.append(eq[-1] * (1 + pos[t - 1] * r))
+        step = 1.0 + w * r + (1.0 - w) * CASH_PER_BAR - abs(w - w_prev) * FEE_SIDE
+        eq.append(eq[-1] * step)
     trades = _trades_log(pos, close, dates, code, s)
-    m = _metrics(eq, trades)
+    m = _metrics(eq, trades, dates=dates[s:])
     m["exposure"] = float(np.mean(pos[s:n]))
     return m, eq, trades
 
 
 def backtest_bh(close, dates, code, s=WARMUP):
     n = len(close)
-    eq = [close[t] / close[s] for t in range(s, n)]
+    eq = [1.0 if t == s else (1.0 - FEE_SIDE) * close[t] / close[s] for t in range(s, n)]
     trades = [{"code": code, "entry_date": dates[s], "exit_date": dates[-1],
-               "bars": (n - 1) - s, "ret": close[-1] / close[s] - 1}]
-    m = _metrics(eq, trades)
+               "bars": (n - 1) - s, "ret": close[-1] / close[s] * (1.0 - FEE_SIDE) - 1.0}]
+    m = _metrics(eq, trades, dates=dates[s:])
     m["exposure"] = 1.0
     return m, eq
 
@@ -271,8 +275,8 @@ def main():
 
     L = [
         "# 技术指标五大策略 · 全池回测",
-        f"> {len(results['MA'])} 只场内 ETF（_universe.md 前四类）· 各自全历史（第 61 个交易日起）· 多头/空仓 0-1 · "
-        f"信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0",
+        f"> {len(results['MA'])} 只场内 ETF（_universe.md 前四类）· 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
+        f"信号 T 日收盘出、**T+1 日收盘成交** · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0",
         "",
         "## 策略规则",
         "",
@@ -327,9 +331,10 @@ def main():
         L += section_lines(pooled, title=f"单笔交易统计（全池合并 · {s}）")
 
     L += ["",
-          "> 口径：信号 T 日收盘出、T+1 日收盘成交（`EXEC_LAG=1`）；单笔=建/平仓收盘价收益（未计费用）；"
+          "> 口径：仓位比例 0%~100%；信号 T 日收盘出、T+1 日收盘成交（`EXEC_LAG=1`）；"
+          "单边成本 5bp（按 |Δw| 计）、空仓部分按货基 1.40% 年化计息；单笔=建/平仓收盘价收益（已扣双边 5bp）；"
           "胜率=盈利笔数/总笔数；盈亏比=平均盈利/|平均亏损|；利润因子=总盈利/|总亏损|。"
-          "夏普按无风险利率 0 计。**模拟结果，非投资建议。**"]
+          "年化/波动/夏普按 365 日历日折算，夏普 rf=0。**模拟结果，非投资建议。**"]
 
     with open(os.path.join(OUTDIR, "_tech_indicators_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))

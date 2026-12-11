@@ -2,7 +2,7 @@
 """v19 回测：恒生科技 · V3 MACD+BOLL（当前 ★1）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v19_hkt_v3/backtest.py`
+用法：`python strategies/vol_legs/v19_hkt_e2tv15/backtest.py`
 """
 import io
 import json
@@ -64,7 +64,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v19 回测报告 · 恒生科技", "",
-        f"> 由 `strategies/vol_legs/v19_hkt_v3/backtest.py` 生成。**研究确认无提升**。", "",
+        f"> 由 `strategies/vol_legs/v19_hkt_e2tv15/backtest.py` 生成。**研究确认无提升**。", "",
         "## 规则", "",
         "V3 MACD+BOLL 开口突破（原生 macd_boll.weight）+ 波动上限 TV20%。", "",
         f"逐日权重来自原生引擎（`_top3_bridge.py`），t 日收盘决策 → T+1 收益；"

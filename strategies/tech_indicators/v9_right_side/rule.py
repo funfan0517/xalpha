@@ -28,12 +28,21 @@
 
 执行口径
   当日收盘算信号 -> **次日收盘**成交（十年库只有收盘价，无开盘价；不用未来数据）。
-  单边费率 FEE（场内 ETF 佣金口径）。0/1 满仓，不做分层仓位。
+  单边费率 FEE = 5bp（家族统一 `_cost.py`）；仓位比例 0%~100%（本策略取两端）；
+  空仓部分按货基 1.40% 年化计息（365 日历日折算）。
 
 参数改动只改本文件；`pipeline/strategies.json` 的 thresholds 是镜像。
 """
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+_TI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TI not in sys.path:
+    sys.path.insert(0, _TI)
+import _cost  # noqa: E402  家族统一口径（成本/货基/365 日历日）
 
 # ---- 五票确认 ----
 # 2026-10-18 由 research/_sweep.py 选定：5 票全过 vs 4 票的中位数对照 ——
@@ -64,9 +73,9 @@ EXIT_REQUIRE_SLOPE = False   # True = 还要求 MA20 同期走平/下行才离�
 STOP_LOOKBACK = 10       # 结构止损位 = 信号日前 N 日最低收盘（10 日：止损更近，边际更高）
 
 # ---- 执行 ----
-FEE = 0.0003             # 单边交易成本（场内 ETF 佣金口径）
+FEE = _cost.FEE_SIDE     # 单边交易成本（家族统一 5bp）
 START = "2015-01-01"     # 抓取/样本可用起点（指标 warm-up 用）
-SAMPLE_FROM = "2016-09-01"   # 回测样本起点（十年口径）
+SAMPLE_FROM = START      # 回测样本起点与家族一致：各自最长可用历史（第 61 根起）
 MIN_BARS = 250           # 样本内最少交易日（MA60/250 日分位预热）
 LABEL = "rs5v1"          # 本参数组标签（写进报告，便于后续对照）
 
@@ -223,6 +232,7 @@ def run_engine(close, sig, begin=0, fee=FEE):
     stop_px = None
 
     for i in range(n):
+        cash *= 1.0 + _cost.CASH_PER_BAR        # 空仓部分按货基逐日计息（365 日历日折算）
         if i > begin:
             t = i - 1                          # 信号日（收盘判定），i 日收盘执行
             if shares > 0:

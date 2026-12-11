@@ -2,7 +2,7 @@
 """v15 回测：沪深300 · MIN2 双确认（V2∩V12）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v15_hs300_min2/backtest.py`
+用法：`python strategies/vol_legs/v15_hs300_min2_v12v2/backtest.py`
 """
 import io
 import json
@@ -65,7 +65,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v15 回测报告 · 沪深300", "",
-        f"> 由 `strategies/vol_legs/v15_hs300_min2/backtest.py` 生成。**★ 研究超越项**。", "",
+        f"> 由 `strategies/vol_legs/v15_hs300_min2_v12v2/backtest.py` 生成。**★ 研究超越项**。", "",
         "## 规则", "",
         "min(V2 BOLL 突破仓位, V12 八态趋势许可上限)——两条都认可才持仓。", "",
         f"逐日权重来自原生引擎（`_top3_bridge.py`），t 日收盘决策 → T+1 收益；"

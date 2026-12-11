@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v22 标的池 · tech_indicators README 的「第三类 A 股行业主题」（31 只场内 ETF）。
+"""v22 标的池 · 与家族统一为 `_universe.md` **前四类**（54 只场内 ETF）。
 
-池的唯一来源 = `data/_universe.md` 第三类里**有场内 ETF 对应**的行（经
-`pipeline.universe.inner_rows_cats((3,))` 派生，不硬编码代码）。
+池的唯一来源 = `data/_universe.md` 前四类里**有场内 ETF 对应**的行（经
+`pipeline.universe.inner_rows_cats((1,2,3,4))` 派生，不硬编码代码）。
+2026-12-11 按用户要求从「第三类 31 只」扩到家族全池 54 只，以便与其它变种横比。
 行情源 = `data/_long_klines.json`（前复权收盘，tech_indicators 家族标准）。
 
 例：银行 512800 / 保险 512070 / 券商 512000 / 房地产 512200 / 基建 516970 /
@@ -29,12 +30,12 @@ if _ROOT not in sys.path:
 
 from pipeline import universe  # noqa: E402
 
-CAT = 3
+CATS = (1, 2, 3, 4)          # 家族统一池：_universe.md 前四类
 LK = os.path.join(_ROOT, "data", "_long_klines.json")
 
 
 def _rows():
-    return universe.inner_rows_cats((CAT,))
+    return universe.inner_rows_cats(CATS)
 
 
 META = {}
@@ -44,7 +45,7 @@ CODES = list(META)
 
 
 def load():
-    """第三类行业主题 ETF 的收盘价 Series（前复权）。缺数据的不进入回测。"""
+    """家族全池 ETF 的收盘价 Series（前复权）。缺数据的不进入回测。"""
     with open(LK, encoding="utf-8") as f:
         lk = json.load(f)
     out = {}
@@ -62,4 +63,4 @@ if __name__ == "__main__":
     for c, s in d.items():
         print(f"{c} {META[c]['theme']:12s} {META[c]['name']:10s} "
               f"{s.index[0].date()} ~ {s.index[-1].date()} n={len(s)}")
-    print(f"共 {len(d)} 只（第三类场内 {len(CODES)} 只）")
+    print(f"共 {len(d)} 只（前四类场内 {len(CODES)} 只）")

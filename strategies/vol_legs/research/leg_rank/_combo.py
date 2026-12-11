@@ -62,7 +62,8 @@
   `v12_octo_trend/research/_v12_grid_all.png`，可直接并排看。采用项 = 过双闸门的超越项，
   否则沿用 ★1 —— 与报告「落地汇总」同一口径。
 用法：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑；
-近五年窗口 `research/leg_rank_5y/_leg_rank_5y.py`，同一份代码只换窗口）。
+窗口版 `research/leg_rank_5y/_leg_rank_5y.py` / `research/leg_rank_3y/_leg_rank_3y.py`，
+同一份代码只换窗口）。
 模拟结果，非投资建议。
 """
 import contextlib
@@ -389,8 +390,8 @@ def _plt():
 def grid(detail, out, head, foot, ncol=4):
     """七腿总览图：每腿一格，**采用策略**净值 vs 同窗口恒持（都从窗口首日归 1）。
 
-    版式对齐 `v12_octo_trend/research/_plot_state.py::grid`：灰线 = 恒持、紫线 = 采用、
-    右下空格放 Δ夏普排序，两张图可以并排看。数字直接取 `metrics`（与正文表同尺同源）。
+    版式对齐 `v12_octo_trend/research/_plot_state.py::grid`：灰线 = 恒持、紫线 = 采用
+    （**先过 7 日锁仓**，与标题数字/正文表同尺同源）；右下空格放 Δ夏普排序。
 
     采用项 = `detail[leg]["best"]`（过双闸门）否则 `detail[leg]["ev"][0]`（★1）——
     与报告 §落地汇总 完全同一条规则，不在这里重排座次。
@@ -414,11 +415,11 @@ def grid(detail, out, head, foot, ncol=4):
         # 表里的 "S1 V3 BOLL" 是候选序号，图上只写策略名
         if label[:1] == "S" and label[1:2].isdigit():
             label = label.split(" ", 1)[1]
-        hh = hold.reindex(px.index).fillna(0.0).astype(float).clip(0.0, 1.0)
+        hh = lock(hold, px)          # 紫线也用锁仓后仓位：与标题数字、正文表同一执行口径
         nav = nav_series(hh, px)
         nav = nav / nav.iloc[0]
         bh = px / px.iloc[0]
-        f1 = metrics(hh, px) or {}
+        f1 = metrics(hh, px, locked=True) or {}
         f2 = metrics(pd.Series(1.0, index=px.index), px, fee=0.0) or {}
         s1, s2 = f1.get("sharpe", np.nan), f2.get("sharpe", np.nan)
         dsh = s1 - s2
@@ -521,12 +522,14 @@ def switch_ma(h_hi, h_lo, px, ma=200):
     return (h_hi * gate + h_lo * (1.0 - gate)).clip(0.0, 1.0)
 
 
-# 用户指定采用（2026-12-10）：**即使未过双闸门也采用**，报告与落地表里标「用户指定」。
-# key = 腿，value = 候选名前缀（空格前那段）：E2 / EQ13。
-FORCE_ADOPT = {"a500": "E2", "spx": "EQ13"}
+# 用户指定采用：**即使未过双闸门也采用**，报告与落地表里标「用户指定」。
+# key = 腿，value = 候选名前缀（空格前那段）：E2 / EQ_V12_V10。
+# 2026-12-11 用户把标普500 从 EQ13(V12+V9) 改为 EQ_V12_V10(V12+V10)。
+FORCE_ADOPT = {"a500": "E2", "spx": "EQ_V12_V10"}
 
 
-def candidates(holds, px):
+def candidates(holds, px, eng=None, leg=None):
+    """组合候选。`eng` + `leg` 给定会给纳指/标普追加两条跨信号族等权（见下方）。"""
     ks = list(holds)
     h1, h2, h3 = (holds[ks[i]] for i in range(3))
     out = [(f"S{i + 1} {TOP3_LABEL[ks[i]]}", holds[ks[i]]) for i in range(3)]
@@ -536,6 +539,17 @@ def candidates(holds, px):
         # 指定两腿等权（2026-12-10 用户要求加的一条）：★1 与 ★3 等权 —— 跨信号族分散，
         # 但刻意跳过 ★2（同为趋势族时分散价值低）。
         ("EQ13 一三名等权（★1+★3）", ((h1 + h3) / 2.0).clip(0.0, 1.0)),
+    ]
+    # 2026-12-11 用户要求：标普/纳指再固定加两条 V12 与另一条波动层的等权。
+    # 这两支不依赖当轮前三（V10/V9 可能没进前三），直接从原生引擎取；三个窗口同候选集。
+    if eng is not None and leg in ("ndx", "spx"):
+        def _h(key):
+            return holds[key] if key in holds else eng.hold(key, leg, px)
+        out += [
+            ("EQ_V12_V10 等权（V12+V10）", ((_h("v12") + _h("v10")) / 2.0).clip(0.0, 1.0)),
+            ("EQ_V12_V9 等权（V12+V9）", ((_h("v12") + _h("v9")) / 2.0).clip(0.0, 1.0)),
+        ]
+    out += [
         ("MIN2 双确认", pd.Series(np.minimum(h1, h2), index=px.index)),
         ("MAX2 任一在场", pd.Series(np.maximum(h1, h2), index=px.index)),
         ("ROT 月末轮动(252d)", rotating(holds, px)),
@@ -563,7 +577,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
 
     `tops` = `{leg: [(key, label), ...]}`（前三，顺序有意义：E2/MIN2 只取前两条），
     由 `_pick.run()` 选出；不给就退回模块里的 `TOP3`（部署时点的旧基线，仅单独跑本文件时用）。
-    `years` 给定 → 5 年窗口（价格先截窗再算信号）。返回 md 正文。
+    `years` 给定 → N 年窗口（5y / 3y；价格先截窗再算信号）。返回 md 正文。
     """
     global TOP3_LABEL, TOP3
     tops = tops or TOP3
@@ -650,7 +664,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             checks.append(f"| {NAMES[leg]} | {label} | {fmt(m['ann'])} | {fmt(m['mdd'])} | "
                           f"{m['sharpe']:.2f} | {ms['sharpe']:.2f} |")
         # 同尺比较：每个序列（单腿 + 组合候选）都先过执行层幅度阈值，再算指标
-        cands = candidates(holds, px)
+        cands = candidates(holds, px, eng=eng, leg=leg)
         ev = []
         for label, h in cands:
             h = step(h)

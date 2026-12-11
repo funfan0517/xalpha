@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v22 · BOLL20/2 + RSI14 超跌均值回归（第三类 A 股行业主题 ETF，逐票独立分仓）。
+"""v22 · BOLL20/2 + RSI14 超跌均值回归（家族全池 ETF，逐票独立分仓）。
 
 视频口径：%b < 0.1 且 RSI14 < 30 买入；%b > 0.9 或 RSI14 > 70 卖出，
 再加 10% 止损、90 日超时。赚「超跌 → 回归中轨」的钱，不是通用策略。
@@ -8,16 +8,18 @@
 `RSI20 + 去掉止损` 在训练段最优、测试段同向且回撤更浅，故 `PARAMS`（默认口径）
 = 优化版；`PARAMS_BASE` 保留视频原版（RSI14 + 10% 止损）作对照。
 
-## 标的池（2026-12-10 迁入 tech_indicators，按用户要求改为第三类 A 股行业主题）
+## 标的池（2026-12-11 与家族统一为前四类 54 只）
 
-31 只场内行业主题 ETF（见 `data.py`），不再是个股或宽基指数。行业主题 ETF 的波动
-比宽基大、超跌后反弹更有弹性，接近原视频的「个股超跌」场景。
+`data/_universe.md` 前四类的 54 只场内 ETF（见 `data.py`）。2026-12-10 曾收窄到
+第三类 31 只行业主题，2026-12-11 按用户要求扩回全池，以便与其它变种横比。
 
 ## 与原始个股版的口径
 
 - **静态过滤**：ETF 无 ST/板块/强周期概念，只保留「上市 ≥ 3 年」（用日线首日近似）；
   不再有 5~100 元价格过滤（ETF 净值多在 0.5~10 元，5~100 不适用）。
 - **成交**：T+1 收盘成交（`_long_klines.json` 只有收盘价，无开盘，故以收盘近似）。
+- **统一口径（2026-12-10）**：单边成本 5bp、不另计滑点；仓位比例 0%~100%；
+  空仓部分按货基 1.40% 年化计息；年化 / 波动 / 夏普按 365 日历日折算。
 - **组合层**：最多 `max_pos=15` 只等权（单票 1/15≈6.67% ≤ 10%），逐票独立止损/超时，
   不共用资金池；同一日超出 15 只时按入场 `%b` 从小到大（超跌最强）取前 15。
 
@@ -41,7 +43,9 @@ if _HERE not in sys.path:
 
 import data as _data  # noqa: E402
 
-TD = 252
+TD = 365.0                       # 2026-12-10 家族统一：年化/波动/夏普按 365 日历日
+CASH_ANNUAL = 0.014              # 家族统一：空仓按货基 1.40% 年化计息
+CASH_PER_BAR = (1.0 + CASH_ANNUAL) ** (1.0 / TD) - 1.0
 # 视频原版（基线）：RSI14 + 10% 止损。保留用于对照与复现，见 research/_optimize.md。
 PARAMS_BASE = dict(
     boll_win=20,
@@ -58,9 +62,9 @@ PARAMS_BASE = dict(
     bh_horizon=60,        # 配对买入持有：同价入场后固定持有 60 根
     max_pos=15,           # 组合最多同时持仓数（单票 1/15≈6.67%）
     list_years=3,         # 上市 ≥ 3 年（日线首日近似）
-    fee=0.0003,           # 佣金单边 0.03%（场内 ETF）
+    fee=0.0005,           # 家族统一单边 5bp（含佣金；2026-12-10）
     stamp=0.0000,         # ETF 无印花税
-    slip=0.0010,          # 滑点单边 0.10%
+    slip=0.0,             # 家族统一口径不另计滑点
     exec_lag=1,           # T+1 收盘成交
 )
 # 推荐口径（2026-12-10 按关键发现优化）：RSI20 + 去掉止损。
@@ -282,6 +286,7 @@ def simulate(data, p=None, start=None, end=None, verbose=False):
             idx, arr = daily[tr["code"]]
             if dt in idx:
                 acc += arr[idx.get_loc(dt)] * w
+        acc += (1.0 - len(picks) * w) * CASH_PER_BAR   # 未投入部分按货基计息
         port_r.append((dt, acc))
         for tr in ends.get(dt, []):
             active.pop(tr["seq"], None)
@@ -300,7 +305,7 @@ def perf(nav, td=TD):
     if nav is None or len(nav) < 2:
         return dict(ann=0.0, vol=0.0, mdd=0.0, sharpe=0.0, calmar=0.0, cum=0.0, years=0.0)
     s = nav.dropna().astype("float64")
-    years = max((s.index[-1] - s.index[0]).days / 365.25, 1e-9)
+    years = max((s.index[-1] - s.index[0]).days / TD, 1e-9)
     cum = float(s.iloc[-1] / s.iloc[0] - 1.0)
     ann = float((1.0 + cum) ** (1.0 / years) - 1.0) if cum > -1 else -1.0
     r = s.pct_change().dropna()

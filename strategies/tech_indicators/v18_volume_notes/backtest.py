@@ -17,7 +17,8 @@
 口径（与家族其它变种最不同的三点，先看）：
 1. **价格 = 场内 ETF 前复权 OHLCV**（`ohlcv.py` 的家族共享库）。场外净值没有量，本变种无法用场外口径。
 2. **T 日收盘信号 → T+1 开盘成交**（本变种有开盘价，真的按开盘撮合）；一字板顺延并计数。
-3. 场内成本单边 **7bp**（佣金 2bp + 滑点 5bp，免印花税）；空仓按货基 `LG.CASH_ANNUAL` 计息。
+3. 场内成本单边 **5bp**（家族统一，免印花税）；仓位比例 0%~100%；空仓按货基
+   `LG.CASH_ANNUAL` 计息；年化 / 波动 / 夏普按 **365 日历日**折算。
 
 产出（相对本文件）：`backtest/_v18_volume_bt.md` / `_v18_volume_bt.jsonl`。
 机械规则输出，非投资建议。
@@ -116,7 +117,7 @@ def leg_run(leg, cost=True, **kw):
     sim = sim.iloc[i0:]
     d2 = df.loc[sim.index]
     nav, r, w, deferred = vn.run_leg(sim["mult"], d2, cost=cost)
-    yrs = max((sim.index[-1] - sim.index[0]).days / 365.25, 1e-9)
+    yrs = max((sim.index[-1] - sim.index[0]).days / 365.0, 1e-9)
     bh = d2["close"] / d2["close"].iloc[0]
     acts = vn.actions(sim["mult"])
     turn = float(np.abs(np.diff(np.concatenate([[0.0], w.to_numpy()]))).sum())
@@ -285,7 +286,7 @@ def main():
     m_same = metrics(nav_same)
     recs.append({"pool": dict(legs=POOL, start=frame_pool.index[0].date().isoformat(),
                               end=frame_pool.index[-1].date().isoformat(),
-                              years=round((frame_pool.index[-1] - frame_pool.index[0]).days / 365.25, 2),
+                              years=round((frame_pool.index[-1] - frame_pool.index[0]).days / 365.0, 2),
                               v18=m_pool, bh=m_bh, same=m_same, all7=m_all,
                               invested=inv_pool,
                               weights={k: round(w_pool[k], 4) for k in POOL})})
@@ -391,7 +392,7 @@ def _port_filtered(legs, drop=(), **kw):
         s = pd.Series(out, index=sim.index)
         d2 = df.loc[s.index]
         nav, r, w, deferred = vn.run_leg(s, d2)
-        yrs = max((s.index[-1] - s.index[0]).days / 365.25, 1e-9)
+        yrs = max((s.index[-1] - s.index[0]).days / 365.0, 1e-9)
         inf = dict(expo=float(w.mean()), acts_per_year=vn.actions(s).__len__() / yrs,
                    turnover_per_year=float(np.abs(np.diff(np.concatenate([[0.0], w.to_numpy()]))).sum()) / yrs)
         runs[k] = (s, d2, nav, r, w, inf)        # r 已含空仓计息（见 run_leg）
@@ -475,8 +476,9 @@ def _report(dist, crit, sigrows, base, leg_infos, m_pool, m_bh, m_same, m_all,
         "> 规格：`E:/qianwen/jijin/成交量操盘笔记-回测规格.md`；参数权威源：`vol_notes.py::CFG`。",
         "> **口径：场内 ETF 前复权日线 OHLCV**（`data/_ohlcv.json`）—— "
         "本变种的全部判据都建立在成交量与影线上，场外净值没有量，规则一条也算不出来。",
-        f"> 成交：**T 日收盘信号 → T+1 开盘成交**；一字板顺延并单独计数；"
-        f"场内成本单边 {vn.FEE_ETF * 1e4:.0f}bp（免印花税）；空仓按货基 {vn.CASH_ANNUAL:.2%} 计息。",
+        f"> 成交：**T 日收盘信号 → T+1 开盘成交**；一字板顺延并单独计数；仓位比例 0%~100%；"
+        f"场内成本单边 {vn.FEE_ETF * 1e4:.0f}bp（免印花税）；空仓按货基 {vn.CASH_ANNUAL:.2%} 计息；"
+        f"年化 / 波动 / 夏普按 365 日历日折算。",
         "",
         "## 1. 规则（规格 §2~§4 的实现）",
         "",

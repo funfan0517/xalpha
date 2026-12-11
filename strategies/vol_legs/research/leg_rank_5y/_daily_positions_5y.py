@@ -120,6 +120,10 @@ def explain(rec, legs_dec, px, LAST):
                 f"{_pct(cap)} = {_pct(avg * cap)}；{part}")
     if kind == "ROT":
         return f"月末 252 日动量轮动 → {part}"
+    if kind in ("EQ_V12_V10", "EQ_V12_V9"):
+        other = "v10" if kind.endswith("V10") else "v9"
+        return (f"V12 + {other.upper()} 等权：V12 {_pct(LAST.get('v12'))} / "
+                f"{other.upper()} {_pct(LAST.get(other))}")
     return part
 
 
@@ -160,8 +164,8 @@ def main():
         # 执行层 10pp 幅度阈值（与 `_beat_best_5y.py` / 全历史版同一函数）：
         # `now` 取「今日收益对应持仓」的 latch 结果，`tgt` 取「今日收盘决策」的 latch 结果，
         # 于是 diff = 今日实际要动多少 —— 小于 10pp 的微调在这里就显示为 0，与报告口径一致。
-        cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px)]
-        cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px)]
+        cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
+        cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
         idx = int(rec.get("adopted_idx") or 0)
         ov = _OVERRIDE.get(leg)
         if ov:
@@ -177,6 +181,11 @@ def main():
         # TV 三档上限各算一次，供 explain 按采用项的刻度取用（TV10/15/20 并列候选）
         for _tv in (0.20, 0.15, 0.10):
             dec[f"__tv{int(_tv * 100)}__"] = bb.vol_cap(px, _tv)
+        # 标普/纳指的 EQ_V12_V10 / EQ_V12_V9 候选可能用到未进前三的 V10/V9，补进决策层供解释
+        if leg in ("ndx", "spx"):
+            for _k in ("v10", "v9"):
+                if _k not in dec:
+                    dec[_k] = holds.get(_k, leg, px, lag=False)
 
         LAST = {k: _last(dec[k]) for k in dec}
         now = _last(cands_h[idx][1])

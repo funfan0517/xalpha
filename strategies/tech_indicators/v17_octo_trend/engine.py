@@ -297,7 +297,7 @@ def run(df, w):
     w_eff = w.shift(2).fillna(0.0)
     #   换手费用同步滞后一期，记在成交日 t（T 日决策 -> T+1 日成交）。
     dw = w.diff().fillna(w).abs().shift(1).fillna(0.0)
-    cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.TRADING_DAYS) - 1.0
+    cash_d = (1.0 + rule.CASH_ANNUAL) ** (1.0 / rule.DAYS_PER_YEAR) - 1.0
     port = w_eff * ret + (1.0 - w_eff) * cash_d - dw * rule.FEE_SIDE
     return (1.0 + port).cumprod()
 
@@ -321,19 +321,20 @@ def run_offshore(df, w, min_hold=None):
     与 `run()` 唯一差别是仓位先过持有期门槛；收益、T+1 时滞、货基、单边 5bp 同口径。
     """
     return _EXEC.run_offshore(df, w, rule.CASH_ANNUAL, rule.FEE_SIDE,
-                              rule.TRADING_DAYS, min_hold, lag=2)   # T+1 收盘成交（2026-12-10 统一）
+                              rule.DAYS_PER_YEAR, min_hold, lag=2)   # T+1 收盘成交（2026-12-10 统一）
 
 
 def perf(nav):
     nav = nav.dropna()
     ret = nav.pct_change().dropna()
     n = len(ret)
-    ann = float((1.0 + ret).prod() ** (rule.TRADING_DAYS / n) - 1.0) if n else np.nan
-    vol = float(ret.std() * np.sqrt(rule.TRADING_DAYS)) if n else np.nan
+    years = max((nav.index[-1] - nav.index[0]).days / rule.DAYS_PER_YEAR, 1e-9)
+    growth = float(nav.iloc[-1] / nav.iloc[0])
+    ann = growth ** (1.0 / years) - 1.0 if n and growth > 0 else np.nan
+    vol = float(ret.std() * np.sqrt(rule.DAYS_PER_YEAR)) if n else np.nan
     mdd = float((nav / nav.cummax() - 1.0).min())
     sharpe = float((ann - rule.CASH_ANNUAL) / vol) if vol and vol > 0 else np.nan
-    return dict(ann=ann, vol=vol, mdd=mdd, sharpe=sharpe, days=n,
-                cum=float(nav.iloc[-1] / nav.iloc[0] - 1.0))
+    return dict(ann=ann, vol=vol, mdd=mdd, sharpe=sharpe, days=n, cum=growth - 1.0)
 
 
 def actions(w):

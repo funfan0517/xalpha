@@ -1,32 +1,32 @@
 {
   "strategy": "v17",
-  "name": "v17 标普500 · EQ13 一三名等权（V12+V9）",
-  "status": "用户指定（2026-12-10）",
+  "name": "v17 标普500 · EQ_V12_V10 等权（V12+V10）",
+  "status": "用户指定（2026-12-11）",
   "leg": "spx",
   "as_of": "2026-12-09",
-  "generated": "2026-12-10",
+  "generated": "2026-12-11",
   "rule": {
-    "rule": "(V12 八态趋势许可 + V9 波动率目标) 等权融合，两条原生引擎各 1/2；执行层 10pp 幅度阈值",
+    "rule": "(V12 八态趋势许可 + V10 波动层) 等权融合，两条原生引擎各 1/2；执行层 10pp 幅度阈值",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",
     "fee_side": 0.001,
     "cash_annual": 0.014
   },
-  "current_position": 0.3215,
-  "next_target": 0.3215,
+  "current_position": 0.2525,
+  "next_target": 0.2525,
   "action": "买入并持有",
   "legs": [
     {
       "leg": "spx",
-      "name": "v17 标普500 · EQ13 一三名等权（V12+V9）",
+      "name": "v17 标普500 · EQ_V12_V10 等权（V12+V10）",
       "code": "017641",
       "action": "买入并持有",
-      "state": 0.3215,
-      "pending": 0.3215,
-      "pos": 0.3215,
-      "pos_exec": 0.3215,
+      "state": 0.2525,
+      "pending": 0.2525,
+      "pos": 0.2525,
+      "pos_exec": 0.2525,
       "stuck": 0.0,
-      "level_txt": "当前 32% → 目标 32%",
-      "level_exec": "场外可执行 32%",
+      "level_txt": "当前 25% → 目标 25%",
+      "level_exec": "场外可执行 25%",
       "date": "2026-12-09",
       "close": 7258.07
     }
@@ -35,15 +35,9 @@
     {
       "date": "2026-11-13",
       "action": "卖出",
-      "from_pct": 0.75,
-      "to_pct": 0.5
-    },
-    {
-      "date": "2026-11-20",
-      "action": "卖出",
-      "from_pct": 0.5,
-      "to_pct": 0.3215
+      "from_pct": 0.4809,
+      "to_pct": 0.2525
     }
   ],
-  "note": "_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：无候选通过双闸门；V12 自身即 ★1（夏普 0.57、后段 0.78、换手 39.9→23.4 次/年）。"
+  "note": "leg_rank §7（2026-12-11 用户指定）：EQ_V12_V10 三个窗口均未过双闸门，属用户指定项，具体数字见 research/leg_rank/_leg_rank.md。"
 }

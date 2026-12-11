@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """亮灯策略 · 逐标的回测。
 
-口径: 第 t 日收盘算信号 -> **第 t+1 日收盘成交**（2026-12-10 与家族统一；无前视）;
-      单边 cfg.fee; 期末按最新收盘估值。
+口径: 第 t 日收盘算信号 -> **第 t+1 日收盘成交**（无前视）;
+      仓位比例 0%~100%; 单边 cfg.fee = 5bp（家族统一）、空仓货基 1.40%、
+      年化按 365 日历日; 期末按最新收盘估值。
 标的: 唯一池 data/_universe.md「有场内对应」的行; 每只标的用自己的交易日序列（不 ffill）。
-样本: SAMPLE_FROM(2016-09-01) 起, 窗口内样本 >= cfg.min_bars(120) 交易日。
+样本: 各自最长可用历史、第 61 根起, 窗口内样本 >= cfg.min_bars(120) 交易日。
 
 输出: 每标的一行 JSON（schema 兼容 pipeline/flow_select.py 与 pipeline/bt_stats）。
 用法: python strategies/tech_indicators/v10_lights/backtest.py [--preset NAME] [--out PATH] [code1,code2,...]
@@ -67,10 +68,15 @@ def run_one(df, code, cfg, begin):
     flat_r = float(np.nanmean(rw[~pl])) if (~pl).any() else 0.0
     bars = [t["bars"] for t in trade_log]
 
+    dr = np.asarray(nav, float)[1:] / np.asarray(nav, float)[:-1] - 1.0
+    vol = float(np.std(dr[begin:], ddof=1) * np.sqrt(365.0)) if len(dr) > begin + 1 else 0.0
+    sharpe = float(st_ann / vol) if vol > 1e-12 else 0.0
+
     return dict(
         start=str(y0.date()), end=str(y1.date()), days=int(len(c) - begin), years=round(years, 2),
         base_ret=round(base_ret, 4), base_ann=round(base_ann, 4), base_mdd=round(base_mdd, 4),
         st_ret=round(st_ret, 4), st_ann=round(st_ann, 4), st_mdd=round(st_mdd, 4),
+        sharpe=round(sharpe, 3), exposure=round(pos_ratio, 3),
         trades=ts["n"], t_stats=ts, trade_log=trade_log,
         pos_ratio=round(pos_ratio, 3),
         sig_ratio=round(float(np.mean(sig["enter"][begin:])), 3),
@@ -97,7 +103,7 @@ def run_pool(panels, cfg, end, want=None):
         if len(df) < cfg.min_bars + 60:
             fails.append({**base, "ok": False, "err": "样本不足"})
             continue
-        begin = int(np.argmax(np.asarray(df.index >= np.datetime64(cfg.sample_from))))
+        begin = max(60, int(np.argmax(np.asarray(df.index >= np.datetime64(cfg.sample_from)))))
         try:
             r = run_one(df, code, cfg, begin)
         except Exception as e:  # noqa: BLE001 - 单标的失败仅记录

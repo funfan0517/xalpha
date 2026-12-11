@@ -1,6 +1,6 @@
 # v20 回测报告 · 黄金
 
-> 由 `strategies/vol_legs/v20_gold_v5/backtest.py` 生成。**★ 研究超越项（E2×TV15）**。
+> 由 `strategies/vol_legs/v20_gold_e2tv10/backtest.py` 生成。**★ 研究超越项（E2×TV15）**。
 
 ## 规则
 

@@ -45,8 +45,9 @@ B3/B4（上影线被阳线实体突破）是**两根 K 线的关系**，与窗�
   所以真的按开盘撮合，而不是像原 V1-2（2026-11-10 已删除）那样退化成次日收盘）。
 - **一字板顺延**：`|涨跌| ≥ 9.8%` 且 `H≈L` 的 bar 视为买不进/卖不出，仓位保持、当日不成交，
   单独计数（`deferred`）—— 规格 §5 明令「不许当没发生」。
-- 场内 ETF 成本 `comm 0.02% 双边 + slip 0.05%` → **单边 7bp**（免印花税）。
-- 空仓按货基 `LG.CASH_ANNUAL` 逐日计息。
+- 场内 ETF 成本 **单边 5bp**（2026-12-10 家族统一；免印花税）。
+- 仓位统一为比例 **0%~100%**（原 heavy 1.5 档截断到 1.0）。
+- 空仓按货基 `LG.CASH_ANNUAL` 逐日计息（365 日历日折算），年化按 365 日历日。
 
 机械规则输出，非投资建议。
 """
@@ -88,8 +89,8 @@ CFG = {
     "shadow_body_ratio": 2.0,        # 上影/下影 ≥ 2×实体 → 「大长腿」（笔记23/13）
     "body_atr_ratio": 0.3,           # 实体 ≤ 0.3×ATR20 → 「实体小」（笔记38）
     "priority": ["clear", "reduce", "buy", "watch"],
-    "position": {"clear": 0.0, "reduce": 0.5, "watch": 1.0, "buy": 1.0, "heavy": 1.5},
-    "cost_etf": {"comm": 0.0002, "slip": 0.0005},
+    "position": {"clear": 0.0, "reduce": 0.5, "watch": 1.0, "buy": 1.0, "heavy": 1.0},
+    "cost_etf": {"comm": 0.0002, "slip": 0.0003},   # 2026-12-10 统一为单边 5bp
     "exec": "next_open",
     "min_signals_for_portfolio": 50,   # 规格 §1 红线：<50 个信号只报分布，不报年化
     "segments": [["2011-01-01", "2018-12-31"], ["2019-01-01", "2026-11-07"]],
@@ -107,8 +108,8 @@ REBAL_EVERY = 1              # 调仓频率：每 N 个交易日才允许改一�
                              # 诊断开关，只改「多久执行一次」不改「看到什么」；>1 时 action 列按实际变动重算
 
 CASH_ANNUAL = LG.CASH_ANNUAL
-CASH_DAILY = (1.0 + CASH_ANNUAL) ** (1.0 / 252) - 1.0
-FEE_ETF = CFG["cost_etf"]["comm"] + CFG["cost_etf"]["slip"]     # 单边 7bp
+CASH_DAILY = (1.0 + CASH_ANNUAL) ** (1.0 / 365.0) - 1.0        # 365 日历日折算
+FEE_ETF = CFG["cost_etf"]["comm"] + CFG["cost_etf"]["slip"]     # 家族统一单边 5bp
 LIMIT_PCT = 0.098            # 一字板判定：|涨跌| ≥ 9.8%
 LIMIT_FLAT = 0.0005          # ……且 H≈L（相对收盘 5bp 以内）
 
@@ -474,7 +475,7 @@ def leg_returns(state, df, fee=None, cost=True):
     fee = FEE_ETF if fee is None else float(fee)
     n = len(df)
     o, c = df["open"].to_numpy(dtype=float), df["close"].to_numpy(dtype=float)
-    tgt = state.reindex(df.index).fillna(0.0).to_numpy(dtype=float)
+    tgt = np.clip(state.reindex(df.index).fillna(0.0).to_numpy(dtype=float), 0.0, 1.0)
     w = np.zeros(n)
     r = np.zeros(n)
     deferred = 0

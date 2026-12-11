@@ -881,20 +881,20 @@ _PERM_BEST = {
               "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json"),
     "divlv": ("红利低波", "", "v4_rsi",
               "strategies/dividend/v4_rsi/daily/_v4_signal.json"),
-    "ndx":   ("纳指100", "270042", "v16_ndx_sw",
-              "strategies/vol_legs/v16_ndx_sw/daily/_v16_daily.json"),
-    "spx":   ("标普500", "017641", "v17_spx_v12",
-              "strategies/vol_legs/v17_spx_v12/daily/_v17_daily.json"),
-    "gold":  ("黄金", "000216", "v20_gold_v5",
-              "strategies/vol_legs/v20_gold_v5/daily/_v20_daily.json"),
+    "ndx":   ("纳指100", "270042", "v16_ndx_sw_v12",
+              "strategies/vol_legs/v16_ndx_sw_v12/daily/_v16_daily.json"),
+    "spx":   ("标普500", "017641", "v17_spx_eq_v12v10",
+              "strategies/vol_legs/v17_spx_eq_v12v10/daily/_v17_daily.json"),
+    "gold":  ("黄金", "000216", "v20_gold_e2tv10",
+              "strategies/vol_legs/v20_gold_e2tv10/daily/_v20_daily.json"),
     # 货基同样按 V7 现金腿的两只（余额宝 + 存单AAA）显示，2026-12-04 用户要求
     "cash":  ("货币基金", "000198/014437", "现金腿", ""),
-    "a500":  ("中证A500", "023299", "v14_a500_e2",
-              "strategies/vol_legs/v14_a500_e2/daily/_v14_daily.json"),
-    "kc":    ("科创50", "011609", "v18_kc50_e2tv",
-              "strategies/vol_legs/v18_kc50_e2tv/daily/_v18_daily.json"),
-    "hs300": ("沪深300", "006131", "v15_hs300_min2",
-              "strategies/vol_legs/v15_hs300_min2/daily/_v15_daily.json"),
+    "a500":  ("中证A500", "023299", "v14_a500_e2_v12v9",
+              "strategies/vol_legs/v14_a500_e2_v12v9/daily/_v14_daily.json"),
+    "kc":    ("科创50", "011609", "v18_kc50_e2tv15",
+              "strategies/vol_legs/v18_kc50_e2tv15/daily/_v18_daily.json"),
+    "hs300": ("沪深300", "006131", "v15_hs300_min2_v12v2",
+              "strategies/vol_legs/v15_hs300_min2_v12v2/daily/_v15_daily.json"),
 }
 
 # 「投入资金」列的示例本金（2026-12-04 用户要求：以 10 万为例，逐标的给出下单元额）。
@@ -1179,19 +1179,19 @@ def parse_vol_legs(_cfg):
 _VOL_VARIANTS = [
     # v14~v20：单标的专用策略（一策略一腿）。
     ("v14", "V14 中证A500 单腿",
-     "strategies/vol_legs/v14_a500_e2/daily/_v14_daily.json", {"a500"}),
+     "strategies/vol_legs/v14_a500_e2_v12v9/daily/_v14_daily.json", {"a500"}),
     ("v15", "V15 沪深300 单腿",
-     "strategies/vol_legs/v15_hs300_min2/daily/_v15_daily.json", {"hs300"}),
+     "strategies/vol_legs/v15_hs300_min2_v12v2/daily/_v15_daily.json", {"hs300"}),
     ("v16", "V16 纳指100 单腿",
-     "strategies/vol_legs/v16_ndx_sw/daily/_v16_daily.json", {"ndx"}),
+     "strategies/vol_legs/v16_ndx_sw_v12/daily/_v16_daily.json", {"ndx"}),
     ("v17", "V17 标普500 单腿",
-     "strategies/vol_legs/v17_spx_v12/daily/_v17_daily.json", {"spx"}),
+     "strategies/vol_legs/v17_spx_eq_v12v10/daily/_v17_daily.json", {"spx"}),
     ("v18", "V18 科创50 单腿",
-     "strategies/vol_legs/v18_kc50_e2tv/daily/_v18_daily.json", {"kc50"}),
+     "strategies/vol_legs/v18_kc50_e2tv15/daily/_v18_daily.json", {"kc50"}),
     ("v19", "V19 恒生科技 单腿",
-     "strategies/vol_legs/v19_hkt_v3/daily/_v19_daily.json", {"hkt"}),
+     "strategies/vol_legs/v19_hkt_e2tv15/daily/_v19_daily.json", {"hkt"}),
     ("v20", "V20 黄金 单腿",
-     "strategies/vol_legs/v20_gold_v5/daily/_v20_daily.json", {"gold"}),
+     "strategies/vol_legs/v20_gold_e2tv10/daily/_v20_daily.json", {"gold"}),
 ]
 
 # 板块2 口径（2026-11-13 起唯一）：信号 / 回测 / 记账都用该市场真实指数，黄金用场内
@@ -1205,25 +1205,25 @@ _VOL_FILL = "收盘"
 # v2/v3/v4/v6/v9/v12 的十二张旧图已从看板移除（策略产物仍照常生成，只是不再内嵌）。
 _VOL_FIGS = [
     # v14~v20：七条腿各一张长期图（近三年图不进看板，见各策略 research/）。
-    ("strategies/vol_legs/v14_a500_e2/research/_v14_a500.png",
+    ("strategies/vol_legs/v14_a500_e2_v12v9/research/_v14_a500.png",
      f"**中证A500**（执行 `023299` · {_VOL_PRICE}）· V14 E2 前二等权融合（V12+V9）· 用户指定"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v15_hs300_min2/research/_v15_hs300.png",
+    ("strategies/vol_legs/v15_hs300_min2_v12v2/research/_v15_hs300.png",
      f"**沪深300**（执行 `000051` · {_VOL_PRICE}）· V15 MIN2 双确认：min(V2 BOLL 突破, V12 八态趋势许可)"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v16_ndx_sw/research/_v16_ndx.png",
+    ("strategies/vol_legs/v16_ndx_sw_v12/research/_v16_ndx.png",
      f"**纳指100**（执行 `270042` · {_VOL_PRICE}）· V16 MA200 切换：上=V10 波动层 / 下=V12 八态趋势"
      "（★ 研究超越项；MA 100~250 邻域仍过线）· 执行层 10pp 阈值 · 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v17_spx_v12/research/_v17_spx.png",
-     f"**标普500**（执行 `017641` · {_VOL_PRICE}）· V17 EQ13 一三名等权（V12+V9）· 用户指定"
+    ("strategies/vol_legs/v17_spx_eq_v12v10/research/_v17_spx.png",
+     f"**标普500**（执行 `017641` · {_VOL_PRICE}）· V17 EQ_V12_V10 等权（V12+V10）· 用户指定（2026-12-11 改）"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v18_kc50_e2tv/research/_v18_kc50.png",
+    ("strategies/vol_legs/v18_kc50_e2tv15/research/_v18_kc50.png",
      f"**科创50**（执行 `011609` · {_VOL_PRICE}）· V18 (V12 + V3 等权融合) × 波动上限 TV15%"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v19_hkt_v3/research/_v19_hkt.png",
+    ("strategies/vol_legs/v19_hkt_e2tv15/research/_v19_hkt.png",
      f"**恒生科技**（执行 `012805` · {_VOL_PRICE}）· V19 `(V3 + V2)/2 × 波动上限 TV15%`，★ 双闸门超越项"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v20_gold_v5/research/_v20_gold.png",
+    ("strategies/vol_legs/v20_gold_e2tv10/research/_v20_gold.png",
      f"**黄金**（执行 `518880` · {_VOL_PRICE}）· V20 `(V5 + V12)/2 × 波动上限 TV10%`，★ 双闸门超越项"
      " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
 ]
@@ -1682,16 +1682,18 @@ def parse_vol_variants(_cfg):
              "**2026-12-10 七条腿按 `research/leg_rank/_leg_rank.md` §7 的采用项重写**："
             "v14 中证A500=E2(V12+V9)、v15 沪深300=MIN2(V12∩V2)、"
              "v16 纳指100=MA200 切换（上=V10 波动层 / 下=V12 八态）、"
-             "v17 标普500=EQ13(V12+V9 等权)、v18 科创50=E2(V12+V3)×TV15、v19 恒生科技=E2(V3+V2)×TV15、"
+             "v17 标普500=EQ_V12_V10(V12+V10 等权，2026-12-11 用户改)、"
+             "v18 科创50=E2(V12+V3)×TV15、v19 恒生科技=E2(V3+V2)×TV15、"
              "v20 黄金=E2(V5+V12)×TV10。"
-            "**v14 / v17 是用户 2026-12-10 指定项**（未过双闸门：v14 后段 0.50 < 基线 0.55、"
-            "v17 夏普 0.60 < 基线 0.64），其余五条为双闸门超越项或原 ★1。"
+            "**v14 / v17 是用户指定项**（未过双闸门：v14 后段 0.50 < 基线 0.55；"
+            "v17 的 EQ_V12_V10 在 3y/5y/全历史均未过，全历史净夏普 0.59 < ★1 V12 的 0.64），"
+            "其余五条为双闸门超越项或原 ★1。"
              "**2026-11-19 研究重跑**：v12 把「慢跌」改到 0% 后，沪深300/标普500/科创50 的 ★1 都换成 V12；"
              "黄金腿纳入重构后的 v5_gold_score 后 ★1 换成 V5。"
              "**2026-11-20**：v12 的美股两腿改 C5（无死区）后，纳指 ★2 由 V9 换成 V12，"
              "`SW MA200→V12` 成为纳指的超越项，v16 据此由「纯 V10」改为「MA200 切换」；"
              "v14(E2)/v15(MIN2)/v16(SW-v12)/v18(E2×TV15)/v19(E2×TV15)/v20(E2×TV10) 是 `research/leg_rank/_leg_rank.md` 的采用项；"
-             "v17 是用户指定的 EQ13，v15/v16 仍是原 ★1 / 双闸门超越项；"
+             "v17 是用户指定的 EQ_V12_V10，v15/v16 仍是原 ★1 / 双闸门超越项；"
              "口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%。"
              "**2026-12-09**：v12 的 `CAP_OPT` 收窄（标普500 撤回覆盖、纳指100 只留 `强回调 80`，"
              "见 `v12_octo_trend/research/cap_opt_search/`）后研究重跑 —— **七条腿的采用项不变**；"

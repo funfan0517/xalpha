@@ -132,10 +132,11 @@ def main():
                 "bh": r["bh"], "trades": []} for r in results[labels[0]]]
     bh_agg = base._agg(bh_rows)
 
+    aggs = {lb: base._agg(results[lb]) for lb in labels}
     L = [
         "# 技术指标策略 · 全家族横向对比",
-        f"> {len(results[labels[0]])} 只场内 ETF（_universe.md 前四类）· 各自全历史（第 61 交易日起）· 多头/空仓 0-1 · "
-        "信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0 · 同一引擎统一重算。",
+        f"> {len(results[labels[0]])} 只场内 ETF（_universe.md 前四类）· 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
+        "信号 T 日收盘出、**T+1 日收盘成交** · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0 · 同一引擎统一重算。",
         "",
         f"## 全池中位数对照（{len(results[labels[0]])} 只）",
         "",
@@ -143,7 +144,7 @@ def main():
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for lb, _, style, note in STRATS:
-        L.append(_row(lb, base._agg(results[lb]), style, note, oos=lb in OOS_LABELS))
+        L.append(_row(lb, aggs[lb], style, note, oos=lb in OOS_LABELS))
     L.append(f"| 买入持有(基准) | 基准 | {base.pct(bh_agg['ann'])} | {base.pct(bh_agg['dd'])} | "
              f"{bh_agg['sharpe']:.2f} | 100% | — | 1 | — | 全程持有 |")
 
@@ -167,19 +168,21 @@ def main():
         "",
         "## 结论",
         "",
-        "- **全池利润因子最高 = v3 MACD+BOLL（自适应窗口）**：1.88，回撤次小；510300 上年化 +5.23%、夏普 0.60。",
-        "- **全池回撤最小 = v6 打分制(≥4/≤2)**：-14.90%、曝光仅 9%；510300 上夏普 0.73、卡玛 0.65 双双居首"
-        "——典型「以收益换回撤」，样本外收益仍为正但绝对值偏低（见 v6 报告）。",
-        "- **收益最高 = 基线 MACD**：中位年化与夏普居前，且 walk-forward 样本外仍最强。",
-        "- **v4 BOLL_KDJ_MACD**：收益靠前但回撤最大——抄底/接飞刀的固有风险。",
-        "- **v5 Regime 切换未跑赢其组件**。",
-        "- **v7 风格路由**：夏普 ≈ MACD，但回撤更小、利润因子更高（本质是「低暴露版 MACD」）；"
-        "其收益取决于风格→策略映射的稳定性。",
-        "- **v3（自适应窗口）**：布林窗口随 ER 在 20↔30 间切换，比固定窗口跨行情更稳（2020–2022 改善明显）——"
-        "在保留突破逻辑的同时降低对单一行情参数的依赖。",
-        "- **规律**：单指标里 MACD 最抗打；复杂共振（v1–v6）大多「用收益换回撤」或无效。",
+        f"- **全池利润因子最高 = {max(labels, key=lambda lb: aggs[lb]['pooled']['profit_factor'])}**"
+        f"（{max(aggs[lb]['pooled']['profit_factor'] for lb in labels):.2f}）；"
+        f"**收益最高 = {max(labels, key=lambda lb: aggs[lb]['ann'])}**"
+        f"（中位年化 {base.pct(max(aggs[lb]['ann'] for lb in labels))}）。",
+        f"- **全池回撤最小 = {min(labels, key=lambda lb: abs(aggs[lb]['dd']))}**"
+        f"（{base.pct(min((aggs[lb]['dd'] for lb in labels), key=abs))}）；"
+        "低回撤通常靠低曝光换来，需结合「中位曝光」列一起读。",
+        "- **v5 Regime 切换**：是否跑赢其组件以本表同口径数字为准。",
+        "- **v7 风格路由**：本质是「按风格选策略的低暴露组合」，收益取决于映射的稳定性；"
+        "训练期映射那一行才是样本外。",
+        "- **规律**：单指标里 MACD 通常最抗打；复杂共振（v1–v6）多为「用收益换回撤」或无效。",
         "",
-        "> 口径：单笔=建/平仓收盘价收益（未计费用）；无风险利率 0。**模拟结果，非投资建议。**",
+        "> 口径（2026-12-10 统一）：仓位 0%~100%、单边 5bp（按 |Δw| 计）、空仓货基 1.40%、"
+        "年化/波动/夏普按 365 日历日、夏普 rf=0；单笔=建/平仓收盘价收益（已扣双边 5bp）。"
+        "旧口径数字全部作废。**模拟结果，非投资建议。**",
     ]
 
     with open(os.path.join(_HERE, "_comparison_report.md"), "w", encoding="utf-8") as f:

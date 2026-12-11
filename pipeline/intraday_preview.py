@@ -592,13 +592,13 @@ def preview_vol_variants(rt):
 # v14~v20：`run` = 是否在临时树里用盘中 bar 重算。美股两腿（v16/v17）不重跑 ——
 # 它们的行情就是「今天凌晨收盘」，与正式版同一根 bar，重跑只会得到同一组数字。
 _VARIANTS = (
-    ("v14", "v14_a500_e2", "_v14_daily", True, "🟠"),
-    ("v15", "v15_hs300_min2", "_v15_daily", True, "🟠"),
-    ("v16", "v16_ndx_sw", "_v16_daily", False, "🟢"),
-    ("v17", "v17_spx_v12", "_v17_daily", False, "🟢"),
-    ("v18", "v18_kc50_e2tv", "_v18_daily", True, "🟠"),
-    ("v19", "v19_hkt_v3", "_v19_daily", True, "🟢"),
-    ("v20", "v20_gold_v5", "_v20_daily", True, "🟠"),
+    ("v14", "v14_a500_e2_v12v9", "_v14_daily", True, "🟠"),
+    ("v15", "v15_hs300_min2_v12v2", "_v15_daily", True, "🟠"),
+    ("v16", "v16_ndx_sw_v12", "_v16_daily", False, "🟢"),
+    ("v17", "v17_spx_eq_v12v10", "_v17_daily", False, "🟢"),
+    ("v18", "v18_kc50_e2tv15", "_v18_daily", True, "🟠"),
+    ("v19", "v19_hkt_e2tv15", "_v19_daily", True, "🟢"),
+    ("v20", "v20_gold_e2tv10", "_v20_daily", True, "🟠"),
 )
 # 🟠 = 含 V12 八态成分：强弱档要 `rvol`，盘中量只能按交易进度折算
 #      （v20 自 2026-11-26 改成 `E2×TV15` 后也含 V12，由 🟢 改 🟠）

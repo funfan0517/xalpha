@@ -15,7 +15,7 @@ TRIN 不是个股买卖按钮，而是**全市场情绪温度计**：
 策略（视频口径，参数集中在下方常量）
 ------------------------------------
 1. 不看单日，只看 **TRIN 的 5 日移动平均**；
-2. 连续 N 日 trin_ma5 > 1.4 视为「恐慌确认」，**次日开盘买入**；
+2. 连续 N 日 trin_ma5 > 1.4 视为「恐慌确认」，**次日收盘买入**（2026-12-11 与家族统一）；
 3. **持有 HOLD_DAYS(20) 个交易日后收盘卖出**；
 4. 不触发 -> 空仓（0/1 状态机，不加仓不减仓）；
 5. 风控：收盘较建仓价跌破 -STOP(8%) 当日收盘止损（视频没给具体值，用 -8%）。
@@ -33,17 +33,26 @@ TRIN 不是个股买卖按钮，而是**全市场情绪温度计**：
 
 执行口径与两处不得已的偏差
 --------------------------
-- 单一标的（默认 510300 沪深300ETF）：**信号次日开盘买入**、第 HOLD_DAYS 根 K 线收盘卖出，
-  与视频一致（开盘价取自东财前复权日线）。
+- 单一标的（默认 510300 沪深300ETF）：**信号次日收盘买入**、第 HOLD_DAYS 根 K 线收盘卖出
+  （2026-12-11 与家族统一成交时点；原视频为次日开盘，改动会略降年化）。
 - 池子口径：十年库 `data/_long_klines.json` **只有收盘价**，无法按次日开盘成交，
   退化为「信号次日收盘买入」，报告里与单标的行并列时必须标注口径差异。
-- 单边费率 FEE(0.0003)，未计滑点；无风险利率按 0。
+- 单边费率 FEE = 5bp（家族统一 `_cost.py`），未计滑点；空仓部分按货基 1.40% 年化计息；
+  年化 / 波动 / 夏普统一按 365 日历日；仓位比例 0%~100%（本策略取两端）。
 
 数据来源：`data/_breadth_daily.json`（全市场涨跌家数 / 涨跌成交额，由 `data/_refresh_breadth.py` 维护）。
 参数改动只改本文件。
 """
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+_TI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TI not in sys.path:
+    sys.path.insert(0, _TI)
+import _cost  # noqa: E402  家族统一口径（成本/货基/365 日历日）
 
 # ---------------------------------------------------------------- 信号参数
 TRIN_WIN = 5             # TRIN 移动平均窗口（视频口径：只看 5 日均，不看单日）
@@ -56,7 +65,7 @@ EDGE_TRIGGER = True     # True=条件刚成立那天买（一次），False=仍�
 HOLD_DAYS = 20          # 持有交易日数（含建仓日；第 HOLD_DAYS 根 K 线收盘卖出）
 STOP = 0.08             # 收盘较建仓价回撤止损（0 = 关闭）
 SIZE = 1.0              # 单次建仓占总资金比例（<1 = 视频说的「不满仓」，其余留现金）
-FEE = 0.0003            # 单边交易成本
+FEE = _cost.FEE_SIDE    # 单边交易成本（家族统一 5bp）
 
 # ---------------------------------------------------------------- 选股（池子口径）
 PICK_K = 3              # 等权持有只数
@@ -107,7 +116,7 @@ def compute_signals(breadth, win=TRIN_WIN, th=TRIN_TH, confirm=TRIN_CONFIRM,
     """广度表 -> 信号表（index 与广度表一致）。
 
     返回 DataFrame: trin / trin_ma / hot / streak / buy
-      buy[t]=True 表示第 t 日收盘确认，t+1 个交易日开盘（单标的）或收盘（池子）执行。
+      buy[t]=True 表示第 t 日收盘确认，t+1 个交易日收盘执行（单标的与池子同口径）。
     """
     f = pd.DataFrame(index=breadth.index)
     f["trin"] = trin_series(breadth, field)
@@ -125,12 +134,12 @@ def compute_signals(breadth, win=TRIN_WIN, th=TRIN_TH, confirm=TRIN_CONFIRM,
 
 # ---------------------------------------------------------------- 引擎：单一标的
 def run_single(open_, close, buy, hold=HOLD_DAYS, stop=STOP, fee=FEE, size=SIZE, begin=0):
-    """0/1 状态机：信号次日**开盘**买入，第 hold 根 K 线收盘卖出，收盘跌破止损位当日止损。
+    """0/1 状态机：信号次日**收盘**买入，第 hold 根 K 线收盘卖出，收盘跌破止损位当日止损。
 
+    2026-12-11 与家族统一成交时点：原来按次日开盘买入，现改为次日收盘（`open_` 仅保留兼容）。
     size < 1 时只投入 size 比例资金（视频的「不满仓」），其余留现金。
     返回 (nav, pos_log, trades)；nav 以 begin 日收盘为 1。
     """
-    o = np.asarray(open_, float)
     c = np.asarray(close, float)
     b = np.asarray(buy, bool)
     n = len(c)
@@ -141,8 +150,9 @@ def run_single(open_, close, buy, hold=HOLD_DAYS, stop=STOP, fee=FEE, size=SIZE,
     entry_i = entry_px = None
 
     for i in range(1, n):
-        if shares == 0.0 and b[i - 1] and np.isfinite(o[i]) and o[i] > 0:
-            entry_px = o[i] * (1.0 + fee)
+        cash *= 1.0 + _cost.CASH_PER_BAR       # 空仓部分按货基计息（365 日历日折算）
+        if shares == 0.0 and b[i - 1] and np.isfinite(c[i]) and c[i] > 0:
+            entry_px = c[i] * (1.0 + fee)
             spend = cash * float(size)
             shares = spend / entry_px
             cash -= spend
@@ -233,6 +243,7 @@ def run_pool(close, buy, fac, hold=HOLD_DAYS, stop=STOP, fee=FEE, k=PICK_K,
     trades, picks = [], []
 
     for i in range(n):
+        cash *= 1.0 + _cost.CASH_PER_BAR       # 空仓部分按货基计息（365 日历日折算）
         # 1) 先处理卖出（收盘价成交）
         for code in list(legs):
             j = pos_of[code]

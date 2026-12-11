@@ -1,54 +1,54 @@
-{"code": "563360", "style": "中枢", "strategy": "MACD", "ann": -0.0114, "sharpe": -0.101}
-{"code": "588000", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0879, "sharpe": 0.506}
-{"code": "515080", "style": "防御", "strategy": "BOLL", "ann": 0.1303, "sharpe": 1.308}
-{"code": "518880", "style": "避险", "strategy": "买入持有", "ann": 0.1088, "sharpe": 0.696}
-{"code": "513100", "style": "中枢", "strategy": "MACD", "ann": 0.0715, "sharpe": 0.478}
-{"code": "513500", "style": "中枢", "strategy": "MACD", "ann": 0.0747, "sharpe": 0.59}
-{"code": "513180", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0944, "sharpe": 0.683}
-{"code": "515880", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0434, "sharpe": 0.258}
-{"code": "512480", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0946, "sharpe": 0.461}
-{"code": "159819", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0743, "sharpe": 0.475}
-{"code": "562500", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0415, "sharpe": 0.352}
-{"code": "512010", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.051, "sharpe": 0.45}
-{"code": "159992", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.048, "sharpe": -0.388}
-{"code": "159928", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0214, "sharpe": 0.198}
-{"code": "159698", "style": "防御", "strategy": "BOLL", "ann": -0.017, "sharpe": -0.11}
-{"code": "512800", "style": "防御", "strategy": "BOLL", "ann": 0.0494, "sharpe": 0.47}
-{"code": "512000", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0546, "sharpe": 0.376}
-{"code": "512660", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.005, "sharpe": -0.038}
-{"code": "516160", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0414, "sharpe": 0.397}
-{"code": "159326", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0701, "sharpe": 0.446}
-{"code": "515790", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0234, "sharpe": 0.165}
-{"code": "512400", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0607, "sharpe": 0.369}
-{"code": "159869", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.064, "sharpe": 0.414}
-{"code": "159870", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0069, "sharpe": -0.077}
-{"code": "515230", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0412, "sharpe": 0.246}
-{"code": "515220", "style": "防御", "strategy": "BOLL", "ann": 0.2488, "sharpe": 1.632}
-{"code": "512980", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1205, "sharpe": 0.785}
-{"code": "159732", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0061, "sharpe": 0.037}
-{"code": "159201", "style": "防御", "strategy": "BOLL", "ann": -0.0989, "sharpe": -0.994}
-{"code": "510300", "style": "中枢", "strategy": "MACD", "ann": 0.0096, "sharpe": 0.064}
-{"code": "512200", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.002, "sharpe": 0.015}
-{"code": "515810", "style": "中枢", "strategy": "MACD", "ann": 0.0129, "sharpe": 0.095}
-{"code": "513030", "style": "中枢", "strategy": "MACD", "ann": 0.0416, "sharpe": 0.322}
-{"code": "513880", "style": "中枢", "strategy": "MACD", "ann": 0.0591, "sharpe": 0.409}
-{"code": "501025", "style": "防御", "strategy": "BOLL", "ann": 0.1002, "sharpe": 0.845}
-{"code": "161725", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.04, "sharpe": 0.434}
-{"code": "161226", "style": "避险", "strategy": "买入持有", "ann": 0.0344, "sharpe": 0.115}
-{"code": "159781", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1083, "sharpe": 0.913}
-{"code": "159949", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1069, "sharpe": 0.838}
-{"code": "159915", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1157, "sharpe": 0.929}
-{"code": "510500", "style": "中枢", "strategy": "MACD", "ann": 0.0401, "sharpe": 0.226}
-{"code": "512100", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0674, "sharpe": 0.667}
-{"code": "563300", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1089, "sharpe": 0.807}
-{"code": "510210", "style": "中枢", "strategy": "MACD", "ann": 0.0207, "sharpe": 0.129}
-{"code": "510050", "style": "中枢", "strategy": "MACD", "ann": 0.0162, "sharpe": 0.116}
-{"code": "159920", "style": "中枢", "strategy": "MACD", "ann": -0.0118, "sharpe": -0.088}
-{"code": "516970", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0347, "sharpe": -0.363}
-{"code": "512070", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0056, "sharpe": 0.044}
-{"code": "159996", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0432, "sharpe": 0.41}
-{"code": "159566", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.2144, "sharpe": 1.335}
-{"code": "159611", "style": "防御", "strategy": "BOLL", "ann": 0.1284, "sharpe": 1.084}
-{"code": "159218", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.3407, "sharpe": 1.486}
-{"code": "516780", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0788, "sharpe": 0.419}
-{"code": "159865", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0656, "sharpe": -0.786}
+{"code": "563360", "style": "中枢", "strategy": "MACD", "ann": -0.0234, "dd": -0.2074, "sharpe": -0.173, "exposure": 0.466, "trades": 19, "win": 0.3684, "bh_ann": 0.1035, "bh_dd": -0.2703}
+{"code": "588000", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1387, "dd": -0.1904, "sharpe": 0.664, "exposure": 0.156, "trades": 15, "win": 0.6667, "bh_ann": -0.0015, "bh_dd": -0.5964}
+{"code": "515080", "style": "防御", "strategy": "BOLL", "ann": 0.1989, "dd": -0.1287, "sharpe": 1.66, "exposure": 0.382, "trades": 21, "win": 0.9048, "bh_ann": 0.195, "bh_dd": -0.1833}
+{"code": "518880", "style": "避险", "strategy": "买入持有", "ann": 0.1612, "dd": -0.3978, "sharpe": 0.857, "exposure": 1.0, "trades": 1, "win": 1.0, "bh_ann": 0.1612, "bh_dd": -0.3978}
+{"code": "513100", "style": "中枢", "strategy": "MACD", "ann": 0.0963, "dd": -0.2679, "sharpe": 0.534, "exposure": 0.51, "trades": 117, "win": 0.4872, "bh_ann": 0.2945, "bh_dd": -0.2857}
+{"code": "513500", "style": "中枢", "strategy": "MACD", "ann": 0.1006, "dd": -0.1947, "sharpe": 0.66, "exposure": 0.514, "trades": 119, "win": 0.4874, "bh_ann": 0.2101, "bh_dd": -0.2967}
+{"code": "513180", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1504, "dd": -0.1305, "sharpe": 0.904, "exposure": 0.115, "trades": 10, "win": 0.6, "bh_ann": -0.1438, "bh_dd": -0.5457}
+{"code": "515880", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0707, "dd": -0.2309, "sharpe": 0.35, "exposure": 0.154, "trades": 23, "win": 0.3478, "bh_ann": 0.1995, "bh_dd": -0.6158}
+{"code": "512480", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1461, "dd": -0.2808, "sharpe": 0.591, "exposure": 0.204, "trades": 27, "win": 0.4074, "bh_ann": 0.2243, "bh_dd": -0.6249}
+{"code": "159819", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1178, "dd": -0.1784, "sharpe": 0.626, "exposure": 0.146, "trades": 17, "win": 0.5294, "bh_ann": 0.1108, "bh_dd": -0.4521}
+{"code": "562500", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0685, "dd": -0.1994, "sharpe": 0.483, "exposure": 0.166, "trades": 13, "win": 0.4615, "bh_ann": 0.0407, "bh_dd": -0.3827}
+{"code": "512010", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0815, "dd": -0.187, "sharpe": 0.598, "exposure": 0.175, "trades": 40, "win": 0.45, "bh_ann": 0.0246, "bh_dd": -0.6633}
+{"code": "159992", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0622, "dd": -0.3128, "sharpe": -0.418, "exposure": 0.143, "trades": 21, "win": 0.2857, "bh_ann": -0.1312, "bh_dd": -0.6324}
+{"code": "159928", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0367, "dd": -0.2456, "sharpe": 0.283, "exposure": 0.191, "trades": 46, "win": 0.3913, "bh_ann": 0.0956, "bh_dd": -0.5997}
+{"code": "159698", "style": "防御", "strategy": "BOLL", "ann": -0.0195, "dd": -0.2703, "sharpe": -0.105, "exposure": 0.439, "trades": 6, "win": 0.5, "bh_ann": -0.06, "bh_dd": -0.3692}
+{"code": "512800", "style": "防御", "strategy": "BOLL", "ann": 0.0777, "dd": -0.2216, "sharpe": 0.614, "exposure": 0.37, "trades": 23, "win": 0.7391, "bh_ann": 0.1032, "bh_dd": -0.2789}
+{"code": "512000", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0889, "dd": -0.1889, "sharpe": 0.509, "exposure": 0.128, "trades": 26, "win": 0.3846, "bh_ann": -0.007, "bh_dd": -0.4493}
+{"code": "512660", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0003, "dd": -0.2292, "sharpe": 0.002, "exposure": 0.137, "trades": 30, "win": 0.3333, "bh_ann": -0.0037, "bh_dd": -0.5095}
+{"code": "516160", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0703, "dd": -0.1234, "sharpe": 0.56, "exposure": 0.106, "trades": 12, "win": 0.5, "bh_ann": -0.1052, "bh_dd": -0.673}
+{"code": "159326", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1076, "dd": -0.1165, "sharpe": 0.569, "exposure": 0.225, "trades": 9, "win": 0.6667, "bh_ann": 0.1382, "bh_dd": -0.4371}
+{"code": "515790", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.042, "dd": -0.2313, "sharpe": 0.246, "exposure": 0.145, "trades": 16, "win": 0.3125, "bh_ann": -0.1116, "bh_dd": -0.6744}
+{"code": "512400", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0971, "dd": -0.215, "sharpe": 0.49, "exposure": 0.157, "trades": 27, "win": 0.4815, "bh_ann": 0.0765, "bh_dd": -0.5335}
+{"code": "159869", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1019, "dd": -0.1611, "sharpe": 0.548, "exposure": 0.155, "trades": 17, "win": 0.5294, "bh_ann": -0.0182, "bh_dd": -0.5769}
+{"code": "159870", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0015, "dd": -0.1643, "sharpe": -0.013, "exposure": 0.111, "trades": 14, "win": 0.5, "bh_ann": -0.1017, "bh_dd": -0.5967}
+{"code": "515230", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0689, "dd": -0.2204, "sharpe": 0.342, "exposure": 0.137, "trades": 14, "win": 0.5, "bh_ann": -0.1181, "bh_dd": -0.5919}
+{"code": "515220", "style": "防御", "strategy": "BOLL", "ann": 0.3858, "dd": -0.2049, "sharpe": 2.106, "exposure": 0.322, "trades": 22, "win": 0.8636, "bh_ann": 0.2822, "bh_dd": -0.3322}
+{"code": "512980", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1871, "dd": -0.2163, "sharpe": 1.014, "exposure": 0.173, "trades": 27, "win": 0.5556, "bh_ann": -0.0393, "bh_dd": -0.5306}
+{"code": "159732", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0135, "dd": -0.3206, "sharpe": 0.068, "exposure": 0.217, "trades": 21, "win": 0.3333, "bh_ann": -0.0194, "bh_dd": -0.5276}
+{"code": "159201", "style": "防御", "strategy": "BOLL", "ann": -0.1335, "dd": -0.2011, "sharpe": -1.116, "exposure": 0.359, "trades": 2, "win": 0.0, "bh_ann": 0.1306, "bh_dd": -0.2459}
+{"code": "510300", "style": "中枢", "strategy": "MACD", "ann": 0.0062, "dd": -0.3549, "sharpe": 0.034, "exposure": 0.499, "trades": 114, "win": 0.3684, "bh_ann": 0.0193, "bh_dd": -0.4545}
+{"code": "512200", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0109, "dd": -0.255, "sharpe": 0.068, "exposure": 0.132, "trades": 24, "win": 0.3333, "bh_ann": -0.1404, "bh_dd": -0.6918}
+{"code": "515810", "style": "中枢", "strategy": "MACD", "ann": 0.0122, "dd": -0.3073, "sharpe": 0.075, "exposure": 0.475, "trades": 63, "win": 0.3651, "bh_ann": 0.0877, "bh_dd": -0.3669}
+{"code": "513030", "style": "中枢", "strategy": "MACD", "ann": 0.0531, "dd": -0.2933, "sharpe": 0.342, "exposure": 0.48, "trades": 114, "win": 0.4825, "bh_ann": 0.0687, "bh_dd": -0.4152}
+{"code": "513880", "style": "中枢", "strategy": "MACD", "ann": 0.0783, "dd": -0.221, "sharpe": 0.45, "exposure": 0.506, "trades": 71, "win": 0.3803, "bh_ann": 0.1297, "bh_dd": -0.2889}
+{"code": "501025", "style": "防御", "strategy": "BOLL", "ann": 0.1527, "dd": -0.1704, "sharpe": 1.07, "exposure": 0.437, "trades": 26, "win": 0.8462, "bh_ann": 0.1101, "bh_dd": -0.3694}
+{"code": "161725", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0674, "dd": -0.1119, "sharpe": 0.607, "exposure": 0.137, "trades": 14, "win": 0.5, "bh_ann": -0.1676, "bh_dd": -0.681}
+{"code": "161226", "style": "避险", "strategy": "买入持有", "ann": 0.0501, "dd": -0.7696, "sharpe": 0.139, "exposure": 1.0, "trades": 1, "win": 1.0, "bh_ann": 0.0501, "bh_dd": -0.7696}
+{"code": "159781", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1719, "dd": -0.1027, "sharpe": 1.204, "exposure": 0.114, "trades": 9, "win": 0.4444, "bh_ann": -0.04, "bh_dd": -0.5549}
+{"code": "159949", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1677, "dd": -0.1433, "sharpe": 1.092, "exposure": 0.154, "trades": 26, "win": 0.6154, "bh_ann": 0.0156, "bh_dd": -0.5899}
+{"code": "159915", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1816, "dd": -0.1247, "sharpe": 1.212, "exposure": 0.145, "trades": 28, "win": 0.5714, "bh_ann": -0.0013, "bh_dd": -0.6958}
+{"code": "510500", "style": "中枢", "strategy": "MACD", "ann": 0.0516, "dd": -0.3478, "sharpe": 0.241, "exposure": 0.516, "trades": 104, "win": 0.375, "bh_ann": 0.0033, "bh_dd": -0.6327}
+{"code": "512100", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1089, "dd": -0.1289, "sharpe": 0.896, "exposure": 0.132, "trades": 21, "win": 0.5714, "bh_ann": 0.0017, "bh_dd": -0.4831}
+{"code": "563300", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1711, "dd": -0.1456, "sharpe": 1.055, "exposure": 0.149, "trades": 7, "win": 0.7143, "bh_ann": 0.0942, "bh_dd": -0.3528}
+{"code": "510210", "style": "中枢", "strategy": "MACD", "ann": 0.0217, "dd": -0.4167, "sharpe": 0.112, "exposure": 0.521, "trades": 116, "win": 0.431, "bh_ann": 0.0399, "bh_dd": -0.4712}
+{"code": "510050", "style": "中枢", "strategy": "MACD", "ann": 0.0153, "dd": -0.3057, "sharpe": 0.091, "exposure": 0.507, "trades": 117, "win": 0.4017, "bh_ann": 0.0254, "bh_dd": -0.4497}
+{"code": "159920", "style": "中枢", "strategy": "MACD", "ann": -0.0249, "dd": -0.4014, "sharpe": -0.154, "exposure": 0.488, "trades": 119, "win": 0.3697, "bh_ann": 0.0082, "bh_dd": -0.4705}
+{"code": "516970", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0429, "dd": -0.1856, "sharpe": -0.373, "exposure": 0.137, "trades": 16, "win": 0.25, "bh_ann": -0.0583, "bh_dd": -0.3823}
+{"code": "512070", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0152, "dd": -0.2655, "sharpe": 0.101, "exposure": 0.154, "trades": 37, "win": 0.3243, "bh_ann": -0.026, "bh_dd": -0.5461}
+{"code": "159996", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.0696, "dd": -0.1687, "sharpe": 0.548, "exposure": 0.181, "trades": 24, "win": 0.5, "bh_ann": 0.0867, "bh_dd": -0.3961}
+{"code": "159566", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.3368, "dd": -0.1511, "sharpe": 1.745, "exposure": 0.15, "trades": 5, "win": 0.8, "bh_ann": 0.061, "bh_dd": -0.4994}
+{"code": "159611", "style": "防御", "strategy": "BOLL", "ann": 0.1952, "dd": -0.1169, "sharpe": 1.37, "exposure": 0.45, "trades": 14, "win": 0.7857, "bh_ann": 0.0719, "bh_dd": -0.1997}
+{"code": "159218", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.5441, "dd": -0.1731, "sharpe": 1.972, "exposure": 0.134, "trades": 2, "win": 0.5, "bh_ann": -0.1158, "bh_dd": -0.5944}
+{"code": "516780", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": 0.1224, "dd": -0.2314, "sharpe": 0.542, "exposure": 0.187, "trades": 21, "win": 0.381, "bh_ann": 0.0968, "bh_dd": -0.5703}
+{"code": "159865", "style": "进攻", "strategy": "v3 MACD+BOLL", "ann": -0.0868, "dd": -0.3487, "sharpe": -0.863, "exposure": 0.125, "trades": 17, "win": 0.1765, "bh_ann": -0.1195, "bh_dd": -0.5042}

@@ -1,6 +1,6 @@
 # v19 回测报告 · 恒生科技
 
-> 由 `strategies/vol_legs/v19_hkt_v3/backtest.py` 生成。**研究确认无提升**。
+> 由 `strategies/vol_legs/v19_hkt_e2tv15/backtest.py` 生成。**研究确认无提升**。
 
 ## 规则
 

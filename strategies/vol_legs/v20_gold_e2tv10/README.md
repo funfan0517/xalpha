@@ -48,7 +48,7 @@ cap   = min(1, 15% / σ20)                                    # 5 日冷却 + 5p
 ## 文件
 
 ```
-v20_gold_v5/
+v20_gold_e2tv10/
 ├── engine.py            # LEG / weight() = E2×cap / parts() / detail() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -62,10 +62,10 @@ v20_gold_v5/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v20_gold_v5/backtest.py
-python strategies/vol_legs/v20_gold_v5/daily/_daily_scan.py          # 联网补 DFII10（可失败降级）
-python strategies/vol_legs/v20_gold_v5/research/_plot_leg.py
-python strategies/vol_legs/v20_gold_v5/research/_plot_leg.py --years 3
+python strategies/vol_legs/v20_gold_e2tv10/backtest.py
+python strategies/vol_legs/v20_gold_e2tv10/daily/_daily_scan.py          # 联网补 DFII10（可失败降级）
+python strategies/vol_legs/v20_gold_e2tv10/research/_plot_leg.py
+python strategies/vol_legs/v20_gold_e2tv10/research/_plot_leg.py --years 3
 ```
 
 边界：`weight()` 返回的是**决策序列**（t 日收盘做出、t+1 收盘成交），`run()` 内 `shift(1)`

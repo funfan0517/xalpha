@@ -3,9 +3,11 @@
 
 口径：
   - 当日收盘算信号 -> **次日收盘**成交（十年库只有收盘价，全程无未来数据）；
-  - 单边 FEE 佣金；0/1 满仓；期末持仓按最新收盘估值；
-  - 每只标的用自己的交易日序列（停牌日丢弃，不 ffill）；
-  - 样本 SAMPLE_FROM(2016-09-01) 起，窗口内样本 >= MIN_BARS(250) 交易日。
+  - 单边 FEE = 5bp（家族统一 `_cost.py`）；仓位比例 0%~100%（本策略取两端）；
+    空仓部分按货基 1.40% 年化计息；年化按 365 日历日；
+  - 每只标的用自己的交易日序列（停牌日丢弃，不 ffill），样本起点与家族一致
+    （各自最长可用历史、第 61 根起，窗口内样本 >= MIN_BARS(250) 交易日）；
+  - 期末持仓按最新收盘估值。
 
 输出：`strategies/tech_indicators/v9_right_side/backtest/_right_side_bt.jsonl`（每标的一行，schema 兼容
 `pipeline/flow_select.py` 与 `pipeline/bt_stats`）。
@@ -71,11 +73,16 @@ def run_one(df, code, begin):
     for t in trades:
         reasons[t["reason"]] = reasons.get(t["reason"], 0) + 1
 
+    dr = np.asarray(nav, float)[1:] / np.asarray(nav, float)[:-1] - 1.0
+    vol = float(np.std(dr[begin:], ddof=1) * np.sqrt(365.0)) if len(dr) > begin + 1 else 0.0
+    sharpe = float(st_ann / vol) if vol > 1e-12 else 0.0
+
     return dict(
         start=str(y0.date()), end=str(y1.date()), days=int(len(c) - begin),
         years=round(years, 2),
         base_ret=round(base_ret, 4), base_ann=round(base_ann, 4), base_mdd=round(base_mdd, 4),
         st_ret=round(st_ret, 4), st_ann=round(st_ann, 4), st_mdd=round(st_mdd, 4),
+        sharpe=round(sharpe, 3), exposure=round(pos_ratio, 3),
         trades=ts["n"], t_stats=ts, trade_log=trade_log, exit_reasons=reasons,
         pos_ratio=round(pos_ratio, 3),
         sig_ratio=round(float(np.mean(sig["buy"][begin:])), 3),
@@ -109,7 +116,7 @@ def run_pool(panels, want=None):
         if len(df) < rule.MIN_BARS + 60:
             fails.append({**base, "ok": False, "err": "样本不足"})
             continue
-        begin = int(np.argmax(np.asarray(df.index >= np.datetime64(rule.SAMPLE_FROM))))
+        begin = max(60, int(np.argmax(np.asarray(df.index >= np.datetime64(rule.SAMPLE_FROM)))))
         try:
             r = run_one(df, code, begin)
         except Exception as e:  # noqa: BLE001 - 单标的失败仅记录

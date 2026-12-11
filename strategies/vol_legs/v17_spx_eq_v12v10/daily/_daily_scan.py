@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v17 每日操作：标普500 · EQ13 一三名等权（V12+V9，用户指定）。
+"""v17 每日操作：标普500 · EQ_V12_V10 等权（V12 八态趋势 + V10 波动层，用户指定）。
 
 T 日盘后算决策 → T+1 收盘前执行。只读本地缓存，不联网刷新（与 v2/v13 同纪律）。
 产物：`daily/_<v>_daily.md` / `.json`。机械规则输出，非投资建议。
@@ -72,8 +72,8 @@ def main():
                           fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL),
                 current_position=round(prev, 4), next_target=round(cur, 4),
                 action=action, legs=[leg], recent_flow=recent,
-                note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：无候选通过双闸门；"
-                     "V12 自身即 ★1（夏普 0.57、后段 0.78、换手 39.9→23.4 次/年）。")
+                note="leg_rank §7（2026-12-11 用户指定）：EQ_V12_V10 三个窗口均未过双闸门，"
+                     "属用户指定项，具体数字见 research/leg_rank/_leg_rank.md。")
     with io.open(OUT_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
 
@@ -84,11 +84,10 @@ def main():
          f"- 场外可执行：**{pos_exec:.0%}**"
          + (f"（锁 {stuck * 100:.0f}pp：有份额未满 {_EXEC.MIN_HOLD_DAYS} 天，卖单顺延）"
             if stuck > 1e-9 else "（与目标一致）") + "。",
-         f"- 标的：标普500（`017641`，真实指数口径）；策略：EQ13 一三名等权（V12 八态 + V9 波动目标，各 1/2）。", "",
+         f"- 标的：标普500（`017641`，真实指数口径）；策略：EQ_V12_V10 等权（V12 八态 + V10 波动层，各 1/2）。", "",
          "## 规则", "", f"{engine.RULE_TXT}。", "",
-         f"> {engine.STATUS}。_beat_best_top3.md（2026-12-09）：十一个候选全部未过双闸门"
-         "EQ13 同尺夏普 **0.60** / 后段 0.71（基线 V12 是 0.64 / 0.76）—— "
-        "**用户 2026-12-10 指定采用**，未过双闸门（`research/leg_rank/_leg_rank.md` §7）。", "",
+         f"> {engine.STATUS}。`research/leg_rank/_leg_rank.md` §7：EQ_V12_V10 在三个窗口"
+         "均未过双闸门，**属用户指定项**，不代表研究结论更优。", "",
          "## 近期信号流水", "",
          "| 日期 | 动作 | 仓位变化 |", "|---|---|---:|"]
     if recent:

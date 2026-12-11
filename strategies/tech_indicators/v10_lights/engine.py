@@ -9,20 +9,29 @@ r"""执行引擎 —— 亮灯策略的唯一状态机实现。
 | 目标制 | `ok` / `~ok` | 1.0 满仓 | 1 | 无 | 无 |
 | 事件制 + 分批仓位 + 风控 | 独立入/出场条件 | 1/3~1 三档 | 1 | 8% | 10 日 |
 
-公共口径（无前视）:
-  * 第 t 日**收盘**算出信号 -> 第 t+1 日**收盘**成交（2026-12-10 起与家族统一;
-    `exec_at="open"` 可回退到旧的次日开盘口径）;
+公共口径（无前视，2026-12-10 家族统一，权威源 `../_cost.py`）:
+  * 第 t 日**收盘**算出信号 -> 第 t+1 日**收盘**成交;
+    `exec_at="open"` 仅作研究对照;
   * 只有「窗口日」才动作: (t - begin) % rebal == 0; rebal=1 即每日评估;
-  * 成本: 单边 fee（买入/卖出各扣一次）; 期末持仓按最新收盘估值;
+  * 仓位比例 0~1（>1 截断、不允许做空）; 成本: 单边 fee（默认 5bp，
+    按 |Δw| 计）; 未投入部分按货基 1.40% 年化逐日计息（365 日历日）;
+    期末持仓按最新收盘估值;
   * 持仓期间越界（回撤止损 / 持仓到期）同样在次日收盘离场;
   * 卖出当日不回补, 至少等下一个窗口日的信号（三个策略都是这个语义）。
 """
 import numpy as np
 
+# 家族统一口径（与 ../_cost.py 保持一致）
+FEE_SIDE = 0.0005
+CASH_ANNUAL = 0.014
+DAYS_PER_YEAR = 365.0
+CASH_PER_BAR = (1.0 + CASH_ANNUAL) ** (1.0 / DAYS_PER_YEAR) - 1.0
+
 
 def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
                trail_stop=None, max_hold=None, block_same_day_reentry=True,
-               fee=0.0003, high_px=None, take_profit=None, exec_at="close"):
+               fee=FEE_SIDE, high_px=None, take_profit=None, exec_at="close",
+               cash_daily=CASH_PER_BAR):
     """逐标的状态机。
 
     参数
@@ -72,6 +81,7 @@ def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
     entry_i, entry_px, entry_fee, peak = None, None, 0.0, None
 
     for i in range(n):
+        cash *= 1.0 + cash_daily                # 未投入部分按货基计息（365 日历日折算）
         just_sold = False
         # 预设的限价止盈单: 挂单在建仓时下好, 盘中触及即成交于止盈价（无前视）。
         # 用 high 判断"是否触及", 成交价取止盈价本身 —— 保守且符合限价单的撮合方式。
@@ -105,7 +115,7 @@ def run_engine(open_px, close_px, enter, exit_, begin=0, weight=None, rebal=1,
                             ret=px[i] / entry_px * (1 - entry_fee) * (1 - fe) - 1.0))
                     entry_i, entry_px, entry_fee, peak = None, None, 0.0, None
             if shares == 0 and not (block_same_day_reentry and just_sold) and enter[prev]:
-                wgt = 1.0 if w_arr is None else float(w_arr[prev])
+                wgt = 1.0 if w_arr is None else min(max(float(w_arr[prev]), 0.0), 1.0)
                 if wgt > 0:
                     fe = _fee(i)
                     invest = cash * wgt

@@ -126,7 +126,7 @@ def main():
         f"> 许可映射（生效基线 = 规格 v1.2 原表，含 `慢跌` 0）："
         f"{' · '.join(f'{k} {v:.0%}' for k, v in rule.CAP.items())}"
         f" · 升格确认 {rule.UP_CONFIRM} 日（降格立即） · 成本 单边 {rule.FEE_SIDE * 1e4:.1f}bp / "
-        f"货基 {rule.CASH_ANNUAL:.2%}（v12 口径，勿与家族零成本口径横比）。",
+        f"货基 {rule.CASH_ANNUAL:.2%}（家族统一口径；v12 旧报告勿直接横比）。",
         ("> **生效口径 = v12.1 结构**（`rule.OPT=True`）："
          + "；".join(f"{rule.NAMES.get(l, l)} {rule.cap_version(l)}"
                     for l in rule.LEGS if rule.cap_version(l).startswith("v12.1"))

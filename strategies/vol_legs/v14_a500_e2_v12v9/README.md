@@ -13,7 +13,7 @@
 >    （V3+V2+V12）」通过 → 曾改为 E3。
 > ② 2026-11-19 下午 —— **V12 的波动层改为按腿后 A500 夏普 0.81 → 0.87**，★2/★3 互换
 >    （V12 挤掉 V2）。E2 只取前三里的前两条，成分由 (V3+V2) 变成 **(V3+V12)**，
->    夏普 0.83（E3）→ **0.86（E2）**，成为最佳项 → 本策略改为 E2，目录 `v14_a500_e3` → `v14_a500_e2`。
+>    夏普 0.83（E3）→ **0.86（E2）**，成为最佳项 → 本策略改为 E2，目录 `v14_a500_e3` → `v14_a500_e2_v12v9`。
 >    注意 **E3 仍过双闸门**，两者只差 0.03（噪声量级）；选 E2 的理由是「少一条信号、同样的跨族分散」。
 >
 > ⚠ **两个口径会给出相反但都属噪声的结论**：本策略自己的回测（先全样本算信号再截预热窗）
@@ -40,7 +40,7 @@ V12 是 regime × 位置 × 速度 × 量能的许可上限（含按腿波动层
 ## 文件
 
 ```
-v14_a500_e2/
+v14_a500_e2_v12v9/
 ├── engine.py            # LEG / weight() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -54,10 +54,10 @@ v14_a500_e2/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v14_a500_e2/backtest.py
-python strategies/vol_legs/v14_a500_e2/daily/_daily_scan.py
-python strategies/vol_legs/v14_a500_e2/research/_plot_leg.py
-python strategies/vol_legs/v14_a500_e2/research/_plot_leg.py --years 3
+python strategies/vol_legs/v14_a500_e2_v12v9/backtest.py
+python strategies/vol_legs/v14_a500_e2_v12v9/daily/_daily_scan.py
+python strategies/vol_legs/v14_a500_e2_v12v9/research/_plot_leg.py
+python strategies/vol_legs/v14_a500_e2_v12v9/research/_plot_leg.py --years 3
 ```
 
 机械规则输出，非投资建议。

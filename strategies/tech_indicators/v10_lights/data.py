@@ -32,7 +32,7 @@ if _PARENT not in sys.path:
 import _pool  # noqa: E402  家族唯一池定义（_universe.md 前四类）
 
 START = "2015-01-01"          # 抓取起点（提前给指标 warm-up）
-SAMPLE_FROM = "2016-09-01"    # 样本窗口起点（最长十年口径）
+SAMPLE_FROM = START           # 样本窗口起点与家族一致：各自最长可用历史（第 61 根起）
 # 面板缓存: 命中则离线, --refresh 或文件缺失时联网抓取。
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "_lights_klines.json")
 

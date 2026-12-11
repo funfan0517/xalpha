@@ -2,7 +2,7 @@
 """v14 回测：中证A500 · E2 前二等权融合（V3 + V12）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v14_a500_e2/backtest.py`
+用法：`python strategies/vol_legs/v14_a500_e2_v12v9/backtest.py`
 """
 import io
 import json
@@ -64,7 +64,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v14 回测报告 · 中证A500", "",
-        f"> 由 `strategies/vol_legs/v14_a500_e2/backtest.py` 生成。**★ 研究超越项（最佳）**。", "",
+        f"> 由 `strategies/vol_legs/v14_a500_e2_v12v9/backtest.py` 生成。**★ 研究超越项（最佳）**。", "",
         "## 规则", "",
         f"{engine.RULE_TXT}。", "",
         f"逐日权重来自原生引擎（`_top3_bridge.py`），t 日收盘决策 → T+1 收益；"

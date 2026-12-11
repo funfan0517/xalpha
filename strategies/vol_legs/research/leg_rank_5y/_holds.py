@@ -90,8 +90,8 @@ _LABEL = {"v1": "V1 MA20", "v2": "V2 BOLL", "v3": "V3 MACD+BOLL", "v5": "V5 黄�
 
 # v14~v21 自带 engine.py / data.py，会污染 `import engine` / `import data` 的解析
 _SHADOW = {os.path.join(_VL, d) for d in (
-    "v14_a500_e2", "v15_hs300_min2", "v16_ndx_sw", "v17_spx_v12",
-    "v18_kc50_e2tv", "v19_hkt_v3", "v20_gold_v5", "v21_livermore_keypoint")}
+    "v14_a500_e2_v12v9", "v15_hs300_min2_v12v2", "v16_ndx_sw_v12", "v17_spx_eq_v12v10",
+    "v18_kc50_e2tv15", "v19_hkt_e2tv15", "v20_gold_e2tv10", "v21_livermore_keypoint")}
 
 
 # ---------------------------------------------------------------- 盘中半成品 bar
@@ -384,7 +384,7 @@ def main():
                           f"{(ms['sharpe'] if ms else float('nan')):.2f} |")
 
         cut = px.index[int(len(px) * CUT)]
-        cands = bb.candidates(hs, px)
+        cands = bb.candidates(hs, px, eng=holds.eng, leg=leg)
         ev = []
         for label, h in cands:
             h = bb.step(h)                          # 执行层幅度阈值（与全历史版同一函数）

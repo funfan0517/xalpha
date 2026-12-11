@@ -4,9 +4,9 @@
 三组口径并排（诚实对照，不挑好看的报）：
 
 1. **主口径 index**：全市场 TRIN 出信号，执行标的 510300（沪深300ETF），
-   信号次日**开盘**买入、第 HOLD_DAYS 根 K 线收盘卖出 —— 与视频口径一致。
+   信号次日**收盘**买入、第 HOLD_DAYS 根 K 线收盘卖出（2026-12-11 与家族统一成交时点）。
 2. **池子口径 pool**：同信号，从家族 54 只 ETF 池里按「错杀 + 放量温和 + 未破位」挑 3 只等权，
-   信号次日**收盘**买入（共享十年库无开盘价，口径必须标注）。
+   信号次日**收盘**买入。
 3. **基准**：510300 买入持有 / 池子等权买入持有。
 
 另出参数敏感性：字段(amt/vol) × 阈值 × 连续天数 × 持有期，用于判断 1.4/20 是不是「唯一能看」的格子。
@@ -57,8 +57,8 @@ def _metrics(nav, pos, trades, dates, begin):
     ann = (1 + ret) ** (1 / years) - 1 if ret > -1 else -1.0
     mdd = float((nav[begin:] / np.maximum.accumulate(nav[begin:]) - 1).min())
     daily = np.diff(nav[begin:]) / nav[begin:-1]
-    vol = float(np.std(daily, ddof=0) * np.sqrt(252)) if len(daily) else 0.0
-    sharpe = float(np.mean(daily) / np.std(daily, ddof=0) * np.sqrt(252)) if len(daily) and np.std(daily) > 0 else 0.0
+    vol = float(np.std(daily, ddof=0) * np.sqrt(365)) if len(daily) else 0.0
+    sharpe = float(np.mean(daily) / np.std(daily, ddof=0) * np.sqrt(365)) if len(daily) and np.std(daily) > 0 else 0.0
     ts = bt_stats.trade_stats(trades)
     return dict(years=round(years, 2), ret=round(ret, 4), ann=round(ann, 4), mdd=round(mdd, 4),
                 vol=round(vol, 4), sharpe=round(sharpe, 2),
@@ -97,7 +97,8 @@ def eval_single(br, veh, **kw):
     params.update({k: v for k, v in kw.items() if v is not None})
     sig = rule.compute_signals(br, win=params["win"], th=params["th"], confirm=params["confirm"],
                                field=params["field"], edge=params["edge"])
-    buy = sig["buy"].reindex(veh.index).fillna(False).to_numpy(bool)
+    _b = sig["buy"].reindex(veh.index)
+    buy = _b.where(_b.notna(), False).astype(bool).to_numpy()
     begin = int(np.argmax(sig["trin_ma"].reindex(veh.index).notna().to_numpy())) if sig[
         "trin_ma"].notna().any() else 0
     nav, pos, trades = rule.run_single(veh["open"].to_numpy(float), veh["close"].to_numpy(float),

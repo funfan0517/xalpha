@@ -19,7 +19,7 @@ min(V2 BOLL 突破仓位, V12 八态趋势许可上限)——两条都认可才�
 ## 文件
 
 ```
-v15_hs300_min2/
+v15_hs300_min2_v12v2/
 ├── engine.py            # LEG / weight() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -33,10 +33,10 @@ v15_hs300_min2/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v15_hs300_min2/backtest.py
-python strategies/vol_legs/v15_hs300_min2/daily/_daily_scan.py
-python strategies/vol_legs/v15_hs300_min2/research/_plot_leg.py
-python strategies/vol_legs/v15_hs300_min2/research/_plot_leg.py --years 3
+python strategies/vol_legs/v15_hs300_min2_v12v2/backtest.py
+python strategies/vol_legs/v15_hs300_min2_v12v2/daily/_daily_scan.py
+python strategies/vol_legs/v15_hs300_min2_v12v2/research/_plot_leg.py
+python strategies/vol_legs/v15_hs300_min2_v12v2/research/_plot_leg.py --years 3
 ```
 
 机械规则输出，非投资建议。

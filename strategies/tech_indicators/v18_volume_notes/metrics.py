@@ -5,8 +5,9 @@
 ① 无风险利率取本变种的 `LG.CASH_ANNUAL`（不再跨家族 import）；
 ② 把 vol_notes 里那层 `perf()` 包装合并进来（原先是 `perf → engine.metrics` 两级）。
 
-口径与家族其它变种一致：`ann = (末值/首值) ** (252/n) - 1`（几何年化）、
-夏普 = (ann − rf) / 年化波动、回撤按**日收盘**峰值回撤（不含盘中）。
+口径与家族其它变种一致（2026-12-10 统一）：`ann = (末值/首值) ** (365/日历天数) - 1`
+（几何年化）、波动/夏普按 365 日历日折算、夏普 = (ann − rf) / 年化波动、
+回撤按**日收盘**峰值回撤（不含盘中）。
 """
 import math
 import os
@@ -19,7 +20,7 @@ if _HERE not in sys.path:
 import legs as LG  # noqa: E402
 
 
-def metrics(nav, rf=None, periods=252):
+def metrics(nav, rf=None, periods=365.0):
     """净值序列 → 绩效字典（cum / ann / vol / mdd / sharpe / days / calmar）。"""
     rf = LG.CASH_ANNUAL if rf is None else rf
     nav = nav.dropna()
@@ -28,7 +29,8 @@ def metrics(nav, rf=None, periods=252):
     rs = nav.pct_change().dropna().tolist()
     n = len(rs)
     growth = float(nav.iloc[-1] / nav.iloc[0])
-    ann = growth ** (periods / n) - 1.0
+    years = max((nav.index[-1] - nav.index[0]).days / periods, 1e-9)
+    ann = growth ** (1.0 / years) - 1.0
     mu = sum(rs) / n
     sd = math.sqrt(sum((x - mu) ** 2 for x in rs) / n) * math.sqrt(periods)
     peak, mdd = float(nav.iloc[0]), 0.0

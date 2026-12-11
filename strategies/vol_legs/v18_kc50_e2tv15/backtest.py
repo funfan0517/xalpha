@@ -2,7 +2,7 @@
 """v18 回测：科创50 · E2×TV20 波动上限。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v18_kc50_e2tv/backtest.py`
+用法：`python strategies/vol_legs/v18_kc50_e2tv15/backtest.py`
 """
 import io
 import json
@@ -64,7 +64,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v18 回测报告 · 科创50", "",
-        f"> 由 `strategies/vol_legs/v18_kc50_e2tv/backtest.py` 生成。**★ 研究超越项**。", "",
+        f"> 由 `strategies/vol_legs/v18_kc50_e2tv15/backtest.py` 生成。**★ 研究超越项**。", "",
         "## 规则", "",
         "(V2 + V12 等权融合) × 波动上限 TV20%（研究同款 cap 层），"
         f"末段过执行层 {engine.STEP:.0%} 幅度阈值（偏离不足不动手）。", "",

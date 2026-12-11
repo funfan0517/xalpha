@@ -124,7 +124,7 @@ def main():
         sel_note = f"选股不可用：{type(e).__name__}: {e}"
 
     if today_buy:
-        action = f"买入 · 明日开盘买入 {rule.VEHICLE}（{_data.NAMES.get(rule.VEHICLE, '沪深300ETF')}），" \
+        action = f"买入 · 明日收盘买入 {rule.VEHICLE}（{_data.NAMES.get(rule.VEHICLE, '沪深300ETF')}），" \
                  f"持有 {rule.HOLD_DAYS} 个交易日后收盘卖出"
     elif st["holding"]:
         action = (f"持有 · 第 {st['held_bars']}/{rule.HOLD_DAYS} 日，"
@@ -163,7 +163,7 @@ def main():
         f"# TRIN 市场广度择时 · 每日读数（{last.date()}）",
         "",
         f"> 参数 `{rule.LABEL}`：TRIN {rule.TRIN_WIN} 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日 → "
-        f"次日开盘买入 {rule.VEHICLE}，持有 {rule.HOLD_DAYS} 日，止损 -{rule.STOP:.0%} · "
+        f"次日收盘买入 {rule.VEHICLE}，持有 {rule.HOLD_DAYS} 日，止损 -{rule.STOP:.0%} · "
         f"生成于 {payload['generated_at']}",
         "",
         "## 一、今天的情绪读数",

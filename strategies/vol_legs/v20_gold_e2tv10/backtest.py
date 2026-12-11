@@ -2,7 +2,7 @@
 """v20 回测：黄金 · `(V5 + V12)/2 × 波动上限 TV15%`（2026-11-26 由「V5 原样」改）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v20_gold_v5/backtest.py`
+用法：`python strategies/vol_legs/v20_gold_e2tv10/backtest.py`
 """
 import io
 import json
@@ -66,7 +66,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v20 回测报告 · 黄金", "",
-        f"> 由 `strategies/vol_legs/v20_gold_v5/backtest.py` 生成。**{engine.STATUS}**。", "",
+        f"> 由 `strategies/vol_legs/v20_gold_e2tv10/backtest.py` 生成。**{engine.STATUS}**。", "",
         "## 规则", "",
         f"{engine.RULE_TXT}。", "",
         f"逐日权重来自原生引擎（`_top3_bridge.py` → `v5_gold_score/score.py`、`v12_octo_trend/engine.py`），"

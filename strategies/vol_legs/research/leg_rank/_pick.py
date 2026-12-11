@@ -35,12 +35,13 @@
 
 产出（本目录 = `strategies/vol_legs/research/leg_rank/`）：
 - `_leg_rank_pick_body.md`  本阶段的正文（中间产物；全历史版由 `_leg_rank.py` 与组合段
-  合并成 `_leg_rank.md`，5 年版对应 `_leg_rank_5y_pick_body.md`）
+  合并成 `_leg_rank.md`，窗口版对应 `_leg_rank_5y_pick_body.md` / `_leg_rank_3y_pick_body.md`）
 - `_leg_rank.jsonl` 机读结果（每行 = 一个 标的×策略；含 `rank` / `short` 标记）
 
 > 2026-12-10 起本文件是**合并流程的第一段**（挑前三），第二段「在前三之上找组合」在
-> `_combo.py`，由 `_leg_rank.py` 串起来跑。近三年窗口榜已停用（不再单独出）。
-> 近五年窗口榜：`research/leg_rank_5y/_leg_rank_5y.py`（同一套代码，只换窗口）。
+> `_combo.py`，由 `_leg_rank.py` 串起来跑。窗口榜有两份薄壳：
+> `research/leg_rank_5y/_leg_rank_5y.py`、`research/leg_rank_3y/_leg_rank_3y.py`
+> （同一套代码，只换窗口；3y 只做近期敏感性检验，不上看板）。
 
 跑一次：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑）
 
@@ -461,7 +462,7 @@ def apply_same_ruler(rows, eng=None, years=None):
       · **先过执行层 10pp 幅度阈值（latch）再锁仓** —— 阈值会改变持仓路径，不只是省手续费
       · 指标记账：`h[t]` 赚 t 日收益（`T3.metrics`，内部按 `T3.lock` 锁仓）
 
-    `years` 给定（如 5）时，先把价格截到「该腿最后一个交易日往前 N 年」再重算 —— 5 年窗口榜
+    `years` 给定（如 5 / 3）时，先把价格截到「该腿最后一个交易日往前 N 年」再重算 —— 窗口榜
     走同一份代码，只换窗口。原生口径留在 `nat_*` 字段，正文以「原生夏普」列对照。
     没有同尺实现的变种不参赛：`v4`（股债层，层次不同）、`v7` / `v8`（引擎入口未接同尺）、
     主策略阶梯（组合层产物，无逐腿权重序列）；基准 `BH` 用恒持 1.0 直接算。
@@ -518,12 +519,16 @@ def apply_same_ruler(rows, eng=None, years=None):
 TOP_N = 3
 
 
-def pick(rows):
+def pick(rows, years=None):
     """-> {leg: dict(rows=..., top=[...], best=..., best_ann=..., max_years=...)}。
 
     同时给每行回填 `rank`（1 ~ 3 = 该标的前三名，None = 未进排名），
     `_leg_rank.jsonl` 依赖这个字段做机读筛选。
     """
+    # 窗口榜里所有同尺行的样本就是窗口本身：3 年窗口按日历截窗后约 2.99 年，
+    # 若仍套绝对 MIN_YEARS=3.0 会把全部策略判成短样本（只剩 BH）。窗口模式按窗口
+    # 长度留 0.15 年容差；5 年窗口取 min(3.0, 4.85)=3.0，全历史仍是 3.0，两者口径不变。
+    min_years = min(MIN_YEARS, float(years) - 0.15) if years else MIN_YEARS
     out = {}
     for leg in LEGS:
         mine = [r for r in rows if r["leg"] == leg and r["ann"] is not None]
@@ -531,7 +536,7 @@ def pick(rows):
             continue
         legs_only = [r for r in mine if r["layer"] == "leg"]
         # 只拿**同尺重算过**的行做「最早起点 / 最长样本」的基准：
-        # 窗口榜（5y）里原生行仍带全历史 start（如 ladder），若混进来会把所有人判成短样本。
+        # 窗口榜（5y/3y）里原生行仍带全历史 start（如 ladder），混进来会把所有人判成短样本。
         pool = [r for r in legs_only if r.get("sr")] or legs_only
         max_years = max((r["years"] or 0.0) for r in pool) or 0.0
         starts = [d for d in (r["start"] for r in pool) if d]
@@ -548,7 +553,7 @@ def pick(rows):
 
         for r in mine:
             gap = _gap_years(r["start"])
-            short = (r["years"] or 0.0) < MIN_YEARS
+            short = (r["years"] or 0.0) < min_years
             if gap is not None:
                 short = short or gap > MAX_SHORT_GAP
             else:   # 缺 start：退回「样本占最长样本比例」的弱判据
@@ -595,7 +600,10 @@ def _vs_bh(r, bh):
     return f"{(r['ann'] - bh['ann']) * 100:+.2f}pp/年"
 
 
-def render(picked, rows):
+def render(picked, rows, years=None):
+    # 窗口榜按日历截窗后实际略短于名义年数（3y ≈ 2.99）；下限与 pick() 同一算法。
+    min_years = min(MIN_YEARS, float(years) - 0.15) if years else MIN_YEARS
+    min_txt = f"{min_years:.1f}" if years else f"{MIN_YEARS:.0f}"
     gen = None
     try:
         import datetime
@@ -609,8 +617,9 @@ def render(picked, rows):
     L.append(f"> 生成 {gen} · 本文件由 `strategies/vol_legs/research/leg_rank/_leg_rank.py` 生成"
              "（第一段：逐腿挑前三；第二段在同一把尺子上找组合，见后半篇）。")
     L.append("> 重跑：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`"
-             "（任一变种回测产物更新后重跑一次即可）；近五年窗口版："
-             "`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`。")
+             "（任一变种回测产物更新后重跑一次即可）；窗口版："
+             "`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`、"
+             "`python strategies/vol_legs/research/leg_rank_3y/_leg_rank_3y.py`。")
     L.append("> 七条腿的定义与执行代码见 `strategies/vol_legs/README.md` §2.1；"
              "本文件 = 该家族**所有变种的横向汇编**（前三名 / 全量明细 / 组合加强）。"
              "模拟结果，非投资建议。")
@@ -622,7 +631,7 @@ def render(picked, rows):
     L.append("排序只看**同尺夏普**（风险调整后收益，同分看年化）：场外执行口径 —— "
              "**7 个自然日锁仓**（不满期份额不卖、FIFO 顺延，破锁才收 1.5%）+ 执行层 10pp 阈值 + "
              "300 根预热，见 §3-①。进排名的四个条件：样本 ≥ "
-             f"{MIN_YEARS:.0f} 年、起点不晚于该腿最早起点 {MAX_SHORT_GAP:.0f} 年、"
+             f"{min_txt} 年、起点不晚于该腿最早起点 {MAX_SHORT_GAP:.0f} 年、"
              "必须是该腿的仓位规则、**必须有同尺实现**（`·短样本` / `·股债层` / `·诊断` / "
              "`·无同尺` 一律不参赛）。"
              "**买入持有基准同样参赛** —— 它占一个名次，说明时机策略不值得做。")
@@ -687,7 +696,7 @@ def render(picked, rows):
     # ---- 分标的明细
     L.append("## 1. 分标的候选明细")
     L.append("")
-    L.append(f"`名次` = 该标的前三名（**同尺**夏普，且样本 ≥ {MIN_YEARS:.0f} 年、起点不晚于该腿最早起点 "
+    L.append(f"`名次` = 该标的前三名（**同尺**夏普，且样本 ≥ {min_txt} 年、起点不晚于该腿最早起点 "
              f"{MAX_SHORT_GAP:.0f} 年）；`↑` = 同尺年化最高；`·短样本` = 样本不够只列不选；"
              "`·诊断` = 该变种没在这条腿上标定阈值（不参赛）；`·股债层` / `·同窗口基准` 同理；"
              "`·无同尺` = 没有接同尺引擎、只列不选。"
@@ -809,7 +818,8 @@ def render(picked, rows):
              "并在 `_combo.py` 的 `ENGINE_SPECS` / `Engines.hold()` 里接上同尺实现，"
              "同时在本文件 §2 说明它是否参与排序。")
     L.append("6. **名次会随产物变动**：排名按夏普，样本/口径一改就可能换位（±0.05 夏普内的差别等于噪声）。"
-             "要机读就把 `_leg_rank.jsonl`（5 年窗口为 `_leg_rank_5y.jsonl`）的 `rank` 字段当索引用，"
+             "要机读就把 `_leg_rank.jsonl`（窗口版为 `_leg_rank_5y.jsonl` / `_leg_rank_3y.jsonl`）"
+             "的 `rank` 字段当索引用，"
              "别在别处硬写策略名。")
     L.append("7. **美股两腿的指数价还要再打一次折**：表里是 `.NDX`/`.INX` 指数收盘，实盘走场外 QDII A 类"
              "（`270042`/`017641`），要再减约 **1.3pp/年**（分红漏损 + 汇率 + 跟踪误差）。"
@@ -837,8 +847,8 @@ def run(eng=None, years=None, out_md=None, out_jsonl=None, write=True):
           + (f" 窗口 {years} 年" if years else ""))
     apply_same_ruler(rows, eng=eng, years=years)
     print(f"  可参赛 {sum(1 for r in rows if r.get('sr'))} 行 / 共 {len(rows)} 行")
-    picked = pick(rows)
-    md = render(picked, rows)
+    picked = pick(rows, years=years)
+    md = render(picked, rows, years=years)
     if write:
         with io.open(out_md or OUT_MD, "w", encoding="utf-8") as f:
             f.write(md)

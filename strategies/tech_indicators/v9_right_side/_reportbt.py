@@ -108,9 +108,10 @@ def main():
     plot(good)
 
     L = ["# 右侧买入策略 · 逐标的回测: 策略 vs 买入持有", "",
-         f"> 样本区间 {span}（最长十年，上市晚者按实有） · 成本 单边 {rule.FEE:.2%}（ETF 佣金）",
+         f"> 样本区间 {span}（各自最长可用历史、第 61 根起，上市晚者按实有） · 单边 {rule.FEE:.2%} + 空仓货基 1.40% · "
+         f"年化按 365 日历日",
          f"> 执行: 当日收盘算信号 → **次日收盘**成交（十年库只有收盘价，全程无未来数据）; "
-         f"0/1 满仓; 期末持仓按最新收盘估值",
+         f"仓位比例 0%~100%（本策略取两端）; 期末持仓按最新收盘估值",
          f"> 入场: {rule.VOTE_ENTER} 票全过（{' + '.join(rule.VOTE_NAMES[k] for k in rule.VOTE_NAMES)}）"
          f" · 否决: 5日涨幅>{rule.RET5_MAX:.0%} / 20日均额<{rule.AMT_MIN / 1e8:.1f}亿",
          f"> 离场: 收盘跌破结构位（前 {rule.STOP_LOOKBACK} 日最低收盘） · 连续 {rule.EXIT_CONFIRM} 日收盘 < MA{rule.EXIT_MA}"

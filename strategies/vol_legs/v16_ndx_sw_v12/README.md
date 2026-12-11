@@ -40,7 +40,7 @@
 ## 文件
 
 ```
-v16_ndx_sw/
+v16_ndx_sw_v12/
 ├── engine.py            # LEG / MA_WIN / gate() / weight() / detail() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -54,10 +54,10 @@ v16_ndx_sw/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v16_ndx_sw/backtest.py
-python strategies/vol_legs/v16_ndx_sw/daily/_daily_scan.py
-python strategies/vol_legs/v16_ndx_sw/research/_plot_leg.py
-python strategies/vol_legs/v16_ndx_sw/research/_plot_leg.py --years 3
+python strategies/vol_legs/v16_ndx_sw_v12/backtest.py
+python strategies/vol_legs/v16_ndx_sw_v12/daily/_daily_scan.py
+python strategies/vol_legs/v16_ndx_sw_v12/research/_plot_leg.py
+python strategies/vol_legs/v16_ndx_sw_v12/research/_plot_leg.py --years 3
 ```
 
 机械规则输出，非投资建议。

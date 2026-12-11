@@ -161,7 +161,7 @@ def build(refresh=True):
     L = [
         "# TRIN 信号在三大宽基上的表现对照",
         "",
-        f"> 参数 `{rule.LABEL}`：TRIN 5 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日 → 次日开盘买入 · "
+        f"> 参数 `{rule.LABEL}`：TRIN 5 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日 → 次日收盘买入 · "
         f"持有 {rule.HOLD_DAYS} 个交易日收盘卖出 · 止损 -{rule.STOP:.0%} · 单边 {rule.FEE:.2%}",
         "> 信号完全相同（全市场广度），只换执行标的。**指数口径不含分红**，ETF 为前复权（含分红再投）。",
         "",

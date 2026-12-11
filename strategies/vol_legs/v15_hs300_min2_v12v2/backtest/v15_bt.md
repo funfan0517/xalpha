@@ -1,6 +1,6 @@
 # v15 回测报告 · 沪深300
 
-> 由 `strategies/vol_legs/v15_hs300_min2/backtest.py` 生成。**★ 研究超越项**。
+> 由 `strategies/vol_legs/v15_hs300_min2_v12v2/backtest.py` 生成。**★ 研究超越项**。
 
 ## 规则
 

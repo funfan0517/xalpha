@@ -1,6 +1,6 @@
 # v16 回测报告 · 纳指100（MA200 切换）
 
-> 由 `strategies/vol_legs/v16_ndx_sw/backtest.py` 生成。**★ 研究超越项（最佳）**。
+> 由 `strategies/vol_legs/v16_ndx_sw_v12/backtest.py` 生成。**★ 研究超越项（最佳）**。
 
 ## 规则
 

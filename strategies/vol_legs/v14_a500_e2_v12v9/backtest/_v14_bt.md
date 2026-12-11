@@ -1,6 +1,6 @@
 # v14 回测报告 · 中证A500
 
-> 由 `strategies/vol_legs/v14_a500_e2/backtest.py` 生成。**★ 研究超越项（最佳）**。
+> 由 `strategies/vol_legs/v14_a500_e2_v12v9/backtest.py` 生成。**★ 研究超越项（最佳）**。
 
 ## 规则
 

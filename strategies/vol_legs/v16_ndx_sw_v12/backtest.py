@@ -2,7 +2,7 @@
 """v16 回测：纳指100 · MA200 切换（上=V10 波动层 / 下=V12 八态趋势）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v16_ndx_sw/backtest.py`
+用法：`python strategies/vol_legs/v16_ndx_sw_v12/backtest.py`
 """
 import io
 import json
@@ -72,7 +72,7 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v16 回测报告 · 纳指100（MA200 切换）", "",
-        f"> 由 `strategies/vol_legs/v16_ndx_sw/backtest.py` 生成。**★ 研究超越项（最佳）**。", "",
+        f"> 由 `strategies/vol_legs/v16_ndx_sw_v12/backtest.py` 生成。**★ 研究超越项（最佳）**。", "",
         "## 规则", "",
         RULE_TXT, "",
         f"逐日权重来自原生引擎（`_top3_bridge.py`），t 日收盘决策 → T+1 收益；"

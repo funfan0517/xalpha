@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""v22 回测入口 · 第三类 A 股行业主题 ETF（优化版为主口径，视频原版做对照）。
+"""v22 回测入口 · 家族全池 ETF（优化版为主口径，视频原版做对照）。
 
-标的池 = `data/_universe.md` 第三类有场内 ETF 的 31 只行业主题（见 `data.py`）。
+标的池 = `data/_universe.md` 前四类的 54 只场内 ETF（见 `data.py`，2026-12-11 与家族统一）。
 默认口径 = `engine.PARAMS`（RSI20 + 无止损，见 `research/_optimize.md`）；
 对照 = `engine.PARAMS_BASE`（视频原版 RSI14 + 10% 止损）。
 
@@ -64,7 +64,7 @@ def main():
     os.makedirs(OUTDIR, exist_ok=True)
     data = _data.load()
     codes = list(data)
-    print(f"loaded {len(codes)} 只第三类行业主题 ETF", flush=True)
+    print(f"loaded {len(codes)} 只家族全池 ETF", flush=True)
 
     # ---- 主口径（优化版）
     tr, nav = engine.simulate(data)
@@ -81,7 +81,14 @@ def main():
     # ---- 逐票（优化版）
     rows = []
     for k in codes:
-        tk, nk = engine.simulate({k: data[k]})
+        # 逐票横截面口径：max_pos=1（单票满仓），与家族「每标的一行」一致；
+        # 组合层仍用 PARAMS.max_pos=15（见下方 simulate 全池）。
+        tk, nk = engine.simulate({k: data[k]}, p=dict(engine.PARAMS, max_pos=1))
+        # 横截面口径（2026-12-11 与家族统一）：全历史、第 61 根起，不裁到首笔成交。
+        # 报告里的逐票表仍用 _trim（首笔成交起），避免空仓期稀释年化。
+        nk_full = nk.iloc[60:] if len(nk) > 61 else nk
+        bh_full = (data[k] / data[k].iloc[0]).reindex(nk_full.index).ffill()
+        mk_full, bk_full = engine.perf(nk_full), engine.perf(bh_full)
         if tk:
             nk = _trim(nk, tk)
             bh_k = (data[k] / data[k].iloc[0]).reindex(nk.index).ffill()
@@ -94,7 +101,8 @@ def main():
             s0, s1 = data[k].index[0], data[k].index[-1]
         rows.append(dict(code=k, theme=_data.META[k]["theme"], name=_data.META[k]["name"],
                          start=str(s0.date()), end=str(s1.date()),
-                         m=mk, b=bk, st=engine.trade_stats(tk)))
+                         m=mk, b=bk, st=engine.trade_stats(tk),
+                         m_full=mk_full, b_full=bk_full))
 
     # ---- 样本外
     tr_o, nav_o = engine.simulate(data, start=SPLIT)
@@ -128,9 +136,9 @@ def main():
 
     # ---- JSONL
     row = dict(
-        strategy="v22", name="第三类A股行业主题 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）",
+        strategy="v22", name="家族全池 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）",
         status="用户视频口径 + 2026-12-10 优化 · 未稳定 · 只回测",
-        pool="data/_universe.md 第三类「A 股行业主题」的场内 ETF（31 只）",
+        pool="data/_universe.md 前四类的场内 ETF（54 只，2026-12-11 与家族统一）",
         caliber="优化版 RSI20 / 无止损（PARAMS）；对照视频原版 RSI14 / 10% 止损（PARAMS_BASE）",
         start=str(nav_eff.index[0].date()), end=str(nav_eff.index[-1].date()), codes=len(codes),
         ann=round(m["ann"], 4), mdd=round(m["mdd"], 4), sharpe=round(m["sharpe"], 3),
@@ -147,26 +155,37 @@ def main():
         year_win=round(year_win, 4), year_pair=round(year_pair, 4),
         params={k: v for k, v in engine.PARAMS.items()},
         base_params={k: v for k, v in engine.PARAMS_BASE.items()},
-        note="第三类行业主题 ETF、最多 15 只等权、逐票独立、T+1 收盘成交。优化=RSI20+去止损。",
+        note="家族全池 ETF、最多 15 只等权、逐票独立、T+1 收盘成交。优化=RSI20+去止损。",
     )
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        for r in rows:                       # 逐票行：供 compare_all.py 做横截面（全历史口径）
+            mm, bb, ss = r["m_full"], r["b_full"], r["st"]
+            f.write(json.dumps(dict(
+                kind="row", strategy="v22", code=r["code"], name=r["name"],
+                theme=r["theme"], start=r["start"], end=r["end"],
+                ann=round(mm["ann"], 4), mdd=round(mm["mdd"], 4),
+                sharpe=round(mm.get("sharpe", 0.0), 3),
+                trades=ss["n"], win=round(ss["win"], 4),
+                bh_ann=round(bb["ann"], 4), bh_mdd=round(bb["mdd"], 4),
+            ), ensure_ascii=False) + "\n")
 
     # ---- Markdown
     L = [
-        "# v22 回测报告 · 第三类 A 股行业主题 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）", "",
+        "# v22 回测报告 · 家族全池 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版）", "",
         f"> 由 `strategies/tech_indicators/v22_boll_rsi_reversion/backtest.py` 生成。"
-        f"**用户视频口径 + 2026-12-10 参数优化，未稳定，只回测。**标的池 = 第三类「A 股行业主题」"
-        f"的 31 只场内 ETF；默认口径 = RSI20 / 无止损（`research/_optimize.md`）。非投资建议。", "",
+        f"**用户视频口径 + 2026-12-10 参数优化，未稳定，只回测。**标的池 = `_universe.md` 前四类"
+        f"的 54 只场内 ETF（2026-12-11 与家族统一）；默认口径 = RSI20 / 无止损（`research/_optimize.md`）。非投资建议。", "",
         "## 规则（优化版）", "",
         "| 环节 | 落定口径 |", "|---|---|",
-        "| 标的池 | `data/_universe.md` 第三类「A 股行业主题」的 31 只场内 ETF（`_long_klines.json`） |",
+        "| 标的池 | `data/_universe.md` 前四类的 54 只场内 ETF（`_long_klines.json`，2026-12-11 统一） |",
         "| 买入 | T 日收盘 `%b < 0.1` 且 **`RSI20` < 30** → T+1 收盘成交 |",
         "| 卖出 | `%b > 0.9` 或 **`RSI20` > 70**，或持仓 ≥ 90 日 → T+1 收盘成交 |",
         "| 风控 | **不设止损**（优化后）；持仓 ≥ 90 根超时 |",
         "| 静态过滤 | 只保留上市 ≥ 3 年（ETF 无 ST/板块/强周期；5~100 元价格过滤不适用） |",
         "| 仓位 | 全池最多 15 只等权（单票 6.67% ≤ 10%），逐票独立超时，不共用资金池 |",
-        "| 成本 | 佣金单边 0.03% + 滑点 0.10%；ETF 无印花税 |",
+        "| 成本 | 单边 5bp（家族统一，含佣金、不另计滑点）；ETF 无印花税；空仓按货基 1.40% 计息 |",
+        "| 年化 | 收益 / 波动 / 夏普统一按 365 日历日；仓位比例 0%~100% |",
         "| 指标 | BOLL(20,2) 总体标准差；RSI20 Wilder；`%b=(C−下轨)/(上轨−下轨)` |", "",
         "## 组合层 · 有效样本（首笔成交起）", "",
         "| 口径 | 年化 | 最大回撤 | 累计 | 夏普 |",
@@ -175,7 +194,7 @@ def main():
         f"{_pct(m['cum'])} | {m['sharpe']:.2f} |",
         f"| 对照：视频原版（{ts_b['n']} 笔） | {_pct(mb_b['ann'])} | {_pct(mb_b['mdd'])} | "
         f"{_pct(mb_b['cum'])} | {mb_b['sharpe']:.2f} |",
-        f"| 31 只等权买入持有 | {_pct(mb['ann'])} | {_pct(mb['mdd'])} | "
+        f"| {len(codes)} 只等权买入持有 | {_pct(mb['ann'])} | {_pct(mb['mdd'])} | "
         f"{_pct(mb['cum'])} | {mb['sharpe']:.2f} |", "",
         f"优化版逐笔胜率 **{ts['win']:.1%}**、中位收益 **{_pct(ts['med'])}**、"
         f"配对胜率（vs 固定 60 根持有）**{ts['pair_win']:.1%}**、超额中位数 **{_pct(ts['excess'])}**。", "",
@@ -196,7 +215,7 @@ def main():
         f"{m_o['sharpe']:.2f} | {ts_o['n']} | {ts_o['win']:.1%} | {ts_o['pair_win']:.1%} |",
         f"| 对照：视频原版 | {_pct(m_bo['ann'])} | {_pct(m_bo['mdd'])} | {_pct(m_bo['cum'])} | "
         f"{m_bo['sharpe']:.2f} | {ts_b['n']} | — | — |",
-        f"| 31 只等权买入持有 | {_pct(mb_o['ann'])} | {_pct(mb_o['mdd'])} | "
+        f"| {len(codes)} 只等权买入持有 | {_pct(mb_o['ann'])} | {_pct(mb_o['mdd'])} | "
         f"{_pct(mb_o['cum'])} | {mb_o['sharpe']:.2f} | — | — | — |", "",
         "## 逐年独立（优化版 vs 原版 vs 持有）", "",
         "| 年份 | 笔数 | 优化版 | 视频原版 | 持有 | 优化超额 | 逐笔胜率 | 配对胜率 |",

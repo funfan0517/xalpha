@@ -235,7 +235,8 @@ def main():
 
     L = [
         "# 技术指标策略 · 变种 6：打分制 · Walk-Forward 样本外验证",
-        "> 全池场内 ETF · 多头/空仓 0-1 · 信号 T 日收盘出、**T+1 日收盘成交**（可执行口径）· 未计佣金滑点 · 无风险利率 0",
+        "> 全池场内 ETF · 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
+        "信号 T 日收盘出、**T+1 日收盘成交** · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0",
         "",
         "## 策略与验证方法",
         "",
@@ -304,7 +305,8 @@ def main():
 
     pooled = base.trade_stats([t for x in wf_rows for t in x["trades"]])
     L += base.section_lines(pooled, title=f"单笔交易统计（OOS 全池合并 · {VARIANT}）")
-    L += ["", "> 口径：单笔=建/平仓收盘价收益（未计费用）；无风险利率 0。**模拟结果，非投资建议。**"]
+    L += ["", "> 口径：仓位 0%~100%、单边 5bp（按 |Δw| 计）、空仓货基 1.40%、年化 365 日历日；"
+              "单笔=建/平仓收盘价收益（已扣双边 5bp）；夏普 rf=0。**模拟结果，非投资建议。**"]
 
     with open(os.path.join(OUTDIR, "_v6_score_wf_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))

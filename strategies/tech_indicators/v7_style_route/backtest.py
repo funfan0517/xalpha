@@ -96,7 +96,7 @@ def _window(eq, trades, dates, sig, d0, d1):
         return None
     seg = [v / eq[k0] for v in eq[k0:k1 + 1]]
     tr = [t for t in trades if d0 <= t["entry_date"] <= d1]
-    m = base._metrics(seg, tr)
+    m = base._metrics(seg, tr, dates=dates[k0 + WARMUP:k1 + WARMUP + 1])
     m["exposure"] = float(np.mean(sig[k0:k1 + 1]))
     return m, tr
 
@@ -190,14 +190,21 @@ def main():
     os.makedirs(OUTDIR, exist_ok=True)
     with open(os.path.join(OUTDIR, "_v7_style_route_results.jsonl"), "w", encoding="utf-8") as f:
         for c in codes:
+            _m = ms[c][route_lb[c]]
+            _bh = ms[c][BH]
             f.write(json.dumps({"code": c, "style": style[c], "strategy": route_lb[c],
-                                "ann": round(base._metrics(eqs[c][route_lb[c]], trs[c][route_lb[c]])["ann"], 4),
-                                "sharpe": round(base._metrics(eqs[c][route_lb[c]], trs[c][route_lb[c]])["sharpe"], 3)},
+                                "ann": round(_m["ann"], 4), "dd": round(_m["dd"], 4),
+                                "sharpe": round(_m["sharpe"], 3),
+                                "exposure": round(_m["exposure"], 3),
+                                "trades": _m["n"], "win": round(_m["win_rate"], 4),
+                                "bh_ann": round(_bh["ann"], 4),
+                                "bh_dd": round(_bh["dd"], 4)},
                                ensure_ascii=False) + "\n")
 
     L = [
         "# 技术指标策略 · 变种 7：风格路由 · 全池回测",
-        "> 全池 ETF · 逐基金用其**风格对应策略** · 各自全历史 · 未计费用 · 无风险利率 0。",
+        "> 全池 ETF · 逐基金用其**风格对应策略** · 各自最长可用历史 · 仓位比例 0%~100% · "
+        "单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0。",
         "",
         "## 路由规则",
         "",
@@ -253,7 +260,8 @@ def main():
            and a_oos_train["sharpe"] > oos_uni[best_oos_lb]["sharpe"]
            else "路由**无增量**。"),
         "",
-        "> 口径：单笔=建/平仓收盘价收益（未计费用）；无风险利率 0。**模拟结果，非投资建议。**",
+        "> 口径：仓位 0%~100%、单边 5bp（按 |Δw| 计）、空仓货基 1.40%、年化 365 日历日；"
+        "单笔=建/平仓收盘价收益（已扣双边 5bp）；夏普 rf=0。**模拟结果，非投资建议。**",
     ]
 
     with open(os.path.join(OUTDIR, "_v7_style_route_report.md"), "w", encoding="utf-8") as f:

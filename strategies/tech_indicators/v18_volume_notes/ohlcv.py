@@ -44,10 +44,13 @@ except Exception:  # noqa: BLE001
 _HERE = os.path.dirname(os.path.abspath(__file__))          # .../v18_volume_notes
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # 仓库根
 
-if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
+_TP = os.path.dirname(_HERE)          # .../tech_indicators
+for _p in (_HERE, _TP, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import legs as LG  # noqa: E402  本变种腿表 / 现金利率
+import _pool  # noqa: E402  家族唯一标的池（前四类 54 只）
 
 LIB = os.path.join(_ROOT, "data", "_ohlcv.json")     # 仓库级行情库（V1-2 删除后唯一的写入方）
 START = "20130101"       # 抓取起点（D1c 的 60 日分位 + ATR20 预热之后仍有 ~12 年样本）
@@ -73,6 +76,8 @@ NAMES = {
     "gold": "黄金ETF华安",
 }
 LEGS = LG.LEG_ORDER
+# 家族全池（2026-12-11 扩库用）：与 _pool.py / _long_klines.json 同一 54 只
+POOL_CODES = sorted(_pool.allowed_codes())
 
 # 文档 §8 的适用边界（权威源）。"ok" 可接 / "try" 谨慎可试 / "no" 不接。
 EDGE = {
@@ -188,10 +193,10 @@ def refresh(codes=None):
     return latest, fails
 
 
-def bootstrap():
-    """全量重建（七只全取）。首次使用或缓存损坏时用。"""
+def bootstrap(codes=None):
+    """全量重建。默认七腿；传 `codes` 可重建全池（首次扩库用）。"""
     lib, fails = {}, {}
-    for code in sorted(set(CODES.values())):
+    for code in (codes or sorted(set(CODES.values()))):
         try:
             lib[code] = _node(_fetch(code))
         except Exception as exc:  # noqa: BLE001
@@ -216,6 +221,28 @@ def frame(leg, refresh_=False, fails=None):
         "close": node["close"], "volume": node["volume"],
     }, index=pd.to_datetime(node["dates"])).sort_index()
     return df.astype(float)
+
+
+def frame_code(code, refresh_=False, fails=None):
+    """任意场内代码 OHLCV（全池横截面用，不依赖七腿映射）。"""
+    if refresh_:
+        _latest, f = refresh([code])
+        if fails is not None:
+            fails.update(f)
+    node = _read().get(code)
+    if not node or not node.get("dates"):
+        raise KeyError(f"{code} 不在 {os.path.relpath(LIB, _ROOT)}"
+                       f"（先跑 python {os.path.relpath(__file__, _ROOT)} --pool）")
+    df = pd.DataFrame({
+        "open": node["open"], "high": node["high"], "low": node["low"],
+        "close": node["close"], "volume": node["volume"],
+    }, index=pd.to_datetime(node["dates"])).sort_index()
+    return df.astype(float)
+
+
+def refresh_pool():
+    """增量刷新家族全池 54 只（扩库 / 每日补最后一根）。"""
+    return refresh(POOL_CODES)
 
 
 def source_note(leg):
@@ -256,9 +283,15 @@ def distortion(leg, q=0.95, lookback=60, mult=2.0):
 
 def main():
     """自检 / 手动刷新：python v18_volume_notes/ohlcv.py [--bootstrap] [--refresh]"""
-    if "--bootstrap" in sys.argv or not os.path.exists(LIB):
+    if "--bootstrap-pool" in sys.argv:
+        latest, fails = bootstrap(POOL_CODES)
+        print("全池全量重建:", LIB)
+    elif "--bootstrap" in sys.argv or not os.path.exists(LIB):
         latest, fails = bootstrap()
         print("全量重建:", LIB)
+    elif "--pool" in sys.argv:
+        latest, fails = refresh_pool()
+        print("全池增量刷新完成")
     elif "--refresh" in sys.argv:
         latest, fails = refresh()
         print("增量刷新完成")

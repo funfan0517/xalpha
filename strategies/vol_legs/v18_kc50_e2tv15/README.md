@@ -22,7 +22,7 @@
 ## 文件
 
 ```
-v18_kc50_e2tv/
+v18_kc50_e2tv15/
 ├── engine.py            # LEG / weight() / run() / perf()
 ├── backtest.py          # 回测入口 -> backtest/_<v>_bt.{md,jsonl}
 ├── backtest/
@@ -36,10 +36,10 @@ v18_kc50_e2tv/
 ## 运行
 
 ```powershell
-python strategies/vol_legs/v18_kc50_e2tv/backtest.py
-python strategies/vol_legs/v18_kc50_e2tv/daily/_daily_scan.py
-python strategies/vol_legs/v18_kc50_e2tv/research/_plot_leg.py
-python strategies/vol_legs/v18_kc50_e2tv/research/_plot_leg.py --years 3
+python strategies/vol_legs/v18_kc50_e2tv15/backtest.py
+python strategies/vol_legs/v18_kc50_e2tv15/daily/_daily_scan.py
+python strategies/vol_legs/v18_kc50_e2tv15/research/_plot_leg.py
+python strategies/vol_legs/v18_kc50_e2tv15/research/_plot_leg.py --years 3
 ```
 
 机械规则输出，非投资建议。

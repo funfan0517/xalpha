@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""v17 回测：标普500 · V12 八态趋势（当前 ★1）。
+"""v17 回测：标普500 · EQ_V12_V10 等权（V12 八态趋势 + V10 波动层，用户指定）。
 
 产物：`backtest/_<v>_bt.md` / `.jsonl`。机械规则输出，非投资建议。
-用法：`python strategies/vol_legs/v17_spx_v12/backtest.py`
+用法：`python strategies/vol_legs/v17_spx_eq_v12v10/backtest.py`
 """
 import io
 import json
@@ -54,8 +54,8 @@ def main():
                bh_ann=round(mb["ann"], 4), bh_mdd=round(mb["mdd"], 4),
                bh_sharpe=round(mb["sharpe"], 3),
                fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL,
-               note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：无候选通过双闸门；"
-                    "V12 自身即 ★1（夏普 0.57、后段 0.78、换手 39.9→23.4 次/年）。")
+               note="leg_rank §7（2026-12-11 用户指定）：EQ_V12_V10 三个窗口均未过双闸门；"
+                    "属用户指定项，具体数字见 research/leg_rank/_leg_rank.md。")
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -64,14 +64,14 @@ def main():
     post = engine.perf(nav.loc[cut:] / float(nav.loc[cut:].iloc[0]))
     L = [
         "# v17 回测报告 · 标普500", "",
-        f"> 由 `strategies/vol_legs/v17_spx_v12/backtest.py` 生成。**研究确认无提升**。", "",
+        f"> 由 `strategies/vol_legs/v17_spx_eq_v12v10/backtest.py` 生成。**用户指定组合**。", "",
         "## 规则", "",
         f"{engine.RULE_TXT}。", "",
         f"逐日权重来自原生引擎（`_top3_bridge.py`），t 日收盘决策 → T+1 收益；"
         f"统一单边 {engine.FEE_SIDE:.2%}、空仓 {engine.CASH_ANNUAL:.2%}；预热 {engine.WARMUP} 根。", "",
-        "> 研究出处：`research/beat_best/_beat_best_top3.md`（2026-12-09 重跑，候选池十一个）："
-        "候选全部未过双闸门（最佳 E2×TV20 全样本 0.59、后段 0.69 < 基线 0.76），"
-        "故保持 ★1 = V12 八态趋势（同尺夏普 0.57）。", "",
+        "> 研究出处：`research/leg_rank/_leg_rank.md` §7（2026-12-11 重跑，已加入 EQ_V12_V10 候选）："
+        "该组合在全历史 / 5y / 3y 三个窗口都未过双闸门（全历史净夏普低于 ★1 V12），"
+        "**2026-12-11 用户指定采用**，不代表研究结论更优。", "",
         "## 结果", "",
         "| 口径 | 年化 | 波动 | 最大回撤 | 夏普 | Calmar | 平均仓位 | 调仓/年 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",

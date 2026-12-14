@@ -108,7 +108,8 @@ V7_ROUTE = V7.ROUTE
 V7_META = V7.load_meta()
 LABELS = ["v2 MACD+KDJ", "v3 MACD+BOLL", "v4 BOLL_KDJ_MACD", "v6 打分制",
           "v7 风格路由", "v11 MA", "v13 MACD", "v17 八态", "v22 布林RSI"]
-COMBOS = ["TOP1", "TOP2_AVG", "TOP3_AVG", "TOP3_W", "TOP2_OR", "TOP3_POS"]
+COMBOS = ["TOP1", "TOP2_AVG", "TOP3_AVG", "TOP3_W", "TOP2_OR", "TOP3_POS",
+          "TOP3_ALL", "TOP3_MAJ"]
 TRAIN_END, TEST_START = "2022-12-31", "2023-01-01"
 FULL = ("1900-01-01", "9999-12-31")
 TRAIN = ("1900-01-01", TRAIN_END)
@@ -196,6 +197,10 @@ def _win(eq, dates, trades, d0, d1):
     seg = seg / seg[0]
     tr = [t for t in trades if d0 <= t["entry_date"] <= d1]
     m = base._metrics(seg, tr, dates=dates[i0:i1 + 1])
+    # 近乎空仓的策略净值是一条纯货基直线，std 只剩浮点噪声 -> 夏普会爆到天文数字；
+    # 这种「无波动的夏普」没有横比意义，置 0（只在本研究内处理，不动共享 _cost.py）。
+    if m["vol"] < 1e-8:
+        m["sharpe"] = 0.0
     return m
 
 
@@ -215,13 +220,22 @@ def _rank(res, bh, win):
 def _blend(sigs, top, delta):
     a, b, c = (sigs[x] for x in top)
     pos = [sigs[x] for x in top if delta.get(x, 0.0) > 0.0]
+    n_pos = len(pos)
+    if n_pos:
+        votes = np.sum([(s > 0).astype(float) for s in pos], axis=0)  # 看多票数
+        all_vote = (votes >= n_pos).astype(float)                     # 全过才看多
+        maj_vote = (votes >= n_pos / 2.0).astype(float)               # 过半（含一半）看多
+    else:  # 前三里没有 Δ年化>0 的策略 -> 两只投票组合都空仓
+        all_vote = maj_vote = np.zeros(len(a), dtype=float)
     return {
         "TOP1": a,
         "TOP2_AVG": (a + b) / 2.0,
         "TOP3_AVG": (a + b + c) / 3.0,
         "TOP3_W": 0.5 * a + 0.25 * b + 0.25 * c,
         "TOP2_OR": np.maximum(a, b),
-        "TOP3_POS": np.mean(pos, axis=0) if len(pos) >= 2 else a,
+        "TOP3_POS": np.mean(pos, axis=0) if n_pos >= 2 else a,
+        "TOP3_ALL": all_vote,
+        "TOP3_MAJ": maj_vote,
     }
 
 
@@ -360,7 +374,9 @@ def main():
         "| TOP3_AVG | (1+2+3)/3 | 前三等权 |",
         "| TOP3_W | 0.5×1 + 0.25×2 + 0.25×3 | 第一名为主、后二辅助 |",
         "| TOP2_OR | max(1,2) | 任一策略看多就满仓（并集） |",
-        "| TOP3_POS | 前三中 Δ年化>0 的等权 | 只保留训练/全样本里真跑赢恒持的 |", "",
+        "| TOP3_POS | 前三中 Δ年化>0 的等权 | 只保留训练/全样本里真跑赢恒持的 |",
+        "| TOP3_ALL | 前三中 Δ年化>0 者全部看多才满仓，否则空仓 | 一票否决（全过才做多） |",
+        "| TOP3_MAJ | 前三中 Δ年化>0 者过半看多就满仓，否则空仓 | 多数决，恰好一半也算通过 |", "",
     ]
 
     for wn, sec, label in (("full", "3", "全样本（样本内参考）"),
@@ -416,6 +432,10 @@ def main():
           "严格样本外，只是「选择步骤不未来函数」。",
           "- 组合按目标仓位平均，遇到「一个满仓、一个空仓」会变成半仓，不是分散到不同资产；"
           "它在同标的上只是降低择时噪声，不能降低单一标的的 beta。",
+          "- TOP3_ALL / TOP3_MAJ 是**仓位投票**：只看前三里 Δ年化>0 的策略，把「目标仓位>0」"
+          "当作一票看多；前者全票通过才满仓、后者过半（含恰好一半）就满仓，否则空仓。若前三里"
+          "没有 Δ年化>0 者，两者都空仓；只剩 1 者时两者都等同该策略本身。与 TOP3_POS 的连续"
+          "仓位平均口径不同 —— 投票输出 0/1 全进全出。",
           "- 配对胜率的置信区间仍宽；不要把 1~2pp 的差距当结论。",
           "- 机械规则输出，非投资建议。研究产物，不进每日操作看板。", ""]
 

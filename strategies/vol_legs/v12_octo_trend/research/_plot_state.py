@@ -4,7 +4,7 @@
 版式对齐 v13 的 `research/_plot_grid.py`（上价格 / 中许可 / 下面板色带），多出来的一层是
 **八态色带** —— 八态是这条策略唯一的信息源，必须能一眼看出「哪段是急涨、哪段是慢跌」。
 
-产物（本目录；`--years N` 时文件名加 `_{N}y` 后缀，**不覆盖**全样本那张）：
+产物（本目录 `plot/`；`--years N` 时文件名加 `_{N}y` 后缀，**不覆盖**全样本那张）：
 - `_v12_state_{leg}.png`   逐腿：价格 + 三均线 + 八态色带 + 许可/实际仓位 + 操作点
                            （默认画 `rule.CORE_LEGS` 全 7 腿）
 - `_v12_grid_all.png`      七腿总览：每腿一格，八态净值 vs 同窗口恒持（起点归 1）
@@ -37,6 +37,8 @@ except Exception:  # noqa: BLE001
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _V12 = os.path.dirname(_HERE)
+_PLOT = os.path.join(_HERE, "plot")
+os.makedirs(_PLOT, exist_ok=True)
 if _V12 not in sys.path:
     sys.path.insert(0, _V12)
 
@@ -197,7 +199,7 @@ def one(leg, r, years=None):
     fig.text(0.012, 0.012, foot, fontsize=7.6, color=C_IDX)
     fig.subplots_adjust(left=0.055, right=0.99, top=0.925, bottom=0.135)
     sfx = f"_{float(years):g}y" if years else ""
-    out = os.path.join(_HERE, f"_v12_state_{leg}{sfx}.png")
+    out = os.path.join(_PLOT, f"_v12_state_{leg}{sfx}.png")
     fig.savefig(out, dpi=125, facecolor="white")
     plt.close(fig)
     print("图:", out)
@@ -286,7 +288,7 @@ def grid(results, years=None):
     fig.subplots_adjust(left=0.045, right=0.99, top=0.885, bottom=0.125,
                         hspace=0.52, wspace=0.24)
     sfx = f"_{float(years):g}y" if years else ""
-    out = os.path.join(_HERE, f"_v12_grid_all{sfx}.png")
+    out = os.path.join(_PLOT, f"_v12_grid_all{sfx}.png")
     fig.savefig(out, dpi=125, facecolor="white")
     plt.close(fig)
     print("图:", out)
@@ -342,7 +344,7 @@ def summary(leg, r):
              "必须全为正，否则先查量能口径。",
              fontsize=8.0, color=C_IDX)
     fig.subplots_adjust(left=0.06, right=0.93, top=0.88, bottom=0.20)
-    out = os.path.join(_HERE, "_v12_states.png")
+    out = os.path.join(_PLOT, "_v12_states.png")
     fig.savefig(out, dpi=125, facecolor="white")
     plt.close(fig)
     print("图:", out)

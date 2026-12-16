@@ -154,7 +154,7 @@ NAMES = {k: v[1] for k, v in LEGS.items()}
 CORE_LEGS = list(LEG_ORDER)
 WATCH_LEGS = []
 
-# 规格的**标定腿**：八态后验表、单腿状态流水、`_v12_states.png` 一律画这一条。
+# 规格的**标定腿**：八态后验表、单腿状态流水、`plot/_v12_states.png` 一律画这一条。
 # 与执行范围解耦 —— 执行范围一改，不能让「标定腿」偷偷跟着变成 A500（`CORE_LEGS[0]`）。
 CALIB_LEG = "hs300"
 
@@ -239,6 +239,9 @@ CAP = dict(CAP_SPEC)
 #
 # `OPT = False` 一键回到规格口径（`CAP` 原表、无 `CAP_OPT`、无波动层），回测/日报/图都会跟着变。
 OPT = True
+# 自适应波动层总开关（默认开；关掉 = 无波动层，退回纯八态许可）。
+# 研究对比可用环境变量 `XALPHA_VOL_LAYER_OFF=1` 全局强制关闭。
+VOL_LAYER_ON = True
 
 CAP_OPT = {
     # 2026-12-09：全七腿按 ≥3/4 共识表落地；来源 `research/capgrid_all/_capgrid_all.json`。
@@ -260,27 +263,22 @@ CAP_OPT = {
     "gold": dict(CAP, **{"弱回调": 0.2, "弱反弹": 0.0}),
 }
 # ---------------------------------------------------------------- 二d · 波动层（按腿 · 生效口径）
-# 2026-11-19 用户指定：由「只有科创50 一条腿的固定 σ覆盖 25%」换成**按腿的波动层组合**。
-# 证据 `research/er_vol_layer/_er_vol_layer.md`（同一八态仓位、同一 `engine.run`、同一 `start`；
-# 判据是打穿「等比缩仓」基准 C1−B2，而不是只看回撤变浅）：
-#   a500 / hs300 / hkt -> C1：ER(20) 切 TV 20%/10% 的自适应层（C1−B2 = +0.05 / +0.08 / +0.24）
-#   gold               -> C4：固定 TV10 + 死区（0.81 vs S1 0.62，全表最高）
-#   kc50               -> C3：固定 TV20 + 死区（0.89 vs S1 0.84；**不要 ER**，ER 净贡献 −0.31）
-# 2026-11-20 用户指定：**美股两腿改走 C5**（ER20/10 自适应 + **无死区**）——
-#   它们是唯一「加了死区反而更差」的两条腿（C1 0.69/0.63 vs S1 0.63/0.66，死区净贡献 −0.01），
-#   而 C5（不加死区）是 0.69 / 0.64：纳指 +0.06、标普 −0.02（标普属噪声，用户仍要求统一 C5）。
-#   代价：换手从 23 次/年涨到 68 / 40 次/年，摩擦 0.50→0.45pp / 0.49→0.47pp（5bp 下单边成本很小）。
-#   判据与数字见 `research/er_vol_layer/_er_vol_layer.md` 的 C5 行与 §落地结果。
-# 形态恒为 `min(八态许可, 波动层系数)`：只压上限，不改判定、不加杠杆、不放大仓位。
+# 2026-12-16 用户指定：**八态仓位之上叠加「最新 v10 策略」的波动层** —— 逐腿两档 TV
+# 直接取 `v10_vol_layer/vol_layer.py::TV_BY_LEG`（2026-12-16 按 §11 双路径标准、以 ER10/20
+# 为基准扫 35 对网格后的落地值），全腿统一 10pp 幅度死区 + 5 日时间死区：
+#   a500 / hs300 20%/0% · ndx 15%/5% · kc50 10%/5% · hkt 25%/5% · gold 10%/5% · spx 20%/10%（全局）
+# 形态恒为 `min(八态许可, 波动层系数)`：只压上限，不改八态判定、不加杠杆、不放大仓位。
+# 历史（已被本口径取代，仅留档）：2026-11-19 起 a500/hs300/hkt 走 C1（ER20/10 + 死区）、
+#   gold 固定 TV10、kc50 固定 TV20、美股两腿 C5（ER20/10 无死区）；证据
+#   `research/er_vol_layer/_er_vol_layer.md`。换档后重跑回测/日报，看板「昨日」列按新参数重算。
 VOL_LAYER = {
-    "a500": dict(mode="er", tv=0.20, tv_low=0.10),
-    "hs300": dict(mode="er", tv=0.20, tv_low=0.10),
-    "hkt": dict(mode="er", tv=0.20, tv_low=0.10),
-    "gold": dict(mode="fixed", tv=0.10),
-    "kc50": dict(mode="fixed", tv=0.20),
-    # C5：与上面三条 ER 腿同形态，只把死区关掉（dead=0 / gap=0）
-    "ndx": dict(mode="er", tv=0.20, tv_low=0.10, dead=0.0, gap=0),
-    "spx": dict(mode="er", tv=0.20, tv_low=0.10, dead=0.0, gap=0),
+    "a500": dict(mode="er", tv=0.20, tv_low=0.00),
+    "hs300": dict(mode="er", tv=0.20, tv_low=0.00),
+    "hkt": dict(mode="er", tv=0.25, tv_low=0.05),
+    "ndx": dict(mode="er", tv=0.15, tv_low=0.05),
+    "spx": dict(mode="er", tv=0.20, tv_low=0.10),
+    "kc50": dict(mode="er", tv=0.10, tv_low=0.05),
+    "gold": dict(mode="er", tv=0.10, tv_low=0.05),
 }
 VL_ER_N = 20                      # Kaufman 效率比窗口
 VL_ER_HI, VL_ER_LO = 0.40, 0.30   # ER 阈值（带滞回：中间维持原档）
@@ -301,6 +299,13 @@ UP_CONFIRM = 2
 # 日报会把这些行印在「读法与边界」里：许可变了，看板上的「昨日」列仍是按**新参数**重算的，
 # 不写出来就会变成「昨天说 20%、今天说 0% 但显示『无许可变化』」。最近一次在前。
 CHANGELOG = [
+    ("2026-12-16",
+     "**用户指定：八态仓位之上叠加「最新 v10 策略」的波动层** —— 逐腿两档 TV 换成 v10 "
+     "`TV_BY_LEG` 的 2026-12-16 落地值：a500/hs300 `20%/0%`、ndx `15%/5%`、kc50 `10%/5%`、"
+     "hkt `25%/5%`、gold `10%/5%`、spx 全局 `20%/10%`；全腿恢复 10pp/5日死区（美股两腿此前 "
+     "C5 无死区已撤销）。形态仍是 `min(八态许可, 波动层系数)`，只压上限。逐腿档位依据 "
+     "`v10_vol_layer` 的 §11 双路径扫描（`research/probe_tv_grid_303040/`）。"
+     "**这会改变每条腿的目标仓位**：看板/日报「昨日」列按新参数重算。"),
     ("2026-12-10",
      "**唯一口径回到 `s10+lock7`（锁仓，用户拍板）**：撤销同日「放开卖出、按批次收 1.5%」"
      "（`_exec_gate.penalty`）的实现 —— `engine.plan` 恢复返回 `(整形后目标, "
@@ -455,14 +460,22 @@ def cap_map(leg=None):
     return CAP_OPT.get(leg, CAP)
 
 
+def vol_layer_on():
+    """波动层是否生效：`VOL_LAYER_ON` 且未被环境变量 `XALPHA_VOL_LAYER_OFF` 强制关闭。"""
+    if not VOL_LAYER_ON:
+        return False
+    v = str(os.environ.get("XALPHA_VOL_LAYER_OFF", "")).strip().lower()
+    return v not in ("1", "true", "yes", "on")
+
+
 def vol_layer_of(leg=None):
     """该腿生效的波动层配置；None = 该腿不加波动层（2026-11-20 起七腿都有，留 None 供回退）。
 
     返回 `dict(mode="er"|"fixed", tv=..., tv_low=..., dead=..., gap=...)`，交给
     `engine.vol_layer()` 执行；`dead`/`gap` 缺省时取 `VL_DEAD` / `VL_DEAD_DAYS`。
-    `OPT=False` 时一律 None（回到规格口径）。
+    `OPT=False` 或 `VOL_LAYER_ON=False`（或环境变量关闭）时一律 None。
     """
-    if not OPT or leg is None:
+    if not OPT or leg is None or not vol_layer_on():
         return None
     cfg = VOL_LAYER.get(leg)
     return dict(cfg) if cfg else None

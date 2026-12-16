@@ -46,6 +46,7 @@ OUT_JSONL = os.path.join(OUTDIR, "_v10_vol_layer_bt.jsonl")
 VARIANTS = [
     ("买入持有", dict(ADAPTIVE=False, FLOOR=1.0, DEAD=0.0)),
     ("**V10 默认：ER10/20 逐腿两档（逐腿覆盖见 §1）+ 5日死区**", dict()),
+    ("波动层关（VOL_LAYER_ON=False · 对照）", dict(VOL_LAYER_ON=False)),
     ("2026-12-16 早先档（ER5/15 + 三腿 0/20 + 恒科 5/20 · 对照）",
      dict(TV=0.15, TV_LOW=0.05,
           TV_BY_LEG={"a500": (0.20, 0.00), "hs300": (0.20, 0.00),

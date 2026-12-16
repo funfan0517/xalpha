@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
-"""V5 黄金仓位（风险预算 × 实际利率闸门）· 回测与稳健性。
+"""V5 黄金仓位（固定波动预算 × 实际利率闸门 + 可选自适应波动层）· 回测与稳健性。
 
-跑七件事：
-1. **主表**：策略 vs 恒满仓（买入持有）vs 恒半仓 vs 纯现金；
-2. **分段**：IS / OOS1 / OOS2 + 逐年；
-3. **消融**：满仓 / 半仓 / 只风险预算 / 只利率闸门 / 组合 / 组合+事件冻结；
-4. **参数网格**：波动目标 × 窗口 × 利率阈值 × 低配乘数（400 组）+ 步长对照，
-   **同时跑 518880 与 XAU（20 年）**，只看方向一致性；
-5. **换手与成本**；
-6. **尾部尺子**：XAU 2006 起 20 年，同一套规则（**XAU 不进主表净值**）；
-7. **验收断言**：T+1 成交、DFII10 滞后、取值域、无前视、成本、XAU 一致性、免责声明。
+跑以下内容：
+1. **主表**：策略（自适应波动层开，默认）vs 自适应波动层关 vs 恒满仓 vs 恒半仓 vs 纯现金；
+2. **开/关对照**：全样本指标 + 前 30% / 中 30% / 后 40% 三段；
+3. **分段**：IS / OOS1 / OOS2 + 逐年；
+4. **消融**：满仓 / 半仓 / 只基础波动层 / 只利率闸门 / 组合（自适应层关 / 开）/ 事件冻结；
+5. **参数网格**：波动目标 × 窗口 × 利率阈值 × 低配乘数（400 组）+ 步长对照，
+   同时跑 518880 与 XAU（20 年），只看方向一致性；
+6. **换手与成本**；
+7. **尾部尺子**：XAU 2006 起 20 年，同一套规则（XAU 不进主表净值）；
+8. **验收断言**：T+1 成交、DFII10 滞后、取值域、无前视、成本、XAU 一致性、
+   自适应层开关、免责声明。
 
 产物（本目录 `backtest/`）：`_v5_gold_score_bt.md` · `_v5_gold_score_bt.jsonl`。
 用法：python strategies/vol_legs/v5_gold_score/backtest.py
@@ -105,10 +107,12 @@ def yearly(nav):
 
 
 def target_risk(px, rate, p):
-    """只算目标档与就绪标志（网格用，绕开整张 factor 表）。"""
+    """只算最终目标仓位与就绪标志（网格/尺子用，绕开整张因子表）。"""
     scale, _vol, ok = F.f_vol(px, p)
     gate, _used, _lvl = F.f_rate_level(rate, px.index, p)
-    tgt = F.target_risk(scale, gate, p)
+    base = F.target_risk(scale, gate, p)
+    layer, _v20, _fast, on = F.f_adaptive(px, p)
+    tgt = F.target_final(base, layer, on, p)
     ready = ok.to_numpy(dtype=bool) & gate.notna().to_numpy(dtype=bool)
     return tgt, ready
 
@@ -155,11 +159,15 @@ def checks(d, rS, ru):
     # C3：取值域
     step = float(d["params"]["STEP"])
     grid = set(np.round(np.arange(0, 1.0001, step), 6))
-    tv = pd.Series(df["target"]).dropna().unique()
-    assert set(np.round(tv, 6)) <= grid, f"C3 目标档越界：{tv}"
-    assert set(np.round(st, 6)) <= grid | {round(float(d["params"]["START"]), 6)}
+    bt = pd.Series(df["base_target"]).dropna().unique()
+    assert set(np.round(bt, 6)) <= grid, f"C3 基础目标档越界：{bt}"
+    ad_on = bool(F.adaptive_enabled(d["params"]))
+    assert float(np.min(st)) >= -1e-9 and float(np.max(st)) <= 1.0 + 1e-9, "仓位越界"
+    if not ad_on:
+        assert set(np.round(st, 6)) <= grid, f"C3 关层后仓位越界：{np.unique(st)}"
     assert set(act) <= {"买入", "卖出", "持有"}
-    out.append(f"C3 目标档 ∈ {{{','.join(f'{x:.0%}' for x in sorted(grid))}}}、"
+    out.append(f"C3 基础目标档 ∈ {{{','.join(f'{x:.0%}' for x in sorted(grid))}}}、"
+               f"最终目标 ∈ [0,1]（自适应层{'开：连续' if ad_on else '关：六档'}）、"
                "动作 ∈ {买入,卖出,持有}")
 
     # C4：无前视 / OOS 不重算
@@ -171,10 +179,10 @@ def checks(d, rS, ru):
     assert err < 1e-9, f"C4 存在前视（{err:.2e}）"
     out.append(f"C4 无前视：截掉最后 30 个交易日重算，历史状态逐日一致（max err {err:.1e}）")
 
-    # C5：段数（低换手口径下不设 ≥50 硬门槛，见 §10 第 4 条）
+    # C5：段数（低换手口径下不设 ≥50 硬门槛，见 §11 第 4 条）
     b = S.bands(df["state"].loc[d["start"]:])
     out.append(f"C5 独立完整段 {b['cycles']} 段、调仓 {b['trades']} 笔"
-               f"（换手低，段数 <50 → 见 §10 第 4 条的证据等级说明）")
+               f"（换手低，段数 <50 → 见 §11 第 4 条的证据等级说明）")
 
     # C6：成本占净值
     yrs = years_of(px.loc[d["start"]:].index)
@@ -187,6 +195,19 @@ def checks(d, rS, ru):
         assert ru["sharpe"] > ru["bh_sharpe"], "C7 XAU 长样本上策略夏普未优于买入持有"
         out.append(f"C7 XAU 20 年外推：策略夏普 {num(ru['sharpe'])} > 买入持有 "
                    f"{num(ru['bh_sharpe'])}，回撤 {pct(ru['mdd'])} vs {pct(ru['bh_mdd'])}")
+
+    # C9：自适应波动层开关
+    assert bool(d["params"].get("ADAPTIVE_ON", F.ADAPTIVE_ON)), "C9 默认应开启自适应波动层"
+    d_off = S.run(px, d["rate"], d["flow"], S.params(ADAPTIVE_ON=False), shares=d["shares"])
+    tg_off = d_off["target"].to_numpy(dtype=float)
+    bt_off = d_off["base_target"].to_numpy(dtype=float)
+    m = np.isfinite(tg_off) & np.isfinite(bt_off)
+    assert float(np.max(np.abs(tg_off[m] - bt_off[m]))) < 1e-12, "C9 关层后 target 应等于 base_target"
+    st_off = d_off["state"].to_numpy(dtype=float)
+    assert set(np.round(st_off, 6)) <= grid, "C9 关层后仓位应落在 20pp 网格"
+    m2 = m & np.isfinite(tgt)
+    assert float(np.max(np.abs(tgt[m2] - tg_off[m2]))) > 1e-6, "C9 自适应层开关没有生效"
+    out.append("C9 自适应波动层开关：默认开；关层后 target=base_target、状态回到 20pp 六档")
     return out
 
 
@@ -223,11 +244,16 @@ def ruler(frame, rate, p):
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     d = S.build(refresh=False)
+    d_off = S.build(refresh=False, ADAPTIVE_ON=False)
     px, df, p, start = d["px"], d["df"], d["params"], d["start"]
     st = df["state"]
+    st_off = d_off["df"]["state"]
     px_s, st_s = px.loc[start:], st.loc[start:]
+    st_off_s = st_off.reindex(st_s.index)
+    p_off = d_off["params"]
 
     rS = evaluate(st_s, px_s, p)
+    rOff = evaluate(st_off_s, px_s, p_off)
     rBH = evaluate(pd.Series(1.0, index=st_s.index), px_s, p)
     rHF = evaluate(pd.Series(0.5, index=st_s.index), px_s, p)
     rCA = evaluate(pd.Series(0.0, index=st_s.index), px_s, p)
@@ -238,6 +264,7 @@ def main():
         if len(ix) < 60:
             continue
         seg[name] = dict(S=evaluate(st_s.loc[ix], px_s.loc[ix], p),
+                         OFF=evaluate(st_off_s.loc[ix], px_s.loc[ix], p_off),
                          BH=evaluate(pd.Series(1.0, index=ix), px_s.loc[ix], p),
                          HF=evaluate(pd.Series(0.5, index=ix), px_s.loc[ix], p),
                          span=(ix[0], ix[-1]))
@@ -247,11 +274,12 @@ def main():
     blk = df["blocked"].to_numpy(dtype=bool)
     abl = [("满仓 518880（e≡100%）", rBH),
            ("恒定半仓（e≡50%）", rHF),
-           ("只风险预算（利率闸门置 1）", variant(px, d["rate"], start,
-                                                 RATE_LEVEL_TH=-99.0)),
-           ("只利率闸门（风险预算置 1）", variant(px, d["rate"], start,
-                                                 VOL_TARGET=1.0, VOL_MIN=1.0)),
-           ("**组合（默认口径）**", rS),
+           ("只基础波动层（利率闸门置 1，自适应层关）",
+            variant(px, d["rate"], start, RATE_LEVEL_TH=-99.0, ADAPTIVE_ON=False)),
+           ("只利率闸门（基础波动层置 1、自适应层关）",
+            variant(px, d["rate"], start, VOL_TARGET=99.0, ADAPTIVE_ON=False)),
+           ("组合 · 自适应波动层关（仅基础目标档）", rOff),
+           ("**组合（默认：自适应波动层开）**", rS),
            ("组合 · 事件冻结 ±2 日", variant(px, d["rate"], start, EVENT_FREEZE=2))]
 
     # 参数网格（400 组，518880 + XAU 双资产）
@@ -265,8 +293,6 @@ def main():
         for vw in VW_GRID:
             for th in TH_GRID:
                 for low in LOW_GRID:
-                    ps = S.params(VOL_TARGET=vt, VOL_WINDOW=vw, RATE_LEVEL_TH=th,
-                                  RATE_LEVEL_LOW=low)
                     r = variant(px, d["rate"], start, VOL_TARGET=vt, VOL_WINDOW=vw,
                                 RATE_LEVEL_TH=th, RATE_LEVEL_LOW=low)
                     rec = dict(vt=vt, vw=vw, th=th, low=low, ann=r["m"]["ann"],
@@ -283,9 +309,15 @@ def main():
     g_ann_win = int((gdf["ann"] > rBH["m"]["ann"]).sum())
     g_all_sh = int((gdf["g_sharpe"] > ru_bh_sharpe(d)).sum()) if "g_sharpe" in gdf else 0
 
-    # 步长对照 + 敏感性
-    sens = [(f"基准（10% 目标 · {F.VOL_WINDOW} 日 · 闸门 0.5±0.15 · 低配 0.5 · 步长 20%）", rS)]
-    for nm, over in (("步长 25%（五档）", dict(STEP=0.25)),
+    # 敏感性
+    sens = [(f"基准（固定 TV {F.VOL_TARGET:.0%} · {F.VOL_WINDOW} 日 · 闸门 0.5±0.15 · "
+             f"低配 0.5 · 步长 20% · 自适应层开）", rS),
+            ("自适应波动层关（仅基础目标档）", rOff)]
+    for nm, over in (("自适应层幅度死区 0", dict(ADAPTIVE_DEAD=0.0)),
+                     ("自适应层时间死区 0 日", dict(ADAPTIVE_DEAD_DAYS=0)),
+                     ("自适应层 TV 固定 10%（关 ER）", dict(ADAPTIVE_TV_LOW=F.ADAPTIVE_TV)),
+                     ("自适应层窗口 60 日", dict(ADAPTIVE_VOL_WINDOW=60)),
+                     ("步长 25%（五档）", dict(STEP=0.25)),
                      ("波动目标 8%", dict(VOL_TARGET=0.08)),
                      ("波动目标 12%", dict(VOL_TARGET=0.12)),
                      ("窗口 120 日", dict(VOL_WINDOW=120)),
@@ -307,14 +339,15 @@ def main():
     ru = ruler(frame_g, d["rate"], p) if frame_g is not None else None
     ck = checks(d, rS, ru)
 
-    md = render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
+    md = render(d, rS, rOff, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
                 g_ann_win, g_mdd_win, g_sh_win, g_all_sh, sens, ru, ck)
     assert md.rstrip().splitlines()[-1] == DISCLAIMER, "C8 报告末行不是免责声明"
     with open(OUT_MD, "w", encoding="utf-8") as f:
         f.write(md)
 
     with open(OUT_JSONL, "w", encoding="utf-8") as f:
-        for key, r in (("strategy", rS), ("bh", rBH), ("half", rHF), ("cash", rCA)):
+        for key, r in (("strategy", rS), ("strategy_adaptive_off", rOff),
+                       ("bh", rBH), ("half", rHF), ("cash", rCA)):
             m = r["m"]
             f.write(json.dumps(dict(key=key, start=str(px_s.index[0].date()),
                                     end=str(px_s.index[-1].date()), ann=m["ann"], cum=m["cum"],
@@ -351,68 +384,84 @@ def ru_bh_sharpe(d):
 
 
 # ---------------------------------------------------------------- 报告
-def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
+def render(d, rS, rOff, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
            g_ann_win, g_mdd_win, g_sh_win, g_all_sh, sens, ru, ck):
     px, df, p = d["px"], d["df"], d["params"]
     yrs_all = years_of(px.loc[d["start"]:].index)
+
     def ab(name):
         for nm, r in abl:
             if nm == name:
                 return r
         raise KeyError(name)
 
-    mS, mBH, mHF = rS["m"], rBH["m"], rHF["m"]
+    mS, mO, mBH, mHF = rS["m"], rOff["m"], rBH["m"], rHF["m"]
     tS, pkS, _ = mdd_of(rS["nav"])
     tBH, pkBH, _ = mdd_of(rBH["nav"])
     last = df.iloc[-1]
     L = []
     A = L.append
 
-    A("# V5 · 黄金仓位（风险预算 × 实际利率闸门）· 回测")
+    A("# V5 · 黄金仓位（固定波动预算 × 实际利率闸门 + 自适应波动层）· 回测")
     A("")
-    A(f"> 口径：`scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, "
+    A(f"> 基础：`scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, "
       f"{F.VOL_MIN:.0%}, 1)`；`gate = 1 if DFII10 > {F.RATE_LEVEL_TH:+.2f}% else "
       f"{F.RATE_LEVEL_LOW:g}`（死区 ±{F.RATE_LEVEL_BAND:.2f}pp）；"
-      f"`e* = 量化(scale × gate, {F.STEP:.0%})`。")
+      f"基础目标档 `base = 量化(clip(scale × gate, 0, 1), {F.STEP:.0%})`。")
+    A(f"> 自适应波动层（默认{'开' if F.adaptive_enabled(p) else '关'}）："
+      f"`layer = min(1, TV(ER) / σ{F.ADAPTIVE_VOL_WINDOW})`，ER(20) ≥0.40 → TV "
+      f"{F.ADAPTIVE_TV:.0%}、≤0.30 → TV {F.ADAPTIVE_TV_LOW:.0%}（滞回）；"
+      f"最终目标 `target = 死区(base × layer)`（幅度 {F.ADAPTIVE_DEAD:.0%} / "
+      f"时间 {F.ADAPTIVE_DEAD_DAYS} 日，连续仓位）。")
     A(f"> 标的 = 场内 `{S.SIGNAL_CODE}`（信号/执行/回测同一只 ETF），实际利率 = FRED `DFII10`"
       f"（{d['rate'].index[0].date()} 起）。样本 {px.loc[d['start']:].index[0].date()} ~ "
       f"{px.index[-1].date()}（{yrs_all:.1f} 年，起算点 = {F.VOL_WINDOW} 日波动就绪）。"
       f"T 日收盘算信号 → **T+1 收盘成交**；单边佣金 {S.FEE:.5%}、滑点 {S.SLIP:.2%}，"
       f"空仓按货基 {S.CASH_ANNUAL:.2%} 计息。")
-    A("> 参数唯一权威源：`factors.py` 顶部常量（风险预算 + 闸门）+ `score.py` 顶部常量（成本与现金）。")
+    A("> 参数唯一权威源：`factors.py` 顶部常量 + `score.py` 顶部常量（成本与现金）。")
     A("")
 
     A("## 0. 先说结论")
     A("")
-    A(f"1. **同样的年化、三分之一的回撤**：策略 {pct(mS['ann'])} / {pct(mS['mdd'])} / "
-      f"夏普 {num(mS['sharpe'])}，买入持有 {pct(mBH['ann'])} / {pct(mBH['mdd'])} / "
-      f"{num(mBH['sharpe'])}。年化只差 {abs(mS['ann'] - mBH['ann']) * 100:.2f}pp，回撤浅 "
-      f"{abs(mS['mdd'] - mBH['mdd']) * 100:.1f}pp，**夏普接近翻倍**。")
-    A(f"2. **它同时跑赢「恒定半仓」**：恒半仓 {pct(mHF['ann'])} / {pct(mHF['mdd'])} / "
+    A(f"1. **开层（默认）**：策略 {pct(mS['ann'])} / {pct(mS['mdd'])} / 夏普 {num(mS['sharpe'])}，"
+      f"买入持有 {pct(mBH['ann'])} / {pct(mBH['mdd'])} / {num(mBH['sharpe'])}。"
+      f"年化差 {(mS['ann'] - mBH['ann']) * 100:+.2f}pp，回撤浅 "
+      f"{(mS['mdd'] - mBH['mdd']) * 100:+.1f}pp，夏普 {num(mS['sharpe'])} vs {num(mBH['sharpe'])}。")
+    A(f"2. **自适应波动层开 vs 关**：开 {pct(mS['ann'])} / {pct(mS['mdd'])} / 夏普 "
+      f"{num(mS['sharpe'])}（平均仓位 {rS['exp']:.0%}、调仓 {rS['trades']} 笔）；"
+      f"关 {pct(mO['ann'])} / {pct(mO['mdd'])} / 夏普 {num(mO['sharpe'])}"
+      f"（平均仓位 {rOff['exp']:.0%}、调仓 {rOff['trades']} 笔）。"
+      f"开层相对关层：年化 {(mS['ann'] - mO['ann']) * 100:+.2f}pp、回撤 "
+      f"{(mS['mdd'] - mO['mdd']) * 100:+.2f}pp、夏普 {mS['sharpe'] - mO['sharpe']:+.2f}。")
+    A(f"3. **两个部件都不能少**（§5 消融）：只基础波动层 "
+      f"{pct(ab('只基础波动层（利率闸门置 1，自适应层关）')['m']['ann'])} / "
+      f"{pct(ab('只基础波动层（利率闸门置 1，自适应层关）')['m']['mdd'])} / 夏普 "
+      f"{num(ab('只基础波动层（利率闸门置 1，自适应层关）')['m']['sharpe'])}；只利率闸门 "
+      f"{pct(ab('只利率闸门（基础波动层置 1、自适应层关）')['m']['ann'])} / "
+      f"{pct(ab('只利率闸门（基础波动层置 1、自适应层关）')['m']['mdd'])} / 夏普 "
+      f"{num(ab('只利率闸门（基础波动层置 1、自适应层关）')['m']['sharpe'])}。"
+      "基础波动层负责「波动冲高时减仓」，利率闸门负责「实际利率过低时只拿一半」。")
+    A(f"4. **它同时跑赢「恒定半仓」**：恒半仓 {pct(mHF['ann'])} / {pct(mHF['mdd'])} / "
       f"夏普 {num(mHF['sharpe'])}；本策略年化高 "
-      f"{(mS['ann'] - mHF['ann']) * 100:.2f}pp、回撤浅 {(mS['mdd'] - mHF['mdd']) * 100:.1f}pp。")
-    A(f"3. **两个部件都不能少**（§4 消融）：只风险预算 "
-      f"{pct(ab('只风险预算（利率闸门置 1）')['m']['ann'])} / "
-      f"{pct(ab('只风险预算（利率闸门置 1）')['m']['mdd'])} / 夏普 "
-      f"{num(ab('只风险预算（利率闸门置 1）')['m']['sharpe'])}；只利率闸门 "
-      f"{pct(ab('只利率闸门（风险预算置 1）')['m']['ann'])} / "
-      f"{pct(ab('只利率闸门（风险预算置 1）')['m']['mdd'])} / 夏普 "
-      f"{num(ab('只利率闸门（风险预算置 1）')['m']['sharpe'])}。"
-      "风险预算负责「波动冲高时减仓」，利率闸门负责「实际利率过低时只拿一半」。")
-    A(f"4. **参数面方向一致**（§5）：{len(gdf)} 组里回撤比满仓浅 **{g_mdd_win}/{len(gdf)}**、"
+      f"{(mS['ann'] - mHF['ann']) * 100:+.2f}pp、回撤浅 {(mS['mdd'] - mHF['mdd']) * 100:+.1f}pp。")
+    A(f"5. **参数面方向一致**（§6）：{len(gdf)} 组里回撤比满仓浅 **{g_mdd_win}/{len(gdf)}**、"
       f"夏普高于满仓 **{g_sh_win}/{len(gdf)}**、年化跑赢满仓 **{g_ann_win}/{len(gdf)}**"
       f"；同一套规则在 **XAU 20 年**上夏普高于买入持有 **{g_all_sh}/{len(gdf)}** 组。"
       "**方向一致的是「回撤更浅、年化接近」**，不是「年化更高」。")
-    A("5. **利率因子用「水平」而不是「变化」**：`DFII10` 的 10 日变化是日频噪声、净贡献为负；"
+    A("6. **利率因子用「水平」而不是「变化」**：`DFII10` 的 10 日变化是日频噪声、净贡献为负；"
       "水平值（`> 0.5%` 才给满额预算）在 20 年样本上与未来 12 个月金价收益正相关"
       "（年度非重叠点 +0.63；三段 7/7/6 点分别 +0.84/−0.13/+0.59，符号不稳，"
       "见 `research/rate_level/_probe_level.md`）。机制是实际利率"
       "均值回复：利率越低，未来越可能上行。")
     A("")
-    A(f"**当前读数（{df.index[-1].date()}）**：波动 **{last['vol']:.1%}**（目标 {F.VOL_TARGET:.0%}）→ "
-      f"风险预算 **{last['scale']:.2f}**；利率 **{last['rate_level']:+.2f}%** → 闸门 "
-      f"**{last['gate']:.2f}**；目标档 **{last['target']:.0%}**（= {last['target'] * S.BAND_PP:.1f}pp / "
-      f"{S.BAND_PP:g}pp）、当前 **{last['state']:.0%}**、今日动作 **{last['action']}**。")
+    A(f"**当前读数（{df.index[-1].date()}）**：波动 **{last['vol']:.1%}**"
+      f"（目标 {F.VOL_TARGET:.0%}）→ 基础波动层系数 **{last['scale']:.2f}**；利率 "
+      f"**{last['rate_level']:+.2f}%** → 闸门 **{last['gate']:.2f}**；基础目标档 "
+      f"**{last['base_target']:.0%}**；自适应层 **{last['adaptive_layer']:.2f}**"
+      f"（σ{F.ADAPTIVE_VOL_WINDOW} {last['vol20']:.1%}，"
+      f"{'趋势' if last['er_fast'] else '震荡'}档，{'开' if last['adaptive_on'] else '关'}）→ "
+      f"最终目标 **{last['target']:.1%}**、当前 **{last['state']:.1%}**、"
+      f"今日动作 **{last['action']}**。")
     A("")
 
     A("## 1. 口径与样本")
@@ -422,12 +471,18 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
     A(f"| 信号价 / 执行 | 场内 `{S.SIGNAL_CODE}` 黄金ETF华安（无分红，前复权价与原始价一致） |")
     A(f"| 价格数据 | `data/_ohlcv.json` + `data/_long_klines.json`（`_idxcache.frame('gold')` 合并，"
       f"{px.index[0].date()} 起，**有真实日内高低**） |")
-    A(f"| 风险预算 | {F.VOL_WINDOW} 日已实现波动 → `clip({F.VOL_TARGET:.0%} / vol, {F.VOL_MIN:.0%}, 1)`，"
-      "逐日更新、跨 1 档（20pp）才动 |")
+    A(f"| 基础波动层 | `scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, "
+      f"{F.VOL_MIN:.0%}, 1)`，固定 TV {F.VOL_TARGET:.0%} |")
     A(f"| 实际利率闸门 | `data/_dfii10.csv`（FRED DFII10，{d['rate'].index[0].date()} ~ "
       f"{d['rate'].index[-1].date()}）；T 日用 ≤T−1；`> {F.RATE_LEVEL_TH:+.2f}%` "
       f"±{F.RATE_LEVEL_BAND:.2f}pp 死区 → 1.0，否则 {F.RATE_LEVEL_LOW:g} |")
-    A(f"| 目标档 | 0 / 20% / 40% / 60% / 80% / 100%（占黄金仓位；1.0 = 满带 {S.BAND_PP:g}pp） |")
+    A(f"| 基础目标档 | `量化(clip(scale × gate, 0, 1), {F.STEP:.0%})` → "
+      "0 / 20% / 40% / 60% / 80% / 100%（占黄金仓位；1.0 = 满带 10pp） |")
+    A(f"| 自适应波动层 | `layer = min(1, TV(ER) / σ{F.ADAPTIVE_VOL_WINDOW})`，ER(20) ≥0.40 → "
+      f"TV {F.ADAPTIVE_TV:.0%}、≤0.30 → TV {F.ADAPTIVE_TV_LOW:.0%}（滞回）；"
+      f"幅度死区 {F.ADAPTIVE_DEAD:.0%} + 时间死区 {F.ADAPTIVE_DEAD_DAYS} 交易日；"
+      f"开关 `ADAPTIVE_ON` 默认开 |")
+    A("| 最终目标 | `target = 死区(base × layer)`；自适应层开 → 连续仓位；关 → 基础目标档（六档） |")
     A("| 成交 | T 日收盘算信号 → T+1 收盘成交；半根 K 线（北京 15:10 前）剔除 |")
     A(f"| 成本 | 单边 {S.FEE:.5%}（万 2.5）+ 滑点 {S.SLIP:.2%}；管理费已在 ETF 净值内，不重复扣 |")
     A(f"| 现金 | {S.CASH_ANNUAL:.2%} 年化（货基/同业存单近似），逐日计息 |")
@@ -437,7 +492,8 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
     A("## 2. 主表（全样本）")
     A("")
     A(HEAD)
-    A(row("**策略（风险预算 × 利率闸门 → 六档）**", rS, yrs_all))
+    A(row("**策略（自适应波动层开，默认）**", rS, yrs_all))
+    A(row("自适应波动层关（仅基础目标档）", rOff, yrs_all))
     A(row("恒满仓（买入持有）", rBH, yrs_all))
     A(row("恒定半仓（e≡50%）", rHF, yrs_all))
     A(row("纯现金（货基）", rCA, yrs_all))
@@ -450,20 +506,56 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
       "这是风险归一化，不是择时 alpha：它不预测方向，只改「这一刻该承担多少风险」。")
     A("")
 
-    A("## 3. 分段（IS / OOS1 / OOS2 · 同一套参数不重标定）")
+    A("## 3. 自适应波动层：开 vs 关")
+    A("")
+    A("| 口径 | 年化 | 累计 | 年化波动 | 最大回撤 | 夏普 | Calmar | 平均仓位 | 调仓 | "
+      "次/年 | 累计成本 | 成本/年 |")
+    A("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    A(row("自适应波动层**开**（默认）", rS, yrs_all))
+    A(row("自适应波动层**关**（仅基础目标档）", rOff, yrs_all))
+    A("")
+    A(f"> 开相对关：年化 {(mS['ann'] - mO['ann']) * 100:+.2f}pp、回撤 "
+      f"{(mS['mdd'] - mO['mdd']) * 100:+.2f}pp、夏普 {mS['sharpe'] - mO['sharpe']:+.2f}、"
+      f"平均仓位 {(rS['exp'] - rOff['exp']) * 100:+.0f}pp、调仓 "
+      f"{rS['trades'] - rOff['trades']:+d} 笔。")
+    A("")
+    A("三段（预热后按时间顺序：前 30% / 中 30% / 后 40%）：")
+    A("")
+    A("| 期间 | 口径 | 年化 | 最大回撤 | 夏普 | 平均仓位 | 调仓 |")
+    A("|---|---|---:|---:|---:|---:|---:|")
+    st_on, st_of = rS["state"], rOff["state"]
+    n = len(st_on)
+    cuts = (("前 30%", 0, int(n * 0.30)),
+            ("中 30%", int(n * 0.30), int(n * 0.60)),
+            ("后 40%", int(n * 0.60), n))
+    for nm, i0, i1 in cuts:
+        for tag, stx, pp_ in (("开", st_on, p), ("关", st_of, S.params(ADAPTIVE_ON=False))):
+            sub_st = stx.iloc[i0:i1]
+            rr = evaluate(sub_st, px.loc[sub_st.index], pp_)
+            mm = rr["m"]
+            A(f"| {nm} | 自适应层{tag} | {pct(mm['ann'])} | {pct(mm['mdd'])} | "
+              f"{num(mm['sharpe'])} | {rr['exp']:.0%} | {rr['trades']} |")
+    A("")
+    A("> 开/关三段对照用于判断叠加层是否只是把仓位整体压低；平均仓位与夏普要一起看。")
+    A("")
+
+    A("## 4. 分段（IS / OOS1 / OOS2 · 同一套参数不重标定）")
     A("")
     A("| 期间 | 段 | 年化 | 最大回撤 | 夏普 | 平均仓位 | 期间 |")
     A("|---|---|---:|---:|---:|---:|---|")
     for name, v in seg.items():
         a, b = v["span"]
-        for tag, r in (("策略", v["S"]), ("恒满仓", v["BH"]), ("恒半仓", v["HF"])):
+        for tag, r in (("策略（开）", v["S"]), ("自适应层关", v["OFF"]),
+                       ("恒满仓", v["BH"]), ("恒半仓", v["HF"])):
             m = r["m"]
             A(f"| {name} | {tag} | {pct(m['ann'])} | {pct(m['mdd'])} | {num(m['sharpe'])} | "
               f"{r['exp']:.0%} | {a.date()} ~ {b.date()} |")
     A("")
-    A("> 参数全部取默认值，IS 段没有做任何搜索（§5 的网格只用于一致性检验），"
-      "所以 OOS 段不存在「重标定」问题。三段的共同点是**回撤稳定在 7%~12%**，"
-      "而满仓在 20%~34% 之间摆动。")
+    mdd_s = [v["S"]["m"]["mdd"] for v in seg.values()]
+    mdd_b = [v["BH"]["m"]["mdd"] for v in seg.values()]
+    A("> 参数全部取默认值，IS 段没有做任何搜索（§6 的网格只用于一致性检验），"
+      "所以 OOS 段不存在「重标定」问题。三段策略回撤区间 "
+      f"{pct(min(mdd_s))} ~ {pct(max(mdd_s))}，满仓 {pct(min(mdd_b))} ~ {pct(max(mdd_b))}。")
     A("")
     A("逐年（同一窗口 · 首末年为不完整年）：")
     A("")
@@ -480,7 +572,7 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
       + "：它不会在单边上涨年赢，赢的是回撤年。")
     A("")
 
-    A("## 4. 消融（逐项净贡献）")
+    A("## 5. 消融（逐项净贡献）")
     A("")
     A("| 口径 | 年化 | 最大回撤 | 夏普 | Calmar | 平均仓位 | 调仓 |")
     A("|---|---:|---:|---:|---:|---:|---:|")
@@ -489,17 +581,19 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
         A(f"| {name} | {pct(m['ann'])} | {pct(m['mdd'])} | {num(m['sharpe'])} | "
           f"{num(r['calmar'])} | {r['exp']:.0%} | {r['trades']} |")
     A("")
-    r_only_vol = ab("只风险预算（利率闸门置 1）")
-    r_only_gate = ab("只利率闸门（风险预算置 1）")
-    A(f"> **风险预算的净贡献**：夏普 {num(r_only_vol['m']['sharpe'])} vs 满仓 "
+    r_only_vol = ab("只基础波动层（利率闸门置 1，自适应层关）")
+    A(f"> **基础波动层的净贡献**：夏普 {num(r_only_vol['m']['sharpe'])} vs 满仓 "
       f"{num(mBH['sharpe'])}、回撤 {pct(r_only_vol['m']['mdd'])} vs {pct(mBH['mdd'])} —— "
       "单靠它就已经拿到大部分回撤改善。")
-    A(f"> **利率闸门的增量**：在风险预算之上把夏普从 {num(r_only_vol['m']['sharpe'])} 抬到 "
-      f"{num(mS['sharpe'])}、回撤从 {pct(r_only_vol['m']['mdd'])} 压到 {pct(mS['mdd'])}，"
-      f"代价是年化 {pct(r_only_vol['m']['ann'])} → {pct(mS['ann'])}。")
+    A(f"> **利率闸门的增量**：在基础波动层之上（自适应层关）把夏普从 "
+      f"{num(r_only_vol['m']['sharpe'])} 抬到 {num(mO['sharpe'])}、回撤从 "
+      f"{pct(r_only_vol['m']['mdd'])} 压到 {pct(mO['mdd'])}，"
+      f"代价是年化 {pct(r_only_vol['m']['ann'])} → {pct(mO['ann'])}。")
+    A(f"> **自适应波动层的增量**：开 {pct(mS['ann'])} / {pct(mS['mdd'])} / 夏普 "
+      f"{num(mS['sharpe'])} vs 关 {pct(mO['ann'])} / {pct(mO['mdd'])} / 夏普 {num(mO['sharpe'])}。")
     A("")
 
-    A(f"## 5. 参数网格（{len(gdf)} 组 · 518880 + XAU 双资产 · 只看方向一致性）")
+    A(f"## 6. 参数网格（{len(gdf)} 组 · 518880 + XAU 双资产 · 只看方向一致性）")
     A("")
     A("各维度的**中位数**（每组都跑一遍 518880 全样本 + XAU 20 年）：")
     A("")
@@ -519,42 +613,42 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
       f"XAU 20 年夏普高于买入持有 **{g_all_sh}/{len(gdf)}** 组。")
     A(f"> 夏普区间 {num(float(gdf['sharpe'].min()))} ~ {num(float(gdf['sharpe'].max()))}、"
       f"中位 {num(float(gdf['sharpe'].median()))}（满仓 {num(mBH['sharpe'])}、恒半仓 "
-      f"{num(mHF['sharpe'])}）—— **没有一个参数组合掉回基准水平**，说明这不是单点拟合。")
-    A(f"> 默认参数（10% / {F.VOL_WINDOW} 日 / 闸门 0.5 / 低配 0.5）落在 {pct(mS['ann'])} / "
-      f"{pct(mS['mdd'])} / 夏普 {num(mS['sharpe'])}，处于网格的中间偏上位置，不是尖峰。")
+      f"{num(mHF['sharpe'])}）—— 参数面方向一致，说明这不是单点拟合。")
+    A(f"> 默认参数（10% / {F.VOL_WINDOW} 日 / 闸门 0.5 / 低配 0.5 / 自适应层开）落在 "
+      f"{pct(mS['ann'])} / {pct(mS['mdd'])} / 夏普 {num(mS['sharpe'])}。")
     A("")
 
-    A("## 6. 换手与成本")
+    A("## 7. 换手与成本")
     A("")
     A(f"- 调仓 **{rS['trades']} 笔**（{rS['trades'] / yrs_all:.1f} 次/年）、完整往返 "
       f"{rS['cycles']} 段；累计成本 {rS['cost'] * 100:.2f}pp = "
-      f"**{rS['cost'] * 100 / yrs_all:.2f}pp/年**。")
-    A(f"- 换手来自两处：① 波动跨 20pp 档位（多数）；② 利率闸门在 "
-      f"{F.RATE_LEVEL_TH:+.2f}±{F.RATE_LEVEL_BAND:.2f}pp 之间穿越。")
+      f"**{rS['cost'] * 100 / yrs_all:.2f}pp/年**。自适应层关时调仓 {rOff['trades']} 笔、"
+      f"成本 {rOff['cost'] * 100 / yrs_all:.2f}pp/年。")
+    A(f"- 换手来自三处：① 基础档跨 20pp 档位；② 自适应层随 σ{F.ADAPTIVE_VOL_WINDOW} 与 ER 状态缩放；"
+      f"③ 利率闸门在 {F.RATE_LEVEL_TH:+.2f}±{F.RATE_LEVEL_BAND:.2f}pp 之间穿越。")
     nb = next((r for n, r in sens if n == "闸门死区 0"), None)
     if nb is not None:
         A(f"- 闸门死区把调仓从 {nb['trades']} 笔压到 {rS['trades']} 笔、年化 "
           f"{pct(nb['m']['ann'])} → {pct(mS['ann'])}（{(mS['ann'] - nb['m']['ann']) * 100:+.2f}pp）"
-          f"、夏普 {num(nb['m']['sharpe'])} → {num(mS['sharpe'])} —— 2015 年利率在 0.50% 附近"
-          "来回穿越，没有死区就会在 80%↔40% 之间抖。")
+          f"、夏普 {num(nb['m']['sharpe'])} → {num(mS['sharpe'])}。")
     A(f"- 事件冻结默认**关闭**：新口径下 ±2 日冻结年化 {pct(ab('组合 · 事件冻结 ±2 日')['m']['ann'])}、"
-      f"回撤 {pct(ab('组合 · 事件冻结 ±2 日')['m']['mdd'])}，均不如不冻结（{pct(mS['ann'])} / "
-      f"{pct(mS['mdd'])}）—— 新口径下冻结没有增益，所以不给默认值，只留开关。")
+      f"回撤 {pct(ab('组合 · 事件冻结 ±2 日')['m']['mdd'])}，当前不冻结为 "
+      f"{pct(mS['ann'])} / {pct(mS['mdd'])}。")
     A("")
 
-    A("## 7. 尾部尺子（XAU 长历史，不进主表净值）")
+    A("## 8. 尾部尺子（XAU 长历史，不进主表净值）")
     A("")
     if ru:
-        A(f"- 518880 的样本只有 {px.index[0].date()} 起（ETF 2013 上市），"
-          f"样本内满仓最深回撤 {pct(mBH['mdd'])}。")
+        A(f"- 518880 的样本只有 {px.loc[d['start']:].index[0].date()} 起"
+          f"（ETF 2013 上市 + 90 日波动预热），样本内满仓最深回撤 {pct(mBH['mdd'])}。")
         A(f"- 同一条规则 + 同一份 DFII10 跑在 **伦敦金现**（{ru['start'].date()} ~ "
           f"{ru['end'].date()}，{(ru['end'] - ru['start']).days / 365.25:.1f} 年）：策略 "
           f"{pct(ru['ann'])} / {pct(ru['mdd'])} / 夏普 {num(ru['sharpe'])}"
           f"（平均仓位 {ru['exposure']:.0%}、调仓 {ru['trades']} 笔），买入持有 "
           f"{pct(ru['bh_ann'])} / {pct(ru['bh_mdd'])} / 夏普 {num(ru['bh_sharpe'])}。")
-        A(f"- 该窗口内 XAU 自身最深回撤 {pct(ru['xau_mdd_hold'])}，比 518880 样本内深 "
-          f"**{abs(ru['xau_mdd_hold'] - mBH['mdd']) * 100:.1f}pp** —— 长样本里策略的回撤也会更深"
-          f"（{pct(ru['mdd'])} vs 主表 {pct(mS['mdd'])}），所以主表的回撤改善要打折看。")
+        A(f"- 该窗口内 XAU 自身最深回撤 {pct(ru['xau_mdd_hold'])}，比 518880 样本内满仓回撤差 "
+          f"{(ru['xau_mdd_hold'] - mBH['mdd']) * 100:+.1f}pp —— 长样本里策略的回撤也会更深"
+          f"（{pct(ru['mdd'])} vs 主表 {pct(mS['mdd'])}）。")
         A("- 重要的是**方向**：20 年里策略夏普仍高于买入持有，说明「压回撤不压年化」不是"
           "2014-2026 这一段的人民币黄金特有现象。")
         A("- ⚠ XAU 是**伦敦金现美元计价**，与 518880（人民币、含汇率与溢价）不是同一条序列，"
@@ -563,7 +657,7 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
         A("- 缺 `data/_gold_xau.csv`，跳过尾部尺子。")
     A("")
 
-    A("## 8. 敏感性")
+    A("## 9. 敏感性")
     A("")
     A("| 变体 | 年化 | 最大回撤 | 夏普 | Calmar | 平均仓位 | 调仓 | 成本/年 |")
     A("|---|---:|---:|---:|---:|---:|---:|---:|")
@@ -573,39 +667,38 @@ def render(d, rS, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
           f"{num(r['calmar'])} | {r['exp']:.0%} | {r['trades']} | "
           f"{r['cost'] * 100 / yrs_all:.2f}pp |")
     A("")
-    A("> 步长 20% 与 25%（原五档）差异很小；波动目标 8%/10%/12% 都在夏普 0.9 以上；"
-      "闸门关闭后夏普掉到只风险预算的水平 —— 两个部件的贡献可分离且稳定。"
+    A("> 自适应层的开关、死区、TV 档与窗口对照见上表；基础方向（波动目标 8%/10%/12%、窗口 60/90/120）"
+      "都保持在相近水平。两个部件（波动预算与利率闸门）的贡献可分离且稳定。"
       "起手档只影响头几天的仓位，实盘用 `--hold` 覆盖。")
     A("")
 
-    A("## 9. 验收断言（不过就抛）")
+    A("## 10. 验收断言（不过就抛）")
     A("")
     for c in ck:
         A(f"- {c}")
     A("- C8 报告末行 = 免责声明（落盘前断言 `md.rstrip().splitlines()[-1] == DISCLAIMER`）")
     A("")
 
-    A("## 10. 诚实限制")
+    A("## 11. 诚实限制")
     A("")
     A("1. **不是 alpha，是风险归一化**：它不预测金价方向；价值来自「波动冲高时少承担风险」"
-      "与「实际利率过低时只拿一半」。用户若要求的是「更高年化」，这套规则给不了 —— "
-      "它给的是同样的年化、三分之一的回撤。")
+      "与「实际利率过低时只拿一半」。用户若要求的是「更高年化」，这套规则给不了。")
     A("2. **利率闸门是慢变量、独立事件少**：13 年里闸门只切换过个位数次，"
       "真正被它躲开的主要是 2020-2021（实际利率 −1% 附近、金价见顶）与 2015 前后。"
       "20 年 XAU 的全样本相关性 +0.63，但三段子样本只有 +0.84/−0.13/+0.59（每段 6~7 点、符号不稳，"
       "见 `research/rate_level/_probe_level.md`），且**独立 regime 段数远少于 50**，"
       "这条只能算「有经济学解释的中等证据」，不是高频可验证的统计规律。")
     A("3. **闸门是绝对阈值（0.5%）**：不做滚动分位。好处是可解释、不随样本漂移；"
-      "坏处是若未来长期处于实际利率 >1% 的新常态，闸门会长期开着，规则退化成纯波动目标 ——"
+      "坏处是若未来长期处于实际利率 >1% 的新常态，闸门会长期开着，规则退化成纯波动预算 ——"
       "这不是失效，是可预期的退化。")
-    A(f"4. **段数不足 50**：完整往返 {rS['cycles']} 段、调仓 {rS['trades']} 笔。规格 §5 原本要求"
-      "「独立段 ≥50 才写成规则」，低换手的风险预算天然达不到。证据等级由另外三条补强："
-      "400 组参数面方向一致性、20 年 XAU 外推、三段 IS/OOS 同向。"
-      "**如果要求严格满足段数门槛，这套规则应降级为「描述级」。**")
+    A(f"4. **段数不足 50**：完整往返 {rS['cycles']} 段、调仓 {rS['trades']} 笔。低换手的风险预算"
+      "天然达不到「独立段 ≥50 才写成规则」。证据等级由另外三条补强：400 组参数面方向一致性、"
+      "20 年 XAU 外推、三段 IS/OOS 同向。**如果要求严格满足段数门槛，这套规则应降级为「描述级」。**")
     A(f"5. **样本 {px.loc[d['start']:].index[0].date()} 起（{F.VOL_WINDOW} 日波动就绪）**：比 ETF 上市晚"
       "几个月，但四个口径（策略/满仓/半仓/现金）都在同一窗口上比较，不影响可比性。")
-    A("6. **与 v6 不叠加**：`v6_gold` 的 B 口径（纯波动目标）与本策略共用同一个风险机制，"
-      "同时跑会重复加减同一份额度；差别只在本策略多了利率闸门与 20pp 档位量化。")
+    A(f"6. **自适应波动层的叠加**：基础层已按 90 日波动预算缩放，叠加层再用 σ"
+      f"{F.ADAPTIVE_VOL_WINDOW} + ER 状态二次缩放，平均仓位会进一步降低、换手上升；"
+      "把它当作待验证的附加层，不是默认必然有增益 —— 开/关对照见 §3。")
     A("7. **20 年 XAU 不是「样本外」的严格意义**：闸门阈值与波动目标都是在 518880 这 13 年里定的，"
       "XAU 只是更长、不同计价、不同流动性的一段序列，能排除「这一段特有的运气」，"
       "不能排除「黄金这 20 年的整体特征」。")

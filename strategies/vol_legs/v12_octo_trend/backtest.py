@@ -95,6 +95,8 @@ def main():
     for leg in legs:
         r = engine.backtest_leg(leg, df=dfs[leg])
         rs = engine.backtest_leg(leg, df=dfs[leg], opt=False)   # 规格口径（对照）
+        # 同许可表、仅关波动层（对照开关效果；默认开）
+        r_nl = engine.backtest_leg(leg, df=dfs[leg], vol_on=False) if rule.OPT else None
         results[leg] = r
         scope = ("执行" if leg in rule.CORE_LEGS else
                  "观察" if leg in rule.WATCH_LEGS else "诊断")
@@ -112,6 +114,11 @@ def main():
         # 规格口径（`OPT=False`）同口径重算，供 §1b 对照
         w_ss, _ = engine.plan(rs["w"], dfs[leg]["close"])
         pf_sx = engine.perf(engine.run_offshore(dfs[leg], w_ss, shape=False).loc[r["start"]:])
+        pf_nl, ex_nl = None, None
+        if r_nl is not None and r_nl["perf"] is not None:
+            w_sn, w_xn = engine.plan(r_nl["w"], dfs[leg]["close"])
+            pf_nl = engine.perf(engine.run_offshore(dfs[leg], w_sn, shape=False).loc[r_nl["start"]:])
+            ex_nl = float(w_xn.loc[r_nl["start"]:].mean())
         navs_ex[leg] = nav_ex
         rows.append(dict(leg=leg, name=r["name"], bars=r["bars"], scope=scope,
                          start=str(r["start"].date()), end=str(r["end"].date()),
@@ -128,6 +135,10 @@ def main():
                          sharpe_spec=pf_sx["sharpe"],
                          ann_spec_exec=pf_sx["ann"], mdd_spec_exec=pf_sx["mdd"],
                          sharpe_spec_exec=pf_sx["sharpe"],
+                         ann_nl=(pf_nl["ann"] if pf_nl else None),
+                         mdd_nl=(pf_nl["mdd"] if pf_nl else None),
+                         sharpe_nl=(pf_nl["sharpe"] if pf_nl else None),
+                         expo_nl=ex_nl,
                          bh_ann=b["ann"], bh_mdd=b["mdd"], bh_sharpe=b["sharpe"],
                          cap=r["cap_txt"],
                          basis=exec_txt().replace("+", "_").replace(" ", ""), note=""))
@@ -177,14 +188,14 @@ def main():
                       for l in rule.LEGS if rule.cap_version(l).startswith("v12.1"))
            + "。§1b 给两版对照，`rule.OPT=False` 可一键回到基线口径。"
            if rule.OPT else "\n> **生效口径 = 规格 CAP**（`rule.OPT=False`）。"),
-        ("> **波动层（2026-11-20 按腿，`rule.VOL_LAYER`）**："
+        ("> **波动层（2026-12-16 叠加最新 v10，`rule.VOL_LAYER`）**："
          + " · ".join(f"{rule.NAMES[l]} {rule.vol_layer_txt(l)}"
                       for l in rule.LEGS if rule.vol_layer_of(l))
          + ("" if all(rule.vol_layer_of(l) for l in rule.LEGS) else
             "；" + " · ".join(rule.NAMES[l] for l in rule.LEGS if not rule.vol_layer_of(l)) + " 不加")
          + "。形态恒为 `min(八态许可, 波动层系数)`，**只压上限**；死区只作用于系数本身"
          "（作用在合并后的仓位上会把「降格立即生效」也拖慢，实测更差）。"
-         "美股两腿走 C5（ER20/10，**无死区**）。证据 `research/er_vol_layer/_er_vol_layer.md`。"
+         "逐腿两档取 `v10_vol_layer.TV_BY_LEG`（§11 双路径扫描），全腿统一 10pp/5日死区。"
          if rule.OPT else "> 波动层：未启用（`rule.OPT=False`）。"),
         "",
         f"## 1. 逐腿（**场外执行口径** = {exec_txt()}）",
@@ -234,6 +245,22 @@ def main():
                      f"{r['sharpe_spec_exec']:.2f} | {pct(r['ann_exec'])} | {pct(r['mdd_exec'])} | "
                      f"{r['sharpe_exec']:.2f} | {r['sharpe_exec'] - r['sharpe_spec_exec']:+.2f} | "
                      f"{rule.vol_layer_txt(r['leg'])} | {r.get('cap', '—')} |")
+
+        if rule.vol_layer_on():
+            L += ["", "## 1b2. 自适应波动层开关对照（关层 vs 开层，默认开）", "",
+                  "同一许可表（`CAP_OPT`）与同一执行口径，只切换波动层 `VOL_LAYER_ON`："
+                  "关层 = 八态许可原样，开层 = `min(八态许可, 波动层系数)`。"
+                  "研究对比可用环境变量 `XALPHA_VOL_LAYER_OFF=1` 全局强制关层。", "",
+                  "| 腿 | 关层年化 | 关层回撤 | 关层夏普 | 开层年化 | 开层回撤 | 开层夏普 | Δ夏普 | 平均仓位（关→开） |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+            for r in rows:
+                if r["ann"] is None or r.get("ann_nl") is None:
+                    continue
+                L.append(f"| {r['name']} | {pct(r['ann_nl'])} | {pct(r['mdd_nl'])} | "
+                         f"{r['sharpe_nl']:.2f} | {pct(r['ann_exec'])} | {pct(r['mdd_exec'])} | "
+                         f"{r['sharpe_exec']:.2f} | "
+                         f"{r['sharpe_exec'] - r['sharpe_nl']:+.2f} | "
+                         f"{r['expo_nl']:.0%} → {r['expo_exec']:.0%} |")
 
     # ---------------- 七腿增量排序（八态层到底改善了谁）
     ok = [r for r in rows if r["ann"] is not None]

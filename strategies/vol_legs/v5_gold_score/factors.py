@@ -1,30 +1,24 @@
 # -*- coding: utf-8 -*-
-"""V5 · 黄金仓位（风险预算 × 实际利率闸门）—— **因子层**（唯一口径）。
+"""V5 · 黄金仓位（固定波动预算 × 实际利率闸门 + 可选自适应波动层）—— **因子层**（唯一口径）。
 
 回测（`backtest.py`）与每日（`daily/_daily_scan.py`）都调本文件，杜绝两套口径。
 
-**规则（2026-11-18 起唯一在用的口径；2026-11-26 窗口 120→90 日）**：
-1. 风险预算 `f_vol`：`scale = clip(VOL_TARGET / 90 日实现波动, VOL_MIN, 1)`。
+**规则**：
+1. 基础波动层：`scale = clip(10% / 90 日实现波动, 20%, 1)` —— 目标波动固定 10%。
    黄金波动聚集真实存在（90 日窗口下波动 6%~40%），波动冲高自动减仓 —— 风险归一化，不是 alpha。
-   **窗口为什么是 90 日**（2026-11-26 用户要求验证后改）：全样本夏普 0.97→1.03、回撤
-   -14.82%→-12.50%，近五年 1.46→1.52；70~90 日是一个平台（非单点），四个分段、
-   21 个滚动 2 年窗（赢 17 个）、XAU 19.5 年（0.75→0.77）方向全同；但幅度在噪声内
-   （日收益差年化 +0.42%、t=+1.02），换手 3.7→5.1 次/年。窗口对照见回测 §8。
-   **更短（20 日）更差**：σ20 夏普 0.92 / 回撤 -21.49% —— 快信号配 20pp 量化 + 1 档滞后
-   会在波动尖峰后来回打脸。
-2. 实际利率闸门 `f_rate_level`：用 DFII10 的**水平**（不是 10 日变化）。
-   高于 `RATE_LEVEL_TH + BAND` 给 1.0、低于 `TH − BAND` 给 `LOW`，死区内维持上一状态。
+2. 实际利率闸门：用 FRED `DFII10` 的**水平**（T 日只用 ≤T−1）。高于
+   `RATE_LEVEL_TH + BAND` 给 1.0、低于 `TH − BAND` 给 `LOW`，死区内维持上一状态。
    水平值与未来 12 个月金价收益正相关（年度非重叠点 +0.63，见
    `research/rate_level/_probe_level.md`；三段 7/7/6 点符号不稳，证据等级为中）。
-3. 目标档 `target_risk`：`量化(clip(scale × gate, 0, 1), STEP=20%)` → 六档；
-   T 日只用 ≤T−1 的 DFII10（`RATE_LAG=1`）。
+3. 基础目标档：`base = 量化(clip(scale × gate, 0, 1), STEP=20%)` → 0/20/…/100% 六档。
+4. 自适应波动层（叠加在基础目标档之上，开关 `ADAPTIVE_ON=True` 默认开）：
+   `layer = min(1, TV(ER) / ADAPTIVE_VOL_WINDOW 日实现波动)`，TV 随 ER(20) 滞回在
+   `ADAPTIVE_TV` / `ADAPTIVE_TV_LOW`（10%/5%）两档切换；最终目标再做 10pp 幅度 +
+   5 日时间死区。
+5. 最终目标：`target = base × layer`（连续仓位，不再量化）；关掉自适应层时
+   `target = base`（六档）。状态机层仍按 20pp 阈值 + T+1 收盘成交执行。
 
-**旧 v5.0「三因子计分 → 三档」已整体删除**：`TARGET_MODE` 分支、价格突破/利率变化/
-资金流计分、置信度收缩与相关消融全部移除（结论与历史留在 git 历史，不再随策略发布）。
-资金流数据只作每日报告的「近期提示」，**永不进仓位**。
-同理，本文件下半部分的 `macro_cell`（DXY × CPI 格子读数）也只是「不计分项」：
-外部研究发现这组月度宏观水平值接进公式后年化/回撤/夏普均无改善
-（见 `research/dxy_cpi/_probe_dxy_cpi.md`）。
+资金流 / 上交所份额 / DXY×CPI 格子只作每日报告的「提示 / 不计分项」，**永不进仓位**。
 """
 import io
 import os
@@ -36,6 +30,10 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))        # strategies/vol_legs/v5_gold_score
 _VL = os.path.dirname(_HERE)                              # strategies/vol_legs
 _ROOT = os.path.dirname(os.path.dirname(_VL))             # 仓库根（推导，不写死）
+if _VL not in sys.path:
+    sys.path.insert(0, _VL)
+
+import _adaptive_vol as av  # noqa: E402
 _DATA = os.path.join(_ROOT, "data")
 RATE_CSV = os.path.join(_DATA, "_dfii10.csv")             # FRED DFII10（数据类，全仓共用）
 FLOW_CSV = os.path.join(_DATA, "_flow_518880.csv")        # 东财主力净流入（只有 120 天，仅提示）
@@ -46,17 +44,30 @@ FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10"
 SIGNAL_SHARE_CODE = "518880"
 
 # ---------------------------------------------------------------- 参数（唯一权威源）
-VOL_TARGET = 0.10               # 目标年化波动
-VOL_WINDOW = 90                 # 实现波动窗口（交易日；2026-11-26 由 120 改 90，见模块 docstring）
+# ---- 基础波动层（固定 TV）
+VOL_TARGET = 0.10               # 固定目标年化波动
+VOL_WINDOW = 90                 # 实现波动窗口（交易日）
 VOL_MIN = 0.20                  # 风险预算下限
+
+# ---- 实际利率闸门
 RATE_LEVEL_TH = 0.5             # DFII10 水平阈值（%）
 RATE_LEVEL_BAND = 0.15          # 闸门死区（±pp）
 RATE_LEVEL_LOW = 0.5            # 闸门关闭时的乘数
 RATE_LAG = 1                    # T 日只用 ≤T−1 的 DFII10（0 仅供断言对照）
+
+# ---- 基础目标档量化
 STEP = 0.20                     # 六档步长（0/20/40/60/80/100%）
 HYST = 1                        # 跨 1 档才动
 START = 0.40                    # 起手档（实盘用 --hold 覆盖）
-EVENT_FREEZE = 0                # 事件冻结默认关闭（新口径下是负贡献）
+EVENT_FREEZE = 0                # 事件冻结默认关闭
+
+# ---- 自适应波动层（叠加在基础目标档之上，默认开）
+ADAPTIVE_ON = True              # 自适应波动层开关（关掉=layer 恒 1、不做死区）
+ADAPTIVE_TV = 0.10              # ER 趋势档目标年化波动
+ADAPTIVE_TV_LOW = 0.05          # ER 震荡档目标年化波动
+ADAPTIVE_VOL_WINDOW = 20        # 自适应层实现波动窗口（σ20）
+ADAPTIVE_DEAD = 0.10            # 最终目标幅度死区（10pp）
+ADAPTIVE_DEAD_DAYS = 5          # 最终目标时间死区（交易日）
 
 
 def params(**kw):
@@ -64,7 +75,10 @@ def params(**kw):
     p = dict(VOL_TARGET=VOL_TARGET, VOL_WINDOW=VOL_WINDOW, VOL_MIN=VOL_MIN,
              RATE_LEVEL_TH=RATE_LEVEL_TH, RATE_LEVEL_BAND=RATE_LEVEL_BAND,
              RATE_LEVEL_LOW=RATE_LEVEL_LOW, RATE_LAG=RATE_LAG,
-             STEP=STEP, HYST=HYST, START=START, EVENT_FREEZE=EVENT_FREEZE)
+             STEP=STEP, HYST=HYST, START=START, EVENT_FREEZE=EVENT_FREEZE,
+             ADAPTIVE_ON=ADAPTIVE_ON, ADAPTIVE_TV=ADAPTIVE_TV,
+             ADAPTIVE_TV_LOW=ADAPTIVE_TV_LOW, ADAPTIVE_VOL_WINDOW=ADAPTIVE_VOL_WINDOW,
+             ADAPTIVE_DEAD=ADAPTIVE_DEAD, ADAPTIVE_DEAD_DAYS=ADAPTIVE_DEAD_DAYS)
     p.update(kw)
     return p
 
@@ -262,13 +276,42 @@ def _event_mask(index, k=EVENT_FREEZE):
 
 # ---------------------------------------------------------------- 因子（v5 唯一口径）
 def f_vol(px, p=None):
-    """风险预算：`scale = clip(VOL_TARGET / VOL_WINDOW 日实现波动, VOL_MIN, 1)`。"""
+    """基础波动层：`scale = clip(VOL_TARGET / VOL_WINDOW 日实现波动, VOL_MIN, 1)`。"""
     p = p or params()
     win = int(p["VOL_WINDOW"])
     c = px["close"].astype("float64")
     vol = c.pct_change().rolling(win, min_periods=win).std() * np.sqrt(252.0)
-    scale = (float(p["VOL_TARGET"]) / vol).clip(float(p["VOL_MIN"]), 1.0)
+    scale = (float(p["VOL_TARGET"]) / vol).replace([np.inf, -np.inf], np.nan).clip(
+        float(p["VOL_MIN"]), 1.0)
     return scale, vol, vol.notna()
+
+
+def adaptive_enabled(p=None):
+    """自适应波动层生效开关：策略参数 `ADAPTIVE_ON` 且未被环境变量强制关闭。"""
+    p = p or params()
+    return bool(av.layer_on(bool(p.get("ADAPTIVE_ON", ADAPTIVE_ON))))
+
+
+def f_adaptive(px, p=None):
+    """自适应波动层：`layer = clip(min(1, TV(ER) / ADAPTIVE_VOL_WINDOW 日实现波动), 0, 1)`。
+
+    ER(20) ≥ 0.40 → 趋势档 `ADAPTIVE_TV`；≤ 0.30 → 震荡档 `ADAPTIVE_TV_LOW`；
+    中间维持上一状态（滞回）。关闭时 layer 恒为 1、不产生缩放。
+    -> (layer, vol_adaptive, er_fast, on)
+    """
+    p = p or params()
+    c = px["close"].astype("float64")
+    win = int(p["ADAPTIVE_VOL_WINDOW"])
+    vol = c.pct_change().rolling(win, min_periods=win).std() * np.sqrt(252.0)
+    on = adaptive_enabled(p)
+    if not on:
+        return (pd.Series(1.0, index=c.index, dtype="float64"), vol,
+                pd.Series(False, index=c.index, dtype=bool), False)
+    fast = av.er_state(av.efficiency_ratio(c))
+    tvs = av.tv_series(c, adaptive=True, tv=float(p["ADAPTIVE_TV"]),
+                       tv_low=float(p["ADAPTIVE_TV_LOW"]))
+    layer = (tvs / vol).replace([np.inf, -np.inf], np.nan).clip(upper=1.0).fillna(1.0)
+    return layer.clip(0.0, 1.0), vol, fast, True
 
 
 def f_rate_level(rate, index, p=None):
@@ -322,28 +365,53 @@ def _quantize(s, step, hyst=1):
 
 
 def target_risk(scale, gate, p=None):
-    """六档目标：`量化(clip(scale × gate, 0, 1), STEP)`。跨档防抖由状态机统一负责。"""
+    """基础目标档：`量化(clip(scale × gate, 0, 1), STEP)` → 六档。"""
     p = p or params()
     return _quantize((scale * gate).clip(0.0, 1.0), float(p["STEP"]), 1)
 
 
+def target_final(base, layer, on, p=None):
+    """在基础目标档之上叠加自适应波动层：`base × layer`，再做幅度 + 时间死区。
+
+    死区口径：目标变动幅度 < `ADAPTIVE_DEAD`（10pp）不动；距上次变动 <
+    `ADAPTIVE_DEAD_DAYS`（5 交易日）不动。输出为连续仓位；`on=False` 时返回基础
+    目标档（六档）原值。预热段保留 NaN。
+    """
+    p = p or params()
+    raw = (base.astype("float64") * layer.astype("float64")).clip(0.0, 1.0)
+    if not on:
+        return raw
+    valid = raw.dropna()
+    if not len(valid):
+        return raw
+    dz = av.deadzone(valid, dead=float(p["ADAPTIVE_DEAD"]),
+                     gap=int(p["ADAPTIVE_DEAD_DAYS"]), init=float(valid.iloc[0]))
+    return dz.reindex(raw.index).where(raw.notna())
+
+
 def table(px, rate=None, flow=None, p=None, shares=None):
-    """因子表（回测与每日共用）：close / 波动 / 预算 / 利率水平 / 闸门 / 目标档 / 就绪。
+    """因子表（回测与每日共用）：close / 波动 / 预算 / 利率 / 闸门 / 基础目标 /
+    自适应层 / 最终目标 / 就绪。
 
     保留 `flow` / `shares` 形参只为兼容探针脚本的调用签名 —— **不进任何仓位计算**。
     """
     p = p or params()
     scale, vol, vol_ok = f_vol(px, p)
+    layer, vol20, fast, ad_on = f_adaptive(px, p)
     if rate is not None and len(rate):
         gate, used, lvl = f_rate_level(rate, px.index, p)
     else:
         gate = pd.Series(np.nan, index=px.index)
         used = pd.Series(pd.NaT, index=px.index)
         lvl = pd.Series(np.nan, index=px.index)
+    base = target_risk(scale, gate, p)
+    target = target_final(base, layer, ad_on, p)
     out = pd.DataFrame(dict(close=px["close"], vol=vol, scale=scale,
+                            vol20=vol20, er_fast=fast.to_numpy(dtype=bool),
+                            adaptive_layer=layer, base_target=base, target=target,
                             rate_level=lvl, gate=gate, rate_date=used,
-                            target=target_risk(scale, gate, p),
                             ready=vol_ok.to_numpy(dtype=bool) & gate.notna().to_numpy(dtype=bool)))
+    out["adaptive_on"] = ad_on
     out["blocked"] = _event_mask(px.index, int(p["EVENT_FREEZE"]))
     return out
 
@@ -476,7 +544,16 @@ def _self_check():
           f"T 日用 ≤T−1：{last['rate_date'].date()} 的水平 {last['rate_level']:+.2f}%）")
     print(f"最新 {px.index[-1].date()}: 波动 {last['vol']:.1%}（目标 {VOL_TARGET:.0%}）→ "
           f"预算 {last['scale']:.2f}；利率 {last['rate_level']:+.2f}% → 闸门 {last['gate']:.2f}；"
-          f"目标档 {last['target']:.0%} 事件冻结={'是' if last['blocked'] else '否'}")
+          f"基础目标档 {last['base_target']:.0%}")
+    if bool(last["adaptive_on"]):
+        print(f"  自适应波动层开：σ{ADAPTIVE_VOL_WINDOW} {last['vol20']:.1%} · "
+              f"{'趋势' if last['er_fast'] else '震荡'}档 TV "
+              f"{ADAPTIVE_TV if last['er_fast'] else ADAPTIVE_TV_LOW:.0%} → "
+              f"layer {last['adaptive_layer']:.2f} → 最终目标 {last['target']:.1%}"
+              f"（死区 {ADAPTIVE_DEAD:.0%}/{ADAPTIVE_DEAD_DAYS}日）")
+    else:
+        print(f"  自适应波动层关：最终目标 {last['target']:.0%}（= 基础目标档）")
+    print(f"  事件冻结={'是' if last['blocked'] else '否'}")
     if shares is not None and len(shares):
         print(f"每日提示数据：上交所份额 {shares.index[0].date()} ~ {shares.index[-1].date()}"
               f"（{len(shares)} 日；**不进仓位**）")

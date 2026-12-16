@@ -110,8 +110,8 @@ def load_series(path, value_col, refresh=None, fetch=None, name=""):
 
 def load_all():
     """-> (gold, dxy, cpi_yoy)。CPI 同比走 `F.read_cpi_yoy`（与每日报告同一实现）。"""
-    # XAU 由 v6 的 `research/macro_drivers/_gold_macro.py` 维护（新浪只给 5186 根滚动窗口，
-    # 重取会把样本起点往前推 2 周、连带改掉 v6 的长样本结论）—— 本探针**只读不刷**。
+    # XAU 由外部宏观研究维护（新浪只给 5186 根滚动窗口，重取会把样本起点
+    # 往前推 2 周、连带改掉长样本结论）—— 本探针**只读不刷**。
     gold = load_series(F.XAU_CSV, "gold")
     dxy = load_series(DXY_CSV, "dxy", fetch=_fetch_dxy, name="DXY")
     load_series(CPI_CSV, "cpi", fetch=_fetch_cpi, name="CPIAUCSL")   # 必要时刷新缓存
@@ -544,10 +544,10 @@ def render(gold, dxy, recs):
     A("")
     A("1. 这组变量与实际利率高度相关（外部文档自己写了 0.7+），而实际利率已经在 `gate` 里 ——"
       "再加一层是重复计权，不是新信息。")
-    A("2. DXY 的负相关是**同期**的：v6 的 `_gold_macro.md` §3 已实测，滞后一期相关从 −0.394 掉到 "
+    A("2. DXY 的负相关是**同期**的：前期宏观实测滞后一期相关从 −0.394 掉到 "
       "−0.014。月度水平分档绕不开这个问题。")
-    A("3. 换手成本：任何以宏观水平值切换仓位的口径，年化优势都在 0.3pp 量级"
-      "（`_gold_macro.md` §5.1），单边 2.5bp 就吃掉了。")
+    A("3. 换手成本：任何以宏观水平值切换仓位的口径，年化优势都在 0.3pp 量级，"
+      "单边 2.5bp 就吃掉了。")
     A("")
     A(DISCLAIMER)
     return "\n".join(L) + "\n"

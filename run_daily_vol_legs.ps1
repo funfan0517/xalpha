@@ -18,7 +18,7 @@
 #          v14 先串行跑一次预热 matplotlib 字体缓存, 其余 6 张并行。
 # 第 4 步: 刷基础引擎产物（2026-12-01 用户要求，原话「按第二种做，旧的也要标记为过期。
 #          而且不只 v12 是旧的」）: 板块2 变种卡**第 4 列**「前三组合策略操作参考」读的是
-#          v1/v2/v3/v5/v6/v9/v10/v12/v13 的 `daily/_*_daily.json`，这些引擎不出卡，
+#          v1/v2/v3/v5/v10/v12/v13 的 `daily/_*_daily.json`，这些引擎不出卡，
 #          2026-11-25 移出每日流程后产物静默变旧（v12 停在 11-24 的「慢跌 0%」，与 5y 卡
 #          现算的同日「A500 强反弹 46%」打架）。现在随本脚本每日刷新，9 个进程并行。
 #          看板侧另有兜底：产物落后变种 >1 天，第 4 列标 `⚠旧MM-DD`（pipeline/daily_digest.py）。
@@ -29,8 +29,7 @@
 #     python strategies\vol_legs\v14_a500_e2_v12v9\research\_plot_leg.py --years 3   # 近三年图同理
 # 已退出默认流程(需要时手动跑):
 #   python strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py        # 第 4 步已跑，此处仅作单跑入口; V1-2 已于 2026-11-10 删除
-#   python strategies\vol_legs\v7_us_gate\daily\_daily_scan.py       # V7 年线闸门(全七腿, 月末)
-#   python strategies\vol_legs\v8_golden_cross\daily\_daily_scan.py  # V8 金叉 50/200(全七腿, 日频)
+#   python strategies\vol_legs\v7_golden_cross\daily\_daily_scan.py       # V7 自适应波动+金叉(全七腿, 每周末定仓 + MA50/200 金叉/离场)
 #   python strategies\vol_legs\v21_livermore_keypoint\daily\_daily_scan.py   # v21 规则仍在验证
 # 参数权威源 strategies/vol_legs/rule.py::CFG 与 v3_macd_boll/macd_boll.py; 口径说明 strategies/vol_legs/README.md
 # Usage: powershell -ExecutionPolicy Bypass -File run_daily_vol_legs.ps1
@@ -134,7 +133,7 @@ foreach ($b in @(Invoke-PyParallel -Scripts $legFigs)) {
 
 # ---- 第 4 步: 基础引擎产物（板块2 变种卡**第 4 列**「前三组合策略操作参考」的数据源）----
 # 2026-12-01 用户要求（原话：「按第二种做，旧的也要标记为过期。而且不只 v12 是旧的」）：
-#   第 4 列读的是 v1/v2/v3/v5/v6/v9/v10/v12/v13 各自的 `daily/_*_daily.json`；
+#   第 4 列读的是 v1/v2/v3/v5/v10/v12/v13 各自的 `daily/_*_daily.json`；
 #   这些引擎不出卡，2026-11-25 起被移出每日流程后产物静默变旧 —— v12 停在 11-24 的
 #   「慢跌 0%」，而 5y 卡现算出同一天 A500 是「强反弹 46%」，同一策略两个数字打架。
 #   现在它们随本脚本每日刷新；看板侧另有兜底：产物落后变种 >1 天会在第 4 列标 `⚠旧MM-DD`。
@@ -142,14 +141,12 @@ foreach ($b in @(Invoke-PyParallel -Scripts $legFigs)) {
 # 行情已由第 1 步（scan.py --force）与 v14~v20 刷新过，支持 `--no-refresh` 的引擎一律用它避免重复联网；
 # v1 / v2 / v13 没有该开关（内部自己读共享缓存，增量刷新很快），v5 需要联网补 FRED 实际利率。
 Write-Host ""
-Write-Host "[4/4] Refreshing base-engine daily snapshots (v1/v2/v3/v5/v6/v9/v10/v12/v13) for the 4th column ..."
+Write-Host "[4/4] Refreshing base-engine daily snapshots (v1/v2/v3/v5/v10/v12/v13) for the 4th column ..."
 $baseScans = @(
     "strategies\vol_legs\v1_price_volume\v1_1_ma20\daily\_daily_scan.py",
     "strategies\vol_legs\v2_boll_breakout\daily\_daily_scan.py",
     "strategies\vol_legs\v3_macd_boll\daily\_daily_scan.py --no-refresh",
     "strategies\vol_legs\v5_gold_score\daily\_daily_scan.py",
-    "strategies\vol_legs\v6_gold\daily\_daily_scan.py --no-refresh",
-    "strategies\vol_legs\v9_vol_target\daily\_daily_scan.py --no-refresh",
     "strategies\vol_legs\v10_vol_layer\daily\_daily_scan.py --no-refresh",
     "strategies\vol_legs\v12_octo_trend\daily\_daily_scan.py --no-refresh",
     "strategies\vol_legs\v13_quad_9grid\daily\_daily_scan.py --no-refresh"
@@ -180,7 +177,7 @@ Write-Host "            QDII NAV prints T+1~T+2 -- do not cancel inside the wind
 Write-Host "  Note    : index cache = data\_global_index_klines.json / _cn_index_klines.json /"
 Write-Host "            _us_index_klines.json + data\_long_klines.json (gold 518880)."
 Write-Host "            No bridging funds, no second price caliber."
-Write-Host "  Note    : 第 4 步已刷基础引擎 v1/v2/v3/v5/v6/v9/v10/v12/v13 的 daily 产物(变种卡第 4 列用);"
+Write-Host "  Note    : 第 4 步已刷基础引擎 v1/v2/v3/v5/v10/v12/v13 的 daily 产物(变种卡第 4 列用);"
 Write-Host "            v4 与各引擎的图、_3y.png 仍不每日跑, 手动命令见脚本头注释."
 
 # 单独跑本脚本时, 顺手把各变种产物汇总进看板; 若由 run_daily_all.ps1 批量调用则跳过(它末尾统一 digest)。

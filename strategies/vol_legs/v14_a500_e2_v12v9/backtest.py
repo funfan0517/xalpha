@@ -54,8 +54,9 @@ def main():
                bh_ann=round(mb["ann"], 4), bh_mdd=round(mb["mdd"], 4),
                bh_sharpe=round(mb["sharpe"], 3),
                fee_side=engine.FEE_SIDE, cash_annual=engine.CASH_ANNUAL,
-               note="_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：E2 前二等权（V3+V12）"
-                    "★超越最佳，夏普 0.65→0.85、后段 0.32→0.43、换手 42.8→31.6 次/年。")
+               note="2026-12-16 起 E2 成分由 V9 换成最新 V10（V9 目录删除）：(V12 八态 + V10 波动层)"
+                    "等权，执行层 10pp 阈值。换 V10 前的研究出处 _beat_best_top3.md（2026-12-03）："
+                    "E2 前二等权（V3+V12）★超越最佳，夏普 0.65→0.85、后段 0.32→0.43。")
     with io.open(JSONL, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 

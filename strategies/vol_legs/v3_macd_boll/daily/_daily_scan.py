@@ -103,7 +103,7 @@ def main():
         up = float((up_f if fast_now else up_s).iloc[-1])
         mid = float((mid_f if fast_now else mid_s).iloc[-1])
         pos = int(sig.iloc[-1])
-        w_now = float(macd_boll.weight(px, sig).iloc[-1])   # 0/1 信号 × 波动上限
+        w_now = float(macd_boll.weight(px, sig, leg=leg).iloc[-1])  # 0/1 信号 × 自适应波动层
         # 空仓时看「还要涨多少能上穿上轨」，持仓时看「跌多少跌破中轨」
         dist_kind = "距中轨" if pos else "距上轨"
         dist = float(px.iloc[-1] / (mid if pos else up) - 1.0)
@@ -141,9 +141,10 @@ def main():
         "`死叉` 或 收盘**跌破中轨** → 卖出；其余维持 0/1 仓位。",
         f"> 布林窗口按 ER({macd_boll.ER_N}) 滞回：≥{macd_boll.ER_HI:.2f} 用 {macd_boll.W_FAST}（趋势态）/ "
         f"≤{macd_boll.ER_LO:.2f} 用 {macd_boll.W_SLOW}（震荡态）/ 中间维持上档。",
-        f"> **波动上限 {macd_boll.TV:.0%}（可配 `macd_boll.TV`，设 None 关闭）**："
-        f"信号为持仓时，实际仓位 = min(1, {macd_boll.TV:.0%} / σ{macd_boll.TV_WIN}年化) "
-        "—— 入场判定不变，只在波动高时压浅仓位。表内「当前仓位」即该实际仓位。",
+        f"> **自适应波动层（开关 `VOL_LAYER_ON` 默认开）**："
+        f"信号为持仓时，实际仓位 = min(1, TV(ER) / σ{macd_boll.TV_WIN}年化)，TV 按腿取 "
+        "ER(20) 滞回两档（`_adaptive_vol.TV_BY_LEG`）—— 入场判定不变，只在波动高时压浅仓位。"
+        "表内「当前仓位」即该实际仓位。",
         f"> 空仓按货基 {macd_boll.CASH_ANNUAL:.2%} 计息；成交按 **T+1 净值**（T 日盘后算，T+1 15:00 前提交）。",
         f"> 七腿 {len(rows)} 只：最新 {len(rows) - len(stale)} 只 · 滞后/失败 {len(stale)} 只。"
         "**QDII 腿（纳指 / 标普 / 恒生科技）净值本身滞后 1~2 日，信号随之延后。**",
@@ -211,7 +212,9 @@ def main():
                      "trade_at": "T+1 净值", "cash_annual": macd_boll.CASH_ANNUAL,
                      "window_fast": macd_boll.W_FAST, "window_slow": macd_boll.W_SLOW,
                      "er_hi": macd_boll.ER_HI, "er_lo": macd_boll.ER_LO,
-                     "tv": macd_boll.TV, "tv_win": macd_boll.TV_WIN,
+                     "vol_layer_on": bool(macd_boll.av.layer_on(macd_boll.VOL_LAYER_ON)),
+                     "vol_layer": "ER自适应（v10 TV_BY_LEG）",
+                     "tv_win": macd_boll.TV_WIN,
                      "sizing": "持仓时仓位=min(1, TV/σ20年化)，入场不变"},
             "summary": {"n": len(rows), "buy": len(buys), "sell": len(sells),
                         "hold": len(held), "empty": len(empty), "stale": len(stale),

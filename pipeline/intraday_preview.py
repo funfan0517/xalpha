@@ -35,7 +35,7 @@
 - 美股两腿：正式版产物若已是今天凌晨那根收盘就直接沿用（用户要求不重跑），
   若产物停在更早（上一次正式流程跑在盘中）则改为重算。
 
-> v2/v3/v6 的预演重算仍在跑（写临时树），但**不进看板**：板块2 自 2026-11-18 起只列 v14~v20。
+> v2/v3 的预演重算仍在跑（写临时树），但**不进看板**：板块2 自 2026-11-18 起只列 v14~v20。
 >
 > ⚠ 2026-11-24 起行情库只存**已收盘**的 bar（`data/_market_clock.py`），所以盘中序列末根是
 > **T-1**。预演必须把实时价**追加**成一根日期为今天的合成 bar（`_intraday_series` /
@@ -303,6 +303,13 @@ _V17_DAILY = (
     "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.json",
     "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.md",
 )
+_V20_DAILY = (
+    "strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.json",
+    "strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.md",
+)
+_TOP5_DAILY = (
+    "strategies/tech_indicators/research/daily_top5/_daily_top5.jsonl",
+)
 
 
 def _stage_v17():
@@ -323,6 +330,38 @@ def _stage_v17():
     return hit
 
 
+def _stage_v20():
+    """把 V20 波动层每日产物搬进临时树（**不重算**，沿用上一收盘，卡片标 🟡）。
+
+    `parse_tech_indicators` 在 `_rooted(_TMP)` 下按临时树找 v20 的 signal_json，
+    不复制就会缺「V20 波动层 仓位前五」一行。
+    """
+    hit = 0
+    for rel in _V20_DAILY:
+        src = os.path.join(_ROOT, rel)
+        if os.path.exists(src):
+            shutil.copy2(src, _tpath(rel))
+            hit += 1
+    _note(f"V20 波动层：搬上一收盘产物 {hit}/{len(_V20_DAILY)} 个（盘中不重算）")
+    return hit
+
+
+def _stage_top5():
+    """把 daily_top5 研究产物搬进临时树（**不重算**，沿用上一收盘，卡片标 🟡）。
+
+    `parse_tech_indicators` 在 `_rooted(_TMP)` 下按临时树找 daily_top5.jsonl，
+    不复制就会缺「最终目标仓位 前五」一行。
+    """
+    hit = 0
+    for rel in _TOP5_DAILY:
+        src = os.path.join(_ROOT, rel)
+        if os.path.exists(src):
+            shutil.copy2(src, _tpath(rel))
+            hit += 1
+    _note(f"daily_top5 最终目标仓位：搬上一收盘产物 {hit}/{len(_TOP5_DAILY)} 个（盘中不重算）")
+    return hit
+
+
 def _mark_v17(entry):
     """给技术指标卡里的 V17 行打 🟡（卡片整体是 🟢，这一行不是）。"""
     for r in entry.get("rows") or []:
@@ -340,11 +379,27 @@ def _mark_v22(entry):
                       + str(r.get("d") or ""))
 
 
+def _mark_v20(entry):
+    """V20 波动层前五没有盘中源（沿用上一收盘产物），标 🟡。"""
+    for r in entry.get("rows") or []:
+        if r.get("c") == "V20 波动层 仓位前五":
+            r["d"] = ("🟡 上一收盘口径（V20 盘中不重算，沿用上一收盘产物）\n"
+                      + str(r.get("d") or ""))
+
+
 def _mark_v9(entry):
     """给 V9 行打 🟡：五票确认里含「放量上涨」，盘中量是半成品，本卡不重算它。"""
     for r in entry.get("rows") or []:
         if r.get("c") == "V9 右侧":
             r["d"] = ("🟡 上一收盘口径（五票含「放量上涨」，盘中量能不全，不重算）\n"
+                      + str(r.get("d") or ""))
+
+
+def _mark_top5(entry):
+    """daily_top5 最终目标仓位前五没有盘中源（沿用上一收盘研究产物），标 🟡。"""
+    for r in entry.get("rows") or []:
+        if r.get("c") == "最终目标仓位 前五":
+            r["d"] = ("🟡 上一收盘口径（daily_top5 盘中不重算，沿用上一收盘研究产物）\n"
                       + str(r.get("d") or ""))
 
 
@@ -426,6 +481,8 @@ def preview_tech(rt):
     2026-12-11 起 v9/v10 与 v4/v5/v13/v15 均不在每日表里，故不再跑 `_preview_v10`。
     """
     _stage_v17()
+    _stage_v20()
+    _stage_top5()
     rec = _mp("ip_tech", os.path.join(_ROOT, "strategies", "tech_indicators",
                                       "daily", "_daily_recommend.py"))
     # 1) 关掉刷新（ensure_fresh 会写 _long_klines.json / _indicators_hist.json）
@@ -488,43 +545,12 @@ _VOL_SCANS = (
     ("v3", "v3_macd_boll", "macd_boll", "_v3_macd_boll_daily", True),
 )
 
-# 真实指数没有稳定盘中源：v2/v3/v6 的预演用这些跟踪 ETF 的实时涨幅代理指数当日涨跌。
+# 真实指数没有稳定盘中源：v2/v3 的预演用这些跟踪 ETF 的实时涨幅代理指数当日涨跌。
 # 代码只在本文件维护（rule.py 里只剩 idx / exec 两套代码，不再保存场内信号标的）。
 _VOL_ETF = {
     "a500": "563360", "hs300": "510300", "kc50": "588000",
     "hkt": "513180", "gold": "518880",
 }
-
-
-def _preview_v6_gold(rt, vl):
-    """V6 黄金三口径：A/B/C 共用场内 `518880` 同一条序列，实时价接成今日 bar。
-
-    只动尾部、不改历史：`gold.load` 被换成本地闭包，`refresh` 一律当 False，
-    避免盘中半成品 bar 落到 `data/_long_klines.json`。
-    """
-    sub = os.path.join(vl, "v6_gold")
-    with _isolated(sub, ("data", "rule", "engine", "gold")):
-        mod = _mp("ip_v6", os.path.join(sub, "daily", "_daily_scan.py"))
-
-    g = mod.G
-    orig, code = g.load, str(g.SIGNAL_CODE)
-
-    def load(refresh=True):
-        px = orig(refresh=False)
-        hit = rt.get(code)
-        if not hit or px is None or not len(px):
-            return px
-        # 库末根是上一交易日（只存已收盘）-> 追加今日 bar，别把实时价盖到昨天上
-        return _intraday_series(px, price=hit[0])
-
-    g.load = load
-    try:
-        mod.OUT_MD = _tpath("strategies/vol_legs/v6_gold/daily/_v6_gold_daily.md")
-        mod.OUT_JSON = _tpath("strategies/vol_legs/v6_gold/daily/_v6_gold_daily.json")
-        with _argv(["daily_scan", "--no-refresh"]):
-            mod.main()
-    finally:
-        g.load = orig
 
 
 def preview_vol_variants(rt):
@@ -565,32 +591,18 @@ def preview_vol_variants(rt):
                     json.dump(dd_, fh, ensure_ascii=False, indent=2)
         _note(f"{key}: 跟踪 ETF 实时涨幅外推成今日 bar，已重算（代理口径）")
 
-    # v6 黄金三口径：A/B/C 都用场内 518880，末根直接换实时价。
-    # 失败也不拖累 v2/v3，退回收盘口径产物。
-    try:
-        _preview_v6_gold(rt, vl)
-        _note("v6: 黄金三口径已重算（518880 实时价替换末根）")
-    except Exception as exc:  # noqa: BLE001
-        _note(f"v6: 重算失败，沿用上一收盘（{type(exc).__name__}: {exc}）")
-        for fn in ("_v6_gold_daily.json", "_v6_gold_daily.md"):
-            src = os.path.join(vl, "v6_gold", "daily", fn)
-            if os.path.exists(src):
-                shutil.copyfile(src, _tpath(f"strategies/vol_legs/v6_gold/daily/{fn}"))
-
-    # v4 / v9 / v12 没有盘中源：原样复制已有产物进临时树，让汇总卡能照常解析。
+    # v4 / v12 没有盘中源：原样复制已有产物进临时树，让汇总卡能照常解析。
     # v12 现在**有**注入通道（见 `inject_bars`：A股/港股/黄金的盘中价 + 折算量能都会进
     # `_idxcache.frame`），但它自己不在看板上，预演不对它单独出卡，保留复制仅供 v14~v20 的
     # `bridge.v12` 与卡片的「前三名参考」列读取。
     for rel in ("v4_erp_band/daily/_v4_erp_band_daily.md",
                 "v4_erp_band/daily/_v4_erp_band_daily.json",
-                "v9_vol_target/daily/_v9_vol_target_daily.md",
-                "v9_vol_target/daily/_v9_vol_target_daily.json",
                 "v12_octo_trend/daily/_v12_daily.md",
                 "v12_octo_trend/daily/_v12_daily.json"):
         src = os.path.join(vl, rel.replace("/", os.sep))
         if os.path.exists(src):
             shutil.copyfile(src, _tpath(f"strategies/vol_legs/{rel}"))
-    _note("v4（月度 ERP）/ v9（无盘中增量）/ v12（自己不出卡）沿用上一收盘产物")
+    _note("v4（月度 ERP）/ v12（自己不出卡）沿用上一收盘产物")
 
     try:
         _stage_vol_variants(vl)
@@ -877,12 +889,16 @@ def main():
     if "tech_indicators" in entries:
         entries["tech_indicators"]["note"] += (
             "\n\n> **本卡盘中口径（2026-12-11 起 7 策略）**：V2/V3/V6/V7/V11 "
-            "用 T+0 盘中价在主引擎内重算；**V17 八态**（`rvol` 强弱档依赖完整日成交量）与 "
-            "**V22 超跌**（没有盘中源）是 🟡 上一收盘口径，只沿用各自产物。"
+            "用 T+0 盘中价在主引擎内重算；**V17 八态**（`rvol` 强弱档依赖完整日成交量）、 "
+            "**V22 超跌**（没有盘中源）与 **V20 波动层仓位前五**（读收盘产物）"
+            "以及 **最终目标仓位 前五**（研究产物 daily_top5，读收盘口径）"
+            "是 🟡 上一收盘口径，只沿用各自产物。"
             "V4/V5/V13/V15 已于 2026-12-11 按用户指令移出每日表与看板。"
             "逐行标注见明细首行。★ 是历史年化跑赢躺平的标记，与盘中价无关。")
         _mark_v17(entries["tech_indicators"])
         _mark_v22(entries["tech_indicators"])
+        _mark_v20(entries["tech_indicators"])
+        _mark_top5(entries["tech_indicators"])
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
     for key in ("permanent", "vol_legs", "dividend", "dividend_v9", "bond_cash",

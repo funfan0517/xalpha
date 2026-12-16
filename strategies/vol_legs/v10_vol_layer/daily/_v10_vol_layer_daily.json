@@ -2,6 +2,7 @@
  "strategy": "V10 全七腿 ER 自适应波动层（逐腿两档 + 5日死区）",
  "as_of": "2026-12-11",
  "rule": {
+  "vol_layer_on": true,
   "adaptive": true,
   "tv": 0.2,
   "tv_low": 0.1,

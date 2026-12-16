@@ -17,7 +17,7 @@
 的 ★1 都换成了 V12；黄金腿纳入重构后的 `v5_gold_score`（V5 风险预算 × 利率闸门）后 ★1 变成 V5。
 2026-11-19 重跑（二）：**v12 的波动层改为按腿**（`rule.VOL_LAYER`，见
 `v12_octo_trend/research/er_vol_layer/`）后，**A500 的 ★2 与 ★3 互换（V12 0.87 挤掉 V2 0.83）、
-黄金的 ★2 由 V6-B 换成 V12（0.81 vs 0.74）**，其余五腿名次不变。
+黄金的 ★2 由已删除的 V6-B 换成 V12（0.81 vs 0.74）**，其余五腿名次不变。
 2026-11-20 重跑（三）：**v12 的美股两腿改用 C5**（`rule.VOL_LAYER` 加 `ndx`/`spx`，`dead=0/gap=0`）后，
 纳指 V12 由 0.63 升到 **0.69**，**纳指的 ★2/★3 互换（V12 挤掉 V13 0.65）**；标普 V12 由 0.66 降到
 **0.64**（仍是 ★1，但同尺基线从 0.59 降到 0.56）。`ndx` 的 TOP3 因此改为
@@ -59,7 +59,7 @@
 产物（由 `_leg_rank.py` 统一写进 `research/leg_rank/`）：
 - `_leg_rank.md`   **一份**正文（第一段 §0~§3 + 本段 §4~§8）；
 - `_leg_rank_grid.png` 七腿总览图：每腿一格，「**采用策略**净值 vs 同窗口恒持」，版式对齐
-  `v12_octo_trend/research/_v12_grid_all.png`，可直接并排看。采用项 = 过双闸门的超越项，
+  `v12_octo_trend/research/plot/_v12_grid_all.png`，可直接并排看。采用项 = 过双闸门的超越项，
   否则沿用 ★1 —— 与报告「落地汇总」同一口径。
 用法：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑；
 窗口版 `research/leg_rank_5y/_leg_rank_5y.py` / `research/leg_rank_3y/_leg_rank_3y.py`，
@@ -103,7 +103,7 @@ FEE_REDEEM = 0.015         # 持有不足 FEE_SHORT_DAYS 自然日的赎回费 1
 FEE_SHORT_DAYS = 7         # 满 7 个自然日赎回免费（场外基金赎回费的通行规则）
 FEE_SIDE = 0.0010          # 旧口径「固定单边 10bp」——仅自检表复现原生费率时对照，已不用于排名
 STEP = 0.10                # 执行层幅度阈值：相对当前持仓偏离 ≥10pp 才换仓（2026-12-03 起）
-WARMUP = 300               # 覆盖 V13(290) / V12(270) / V6(250+120) / V3(60)
+WARMUP = 300               # 覆盖 V13(290) / V12(270) / V3(60)
 CUT = 0.60                 # 前 60% / 后 40%
 GATE = 0.02                # 全样本夏普门槛（排除舍入级伪超越）
 POST_GATE = 0.02           # 后段夏普门槛：后段只赢 0.00x 属噪声，不予采纳
@@ -116,12 +116,12 @@ POST_GATE = 0.02           # 后段夏普门槛：后段只赢 0.00x 属噪声�
 #   部署规则按旧 ★1 定的，换序会让 E2/MIN2/SW 的定义跟着变，那是重新选型而非改口径。
 TOP3 = {
     "a500": [("v12", "V12 八态趋势"), ("v3", "V3 MACD+BOLL"), ("v2", "V2 BOLL")],
-    "hs300": [("v12", "V12 八态趋势"), ("v2", "V2 BOLL"), ("v9", "V9 波动目标")],
-    "ndx": [("v12", "V12 八态趋势"), ("v10", "V10 波动层"), ("v9", "V9 波动目标")],
-    "spx": [("v12", "V12 八态趋势"), ("v13", "V13 九宫格"), ("v9", "V9 波动目标")],
+    "hs300": [("v12", "V12 八态趋势"), ("v2", "V2 BOLL"), ("v10", "V10 波动层")],
+    "ndx": [("v12", "V12 八态趋势"), ("v10", "V10 波动层"), ("v3", "V3 MACD+BOLL")],
+    "spx": [("v12", "V12 八态趋势"), ("v13", "V13 九宫格"), ("v10", "V10 波动层")],
     "kc50": [("v12", "V12 八态趋势"), ("v2", "V2 BOLL"), ("v3", "V3 MACD+BOLL")],
-    "hkt": [("v3", "V3 MACD+BOLL"), ("v9", "V9 波动目标"), ("v2", "V2 BOLL")],
-    "gold": [("v5", "V5 黄金仓位"), ("v12", "V12 八态趋势"), ("v6b", "V6-B 控回撤")],
+    "hkt": [("v3", "V3 MACD+BOLL"), ("v12", "V12 八态趋势"), ("v2", "V2 BOLL")],
+    "gold": [("v5", "V5 黄金仓位"), ("v12", "V12 八态趋势")],
 }
 NAMES = {"a500": "中证A500", "hs300": "沪深300", "ndx": "纳指100", "spx": "标普500",
          "kc50": "科创50", "hkt": "恒生科技", "gold": "黄金"}
@@ -133,8 +133,6 @@ ENGINE_SPECS = {
     "v3": ("v3_macd_boll", ("data", "rule", "engine", "macd_boll"), "macd_boll", 0.0030),
     # v5 的 score.py 会 `import engine`（家族根目录那份，取 metrics）与 `import factors`
     "v5": ("v5_gold_score", ("data", "rule", "engine", "factors", "score"), "score", 0.00025),
-    "v6b": ("v6_gold", ("data", "rule", "engine", "gold"), "gold", 0.0008),
-    "v9": ("v9_vol_target", ("data", "rule", "engine", "vol_target"), "vol_target", 0.0010),
     "v10": ("v10_vol_layer", ("data", "rule", "engine", "vol_layer"), "vol_layer", 0.0010),
     "v12": ("v12_octo_trend", ("data", "rule", "engine"), "engine", 0.0005),
     "v13": ("v13_quad_9grid", ("data", "rule", "engine"), "engine", 0.0005),
@@ -164,6 +162,9 @@ class Engines:
     """一次性加载九个原生引擎模块；**调用**时仍套隔离（V12 在调用时二次 import data）。"""
 
     def __init__(self):
+        # 研究对比口径（用户 2026-12-16）：排名脚本统一关闭各引擎的自适应波动层，
+        # 用 `XALPHA_VOL_LAYER_OFF=1` 让 v2/v3/v5/v6/v7/v10/v12 回到未叠波动层的原始信号。
+        os.environ["XALPHA_VOL_LAYER_OFF"] = "1"
         self.mods, self.dmods = {}, {}
         for key, (sub, names, mod, _fee) in ENGINE_SPECS.items():
             d = os.path.join(_VL, sub)
@@ -195,11 +196,6 @@ class Engines:
                 full = vdata.series_for_leg(leg).dropna().astype("float64")
                 df5 = m.run(pd.DataFrame({"close": full}), F.read_rate())
                 h = df5["state"].shift(1).reindex(px.index).ffill().fillna(0.0)
-            elif key == "v6b":
-                h = m.state_b(px)["state"].shift(1).fillna(0.0)
-            elif key == "v9":
-                s, _ = m.machine(px, m.leg_params(leg), leg=leg)
-                h = s.shift(1).fillna(1.0)
             elif key == "v10":
                 h = m.state_daily(px.index, leg).shift(1).fillna(1.0)
             elif key == "v12":
@@ -339,10 +335,7 @@ def native_fee(key, leg, eng):
     if key == "v5":
         m = eng.mods[key]
         return float(m.FEE) + float(m.SLIP)          # 场内万 2.5 单边、默认计滑点
-    if key == "v6b":
-        m = eng.mods[key]
-        return (float(m.FEE[0]) + float(m.SLIP), float(m.FEE[1]) + float(m.SLIP))
-    if key in ("v9", "v10", "v22"):
+    if key in ("v10", "v22"):
         return 0.001
     return 0.0005
 
@@ -357,7 +350,7 @@ def evaluate(hold, px, cut):
 
 
 # ---------------------------------------------------------------- 七腿总览图
-# 图注里括号中的代码：与 v12 那张总览图（`_v12_grid_all.png`）保持同一套写法
+# 图注里括号中的代码：与 v12 那张总览图（`plot/_v12_grid_all.png`）保持同一套写法
 CODES = {"a500": "000510", "hs300": "000300", "ndx": "NDX100", "spx": "SPX500",
          "kc50": "588000", "hkt": "513180", "gold": "518880"}
 C_NAV, C_HOLD, C_IDX = "#7b52ab", "#8a8a8a", "#5b6b7a"
@@ -547,7 +540,6 @@ def candidates(holds, px, eng=None, leg=None):
             return holds[key] if key in holds else eng.hold(key, leg, px)
         out += [
             ("EQ_V12_V10 等权（V12+V10）", ((_h("v12") + _h("v10")) / 2.0).clip(0.0, 1.0)),
-            ("EQ_V12_V9 等权（V12+V9）", ((_h("v12") + _h("v9")) / 2.0).clip(0.0, 1.0)),
         ]
     out += [
         ("MIN2 双确认", pd.Series(np.minimum(h1, h2), index=px.index)),

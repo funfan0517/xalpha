@@ -3,8 +3,9 @@
 
 研究问题：对每只 ETF，把 `_comparison_all.md` D 表里那种「top1 / top2 / top3」
 按不同方式合成为一条仓位曲线，是否比只用 top1 更强？
-另按用户要求加入波动层族（照搬 `vol_legs/v10_vol_layer` 默认 ER 自适应规则、ETF 收盘自算）：
-纯波动层、固定 TV20 对照，以及「方向 × 波动层」的交叉档。
+另按用户要求加入波动层族（**引用 `v20_vol_layer/vol_layer.py` 的自适应波动层**，
+逐标的 `TV_BY_LEG` 两档 + ER20 滞回 + 10pp/5日死区；本脚本只取它算出的目标仓位序列，
+回测仍统一走 `base.backtest`）：纯波动层、固定 TV20 对照，以及「方向 × 波动层」的交叉档。
 
 两套口径必须分开看：
 - **样本内参考**：top3 由**全样本** Δ年化 排出（等同 D 表的口径），组合在全样本/检验段的结果
@@ -53,7 +54,7 @@ _RES = os.path.dirname(_HERE)                                # research
 _PARENT = os.path.dirname(_RES)                              # strategies/tech_indicators
 _STRAT = os.path.dirname(_PARENT)                            # strategies/
 _ROOT = os.path.dirname(os.path.dirname(_PARENT))            # 仓库根
-for _p in (_ROOT, _PARENT):
+for _p in (_ROOT, _PARENT, _STRAT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -74,8 +75,10 @@ def _isolated_load(path, name, pre=None):
     """隔离加载带裸模块名依赖的策略（仓库有 5 个 data.py + 多个 rule.py）。
 
     清掉裸名 -> 按 `pre` 注入指定依赖 -> 加载 -> 恢复原状；模块对象内部持有的引用不受影响。
+    sys.path 也一并恢复，避免被加载模块的顺序插入污染后续的裸名解析。
     """
     saved = {k: sys.modules.get(k) for k in _BARE}
+    saved_path = list(sys.path)
     for k in _BARE:
         sys.modules.pop(k, None)
     for nm, mod in (pre or {}).items():
@@ -92,6 +95,7 @@ def _isolated_load(path, name, pre=None):
                 sys.modules.pop(k, None)
             else:
                 sys.modules[k] = v
+        sys.path[:] = saved_path
 
 
 base = _load(os.path.join(_PARENT, "backtest.py"), "cpl_base")
@@ -104,6 +108,15 @@ V17_ENG = _isolated_load(os.path.join(_PARENT, "v17_octo_trend", "engine.py"),
 V22_DATA = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "data.py"), "cpl_v22_data")
 V22_ENG = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "engine.py"),
                          "cpl_v22_engine", pre={"data": V22_DATA})
+# V20 自适应波动层（规则权威源）：注入它自己的 data/rule/engine，避免裸名撞到家族其他模块
+_V20 = os.path.join(_PARENT, "v20_vol_layer")
+V20_RULE = _isolated_load(os.path.join(_V20, "rule.py"), "cpl_v20_rule")
+V20_ENG = _isolated_load(os.path.join(_V20, "engine.py"), "cpl_v20_engine",
+                         pre={"rule": V20_RULE})
+V20_DATA = _isolated_load(os.path.join(_V20, "data.py"), "cpl_v20_data",
+                          pre={"rule": V20_RULE})
+V20_VL = _isolated_load(os.path.join(_V20, "vol_layer.py"), "cpl_v20_vl",
+                        pre={"data": V20_DATA, "rule": V20_RULE, "engine": V20_ENG})
 
 BH = "买入持有"
 V7_ROUTE = V7.ROUTE
@@ -112,13 +125,12 @@ LABELS = ["v2 MACD+KDJ", "v3 MACD+BOLL", "v4 BOLL_KDJ_MACD", "v6 打分制",
           "v7 风格路由", "v11 MA", "v13 MACD", "v17 八态", "v22 布林RSI"]
 COMBOS = ["TOP1", "TOP2_AVG", "TOP3_AVG", "TOP3_W", "TOP2_OR", "TOP3_POS",
           "TOP3_ALL", "TOP3_MAJ",
-          "VL_ONLY", "VL_FIX20", "TOP1_VL", "TOP3_ALL_VL", "TOP3_MAJ_VL"]
-# 波动层参数：照搬 vol_legs/v10_vol_layer/vol_layer.py 的默认档（ ER20/10 + vol20 + 10pp/5日死区 ）。
-# 本研究的波动层只用 ETF 自身收盘算（v10 用真实指数），属同规则的代理口径，报告如实标注。
-VL_VOL_WIN, VL_ER_N = 20, 20
-VL_TV_HI, VL_TV_LO = 0.20, 0.10
-VL_ER_HI, VL_ER_LO = 0.40, 0.30
-VL_DEAD, VL_DEAD_DAYS = 0.10, 5
+          "VL_ONLY", "VL_FIX20",
+          "TOP1_VL", "TOP2_AVG_VL", "TOP3_AVG_VL", "TOP3_W_VL", "TOP2_OR_VL",
+          "TOP3_POS_VL", "TOP3_ALL_VL", "TOP3_MAJ_VL"]
+# 波动层参数：规则本体直接引用 v20_vol_layer/vol_layer.py（ER20 0.40/0.30 + vol20 +
+# 10pp/5日死区；TV 逐标的覆盖见其 `TV_BY_LEG`，22 只已扫档、其余 9 只全局 20%/10%）。
+# 本研究只借用它的目标仓位序列；价格同为家族 `_long_klines.json`，回测统一走 base.backtest。
 TRAIN_END, TEST_START = "2022-12-31", "2023-01-01"
 FULL = ("1900-01-01", "9999-12-31")
 TRAIN = ("1900-01-01", TRAIN_END)
@@ -196,43 +208,20 @@ def _sig_set(close, r, code, dates):
     return out
 
 
-def _vol_layer(close, adaptive=True):
-    """v10 默认档波动层：仓位 = clip(TV(ER)/vol20, 0, 1) + 10pp/5日死区。
+def _vol_layer(code, dates, adaptive=True):
+    """引用 v20_vol_layer 的自适应波动层 -> 与 `dates` 对齐的目标仓位序列。
 
-    ER 只判趋势纯度不判涨跌；adaptive=False 时 TV 恒为 20%（固定 TV20 对照档）。
-    只用 close 自算（v10 用真实指数），Wave 预热 vol/ER 未就绪时 raw=1.0 对齐 v10。
+    自适应档 = `target_raw(code)`（逐标的 TV_BY_LEG + ER20 滞回 + 10pp/5日死区）；
+    adaptive=False = 固定 TV20 对照（ADAPTIVE=False + 清空逐标的覆盖，仍保留 10pp 死区、无时间死区）。
     """
-    s = pd.Series(np.asarray(close, dtype=float))
-    n = len(s)
-    ret = s.diff()
-    vol = (s.pct_change(fill_method=None).rolling(VL_VOL_WIN, min_periods=VL_VOL_WIN)
-           .std(ddof=1).to_numpy() * np.sqrt(252.0))
     if adaptive:
-        path = ret.abs().rolling(VL_ER_N, min_periods=VL_ER_N).sum().to_numpy()
-        er = (s - s.shift(VL_ER_N)).abs().to_numpy() / path
-        fast, states = False, []
-        for v in er:
-            if np.isfinite(v):
-                if v >= VL_ER_HI:
-                    fast = True
-                elif v <= VL_ER_LO:
-                    fast = False
-            states.append(fast)
-        tv = np.where(states, VL_TV_HI, VL_TV_LO)
+        p = V20_VL.params()
     else:
-        tv = np.full(n, VL_TV_HI)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        raw = np.clip(tv / vol, 0.0, 1.0)
-    raw = np.where(np.isfinite(raw), raw, 1.0)          # vol=0 / 预热 -> 满仓
-    gap = VL_DEAD_DAYS if adaptive else 0
-    out = np.empty(n, dtype=float)
-    cur, last = float(raw[0]), 0
-    out[0] = cur
-    for i in range(1, n):
-        if abs(raw[i] - cur) >= VL_DEAD - 1e-12 and (i - last) >= gap:
-            cur, last = float(raw[i]), i
-        out[i] = cur
-    return out
+        p = V20_VL.params(ADAPTIVE=False, TV=0.20, TV_BY_LEG={})
+    raw = V20_VL.target_raw(code, p)
+    idx = pd.to_datetime(dates)
+    s = raw.reindex(idx).ffill().fillna(1.0)
+    return np.clip(s.to_numpy(dtype=float), 0.0, 1.0)
 
 
 def _win(eq, dates, trades, d0, d1):
@@ -275,18 +264,26 @@ def _blend(sigs, top, delta, vl_ad, vl_fix):
         maj_vote = (votes >= n_pos / 2.0).astype(float)               # 过半（含一半）看多
     else:  # 前三里没有 Δ年化>0 的策略 -> 两只投票组合都空仓
         all_vote = maj_vote = np.zeros(len(a), dtype=float)
+    pos_avg = np.mean(pos, axis=0) if n_pos >= 2 else a
+    top3_w = 0.5 * a + 0.25 * b + 0.25 * c
+    top2_or = np.maximum(a, b)
     return {
         "TOP1": a,
         "TOP2_AVG": (a + b) / 2.0,
         "TOP3_AVG": (a + b + c) / 3.0,
-        "TOP3_W": 0.5 * a + 0.25 * b + 0.25 * c,
-        "TOP2_OR": np.maximum(a, b),
-        "TOP3_POS": np.mean(pos, axis=0) if n_pos >= 2 else a,
+        "TOP3_W": top3_w,
+        "TOP2_OR": top2_or,
+        "TOP3_POS": pos_avg,
         "TOP3_ALL": all_vote,
         "TOP3_MAJ": maj_vote,
-        "VL_ONLY": vl_ad,                              # 纯波动层（v10 ER 自适应），无方向
+        "VL_ONLY": vl_ad,                              # 纯波动层（v20 ER 自适应），无方向
         "VL_FIX20": vl_fix,                            # 纯波动层（固定 TV20）对照
         "TOP1_VL": a * vl_ad,                          # 方向 × 波动层：top1 仓位再乘风险预算
+        "TOP2_AVG_VL": (a + b) / 2.0 * vl_ad,
+        "TOP3_AVG_VL": (a + b + c) / 3.0 * vl_ad,
+        "TOP3_W_VL": top3_w * vl_ad,
+        "TOP2_OR_VL": top2_or * vl_ad,
+        "TOP3_POS_VL": pos_avg * vl_ad,
         "TOP3_ALL_VL": all_vote * vl_ad,
         "TOP3_MAJ_VL": maj_vote * vl_ad,
     }
@@ -311,7 +308,8 @@ def main():
         if len(close) != len(dates) or len(close) <= base.WARMUP + MIN_DAYS:
             continue
         sigs = _sig_set(close, r, code, dates)
-        vl_ad, vl_fix = _vol_layer(close, adaptive=True), _vol_layer(close, adaptive=False)
+        vl_ad, vl_fix = (_vol_layer(code, dates, adaptive=True),
+                         _vol_layer(code, dates, adaptive=False))
         res = {}
         for lb, sig in sigs.items():
             if lb == BH:
@@ -420,10 +418,13 @@ def main():
         "`|Δw|` 重新计，因此组合不会白拿分散收益。",
         "- 两段窗口：训练 ≤2022-12-31 用于选 top3；检验 2023-01-01 起只评估一次。"
         "长历史标的从各自第 61 根开始，窗口不足 60 个交易日的不计入该窗口统计。",
-        "- 波动层：照搬 `vol_legs/v10_vol_layer` 默认档 `仓位 = min(1, TV(ER)/vol20)` —— "
-        "ER(20)≥0.40 切 TV20%、≤0.30 切 TV10%（中间滞回）；幅度 10pp + 时间 5 日死区；"
-        "ER 只判路径效率不判涨跌。本研究只用 ETF 自身收盘算 vol/ER（v10 用真实指数），"
-        "属同规则代理口径。", "",
+        "- 波动层：引用 `strategies/tech_indicators/v20_vol_layer/vol_layer.py` 的自适应波动层"
+        "（规则权威源）—— `仓位 = min(1, TV(ER)/vol20)`：ER(20)≥0.40 切趋势档、≤0.30 切震荡档"
+        "（中间滞回），TV 逐标的见其 `TV_BY_LEG`（22 只已扫档覆盖、其余 9 只用全局 20%/10%），"
+        "幅度 10pp + 时间 5 日死区；ER 只判路径效率不判涨跌。8 个方向组合全部提供 `*_VL` 叠加档"
+        "（另有 VL_ONLY / VL_FIX20 纯波动层对照）。本研究只借用 v20 的目标仓位序列，"
+        "回测仍统一走 `base.backtest`（t+1 收盘、5bp、365 日历日）；v20 自身报告用 0.1% 成本与 "
+        "252 日年化，数字不可直接横比。", "",
         "## 2. 组合定义", "",
         "| 名称 | 合成方式 | 含义 |",
         "|---|---|---|",
@@ -435,9 +436,14 @@ def main():
         "| TOP3_POS | 前三中 Δ年化>0 的等权 | 只保留训练/全样本里真跑赢恒持的 |",
         "| TOP3_ALL | 前三中 Δ年化>0 者全部看多才满仓，否则空仓 | 一票否决（全过才做多） |",
         "| TOP3_MAJ | 前三中 Δ年化>0 者过半看多就满仓，否则空仓 | 多数决，恰好一半也算通过 |",
-        "| VL_ONLY | min(1, TV(ER)/vol20) | 纯 v10 波动层，无方向门 |",
-        "| VL_FIX20 | min(1, 20%/vol20) | 固定 TV20 波动层对照（无 ER） |",
+        "| VL_ONLY | min(1, TV(ER)/vol20)，TV 取 v20 逐标的 `TV_BY_LEG` | 纯 v20 自适应波动层，无方向门 |",
+        "| VL_FIX20 | min(1, 20%/vol20) | 固定 TV20 波动层对照（无 ER、无逐标的覆盖；含 10pp 幅度死区、无时间死区） |",
         "| TOP1_VL | top1 仓位 × VL_ONLY | 方向 × 风险预算：看多时再按波动压仓 |",
+        "| TOP2_AVG_VL | TOP2_AVG × VL_ONLY | 前二各半仓后再过波动层 |",
+        "| TOP3_AVG_VL | TOP3_AVG × VL_ONLY | 前三等权后再过波动层 |",
+        "| TOP3_W_VL | TOP3_W × VL_ONLY | 第一名加权后再过波动层 |",
+        "| TOP2_OR_VL | TOP2_OR × VL_ONLY | 前二并集后再过波动层 |",
+        "| TOP3_POS_VL | TOP3_POS × VL_ONLY | Δ年化>0 者等权后再过波动层 |",
         "| TOP3_ALL_VL | TOP3_ALL × VL_ONLY | 全过看多后再过波动层 |",
         "| TOP3_MAJ_VL | TOP3_MAJ × VL_ONLY | 过半看多后再过波动层 |", "",
     ]
@@ -499,11 +505,13 @@ def main():
           "当作一票看多；前者全票通过才满仓、后者过半（含恰好一半）就满仓，否则空仓。若前三里"
           "没有 Δ年化>0 者，两者都空仓；只剩 1 者时两者都等同该策略本身。与 TOP3_POS 的连续"
           "仓位平均口径不同 —— 投票输出 0/1 全进全出。",
-          "- 波动层五档是**照搬 v10 默认规则的同源实现**：ER / vol 只用本研究 ETF 自身收盘"
-          "自算（v10 用真实指数，且 0.1% 单边成本、252 日年化 vol 相同，但 v10 空仓计息按 252 "
-          "日历、本研究 365 日历日），故数字不能与 v10 报告逐位对照，只作「方向 × 风险预算」的"
-          "方向性探索。VL_ONLY / VL_FIX20 无涨跌方向，只压仓；TOP1_VL / TOP3_*_VL 是方向仓位"
-          "再乘波动层（看多时仍按 vol20 压仓，空仓时乘完仍空仓）。",
+          "- 波动层族（纯波动层 2 档 + 方向×波动层 8 档）引用 `v20_vol_layer` 的规则本体"
+          "（逐标的 `TV_BY_LEG` + ER20 滞回 + 10pp/5日死区），只借用其目标仓位序列；回测仍走"
+          "本研究统一的 `base.backtest`（5bp、365 日历日、夏普 rf=0），而 v20 自身用 0.1% 成本与 "
+          "252 日年化，故数字不能与 v20 报告逐位对照，只作「方向 × 风险预算」的方向性探索。"
+          "VL_ONLY / VL_FIX20 无涨跌方向，只压仓；全部 8 个方向组合（TOP1 / TOP2_AVG / TOP3_AVG / "
+          "TOP3_W / TOP2_OR / TOP3_POS / TOP3_ALL / TOP3_MAJ）都有对应的 `*_VL` 叠加档"
+          "（方向仓位再乘波动层，看多时仍按 vol20 压仓，空仓时乘完仍空仓）。",
           "- 配对胜率的置信区间仍宽；不要把 1~2pp 的差距当结论。",
           "- 机械规则输出，非投资建议。研究产物，不进每日操作看板。", ""]
 

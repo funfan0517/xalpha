@@ -105,6 +105,11 @@ def main():
     act = str(last["action"])
     vol = float(last["vol"])
     scale = float(last["scale"])
+    base_tgt = float(last["base_target"])
+    vol20 = float(last["vol20"])
+    layer = float(last["adaptive_layer"])
+    er_fast = bool(last["er_fast"])
+    ad_on = bool(last["adaptive_on"])
     lvl = float(last["rate_level"])
     gate = float(last["gate"])
     rate_date = last["rate_date"].date()
@@ -115,10 +120,18 @@ def main():
     gap_pp = abs(target - state) * S.BAND_PP
     threshold_pp = F.HYST * F.STEP * S.BAND_PP
 
-    cond = (f"{F.VOL_WINDOW} 日实现波动 {vol:.1%}（目标 {F.VOL_TARGET:.0%}）→ 风险预算 {scale:.2f}；"
-            f"DFII10 {lvl:+.2f}%（{rate_date}）"
+    cond = (f"基础波动层：{F.VOL_WINDOW} 日实现波动 {vol:.1%}（固定 TV {F.VOL_TARGET:.0%}，"
+            f"下限 {F.VOL_MIN:.0%}）→ 系数 {scale:.2f}；DFII10 {lvl:+.2f}%（{rate_date}）"
             f"{'高于' if gate >= 1.0 else '不高于'} {F.RATE_LEVEL_TH:+.1f}% → 闸门 {gate:.2f}"
-            f"（死区 ±{F.RATE_LEVEL_BAND:.2f}pp）")
+            f"（死区 ±{F.RATE_LEVEL_BAND:.2f}pp）→ 基础目标档 {base_tgt:.0%}；"
+            f"自适应波动层{'开' if ad_on else '关'}")
+    if ad_on:
+        cond += (f"：σ{F.ADAPTIVE_VOL_WINDOW} {vol20:.1%}，"
+                 f"ER {'趋势' if er_fast else '震荡'}档 TV "
+                 f"{F.ADAPTIVE_TV if er_fast else F.ADAPTIVE_TV_LOW:.0%} → layer {layer:.2f}"
+                 f" → 最终目标 {target:.1%}")
+    else:
+        cond += f" → 最终目标 {target:.0%}"
     if int(p["EVENT_FREEZE"]) > 0 and bool(last["blocked"]):
         cond += f"；事件窗口 ±{int(p['EVENT_FREEZE'])} 日内只许持有或减仓"
 
@@ -154,15 +167,22 @@ def main():
     A("")
     A("| 项 | 读数 |")
     A("|---|---|")
-    A(f"| 实现波动（{F.VOL_WINDOW} 日） | **{vol:.1%}**（目标 {F.VOL_TARGET:.0%}，下限 {F.VOL_MIN:.0%}） |")
-    A(f"| 风险预算 scale | **{scale:.2f}** = clip({F.VOL_TARGET:.0%} / {vol:.1%}, "
-      f"{F.VOL_MIN:.0%}, 1) |")
+    A(f"| 实现波动（{F.VOL_WINDOW} 日） | **{vol:.1%}**（固定目标 {F.VOL_TARGET:.0%}，下限 {F.VOL_MIN:.0%}） |")
+    A(f"| 基础波动层 scale | **{scale:.2f}**（{F.VOL_TARGET:.0%} / {vol:.1%}） |")
     A(f"| 实际利率水平 | **{lvl:+.2f}%**（{rate_date}；阈值 {F.RATE_LEVEL_TH:+.1f}%"
       f" ±{F.RATE_LEVEL_BAND:.2f}pp 死区） |")
     A(f"| 利率闸门 gate | **{gate:.2f}**（{'满额预算' if gate >= 1.0 else '只给一半预算'}） |")
-    A(f"| 目标档 e* | **{target:.0%}** 带 = {pp(target):.1f}pp / {S.BAND_PP:g}pp |")
-    A(f"| 当前档 e | **{state:.0%}** 带 = {pp(state):.1f}pp |")
-    A(f"| 推荐动作 | **{act}**" + (f"（{state:.0%} → {target:.0%}）" if dir_ else "（不动作）") + " |")
+    A(f"| 基础目标档 base | **{base_tgt:.0%}** 带 = {pp(base_tgt):.1f}pp / {S.BAND_PP:g}pp |")
+    if ad_on:
+        A(f"| 自适应波动层 | **开**：σ{F.ADAPTIVE_VOL_WINDOW} {vol20:.1%} → "
+          f"{'趋势' if er_fast else '震荡'}档 TV "
+          f"{F.ADAPTIVE_TV if er_fast else F.ADAPTIVE_TV_LOW:.0%} → layer **{layer:.2f}**"
+          f"（死区 {F.ADAPTIVE_DEAD:.0%}/{F.ADAPTIVE_DEAD_DAYS}日） |")
+    else:
+        A("| 自适应波动层 | **关**（layer = 1.00） |")
+    A(f"| 最终目标 e* | **{target:.1%}** 带 = {pp(target):.2f}pp / {S.BAND_PP:g}pp |")
+    A(f"| 当前仓位 e | **{state:.1%}** 带 = {pp(state):.2f}pp |")
+    A(f"| 推荐动作 | **{act}**" + (f"（{state:.1%} → {target:.1%}）" if dir_ else "（不动作）") + " |")
     A(f"| 数据截止日 | 价格 {date} · DFII10 {rate_date} |")
     A("")
     A(f"**依据**：{cond}。")
@@ -170,17 +190,25 @@ def main():
 
     A("## 一、规则读数")
     A("")
-    A(f"- 风险预算：{F.VOL_WINDOW} 日已实现波动 **{vol:.1%}**，目标 {F.VOL_TARGET:.0%} → "
-      f"`scale = clip({F.VOL_TARGET:.0%} / {vol:.1%}, {F.VOL_MIN:.0%}, 1) = {scale:.2f}`。"
+    A(f"- 基础波动层：{F.VOL_WINDOW} 日已实现波动 **{vol:.1%}**，固定目标 TV {F.VOL_TARGET:.0%}、"
+      f"下限 {F.VOL_MIN:.0%} → `scale = clip({F.VOL_TARGET:.0%} / vol, {F.VOL_MIN:.0%}, 1) = {scale:.2f}`。"
       "波动越高、能承担的风险越小 —— 这是「风险归一化」，不是方向判断。")
     A(f"- 利率闸门：DFII10 水平 **{lvl:+.2f}%**（{rate_date}，T−1 口径）。"
       f"高于 {F.RATE_LEVEL_TH:+.1f}%+{F.RATE_LEVEL_BAND:.2f}pp 才开闸；"
       f"当前 **{gate:.2f}**"
       + ("" if gate >= 1.0 else "（实际利率偏低 → 未来更可能上行，对金不利 → 只拿一半预算）") + "。")
-    A(f"- 目标档 = 量化({scale:.2f} × {gate:.2f} = {scale * gate:.2f}, 步长 {F.STEP:.0%}) = "
-      f"**{target:.0%}**。")
+    A(f"- 基础目标档 = 量化({scale:.2f} × {gate:.2f} = {scale * gate:.2f}, 步长 {F.STEP:.0%}) = "
+      f"**{base_tgt:.0%}**。")
+    if ad_on:
+        A(f"- 自适应波动层（开）：σ{F.ADAPTIVE_VOL_WINDOW} 年化波动 **{vol20:.1%}**，"
+          f"ER(20) 判定 **{'趋势' if er_fast else '震荡'}档**，TV "
+          f"{F.ADAPTIVE_TV if er_fast else F.ADAPTIVE_TV_LOW:.0%} → "
+          f"layer = min(1, TV/σ) = **{layer:.2f}**；目标 = 死区(base × layer，"
+          f"幅度 {F.ADAPTIVE_DEAD:.0%} / 时间 {F.ADAPTIVE_DEAD_DAYS} 日) = **{target:.1%}**。")
+    else:
+        A(f"- 自适应波动层（关）：最终目标 = 基础目标档 = **{target:.0%}**。")
     A(f"- 滞后防抖：|e* − e| ≥ {F.HYST} 档（{F.STEP:.0%} 仓位 = {threshold_pp:.1f}pp 带）才动作，"
-      f"当前差 {gap_pp:.1f}pp → {'触发' if act != '持有' else '不触发'}。")
+      f"当前差 {gap_pp:.2f}pp → {'触发' if act != '持有' else '不触发'}。")
     A("")
 
     A("## 二、不计分项（只作提示，永不改变仓位数字）")
@@ -211,13 +239,13 @@ def main():
     A("## 四、一句话")
     A("")
     if act == "持有":
-        tail = (f"波动 {vol:.0%}、预算 {scale:.2f}、闸门 {gate:.2f} → 目标 {target:.0%}，"
-                f"与当前 {state:.0%} 相差不到一档，**今天不动**。")
+        tail = (f"波动 {vol:.0%}、基础预算 {scale:.2f}、闸门 {gate:.2f} → 目标 {target:.1%}，"
+                f"与当前 {state:.1%} 相差不足 {threshold_pp:.0f}pp，**今天不动**。")
     elif act == "买入":
-        tail = (f"目标 {target:.0%} > 当前 {state:.0%}，**明天收盘加至 {pp(target):.1f}pp**"
+        tail = (f"目标 {target:.1%} > 当前 {state:.1%}，**明天收盘加至 {pp(target):.1f}pp**"
                 f"（现在 {pp(state):.1f}pp）。")
     else:
-        tail = (f"目标 {target:.0%} < 当前 {state:.0%}，**明天收盘减至 {pp(target):.1f}pp**"
+        tail = (f"目标 {target:.1%} < 当前 {state:.1%}，**明天收盘减至 {pp(target):.1f}pp**"
                 f"（现在 {pp(state):.1f}pp）。")
     A(tail)
     A("")
@@ -234,17 +262,23 @@ def main():
         date=str(date), as_of=str(date), code=S.SIGNAL_CODE, price=float(last["close"]),
         band_pp=S.BAND_PP, target_pp=pp(target), state_pp=pp(state),
         vol=round(vol, 6), scale=round(scale, 4),
+        base_target=base_tgt, adaptive_on=ad_on, adaptive_layer=round(layer, 4),
+        vol20=round(vol20, 6), er_fast=er_fast,
         rate_level=round(lvl, 4), gate=gate, rate_asof=str(rate_date),
         target=target, state=state, action=act, dir=dir_, cond=cond,
         blocked=bool(last["blocked"]), hold_override=args.hold,
-        params=dict(vol_target=F.VOL_TARGET,
-                    vol_window=F.VOL_WINDOW, vol_min=F.VOL_MIN,
+        params=dict(vol_target=F.VOL_TARGET, vol_window=F.VOL_WINDOW, vol_min=F.VOL_MIN,
                     rate_th=F.RATE_LEVEL_TH, rate_band=F.RATE_LEVEL_BAND,
                     rate_low=F.RATE_LEVEL_LOW, step=F.STEP, hyst=F.HYST,
+                    adaptive_on=ad_on, adaptive_tv=F.ADAPTIVE_TV,
+                    adaptive_tv_low=F.ADAPTIVE_TV_LOW,
+                    adaptive_vol_window=F.ADAPTIVE_VOL_WINDOW,
+                    adaptive_dead=F.ADAPTIVE_DEAD,
+                    adaptive_dead_days=F.ADAPTIVE_DEAD_DAYS,
                     event_freeze=F.EVENT_FREEZE,
                     fee=S.FEE, slip=S.SLIP, cash=S.CASH_ANNUAL),
         acts=[f"{a['date'].date()} {'加仓' if a['kind'] == 'buy' else '减仓'} "
-              f"{a['frm']:.0%}→{a['to']:.0%}" for a in S.actions(df["state"])[-3:]],
+              f"{a['frm']:.1%}→{a['to']:.1%}" for a in S.actions(df["state"])[-3:]],
         hints=h, hint_conflict=conflict,
         macro=macro,
     )

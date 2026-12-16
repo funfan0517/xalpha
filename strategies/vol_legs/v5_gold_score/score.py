@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
-"""V5 · 黄金仓位（风险预算 × 实际利率闸门 → 六档目标仓位）· 核心模块。
+"""V5 · 黄金仓位（固定波动预算 × 实际利率闸门 + 可选自适应波动层）· 核心模块。
 
-**定位**：只针对「投给黄金的这笔钱」给操作推荐（买入/卖出/持有 + 目标仓位档 0~100%），
+**定位**：只针对「投给黄金的这笔钱」给操作推荐（买入/卖出/持有 + 目标仓位 0~100%），
 不涉及总资金占比。标的与数据：信号价 = 场内 `518880` 黄金ETF（OHLCV，2013-07 起）；
 实际利率 = FRED `DFII10`（2003 起）。
 
-与同族 `v6_gold/` 的区别：v6 是「黄金这笔钱怎么拿」的三条**纯价格**口径
-（保险丝 / 波动目标 / MACD）；本变种在波动目标之上多了**实际利率水平**这一维，
-闸门不开时只拿一半风险预算。
-
 **规则（v5）**：
-1. `scale = clip(10% / 90 日实现波动, 0.2, 1)` —— 风险预算；
-2. `gate  = 1.0 if DFII10(T−1) > 0.5% else 0.5` —— 实际利率水平闸门；
-3. `e* = 量化(clip(scale × gate, 0, 1), 20%)` —— 六档 0/20/40/60/80/100%；
-4. `state[t]` = t 日收盘成交后的仓位；T 日收盘算信号 → **T+1 收盘成交**；
-5. 滞后：`|e* − e| ≥ 1 档（20pp）`才动；
-6. 成本：万 2.5 单边佣金（`FEE`，默认 `SLIP=0`），空仓按货基 `rule.CASH_ANNUAL` 计息。
+1. 基础波动层：`scale = clip(10% / 90 日实现波动, 20%, 1)`；
+2. 实际利率闸门：`gate = 1.0`（DFII10 > 0.5%+0.15pp）/ `0.5`（< 0.5%−0.15pp），死区维持；
+3. 基础目标档：`base = 量化(clip(scale × gate, 0, 1), 20%)` → 六档；
+4. 自适应波动层（可开关，默认开）：`layer = min(1, TV(ER) / σ20)`，
+   ER(20) ≥0.40 → TV 10%；≤0.30 → TV 5%；中间维持；
+5. 最终目标：`target = 死区(base × layer)`（幅度 10pp / 时间 5 日；关层时 `target = base`）；
+6. `state[t]` = t 日收盘成交后的仓位；T 日收盘算信号 → **T+1 收盘成交**；
+7. 滞后：`|target − state| ≥ 20pp`（`HYST×STEP`）才动；
+8. 成本：万 2.5 单边佣金（`FEE`，默认 `SLIP=0`），空仓按货基 `rule.CASH_ANNUAL` 计息。
 
 模拟结果，非投资建议。
 """
@@ -155,8 +154,12 @@ def run(px, rate=None, flow=None, p=None, shares=None):
 
 def _note(T, i, act, new_state):
     r = T.iloc[i]
-    return (f"波动 {r['vol']:.1%}→预算 {r['scale']:.2f}；利率 {r['rate_level']:+.2f}%→"
-            f"闸门 {r['gate']:.2f} → 目标 {r['target']:.0%}，{act}至 {new_state:.0%}")
+    s = (f"波动 {r['vol']:.1%}→预算 {r['scale']:.2f}；利率 {r['rate_level']:+.2f}%→"
+         f"闸门 {r['gate']:.2f} → 基础目标 {r['base_target']:.0%}")
+    if bool(r.get("adaptive_on", False)):
+        s += (f" × 自适应层 {r['adaptive_layer']:.2f}"
+              f"（σ20 {r['vol20']:.1%}，{'趋势' if r['er_fast'] else '震荡'}档）")
+    return s + f" = 目标 {r['target']:.1%}，{act}至 {new_state:.1%}"
 
 
 def run_leg(state, px, fee=None, slip=None, cash_annual=None):
@@ -214,7 +217,7 @@ def bands(state, p=None):
     """「独立完整段」计数（规格 §5 稳健性：段数 ≥50 才写成规则，否则降级为描述）。
 
     `trades` = 调仓笔数；`cycles` = 一买一卖的配对段数（先买后卖算一段）；
-    `full_exits` = 清到 0 的次数（本策略默认收缩口径下多为 0，因为档位下限是 25%）。
+    `full_exits` = 清到 0 的次数。
     """
     acts = actions(state)
     cycles = 0
@@ -249,7 +252,10 @@ def _self_check():
     st = df["state"]
     assert len(st) == len(px), "长度不一致"
     assert float(st.min()) >= -1e-9 and float(st.max()) <= 1.0 + 1e-9, "仓位越界"
-    assert float(((st / F.STEP) - np.round(st / F.STEP)).abs().max()) < 1e-9, st.unique()
+    bt = df["base_target"].dropna()
+    assert float(((bt / F.STEP) - np.round(bt / F.STEP)).abs().max()) < 1e-9, bt.unique()
+    if not bool(df["adaptive_on"].iloc[-1]):
+        assert float(((st / F.STEP) - np.round(st / F.STEP)).abs().max()) < 1e-9, st.unique()
     assert set(df["action"].unique()) <= set(CN.values()), df["action"].unique()
     last = df.iloc[-1]
     b = bands(st)
@@ -257,12 +263,17 @@ def _self_check():
           f"起算 {d['start'].date()}")
     print(f"最新 {df.index[-1].date()}: 波动 {last['vol']:.1%}→预算 {last['scale']:.2f} · "
           f"利率 {last['rate_level']:+.2f}%→闸门 {last['gate']:.2f} · "
-          f"目标 {last['target']:.0%} 当前 {last['state']:.0%} 动作 {last['action']} · "
+          f"基础目标 {last['base_target']:.0%} · 自适应层 "
+          f"{last['adaptive_layer']:.2f}（{'开' if last['adaptive_on'] else '关'}）· "
+          f"目标 {last['target']:.1%} 当前 {last['state']:.1%} 动作 {last['action']} · "
           f"平均仓位 {exposure(st):.0%} · 调仓 {b['trades']} 次 / 完整往返 {b['cycles']} 段 / "
           f"清仓 {b['full_exits']} 次")
-    print(f"参数：风险预算 × 利率闸门 · 波动目标 {F.VOL_TARGET:.0%}/{F.VOL_WINDOW}日 "
-          f"下限 {F.VOL_MIN:.0%} · 利率闸门 {F.RATE_LEVEL_TH:+.1f}pp 否则×{F.RATE_LEVEL_LOW:g} · "
+    print(f"参数：基础波动层 TV {F.VOL_TARGET:.0%}/{F.VOL_WINDOW}日 下限 {F.VOL_MIN:.0%} · "
+          f"利率闸门 {F.RATE_LEVEL_TH:+.1f}%±{F.RATE_LEVEL_BAND:.2f}pp 否则×{F.RATE_LEVEL_LOW:g} · "
           f"步长 {F.STEP:.0%} · 滞后 {F.HYST} 档 · 事件冻结 ±{F.EVENT_FREEZE} 日")
+    print(f"自适应层：{'开' if F.adaptive_enabled(d['params']) else '关'} · "
+          f"TV {F.ADAPTIVE_TV:.0%}/{F.ADAPTIVE_TV_LOW:.0%} · σ{F.ADAPTIVE_VOL_WINDOW} · "
+          f"死区 {F.ADAPTIVE_DEAD:.0%}/{F.ADAPTIVE_DEAD_DAYS}日")
     print(f"成本：单边 {FEE:.5%} + 滑点 {SLIP:.2%} · 现金 {CASH_ANNUAL:.2%} · 带 {BAND_PP:g}pp")
 
 

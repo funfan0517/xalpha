@@ -180,15 +180,16 @@ def main():
            "与 `research/cap_opt_search/`；写「规格 v1.2 CAP」的腿没有 v12.1 覆盖，"
            "`rule.OPT=False` 一键回基线。")
         if rule.OPT else "生效口径 = 基线 CAP（`rule.OPT=False`）。",
-        ("**波动层（2026-11-20 按腿，`rule.VOL_LAYER`）**："
+        ("**波动层（2026-12-16 叠加最新 v10，`rule.VOL_LAYER`）**："
          + " · ".join(f"{rule.NAMES[l]} {rule.vol_layer_txt(l)}"
                       for l in rule.LEGS if rule.vol_layer_of(l))
          + ("" if all(rule.vol_layer_of(l) for l in rule.LEGS) else
             "；" + " · ".join(rule.NAMES[l] for l in rule.LEGS if not rule.vol_layer_of(l)) + " 不加")
          + "。**信号仓位 = min(八态许可, 波动层系数)**，系数 ≤ 1 只压上限；"
          "下表「系数」列是今天生效的那个数，判断「该不该减」看的是**整形后的实际仓位**。"
-         "美股两腿走 C5（ER20/10，**无死区**）。依据 `research/er_vol_layer/_er_vol_layer.md`。"
-         if rule.OPT else "波动层：未启用（`rule.OPT=False`）。"),
+         "逐腿两档取 `v10_vol_layer.TV_BY_LEG`（§11 双路径扫描），全腿统一 10pp/5日死区。"
+         if rule.OPT and rule.vol_layer_on() else
+         ("波动层：未启用（`VOL_LAYER_ON=False`）。" if rule.OPT else "波动层：未启用（`rule.OPT=False`）。")),
         f"> 执行范围：**{' + '.join(rule.NAMES[l] for l in rule.CORE_LEGS)}**"
         "（`rule.CORE_LEGS`，2026-11-18 由「只做沪深300」扩到七腿；"
         "`z_th`/`rvol` 仍是规格在沪深300 上的标定值，额度按回测 §1c 的 Δ夏普排）。",
@@ -316,6 +317,7 @@ def main():
         cap_base=rule.CAP,
         cap_version={l: rule.cap_version(l) for l in rule.LEGS},
         changelog=[dict(date=d, note=t) for d, t in rule.CHANGELOG],
+        vol_layer_on=bool(rule.vol_layer_on()),
         vol_layer={l: rule.vol_layer_of(l) for l in rule.LEGS if rule.vol_layer_of(l)},
         vol_layer_txt={l: rule.vol_layer_txt(l) for l in rule.LEGS},
         up_confirm=rule.UP_CONFIRM,

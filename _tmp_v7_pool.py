@@ -5,7 +5,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VL = os.path.join(ROOT, "strategies", "vol_legs")
-for p in (VL, os.path.join(VL, "v7_us_gate")):
+for p in (VL, os.path.join(VL, "v7_golden_cross")):
     sys.path.insert(0, p)
 
 import us_gate as ug      # noqa: E402

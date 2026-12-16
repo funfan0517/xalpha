@@ -78,15 +78,89 @@ def expected_closed():
     return d.isoformat()
 
 
+def _fetch_em(code, start=None, end=None):
+    """东方财富 push2his 前复权日线回退源（雪球 cookie 失效时用；与本地库前复权口径已核对一致）。"""
+    import requests
+    pref = gi.exchange_prefix(code)
+    secid = ("1." if pref == "SH" else "0.") + code
+    beg = (start or "19900101").replace("-", "")
+    fin = (end or "20500101").replace("-", "")
+    r = requests.get(
+        "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        params={"secid": secid, "fields1": "f1,f2,f3,f4,f5,f6",
+                "fields2": "f51,f52,f53,f54,f55,f56", "klt": "101",
+                "fqt": "1", "beg": beg, "end": fin},
+        headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"},
+        timeout=20,
+    )
+    k = ((r.json().get("data") or {}).get("klines") or [])
+    if not k:
+        raise RuntimeError("eastmoney empty")
+    rows = [x.split(",") for x in k]
+    return pd.DataFrame({
+        "date": [x[0] for x in rows],
+        "close": [float(x[2]) for x in rows],
+        "volume": [float(x[5]) for x in rows],
+    })
+
+
+def _fetch_qq(code, start=None, end=None):
+    """腾讯 fqkline 前复权日线回退源（量：手×100 → 股对齐本地库；单次最多 640 根，向前分页）。"""
+    import requests
+    pref = "sh" if gi.exchange_prefix(code) == "SH" else "sz"
+    beg8 = (start or "").replace("-", "")
+    beg = f"{beg8[:4]}-{beg8[4:6]}-{beg8[6:]}" if len(beg8) == 8 else "1990-01-01"
+    fin = (end or "").replace("-", "")
+    end_date = dt.datetime.strptime(fin, "%Y%m%d").date() if len(fin) == 8 else dt.date.today()
+    rows = []
+    for _ in range(30):
+        cur = end_date.strftime("%Y-%m-%d")
+        r = requests.get(
+            "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
+            params={"param": f"{pref}{code},day,{beg},{cur},640,qfq"},
+            headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.qq.com/"},
+            timeout=20,
+        )
+        d = (r.json().get("data") or {}).get(pref + code) or {}
+        part = d.get("qfqday") or d.get("day") or []
+        if not part:
+            break
+        rows = part + rows
+        if len(part) < 640:
+            break
+        first = dt.datetime.strptime(part[0][0], "%Y-%m-%d").date()
+        if len(beg8) == 8 and first.strftime("%Y%m%d") <= beg8:
+            break
+        end_date = first - dt.timedelta(days=1)
+    if not rows:
+        raise RuntimeError("tencent empty")
+    return pd.DataFrame({
+        "date": [row[0] for row in rows],
+        "close": [float(row[2]) for row in rows],
+        "volume": [float(row[5]) * 100 for row in rows],
+    })
+
+
+_XQ_BROKEN = False
+
+
 def _fetch(code, start=None, end=None):
     import xalpha as xa
+    global _XQ_BROKEN
     pref = gi.exchange_prefix(code)
     err = None
-    for p in (pref, "SH" if pref == "SZ" else "SZ"):
+    if not _XQ_BROKEN:
+        for p in (pref, "SH" if pref == "SZ" else "SZ"):
+            try:
+                df = xa.get_daily(p + code, start=start, end=end)
+                if df is not None and len(df):
+                    return df
+            except Exception as e:  # noqa
+                err = e
+                _XQ_BROKEN = True     # 雪球 cookie 失效时后续标的不再反复等待
+    for fn in (_fetch_qq, _fetch_em):
         try:
-            df = xa.get_daily(p + code, start=start, end=end)
-            if df is not None and len(df):
-                return df
+            return fn(code, start=start, end=end)
         except Exception as e:  # noqa
             err = e
     raise RuntimeError(str(err) if err else "empty")
@@ -226,26 +300,27 @@ def ensure_fresh(codes=None, verbose=True):
         _CHECKED = ({}, {})
         return _CHECKED
     exp = expected_closed()
-    mx = max(latest.values())
+    sub = [latest[c] for c in codes if c in latest] if codes else []
+    mx = min(sub or latest.values())   # 子集亦要求「全部」到基准，不能用 max
     if mx >= exp:
         if _last_bar_intraday():
             if verbose:
                 print(f"[行情] 已最新（{mx}）但该 bar 为盘中写入，收盘价可能未定型 → 强制刷新")
             latest, fails = refresh(codes)
             if verbose:
-                mx2 = max(latest.values()) if latest else mx
+                mx2 = min(latest.values()) if latest else mx
                 print(f"[行情] 刷新完成：最新 {mx2} · 失败 {len(fails)}")
             _CHECKED = (latest, fails)
             return _CHECKED
         if verbose:
-            print(f"[行情] 已最新：全池最新 {mx}（基准 {exp}）")
+            print(f"[行情] 已最新：池内最旧 {mx}（基准 {exp}）")
         _CHECKED = (latest, {})
         return _CHECKED
     if verbose:
         print(f"[行情] 非最新（全池最新 {mx} < 基准 {exp}），联网刷新中…")
     latest, fails = refresh(codes)
     if verbose:
-        mx2 = max(latest.values()) if latest else mx
+        mx2 = min(latest.values()) if latest else mx
         state = "已到最新" if mx2 >= exp else "源暂无更新（可能休市）"
         print(f"[行情] 刷新完成：最新 {mx2} · {state} · 失败 {len(fails)}")
     _CHECKED = (latest, fails)

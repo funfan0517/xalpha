@@ -2,13 +2,14 @@
 """技术指标策略 · 9 策略横向对比（同一引擎统一重算，口径一致）。
 
 候选：v2 MACD+KDJ / v3 MACD+BOLL / v4 BOLL_KDJ_MACD / v6 打分制 / v7 风格路由 /
-v11 MA / v13 MACD / v17 八态 / v22 布林+RSI（2026-12-11 用户指定）。
+v11 MA / v13 MACD / v17 八态 / v22 布林+RSI（2026-12-11 用户指定；v20 已于 2026-12-16 移出）。
 全部在同一引擎、同一窗口（各自全历史、第 61 交易日起）、同一口径下逐标的回测，
 取全池中位数对照；买入持有仅作基准。
 
 口径差异（用户 2026-12-11 要求强行统一接口，如实标注）：
 v7 路由表官方分期 2023/2024、v17 八态预热 270 根且接到家族行情库、v22 买卖点自算
-且要求上市 ≥3 年 —— 这三条信号生成口径与其余候选不同，见报告 §读法。
+且要求上市 ≥3 年
+—— 信号生成口径与其余候选不同，见报告 §读法。
 
 产物（相对本文件）：_comparison_report.md、_comparison_{REF}.png。
 模拟结果，非投资建议。研究产物，不进每日看板/调度。
@@ -63,7 +64,7 @@ def main():
     aggs = {lb: _agg(m, lb) for lb in labels}
 
     L = [
-        "# 技术指标策略 · 9 策略横向对比", "",
+        f"# 技术指标策略 · {len(labels)} 策略横向对比", "",
         f"> 由 `strategies/tech_indicators/research/strategy_compare/compare.py` 生成。",
         f"> {n} 只场内 ETF（_universe.md 第三类）· 各自最长可用历史（指标预热后）· 仓位比例 0%~100% · "
         "信号 T 日收盘出、**T+1 日收盘成交** · 单边 5bp + 空仓货基 1.40% · 年化按 365 日历日 · 夏普 rf=0 · 同一引擎统一重算。",
@@ -138,7 +139,7 @@ def _plot(dates, curves, path, code, names):
             lw = 2.2 if lb == S.BH else 1.3
             ax.plot(x, curves[lb], label=lb, linewidth=lw,
                     color="#888" if lb == S.BH else None)
-    ax.set_title(f"{names.get(code, code)}（{code}） · 9 策略净值对比（起=1）")
+    ax.set_title(f"{names.get(code, code)}（{code}） · {len(S.LABELS)} 策略净值对比（起=1）")
     ax.set_ylabel("净值")
     ax.grid(alpha=0.3)
     ax.legend(ncol=2, fontsize=8)

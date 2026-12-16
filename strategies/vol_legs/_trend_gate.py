@@ -127,6 +127,7 @@ for _p in (_HERE,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import _adaptive_vol as av  # noqa: E402
 import data as vdata    # noqa: E402
 import engine           # noqa: E402
 import rule             # noqa: E402
@@ -166,10 +167,13 @@ LEVEL_TXT = {1.0: "满带", 0.5: "半仓", 0.2: "观察仓", 0.0: "空仓"}    #
 # 关掉即退化成纯趋势版（v5.0 口径）：`VOL_USE=False`。
 VOL_USE = True
 VOL_APPLY = "full_only"   # "full_only"=只压满带（半仓/观察仓原样，语义最干净）/ "mul"=乘全部档位 / "cap"=min
-VOL_MODE = "adaptive"     # "adaptive"=自身波动分位的倍数（推荐）/ "fixed"=绝对目标 VOL_TARGET
+VOL_MODE = "adaptive"     # "adaptive"=自身波动分位的倍数 / "fixed"=绝对目标 VOL_TARGET / "er"=ER 自适应逐腿两档
 VOL_REF_Q = 0.80          # adaptive 参考 = 该腿波动历史的 80 分位（只在最波动的 20% 日子压）
 VOL_GAIN = 0.90           # target = gain × 参考；<1 表示门槛打九折（略保守）
-VOL_TARGET = 0.15         # 仅 VOL_MODE="fixed" 生效（绝对年化波动）
+VOL_TARGET = 0.15         # VOL_MODE="fixed" 的目标；"er" 时为趋势档 TV
+VOL_TARGET_LOW = 0.05     # VOL_MODE="er" 的震荡档 TV
+VOL_LEG = "gold"          # VOL_MODE="er" 时取 TV_BY_LEG 的腿名
+VOL_ADAPTIVE = True       # VOL_MODE="er" 时 True = ER(20) 滞回切两档；False = 固定趋势档
 VOL_WINDOW = 120          # 已实现波动窗口（交易日）
 VOL_DEADBAND = 0.15       # 系数变化不足该幅度不动（防每天微调）
 VOL_MIN_GAP = 10          # 两次缩放变化的最小间隔（交易日）
@@ -264,7 +268,8 @@ def params(**kw):
              KIND=KIND, BUF=BUF, FAST_WIN=FAST_WIN, SLOW_WIN=SLOW_WIN, DON_N=DON_N, MOM_N=MOM_N,
              KAMA_N=KAMA_N, KAMA_FAST=KAMA_FAST, KAMA_SLOW=KAMA_SLOW, HULL_N=HULL_N,
              VOL_USE=VOL_USE, VOL_APPLY=VOL_APPLY, VOL_MODE=VOL_MODE, VOL_REF_Q=VOL_REF_Q,
-             VOL_GAIN=VOL_GAIN, VOL_TARGET=VOL_TARGET, VOL_WINDOW=VOL_WINDOW,
+             VOL_GAIN=VOL_GAIN, VOL_TARGET=VOL_TARGET, VOL_TARGET_LOW=VOL_TARGET_LOW,
+             VOL_LEG=VOL_LEG, VOL_ADAPTIVE=VOL_ADAPTIVE, VOL_WINDOW=VOL_WINDOW,
              VOL_DEADBAND=VOL_DEADBAND, VOL_MIN_GAP=VOL_MIN_GAP, VOL_MIN_LEVEL=VOL_MIN_LEVEL,
              VOL_MIN_HIST=VOL_MIN_HIST)
     p.update(kw)
@@ -431,7 +436,7 @@ def vol_scale(px, **kw):
     """
     p = params(**kw)
     idx = px.index
-    if not p["VOL_USE"]:
+    if not p["VOL_USE"] or av.env_off():
         return pd.Series(1.0, index=idx)
     ret = px.astype("float64").pct_change().fillna(0.0)
     vol = ret.rolling(int(p["VOL_WINDOW"]), min_periods=int(p["VOL_WINDOW"])).std() * math.sqrt(252.0)
@@ -440,8 +445,12 @@ def vol_scale(px, **kw):
     elif p["VOL_MODE"] == "adaptive":
         tgt = (vol.expanding(min_periods=int(p["VOL_MIN_HIST"])).quantile(float(p["VOL_REF_Q"]))
                * float(p["VOL_GAIN"]))
+    elif p["VOL_MODE"] == "er":
+        tgt = av.tv_series(px, leg=p.get("VOL_LEG", "gold"),
+                           adaptive=bool(p.get("VOL_ADAPTIVE", True)),
+                           tv=float(p["VOL_TARGET"]), tv_low=float(p["VOL_TARGET_LOW"]))
     else:
-        raise ValueError(f"未知 VOL_MODE: {p['VOL_MODE']}（可选 adaptive / fixed）")
+        raise ValueError(f"未知 VOL_MODE: {p['VOL_MODE']}（可选 adaptive / fixed / er）")
     raw = (tgt / vol).clip(lower=float(p["VOL_MIN_LEVEL"]), upper=1.0).shift(1)
     out = np.empty(len(idx))
     cur, last = 1.0, None
@@ -714,6 +723,9 @@ def _self_check():
         if VOL_MODE == "adaptive":
             vol_txt = (f"自适应 q{VOL_REF_Q * 100:.0f} × gain {VOL_GAIN:g}"
                        f"（参考=自身波动历史分位，最少 {VOL_MIN_HIST} 日）")
+        elif VOL_MODE == "er":
+            vol_txt = (f"ER 自适应 TV {VOL_TARGET:.0%}/{VOL_TARGET_LOW:.0%}"
+                       f"（腿 {VOL_LEG}，ADAPTIVE={'开' if VOL_ADAPTIVE else '关'}）")
         else:
             vol_txt = f"固定目标 {VOL_TARGET:.0%}"
         print(f"波动层 开 · {vol_txt} · 窗口 {VOL_WINDOW} 日 · 死区 {VOL_DEADBAND:g} · "

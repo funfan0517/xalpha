@@ -75,6 +75,7 @@ for _p in (_HERE, _VL, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import _adaptive_vol as av  # noqa: E402
 import data as vdata      # noqa: E402
 import engine             # noqa: E402
 import rule               # noqa: E402
@@ -84,6 +85,7 @@ LABEL = "V10 全七腿 ER 自适应波动层（逐腿两档 + 5日死区）"
 
 # ---------------------------------------------------------------- 1. 参数（唯一权威源）
 POOL = tuple(rule.LEG_ORDER)    # 策略标的池：全部七腿（2026-11-17 扩池）
+VOL_LAYER_ON = True             # 自适应波动层总开关（默认开；关掉=层系数恒 1，纯满仓/下限口径）
 ADAPTIVE = True                 # ER 切逐腿两档；False = 固定 TV（对照）
 TV = 0.20                       # 趋势态目标波动（年化）；2026-12-16 改回 20%（全池默认）
 TV_LOW = 0.10                   # 震荡态目标波动（年化）；2026-12-16 改回 10%（全池默认）
@@ -125,7 +127,7 @@ DEAD_DAYS = 5                   # 时间死区：距上次调仓 < 5 交易日�
 # 替代门已按同一口径全量审计（`research/probe_gate_audit/`，7 腿 × 5 门 × 150 次随机对照）：
 # 28 次对比做 BH-FDR 校正后 **0 项存活**，故 `STATE_BY_LEG` 保持空 = 全池 `er`。
 # `mom`/`ma200` 是方向判据，在长期上涨标的上趋势态占比 65%~79%，退化成固定高档位。
-# 迁移到新标的时先跑那套审计，再按腿覆盖；未过审计的腿用 `none`（= 恒 TV_LOW，无门）更诚实。
+# 接入新标的按 README §0.2 的四步走；上述审计结论留作研究背景，不再作为接入前置条件。
 STATE = "er"                    # 全池默认状态门：er / mom / volreg / ma200 / none
 STATE_BY_LEG = {}               # 逐腿覆盖，如 {"spx": "mom"}；未列腿用 STATE（审计后为空）
 MOM_N = 20                      # mom 门：过去 N 日净变化 > 0
@@ -142,7 +144,7 @@ W = {k: 1.0 / len(POOL) for k in POOL}     # 历史字段：分腿回测已不�
 
 def params(**kw):
     """参数打包：敏感性扫描用 `**{...}` 覆盖，不必改模块常量。"""
-    p = dict(POOL=POOL, ADAPTIVE=ADAPTIVE, TV=TV, TV_LOW=TV_LOW,
+    p = dict(POOL=POOL, VOL_LAYER_ON=VOL_LAYER_ON, ADAPTIVE=ADAPTIVE, TV=TV, TV_LOW=TV_LOW,
              TV_BY_LEG=TV_BY_LEG,
              ER_N=ER_N, ER_HI=ER_HI, ER_LO=ER_LO,
              VOL_WIN=VOL_WIN, DEAD=DEAD, DEAD_DAYS=DEAD_DAYS, FLOOR=FLOOR,
@@ -307,6 +309,8 @@ def raw_scale(leg, p=None, as_of=None):
     sig = signal_of(leg, p, as_of=as_of)
     if not len(sig):
         return pd.Series(dtype="float64")
+    if not av.layer_on(bool(p.get("VOL_LAYER_ON", VOL_LAYER_ON))):
+        return pd.Series(1.0, index=sig.index, dtype="float64")
     v = vol_series(leg, p, as_of=as_of).reindex(sig.index)
     tv = tv_series(leg, p, as_of=as_of).reindex(sig.index)
     s = (tv / v).replace([np.inf, -np.inf], np.nan).clip(upper=1.0).fillna(1.0)
@@ -549,7 +553,8 @@ def _self_check():
               f"{kind} {'趋势态' if fast_now else '震荡态'} · {tv_tag} · "
               f"日频调仓 {len(dec)} 次 / 月末决策 {len(dec_m)} 条 · "
               f"仓位区间 {st.min():.0%}~{st.max():.0%}（均值 {st.mean():.0%}）")
-    print(f"ER 自适应波动层（默认 {'开' if ADAPTIVE else '关'}）· 状态门 {STATE} "
+    print(f"ER 自适应波动层（开关 {'开' if av.layer_on(VOL_LAYER_ON) else '关'} · "
+          f"ADAPTIVE={'开' if ADAPTIVE else '关'}）· 状态门 {STATE} "
           f"（逐腿覆盖 {STATE_BY_LEG or '无'}）· ER{ER_N} {ER_HI:.2f}/{ER_LO:.2f} → "
           f"TV {TV:.0%}/{TV_LOW:.0%}"
           f"（逐腿覆盖 {TV_BY_LEG or '无'}）· vol{VOL_WIN} · "

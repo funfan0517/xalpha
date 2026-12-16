@@ -206,11 +206,11 @@ def vol_target(df, w, vt):
     return pd.concat([w, (float(vt) / sig).rename("cap")], axis=1).min(axis=1)
 
 
-# ---------------------------------------------------------------- 波动层（2026-11-19 · 按腿）
-# 实现在这里、配置在 `rule.VOL_LAYER`。两条口径来自 `v10_vol_layer`：
-#   "er"    `scale = min(1, TV(ER)/vol20)`，ER(20) 趋势态 TV=20% / 震荡态 10%，带滞回；
-#   "fixed" `scale = min(1, TV/vol20)`，TV 常数。
-# 两者都再过一道「幅度死区 10pp + 时间死区 5 日」，最后 `w' = min(w, scale)`。
+# ---------------------------------------------------------------- 波动层（2026-12-16 · 叠加最新 v10）
+# 实现在这里、配置在 `rule.VOL_LAYER`（逐腿两档已对齐 `v10_vol_layer.TV_BY_LEG`）：
+#   "er"    `scale = min(1, TV(ER)/vol20)`，ER(20) 趋势态/震荡态按逐腿两档切换，带滞回；
+#   "fixed" `scale = min(1, TV/vol20)`，TV 常数（当前七腿均走 "er"）。
+# 再过一道「幅度死区 10pp + 时间死区 5 日」，最后 `w' = min(w, scale)`。
 # **不改判定、不加杠杆**：scale ≤ 1，只压上限。
 def efficiency_ratio(px, n=None):
     """Kaufman ER(n) = |n 日净变动| / n 日路径总变动。只判趋势纯度，不判涨跌。"""
@@ -466,7 +466,7 @@ def state_stats(px, cx, horizon=20):
 
 
 # ---------------------------------------------------------------- 单腿回测
-def backtest_leg(leg, df=None, up_confirm=None, params=None, opt=None):
+def backtest_leg(leg, df=None, up_confirm=None, params=None, opt=None, vol_on=None):
     """-> dict(leg, name, df, ind, cx, w, w_spec, w_vol, nav, perf, acts, expo, start, end, bars)。
 
     `w_vol` = 该腿波动层系数（已过死区，≤1；无波动层则 None），日报里单独印一列，
@@ -495,6 +495,8 @@ def backtest_leg(leg, df=None, up_confirm=None, params=None, opt=None):
     w = positions(cx["state"], up_confirm=up_confirm,
                   cap_map=rule.cap_map(leg) if opt else rule.CAP)
     cfg = rule.vol_layer_of(leg) if opt else None
+    if vol_on is False:
+        cfg = None
     w_vol = None
     if cfg:
         w_vol = vol_coef(df, cfg)

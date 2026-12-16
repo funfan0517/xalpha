@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""V10（全七腿 ER 自适应波动层）· 单腿图，默认纳指100 / 标普500。
+"""V10（全七腿 ER 自适应波动层）· 单腿图 + 七腿总览。
 
-图的读法（与 `v8_golden_cross/research/_plot_gc.py` 同一版式，便于并排比较）：
+单腿图（上净值 / 下仓位双格版式）：
 - **上格青色实线** = 本策略净值（起点 = 1，ER 自适应仓位）；
 - **上格浅灰实线** = 恒持满仓的净值（同起点，基准），用来直观看「降仓有没有帮上忙」；
 - **下格实线** = 带内仓位（0~100% 的阶梯，由 `min(1, TV(ER)/vol20)` 决定）；
@@ -9,19 +9,28 @@
   vol 线在 TV 之上 → 仓位 < 100%；
 - **▲/▼** = 单次仓位变动 ≥ 20pp 的大动作（小动作太多，全画会糊）。
 
+七腿总览（版式对齐 `v12_octo_trend/research/plot/_plot_state.py::grid` 的 `plot/_v12_grid_all.png`）：
+- 4×2 网格，每腿一格：本策略净值 vs 同窗口恒持（都从窗口首日归 1），标题写年化/回撤/夏普/Δ夏普；
+- 空格放 Δ夏普排序，横向看「哪条腿的波动层真的赚到了」。
+
 产物（本目录）：
 - `_v10_vl_<leg>.png`（全样本）/ `_v10_vl_<leg>_3y.png`（近 3 年）
+- `_v10_grid_all.png`（全样本）/ `_v10_grid_all_Ny.png`（近 N 年）
 
 用法：
-- `python _plot_vl.py`            → 两腿都画
-- `python _plot_vl.py --leg ndx`  → 只画纳指
+- `python _plot_vl.py`                        → 全七腿单腿图（全样本 + 近 3 年）+ 全样本总览
+- `python _plot_vl.py --leg ndx`              → 只画纳指单腿图（不足两腿则不出总览）
+- `python _plot_vl.py --grid-only`            → 只出全样本总览 `_v10_grid_all.png`
+- `python _plot_vl.py --grid-only --years 5`  → 只出近 5 年总览 `_v10_grid_all_5y.png`
 
 机械规则输出，非投资建议。
 """
 import argparse
 import os
 import sys
+import textwrap
 
+import numpy as np
 import pandas as pd
 
 try:
@@ -37,6 +46,7 @@ import vol_layer as vl  # noqa: E402
 
 C_PRICE, C_BH, C_STEP, C_VOL = "#0f766e", "#94a3b8", "#1f77b4", "#d62728"
 C_UP, C_DOWN = "#d33", "#1f8a4c"
+C_GRID_NAV, C_GRID_HOLD = "#7b52ab", "#8a8a8a"   # 总览配色，对齐 v12 参考图
 BIG = 0.20          # 只标注 |Δ仓位| ≥ 20pp 的动作
 
 
@@ -182,14 +192,151 @@ def plot(leg, out_dir=_HERE, years=None):
     return out
 
 
+def _slice_start(idx, years=None):
+    """绘图窗口起始 bar：全样本 = 首根；`years` > 0 = 末端 N 年（按自然日，不早于首根）。"""
+    idx = pd.DatetimeIndex(idx)
+    if not years:
+        return idx[0]
+    from_ = idx[-1] - pd.DateOffset(days=int(round(float(years) * 365.25)))
+    pos = min(int(idx.searchsorted(from_)), max(len(idx) - 2, 0))
+    return idx[max(pos, 0)]
+
+
+def _win_note(years, first, last):
+    """-> (标题前缀, 图注补句 | None)；样本不足 N 年时不再说「近 N 年」。"""
+    if not years:
+        return "", None
+    yrs = (last - first).days / 365.25
+    if yrs < float(years) * 0.95:
+        return "", f"该腿可用样本只有 {yrs:.1f} 年（不足 {years:g} 年），本图即全部样本。"
+    return (f"近 {years:g} 年 · ",
+            f"本图只画末端 {yrs:.1f} 年（{first.date()} 起），窗口首日净值归 1；"
+            "更早的历史见同目录里无该后缀的那张。")
+
+
+def grid(results, years=None, out_dir=_HERE):
+    """七腿总览：每腿一格，本策略净值 vs 同窗口恒持（都从窗口首日归 1）。
+
+    版式对齐 v12 的 `plot/_v12_grid_all.png`（含近 5 年版 `plot/_v12_grid_all_5y.png`）：
+    每格标题写年化/回撤/夏普与 Δ夏普，空格放 Δ夏普排序；副轴不放仓位（那是单腿图的活）。
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    legs = [l for l in vl.POOL if l in results]
+    if not legs:
+        return
+    ncol = 4
+    nrow = int(np.ceil(len(legs) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.5 * ncol, 3.9 * nrow + 1.6))
+    axes = np.atleast_1d(axes).ravel()
+
+    rows, spans = [], []
+    for ax, leg in zip(axes, legs):
+        nav_full, st_full, nv_full, hold_full = results[leg]
+        st0 = _slice_start(nav_full.index, years)
+        nv = nv_full.loc[st0:]
+        hold = hold_full.loc[st0:]
+        nv = nv / nv.iloc[0]
+        hold = hold / hold.iloc[0]
+        w_win = st_full.loc[st0:]
+        p1, p2 = vl.perf(nv), vl.perf(hold)
+        expo = float(w_win.mean())
+        dsh = p1["sharpe"] - p2["sharpe"]
+        rows.append((leg, p1, p2, dsh, expo))
+        spans.append((st0, nv.index[-1]))
+
+        ax.plot(hold.index, hold.to_numpy(), color=C_GRID_HOLD, lw=1.05, label="恒持")
+        ax.plot(nv.index, nv.to_numpy(), color=C_GRID_NAV, lw=1.45, label="V10")
+        ax.axhline(1.0, color="#cccccc", lw=0.7, ls=":")
+        cfg = vl.rule.LEGS[leg]
+        ax.set_title(f"{cfg['name']}（{cfg['idx']}）\n"
+                     f"V10 {p1['ann']:+.1%} / 回撤 {p1['mdd']:.0%} / 夏普 {p1['sharpe']:.2f}\n"
+                     f"恒持 {p2['ann']:+.1%} / 回撤 {p2['mdd']:.0%} / 夏普 {p2['sharpe']:.2f}"
+                     f" · Δ夏普 {dsh:+.2f}",
+                     fontsize=8.6, loc="left", color="#1b2b3a")
+        ax.set_ylabel("净值（起点 = 1）", fontsize=8.2)
+        ax.grid(ls="--", lw=0.5, alpha=0.3)
+        ax.tick_params(labelsize=7.6)
+        span_y = (nv.index[-1] - nv.index[0]).days / 365.25
+        ax.xaxis.set_major_locator(mdates.YearLocator(
+            base=5 if span_y > 15 else (2 if span_y > 8 else 1)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        ax.set_xlim(nv.index[0], nv.index[-1])
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        if leg == legs[0]:
+            ax.legend(fontsize=7.6, frameon=False, loc="upper left")
+
+    spare = [a for a in axes[len(legs):]]
+    if spare:
+        ax = spare[0]
+        ax.axis("off")
+        rank = sorted(rows, key=lambda x: -x[3])
+        lines = ["Δ夏普排序（V10 vs 恒持，同窗口）", ""]
+        for i, (l, _p1, _p2, dsh, expo) in enumerate(rank, 1):
+            verdict = "净增益" if dsh >= 0.10 else ("≈噪声" if dsh >= 0 else "负贡献")
+            lines.append(f"{i}. {vl.rule.LEGS[l]['name']:6s} {dsh:+.2f}  仓位 {expo:>3.0%}  {verdict}")
+        ax.text(0.0, 1.0, "\n".join(lines), va="top", ha="left", fontsize=8.2,
+                color="#1b2b3a", linespacing=1.75, transform=ax.transAxes)
+        for a in spare[1:]:
+            a.axis("off")
+
+    first = min(s[0] for s in spans)
+    last = max(s[1] for s in spans)
+    win_pre, _ = _win_note(years, first, last)
+    fig.suptitle(f"V10 ER 自适应波动层 · 七腿总览（{win_pre}{first.date()} ~ {last.date()}，"
+                 "各腿起点归 1；样本较短的腿从自身首根起）",
+                 x=0.012, ha="left", y=0.985, fontsize=13.5,
+                 color="#1b2b3a", weight="bold")
+    pair_txt = " · ".join(
+        f"{vl.rule.LEGS[l]['name']} TV{vl.tv_pair(l)[0]:.0%}/{vl.tv_pair(l)[1]:.0%}"
+        for l in legs)
+    txt = "\n".join(textwrap.wrap(
+        "生效口径（按腿）：" + pair_txt
+        + f" ｜ ER≥{vl.ER_HI:.2f}/≤{vl.ER_LO:.2f} 滞回 · 幅度死区 {vl.DEAD:.0%} + "
+        f"{vl.DEAD_DAYS} 日 · 单边 {vl.COST:.1%} · 空仓 {vl.CASH_ANNUAL:.2%} · "
+        "T+1 起承担仓位 ｜ 机械规则输出，非投资建议", 190))
+    fig.text(0.012, 0.014, txt, fontsize=7.4, color="#5b6b7a", linespacing=1.5, va="bottom")
+    fig.subplots_adjust(left=0.045, right=0.99, top=0.885, bottom=0.125,
+                        hspace=0.52, wspace=0.24)
+    sfx = f"_{float(years):g}y" if years else ""
+    out = os.path.join(out_dir, f"_v10_grid_all{sfx}.png")
+    fig.savefig(out, dpi=125, facecolor="white")
+    plt.close(fig)
+    print("图:", out)
+    for l, p1, p2, dsh, expo in sorted(rows, key=lambda x: -x[3]):
+        print(f"  {vl.rule.LEGS[l]['name']:8s} V10 {p1['ann']:+7.2%}/年 夏普 {p1['sharpe']:5.2f}"
+              f"  恒持 {p2['ann']:+7.2%}/年 夏普 {p2['sharpe']:5.2f}  Δ夏普 {dsh:+.2f}"
+              f"  仓位 {expo:.0%}")
+
+
 def main():
-    ap = argparse.ArgumentParser(description="V10 ER 自适应波动层单腿图")
+    ap = argparse.ArgumentParser(description="V10 ER 自适应波动层：单腿图 + 七腿总览")
     ap.add_argument("--leg", choices=list(vl.POOL), action="append",
                     help="只画指定腿（可重复）；默认全七腿都画")
+    ap.add_argument("--grid-only", action="store_true",
+                    help="只画七腿总览（不画逐腿图）")
+    ap.add_argument("--years", type=float, metavar="N",
+                    help="总览只画末端 N 年（如 5）：文件名加 _Ny 后缀，不覆盖全样本那张")
     args = ap.parse_args()
-    for leg in (args.leg or list(vl.POOL)):
-        plot(leg)
-        plot(leg, years=3)
+
+    picks = args.leg or list(vl.POOL)
+    results = {}
+    for leg in picks:
+        nav, st, _dec = vl.build(leg)
+        results[leg] = (nav, st,
+                        vl.run_leg(st, nav, cost=vl.COST),
+                        vl.run_leg(pd.Series(1.0, index=nav.index), nav, cost=vl.COST))
+        if not args.grid_only:
+            plot(leg)
+            plot(leg, years=3)
+    if len(results) > 1:
+        grid(results, years=args.years)
 
 
 if __name__ == "__main__":

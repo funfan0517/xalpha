@@ -77,7 +77,7 @@ def main():
             print(f"[跳过] {leg}: 布林窗口未成形")
             continue
         pos = int(sig.iloc[-1])
-        w_now = float(boll.weight(px, sig).iloc[-1])      # 0/1 信号 × 波动上限
+        w_now = float(boll.weight(px, sig, leg=leg).iloc[-1])   # 0/1 信号 × 自适应波动层
         up = float(upper.iloc[-1])
         md = float(mid.iloc[-1])
         dist_kind = "距中轨" if pos else "距上轨"
@@ -113,9 +113,10 @@ def main():
         f"口径 = {boll.vdata.price_desc()}。",
         f"> 规则：收盘**上穿上轨**（MA{boll.PARAMS['N']}+{boll.PARAMS['K']:g}×STD）→ 买入；"
         "收盘**跌回中轨** → 卖出；其余维持 0/1 仓位。只做多，不做下轨反做。",
-        f"> **波动上限 {boll.PARAMS['TV']:.0%}（可配 `PARAMS[\"TV\"]`，设 None 关闭）**："
-        f"信号为持仓时，实际仓位 = min(1, {boll.PARAMS['TV']:.0%} / σ{boll.PARAMS['TV_WIN']}年化) "
-        "—— 入场判定不变，只在波动高时压浅仓位。表内「当前仓位」即该实际仓位。",
+        f"> **自适应波动层（开关 `VOL_LAYER_ON` 默认开）**："
+        f"信号为持仓时，实际仓位 = min(1, TV(ER) / σ{boll.PARAMS['TV_WIN']}年化)，TV 按腿取 "
+        "ER(20) 滞回两档（`_adaptive_vol.TV_BY_LEG`）—— 入场判定不变，只在波动高时压浅仓位。"
+        "表内「当前仓位」即该实际仓位。",
         f"> 空仓按货基 {boll.CASH_ANNUAL:.2%} 计息；成交按 **T+1 净值**（T 日盘后算，T+1 15:00 前提交）。",
         f"> 七腿 {len(rows)} 只：最新 {len(rows) - len(stale)} 只 · 滞后/失败 {len(stale)} 只。"
         "**QDII 腿（纳指 / 标普 / 恒生科技）净值本身滞后 1~2 日，信号随之延后。**",
@@ -178,8 +179,10 @@ def main():
             "rule": {"buy": "收盘上穿上轨(MA35+2STD35)", "sell": "收盘跌回中轨MA35",
                      "trade_at": "T+1 净值", "cash_annual": boll.CASH_ANNUAL,
                      "n": boll.PARAMS["N"], "k": boll.PARAMS["K"], "stop": boll.PARAMS["STOP"],
-                     "tv": boll.PARAMS["TV"], "tv_win": boll.PARAMS["TV_WIN"],
-                     "sizing": "持仓时仓位=min(1, TV/σ20年化)，入场不变"},
+                     "vol_layer_on": bool(boll.av.layer_on(boll.VOL_LAYER_ON)),
+                     "vol_layer": "ER自适应（v10 TV_BY_LEG）",
+                     "tv_win": boll.PARAMS["TV_WIN"],
+                     "sizing": "持仓时仓位=min(1, TV(ER)/σ20年化)，入场不变"},
             "summary": {"n": len(rows), "buy": len(buys), "sell": len(sells),
                         "hold": len(held), "empty": len(empty), "stale": len(stale), "fail": 0},
             "legs": rows,

@@ -120,8 +120,8 @@ def explain(rec, legs_dec, px, LAST):
                 f"{_pct(cap)} = {_pct(avg * cap)}；{part}")
     if kind == "ROT":
         return f"月末 252 日动量轮动 → {part}"
-    if kind in ("EQ_V12_V10", "EQ_V12_V9"):
-        other = "v10" if kind.endswith("V10") else "v9"
+    if kind == "EQ_V12_V10":
+        other = "v10"
         return (f"V12 + {other.upper()} 等权：V12 {_pct(LAST.get('v12'))} / "
                 f"{other.upper()} {_pct(LAST.get(other))}")
     return part
@@ -181,11 +181,10 @@ def main():
         # TV 三档上限各算一次，供 explain 按采用项的刻度取用（TV10/15/20 并列候选）
         for _tv in (0.20, 0.15, 0.10):
             dec[f"__tv{int(_tv * 100)}__"] = bb.vol_cap(px, _tv)
-        # 标普/纳指的 EQ_V12_V10 / EQ_V12_V9 候选可能用到未进前三的 V10/V9，补进决策层供解释
+        # 标普/纳指的 EQ_V12_V10 候选可能用到未进前三的 V10，补进决策层供解释
         if leg in ("ndx", "spx"):
-            for _k in ("v10", "v9"):
-                if _k not in dec:
-                    dec[_k] = holds.get(_k, leg, px, lag=False)
+            if "v10" not in dec:
+                dec["v10"] = holds.get("v10", leg, px, lag=False)
 
         LAST = {k: _last(dec[k]) for k in dec}
         now = _last(cands_h[idx][1])
@@ -201,7 +200,7 @@ def main():
             ret5=(float(px.iloc[-1] / px.iloc[-6] - 1) if len(px) > 6 else None),
             diff=(tgt - now) if (tgt is not None and now is not None) else None,
             last_date=px.index[-1].date(),
-            lag=("T+2" if any(t["key"] in ("v9", "v10") for t in rec["top3"]) else "T+1"),
+            lag=("T+2" if any(t["key"] == "v10" for t in rec["top3"]) else "T+1"),
             why=explain(rec, dec, px, LAST),
         ))
         print(f"  {rec['leg_name']:8s} 当前 {_pct(now):>5s} → 今日目标 {_pct(tgt):>5s}"

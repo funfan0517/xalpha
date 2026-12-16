@@ -101,15 +101,13 @@ _SPECS = {
     "v3": ("v3_macd_boll", ("data", "rule", "engine", "macd_boll"), "macd_boll"),
     # v5：入口是 score.py（状态机），因子在 factors.py（另挂 auxs，不叫 data）
     "v5": ("v5_gold_score", ("data", "rule", "engine", "factors", "score"), "score"),
-    "v6b": ("v6_gold", ("data", "rule", "engine", "gold"), "gold"),
-    "v9": ("v9_vol_target", ("data", "rule", "engine", "vol_target"), "vol_target"),
     "v10": ("v10_vol_layer", ("data", "rule", "engine", "vol_layer"), "vol_layer"),
     "v12": ("v12_octo_trend", ("data", "rule", "engine"), "engine"),
     "v13": ("v13_quad_9grid", ("data", "rule", "engine"), "engine"),
 }
 
 
-# v14~v21 自己的目录必须从原生引擎的搜索路径里临时摘掉：v1/v2/v3/v6/v9/v10
+# v14~v21 自己的目录必须从原生引擎的搜索路径里临时摘掉：v1/v2/v3/v9/v10
 # 都没有自己的 engine.py，import engine 会回落到 sys.path 上的第一个 engine.py。
 # 如果此时调用方正是某个新策略的 engine.py（还没初始化完），就会形成循环导入。
 # v21 自带 engine.py 且不走 bridge，但它同样会污染 `import engine` 的解析结果，一并摘掉。
@@ -167,12 +165,12 @@ class _Bridge:
     def v2(self, px, leg=None):
         with self._ctx("v2"):
             m = self.mods["v2"]
-            return m.weight(px, m.signal(px)[0]).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+            return m.weight(px, m.signal(px)[0], leg=leg).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
 
     def v3(self, px, leg=None):
         with self._ctx("v3"):
             m = self.mods["v3"]
-            return m.weight(px, m.signal(px)).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+            return m.weight(px, m.signal(px), leg=leg).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
 
     @property
     def v5_factors(self):
@@ -203,18 +201,6 @@ class _Bridge:
         """
         df = self.v5_detail(px, leg)
         return df["state"].reindex(px.index).ffill().fillna(0.0).clip(0.0, 1.0)
-
-    def v6b(self, px, leg=None):
-        with self._ctx("v6b"):
-            st = self.mods["v6b"].state_b(px)
-        return st["state"].reindex(px.index).fillna(0.0).clip(0.0, 1.0)
-
-    def v9(self, px, leg):
-        """`machine()` 的 s[t] = t 收盘已持有仓 = 决策[t-1]；作为决策序列直接用 s。"""
-        with self._ctx("v9"):
-            m = self.mods["v9"]
-            s, _ = m.machine(px, m.leg_params(leg), leg=leg)
-        return s.reindex(px.index).fillna(1.0).clip(0.0, 1.0)
 
     def v10(self, px, leg):
         """`state_daily[t] = target_raw[t-1]` = 决策[t-1]；作为决策序列直接用 state_daily。

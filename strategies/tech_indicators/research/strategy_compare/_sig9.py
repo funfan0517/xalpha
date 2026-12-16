@@ -1,20 +1,25 @@
 # -*- coding: utf-8 -*-
-"""9 策略统一信号适配器（v2/3/4/6/7/11/13/17/22）· 供 compare.py / compare_all.py 共用。
+"""9 策略统一信号适配器（v2/3/4/6/7/11/13/17/22；v20 已移出对比，2026-12-16）· 供 compare.py / compare_all.py 共用。
 
 口径与 `research/combo_per_leg/_combo_per_leg.py` 完全一致（2026-12-11 用户指定）：
 - v2/v3/v4/v6 走各自 `build_variant/build_score(close, r)`，同库同预热；
 - v11/v13 = 基线 MA/MACD（`base.signal`）；
 - v7 用其固定 `ROUTE` 表按标的 style 选策略（人工先验，官方分期 2023/2024）；
 - v17 把八态判定接到统一行情库（close+volume 取家族库），预热仍 270 根；
-- v22 把买卖点 + 3 年上市过滤 + 90 根超时复刻成逐日 0/1 仓位（指标自算）。
-所有候选统一走 `base.backtest`（T+1 收盘、5bp + 货基 1.40%、365 日历日）；
+- v22 把买卖点 + 3 年上市过滤 + 90 根超时复刻成逐日 0/1 仓位（指标自算）；
+- v20 已移出对比（2026-12-16 用户要求），信号生成口径差异如实标注。
+所有候选统一走 `base.backtest`（T+1 收盘、5bp + 货基 1.40%、365 日历日）;
 买入持有只作 Δ年化基准，不参与排名。v7/v17/v22 的信号生成口径差异如实标注。
 
 ⚠ 本文件与 combo_per_leg 里的适配器是**两份副本**（各自课题独立、互不 import）。
 口径必须一致；改一处要同步另一处，并以 `python .../combo_per_leg/_combo_per_leg.py`
 与本目录两个对比脚本一起重跑验证。
 
-用法：被同目录 compare.py / compare_all.py import，不单独跑。
+另提供 `v20_vol(code, dates, adaptive=True)`：引用 `v20_vol_layer/vol_layer.py` 的自适应
+波动层目标仓位序列（逐标的 `TV_BY_LEG` + ER20 滞回 + 10pp/5日死区），与 combo_per_leg
+同一口径；daily_top5 的 VL 组合档与它共用。
+
+用法：被同目录 compare.py / compare_all.py / daily_top5 import，不单独跑。
 """
 import importlib.util
 import os
@@ -31,8 +36,9 @@ except Exception:  # noqa: BLE001
 _HERE = os.path.dirname(os.path.abspath(__file__))          # research/strategy_compare
 _RES = os.path.dirname(_HERE)                                # research
 _PARENT = os.path.dirname(_RES)                              # strategies/tech_indicators
-_ROOT = os.path.dirname(os.path.dirname(_PARENT))            # 仓库根
-for _p in (_ROOT, _PARENT):
+_STRAT = os.path.dirname(_PARENT)                            # strategies/
+_ROOT = os.path.dirname(_STRAT)                              # 仓库根
+for _p in (_ROOT, _PARENT, _STRAT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -52,6 +58,7 @@ _BARE = ("data", "rule", "engine", "backtest", "vdata", "_exec_gate")
 def _isolated_load(path, name, pre=None):
     """隔离加载带裸模块名依赖的策略（仓库有 5 个 data.py + 多个 rule.py）。"""
     saved = {k: sys.modules.get(k) for k in _BARE}
+    saved_path = list(sys.path)
     for k in _BARE:
         sys.modules.pop(k, None)
     for nm, mod in (pre or {}).items():
@@ -68,6 +75,7 @@ def _isolated_load(path, name, pre=None):
                 sys.modules.pop(k, None)
             else:
                 sys.modules[k] = v
+        sys.path[:] = saved_path
 
 
 base = _load(os.path.join(_PARENT, "backtest.py"), "s9_base")
@@ -80,6 +88,15 @@ V17_ENG = _isolated_load(os.path.join(_PARENT, "v17_octo_trend", "engine.py"),
 V22_DATA = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "data.py"), "s9_v22_data")
 V22_ENG = _isolated_load(os.path.join(_PARENT, "v22_boll_rsi_reversion", "engine.py"),
                          "s9_v22_engine", pre={"data": V22_DATA})
+# V20 自适应波动层（规则权威源）：注入它自己的 data/rule/engine，避免裸名撞到家族其他模块
+_V20 = os.path.join(_PARENT, "v20_vol_layer")
+V20_RULE = _isolated_load(os.path.join(_V20, "rule.py"), "s9_v20_rule")
+V20_ENG = _isolated_load(os.path.join(_V20, "engine.py"), "s9_v20_engine",
+                         pre={"rule": V20_RULE})
+V20_DATA = _isolated_load(os.path.join(_V20, "data.py"), "s9_v20_data",
+                          pre={"rule": V20_RULE})
+V20_VL = _isolated_load(os.path.join(_V20, "vol_layer.py"), "s9_v20_vl",
+                        pre={"data": V20_DATA, "rule": V20_RULE, "engine": V20_ENG})
 
 BH = "买入持有"
 V7_ROUTE = V7.ROUTE
@@ -166,6 +183,22 @@ def sig_set(close, r, code, dates):
     out = {k: np.asarray(v, dtype=float) for k, v in out.items()}
     out[BH] = np.ones(len(close), dtype=float)
     return out
+
+
+def v20_vol(code, dates, adaptive=True):
+    """引用 v20_vol_layer 的自适应波动层 -> 与 `dates` 对齐的目标仓位序列（0~1）。
+
+    自适应档 = `target_raw(code)`（逐标的 TV_BY_LEG + ER20 滞回 + 10pp/5日死区）；
+    adaptive=False = 固定 TV20 对照（ADAPTIVE=False + 清空逐标的覆盖，仍保留 10pp 死区、无时间死区）。
+    """
+    if adaptive:
+        p = V20_VL.params()
+    else:
+        p = V20_VL.params(ADAPTIVE=False, TV=0.20, TV_BY_LEG={})
+    raw = V20_VL.target_raw(code, p)
+    idx = pd.to_datetime(dates)
+    s = raw.reindex(idx).ffill().fillna(1.0)
+    return np.clip(s.to_numpy(dtype=float), 0.0, 1.0)
 
 
 def load():

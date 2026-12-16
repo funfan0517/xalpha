@@ -1,5 +1,7 @@
 # V10 变种 · 全七腿 ER 自适应波动层（日频 · 无涨跌方向 · 连续仓位）
 
+> **2026-12-16 总开关**：新增 `VOL_LAYER_ON=True`（关掉=层系数恒 1，`raw_scale` 返回 1）；研究对比可设 `XALPHA_VOL_LAYER_OFF=1` 全局关层；回测新增「波动层关」对照行。
+
 > 2026-11-17 标的池由 ndx/spx 两腿扩为 **rule.LEG_ORDER 全七腿**（中证A500 / 沪深300 / 纳指100 / 标普500 / 科创50 / 恒生科技 / 黄金）。
 > **2026-12-14 曾按用户指定把默认档由 `ER10/20` 下调为 `ER5/15`，并加逐腿覆盖；2026-12-16 用户指定改回默认两档 `ER10/20`（趋势 20% / 震荡 10%）并清空逐腿覆盖**，按 §11 双路径标准（路径 A：三段夏普全高于基准；路径 B：三段与全样本夏普绝对增幅均 > −0.1 且最大回撤改善 > 5pp；两条路径均要求平均仓位暴露 ≥ 20%）重扫 35 对网格后，**按用户规则「通过候选中取最优，三段有优有劣则取平台较稳的」落地逐腿覆盖：中证A500 / 沪深300 `20%/0%`、纳指100 `15%/5%`、科创50 `10%/5%`、恒生科技 `25%/5%`、黄金 `10%/5%`，标普500 用全局 `20%/10%`**（见 §3.2、§3.3 与 `research/probe_tv_grid_303040/`）。`ER5/15`、`ER5/10` 等保留为回测对照档。
 > **本变种只做分腿回测，不做组合回测**：没有跨腿等权净值、没有 v7/v8/v9 组合对照。当前读数一律以 `backtest/_v10_vol_layer_bt.md` 的分腿表为准。
@@ -9,6 +11,51 @@
 - **两层自适应**：①仓位随本腿 `vol20` 变；②TV 随 ER(20) 趋势纯度在两档间切换（全局 20%/10%，逐腿覆盖见 §3.2）。
 - 规则权威源：`vol_layer.py` 顶部常量（`params()` 打包）。
 - 一句话：**仓位 = `min(1, TV(ER) / vol20)`；趋势干脆按趋势档 TV、来回磨按震荡档 TV（逐腿两档见下表）；不判涨跌，只决定露多少。**
+
+## 0. 设计总纲与新标的接入（现行口径 · 唯一权威简化版）
+
+> 本节只保留自适应波动层的设计骨架与新标的接入步骤。§1~§7 为逐条规则、回测读数与研究探针索引，供追溯复核，不再作为接入流程。
+
+### 0.1 设计
+
+**核心公式：`仓位 = min(1, TV(ER) / vol20)`** —— 不判涨跌，只决定露多少。参数权威源 `vol_layer.py` 顶部常量；`POOL = rule.LEG_ORDER` 七腿，只做分腿回测，不做组合。
+
+"自适应"只有两处：
+
+1. **分母随行就市**：`vol20` = 20 日收益标准差 × √252，每条腿各算各的 —— 无需标定。
+2. **分子随 ER 切两档**：ER(20) ≥ 0.40 → 趋势档、≤ 0.30 → 震荡档、中间维持（滞回）—— 唯一需要逐腿标定的是 `(趋势档 TV, 震荡档 TV)`。
+
+其余全部冻结、全池共用：ER 窗口 20、阈值 0.40/0.30、`VOL_WIN=20`、**死区暂定 10pp 幅度 + 5 交易日时间**、T+1 收盘成交、不加杠杆（下限 0）、单边成本 0.1%、空仓按货基 1.40% 计息。可迁移性来自结构鲁棒（低 TV + 滞回 + 死区），不来自参数精细优化。
+
+现行逐腿两档（`TV_BY_LEG`，2026-12-16 落地）：
+
+| 腿 | 趋势/震荡 | 腿 | 趋势/震荡 |
+|---|---|---|---|
+| 中证A500 | 20%/0% | 科创50 | 10%/5% |
+| 沪深300 | 20%/0% | 恒生科技 | 25%/5% |
+| 纳指100 | 15%/5% | 黄金 | 10%/5% |
+| 标普500 | 20%/10%（全局默认，无覆盖） | | |
+
+两档标定走 35 对网格（趋势 0~40%、震荡 0~20%，步长 5%，`lo ≤ hi`），基准 ER10/20；有效性按 AGENTS.md §11：路径 A（预热 300 根后前 30%/中 30%/后 40% 三段夏普全高于基准 + 全样本增幅 >0.1 + MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改善 >5pp），两条路径均要求平均仓位暴露 ≥20%。通过候选取最优，三段有优有劣取平台较稳的。
+
+### 0.2 应用到新标的的步骤
+
+**1. 接入数据**（唯一的硬性代码改动）
+- `strategies/vol_legs/rule.py` 的 `LEGS` 新增条目（`name/band/idx/exec/...`），`LEG_ORDER` 追加；`band` 会改变 `SLEEVE_PP`，属策略层决策需确认。
+- `strategies/vol_legs/data/_idxcache.py` 同步新增信号源 —— `data.py` 有 `assert IDX == _idxcache.LEGS`，漏改则 import 失败。
+- 行情落入 `data/_global_index_klines.json`（或对应库），跑 `python strategies/vol_legs/data.py --refresh-idx` 确认样本够长（≥300 根预热 + 三段评估）。
+- 核心代码无需改：`POOL = rule.LEG_ORDER` 自动纳入回测与日报。自检 `python strategies/vol_legs/v10_vol_layer/vol_layer.py`。
+
+**2. 标定两档 TV**（唯一的研究工作）
+- 跑 `research/probe_tv_grid_303040/_probe_tv_grid_303040.py`：以 ER10/20 为基准扫 35 对，按 §11 双路径筛通过档；再以新档为基准跑 `research/probe_tv_grid_303040_reopt/` 复扫，无新增通过即局部最优。
+- 其余历史探针仅用于解释"为什么这档"，不在接入流程内。
+
+**3. 落地生产**（需用户明确指令，AGENTS.md §9）
+- 把选中的 `(趋势档, 震荡档)` 写入 `vol_layer.py` 的 `TV_BY_LEG`（未列腿用全局 20%/10%）。
+- 重跑 `backtest.py`（5 条硬断言须 5/5 通过）、`daily/_daily_scan.py`、`research/plot/_plot_vl.py`，并更新本 README 腿名与档位表。
+
+**4. 上板（可选）**
+- 只有用户明确要求"进每日操作报告"才做：设 `daily.enabled=true` + `enabled_note`、补齐解析器注册，跑 `python pipeline/check_daily_config.py`；否则只保留研究产物，不进每日调度。
 
 ## 1. 规则（可执行版）
 
@@ -55,7 +102,7 @@
 | 中证A500 / 沪深300 | 0.74~1.00 | ❌ 等价随机 |
 | 恒生科技 | 0.12~0.25 | ❌ 无证据 |
 
-所以 ER 门在 4/7 腿上有信息、3/7 腿上只是增加换手。**迁移到新标的时必须先跑这组审计**（脚本可直接复用），不要默认 ER 有效。
+所以 ER 门在 4/7 腿上有信息、3/7 腿上只是增加换手。**本审计作为历史研究留档，不是新标的接入的必经步骤** —— 接入流程统一按 §0.2 执行，不跑本审计。
 
 ### 3.1 可插拔状态门（`STATE` / `STATE_BY_LEG`）
 
@@ -307,7 +354,7 @@ ratio = TV基准 ÷ vol中位
 
 ### 4.1 研究探针索引（`research/`）
 
-迁移到新标的时按此顺序跑，前一项不过就别进下一项：
+历史研究按此顺序积累，前一项不过就不进下一项。**新标的接入不走这条链**，按 §0.2 四步执行；本表仅用于追溯档位与参数的来源。
 
 | 顺序 | 目录 | 回答什么 | 结论（本池） |
 |---|---|---|---|
@@ -338,7 +385,7 @@ ratio = TV基准 ÷ vol中位
 > ⑥~⑨ 与 ⑬~⑮ 是「诊断与迁移」（逐腿标定/收缩/甜点平台），⑩~⑫、⑯ 是已否决的替代方案（TV 自校准/连续、ER 阈值），
 > ⑰ ⑱ 是旧 70/30 标准下的两档 TV 扫描（仅历史），⑲ 是按 §11 双路径标准、以 ER10/20 为基准的重扫。
 > **⑧ → ⑨ 是强制顺序**：⑧ 的分段/滚动窗只能筛方向，结论必须由 ⑨ 的不重叠块 t 值背书。
-> **迁移新标的的最小路径**：⑤（诊断）→ ⑦（按决策树定档）→ ⑧ ⑨（证明不是过拟合）。① ② 只在怀疑门本身时跑。
+> **新标的接入统一按 §0.2 的四步走**；上表探针索引只用于复核档位来源，不再是接入流程。
 
 ## 5. 已知边界
 
@@ -358,14 +405,15 @@ ratio = TV基准 ÷ vol中位
 ## 6. 图与每日操作
 
 ```powershell
-python strategies/vol_legs/v10_vol_layer/research/plot/_plot_vl.py             # 全七腿都出（全样本 + 近3年）
-python strategies/vol_legs/v10_vol_layer/research/plot/_plot_vl.py --leg ndx   # 只出纳指
+python strategies/vol_legs/v10_vol_layer/research/plot/_plot_vl.py             # 全七腿单腿图（全样本 + 近3年）+ 全样本总览
+python strategies/vol_legs/v10_vol_layer/research/plot/_plot_vl.py --leg ndx   # 只出纳指单腿图
+python strategies/vol_legs/v10_vol_layer/research/plot/_plot_vl.py --grid-only --years 5   # 近5年七腿总览
 python strategies/vol_legs/v10_vol_layer/backtest.py                           # 分腿回测
 python strategies/vol_legs/v10_vol_layer/daily/_daily_scan.py                  # 先刷新
 python strategies/vol_legs/v10_vol_layer/daily/_daily_scan.py --no-refresh     # 离线用缓存
 ```
 
-产物：`research/plot/_v10_vl_<leg>.png`（全样本）/ `_v10_vl_<leg>_3y.png`（近 3 年）、`daily/_v10_vol_layer_daily.{md,json}`、
+产物：`research/plot/_v10_vl_<leg>.png`（全样本）/ `_v10_vl_<leg>_3y.png`（近 3 年）、七腿总览 `research/plot/_v10_grid_all.png` / `_v10_grid_all_5y.png`（版式对齐 v12 总览）、`daily/_v10_vol_layer_daily.{md,json}`、
 `backtest/_v10_vol_layer_bt.{md,jsonl}`；自检：`python .../vol_layer.py`。
 
 ## 7. 硬断言（5/5，均为分腿口径）

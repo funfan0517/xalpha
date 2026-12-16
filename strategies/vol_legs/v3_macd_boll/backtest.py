@@ -35,15 +35,16 @@ OUTDIR = os.path.join(_HERE, "backtest")
 def leg_rows():
     """逐腿：V3 信号 × 波动上限（零费 / 扣真实申赎费）vs 买入持有。
 
-    **主表口径已含 `TV`**（默认 20%，`mb.TV`）；笔数/胜率仍按 0/1 入场统计，
-    `exposure` 用实际持仓权重。纯 0/1 的对照见 `tv_leg_rows()`。
+    **主表口径已含自适应波动层**（`VOL_LAYER_ON=True` 默认开，TV 按腿随 ER20 滞回切换）；
+    笔数/胜率仍按 0/1 入场统计，`exposure` 用实际持仓权重。
+    关层与固定 TV 的对照见 `tv_table()` / `tv_leg_rows()`。
     """
     rows = []
     for k in mb.LEGS:
         cfg = mb.rule.LEGS[k]
         px_full = mb.load(k)
         sig_full = mb.signal(px_full)
-        w_full = mb.weight(px_full, sig_full)
+        w_full = mb.weight(px_full, sig_full, leg=k)
         start = px_full.index[min(mb.WARMUP, max(len(px_full) - 2, 0))]
         px, sig = px_full.loc[start:], sig_full.loc[start:]
         w = w_full.loc[start:]
@@ -81,7 +82,7 @@ def portfolio_rows():
     sigs_a = {}
     for k in frame.columns:
         _px = mb.load(k)
-        sigs_a[k] = mb.weight(_px, mb.signal(_px)).reindex(frame.index).fillna(0.0)
+        sigs_a[k] = mb.weight(_px, mb.signal(_px), leg=k).reindex(frame.index).fillna(0.0)
     sigs20 = {k: mb.signal_fixed(mb.load(k), w=mb.W_FAST).reindex(frame.index).fillna(0).astype(int)
               for k in frame.columns}
     sigs30 = {k: mb.signal_fixed(mb.load(k), w=mb.W_SLOW).reindex(frame.index).fillna(0).astype(int)
@@ -117,17 +118,18 @@ TVS = [0.0, 0.15, 0.20, 0.25]      # 波动上限（0 = 关闭，回到纯 0/1�
 
 
 def tv_table(frame):
-    """波动上限敏感性：逐腿中位 + 组合层（同一共同窗口；`tv=0` = 纯 0/1 基线）。"""
+    """波动层对照：自适应（默认）/ 关层 / 固定 TV，逐腿中位 + 组合层（同一共同窗口）。"""
     out = []
-    for tv in TVS:
+    for tv in [None] + TVS:
         anns, mdds, shs, exps = [], [], [], []
         for k in frame.columns:
             px = frame[k]
-            w = mb.weight(px, mb.signal(px), tv=tv)
+            w = mb.weight(px, mb.signal(px), tv=tv, leg=k)
             m = mb.perf(mb.run(px, w))
             anns.append(m["ann"]); mdds.append(m["mdd"]); shs.append(m["sharpe"])
             exps.append(float(w.shift(1).fillna(0).mean()))
-        sigs = {k: mb.weight(frame[k], mb.signal(frame[k]), tv=tv) for k in frame.columns}
+        sigs = {k: mb.weight(frame[k], mb.signal(frame[k]), tv=tv, leg=k)
+                for k in frame.columns}
         mp = mb.perf(mb.portfolio(frame, signals=sigs))
         out.append(dict(tv=tv, ann=float(pd.Series(anns).median()),
                         mdd=float(pd.Series(mdds).median()),
@@ -137,12 +139,12 @@ def tv_table(frame):
 
 
 def tv_leg_rows(frame):
-    """逐腿：纯 0/1 vs 波动上限 `mb.TV`（同一窗口，零费用）。"""
+    """逐腿：关层（纯 0/1）vs 自适应波动层（默认开）（同一窗口，零费用）。"""
     out = []
     for k in frame.columns:
         px = frame[k]
         sig = mb.signal(px)
-        w0, w1 = sig.astype(float), mb.weight(px, sig, tv=mb.TV)
+        w0, w1 = sig.astype(float), mb.weight(px, sig, leg=k)
         a, b = mb.perf(mb.run(px, w0)), mb.perf(mb.run(px, w1))
         out.append(dict(leg=k, name=mb.rule.LEGS[k]["name"],
                         ann0=a["ann"], mdd0=a["mdd"], sharpe0=a["sharpe"],
@@ -204,8 +206,10 @@ def main():
         f"| **观望** | 布林带平行走平、净值在通道内震荡 → 无突破即不进场（自然空仓） |",
         f"| **窗口自适应** | Kaufman 效率比 ER({mb.ER_N})：≥{mb.ER_HI:.2f} → 趋势态窗口 {mb.W_FAST}（窄通道早抓）；"
         f"≤{mb.ER_LO:.2f} → 震荡态窗口 {mb.W_SLOW}（宽通道滤假突破）；带滞回，k={mb.K:g} |",
-        f"| **波动上限** | `TV = {mb.TV:.0%}`（设 None 关闭）：持仓时仓位 × `min(1, TV/σ{mb.TV_WIN}年化)`，"
-        "入场判定不变。**下面各主表已含这一层**（2026-11-13 起） |",
+        "| **自适应波动层** | `VOL_LAYER_ON=True` 默认开：持仓时仓位 × "
+        f"`min(1, TV(ER)/σ{mb.TV_WIN}年化)`，TV 按腿随 ER(20) 滞回切两档"
+        "（`_adaptive_vol.TV_BY_LEG`，与 v10 同口径），入场判定不变。"
+        "**下面各主表已含这一层**；关层与固定 TV 对照见「波动层」一节 |",
         "",
         f"> MACD({mb.MACD_FAST},{mb.MACD_SLOW},{mb.MACD_SIG}) 与 BOLL 由净值本地自算"
         "（源变种读场内 ETF 的预计算指标库，场外基金代码不在其中）；样本自第 "
@@ -245,22 +249,24 @@ def main():
 
     L += [
         "",
-        f"### 波动上限层（`TV` = {mb.TV:.0%}，可配）",
+        "### 波动层（自适应默认；关层 / 固定 TV 对照）",
         "",
-        "> 信号 0/1 完全不变；**持仓时**仓位再乘 `min(1, TV / σ20年化)`。σ 用 20 日已实现波动年化、"
-        "`shift(1)` 后才生效；成本按仓位变动比例计（0→1 与一次申赎费等价）。",
+        "> 信号 0/1 完全不变；**持仓时**仓位再乘 `min(1, TV(ER) / σ20年化)`。自适应档的 TV 按腿取 "
+        "`_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；固定 TV 档只作对照。σ 与 ER 均 `shift(1)` 后"
+        "才生效；成本按变动比例计。",
         "",
         "| 波动上限 | 逐腿中位年化 | 逐腿中位回撤 | 逐腿中位夏普 | 组合年化 | 组合回撤 | 组合夏普 | 平均投入 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for t in tv:
-        lab = "关闭（纯 0/1）" if not t["tv"] else f"{t['tv']:.0%}"
-        mark = " **(默认)**" if abs(t["tv"] - (mb.TV or 0)) < 1e-12 else ""
+        lab = ("自适应（默认）" if t["tv"] is None else
+               ("关闭（纯 0/1）" if not t["tv"] else f"固定 TV {t['tv']:.0%}"))
+        mark = " **(默认)**" if t["tv"] is None else ""
         L.append(f"| {lab}{mark} | {mb.fmt_pct(t['ann'])} | {mb.fmt_pct(t['mdd'])} | "
                  f"{t['sharpe']:.2f} | {mb.fmt_pct(t['port_ann'])} | {mb.fmt_pct(t['port_mdd'])} | "
                  f"{t['port_sharpe']:.2f} | {t['expo']:.0%} |")
 
-    L += ["", f"#### 逐腿：纯 0/1 → 波动上限 {mb.TV:.0%}", "",
+    L += ["", "#### 逐腿：关层（纯 0/1）→ 自适应波动层（默认开）", "",
           "| 腿 | 年化 | 最大回撤 | 夏普 | 曝光 |",
           "|---|---:|---:|---:|---:|"]
     for r in tv_legs:
@@ -286,7 +292,7 @@ def main():
           f"{_off_fee['sharpe']:.2f} → {adapt_fee['sharpe']:.2f}"
           f"（年化 {mb.fmt_pct(_off_fee['ann'])} → {mb.fmt_pct(adapt_fee['ann'])}）—— "
           "**连续仓位多出来的小额调仓会把申赎费放大**。所以这一层在 V3 上只适合**低费率通道**"
-          "（C 类免申赎 / 场内 ETF）；走 A 类时建议把 `TV` 设 None 关闭，"
+          "（C 类免申赎 / 场内 ETF）；走 A 类时建议把 `VOL_LAYER_ON` 设 False 关闭，"
           "或把 `TV_DEAD` / `TV_GAP` 再放宽（当前 5pp / 5 日）。",
           ]
 

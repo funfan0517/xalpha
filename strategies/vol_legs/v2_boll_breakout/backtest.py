@@ -116,8 +116,9 @@ def _mirror_signal(px, n=None, k=None):
 def leg_rows():
     """逐腿：BOLL 上轨突破 × 波动上限（零费 / 扣真实申赎费）vs 买入持有。
 
-    **主表口径已含 `PARAMS["TV"]`**（默认 20%）；`trades` / 胜率仍按 0/1 入场笔数统计，
-    `exposure` 用实际持仓权重。纯 0/1 的对照见 `tv_table()` / `tv_leg_rows()`。
+    **主表口径已含自适应波动层**（`VOL_LAYER_ON=True` 默认开，TV 按腿随 ER20 滞后切换）；
+    `trades` / 胜率仍按 0/1 入场笔数统计，`exposure` 用实际持仓权重。
+    关层与固定 TV 的对照见 `tv_table()` / `tv_leg_rows()`。
     """
     rows = []
     for k in boll.LEGS:
@@ -127,7 +128,7 @@ def leg_rows():
         start = mid_full.first_valid_index()
         px = px_full.loc[start:]
         sig = sig_full.loc[start:]
-        w = boll.weight(px, sig)                     # 信号 × 波动上限
+        w = boll.weight(px, sig, leg=k)              # 信号 × 自适应波动层
         nav = boll.run(px, w)
         nav_fee = boll.run(px, w, fee=boll.FEE[k])
         bh = px / px.iloc[0]
@@ -156,7 +157,8 @@ def leg_rows():
 
 def portfolio_rows(frame):
     """组合层：BOLL 择时 × 波动上限（零费 / 扣费）/ 静态带 / 七腿等权。"""
-    sigs = {k: boll.weight(frame[k], boll.signal(frame[k])[0]) for k in frame.columns}
+    sigs = {k: boll.weight(frame[k], boll.signal(frame[k])[0], leg=k)
+                for k in frame.columns}
     navs = [
         ("V2 BOLL 择时（按带权）", boll.portfolio(frame, signals=sigs)),
         ("V2 BOLL 择时（扣申赎费）", boll.portfolio(frame, signals=sigs, fee=True)),
@@ -229,19 +231,20 @@ def stop_table(frame):
 
 
 def tv_table(frame):
-    """波动上限敏感性：逐腿中位 + 组合层（同一共同窗口；`tv=0` = 纯 0/1 基线）。"""
+    """波动层对照：自适应（默认）/ 关层 / 固定 TV，逐腿中位 + 组合层（同一共同窗口）。"""
     out = []
-    for tv in TVS:
+    for tv in [None] + TVS:
         anns, mdds, shs, exps, port_sharpe = [], [], [], [], []
         for k in frame.columns:
             px = frame[k]
-            w = boll.weight(px, boll.signal(px)[0], tv=tv)
+            w = boll.weight(px, boll.signal(px)[0], tv=tv, leg=k)
             m = boll.perf(boll.run(px, w))
             anns.append(m["ann"])
             mdds.append(m["mdd"])
             shs.append(m["sharpe"])
             exps.append(float(w.shift(1).fillna(0).mean()))
-        sigs = {k: boll.weight(frame[k], boll.signal(frame[k])[0], tv=tv) for k in frame.columns}
+        sigs = {k: boll.weight(frame[k], boll.signal(frame[k])[0], tv=tv, leg=k)
+                for k in frame.columns}
         mp = boll.perf(boll.portfolio(frame, signals=sigs))
         port_sharpe.append(mp["sharpe"])
         out.append(dict(tv=tv, ann=float(np.median(anns)), mdd=float(np.median(mdds)),
@@ -252,13 +255,12 @@ def tv_table(frame):
 
 
 def tv_leg_rows(frame):
-    """逐腿：纯 0/1 vs 波动上限 `PARAMS["TV"]`（同一窗口，零费用）。"""
+    """逐腿：关层（纯 0/1）vs 自适应波动层（默认开）（同一窗口，零费用）。"""
     out = []
-    tv = boll.PARAMS["TV"]
     for k in frame.columns:
         px = frame[k]
         sig = boll.signal(px)[0]
-        w0, w1 = sig.astype(float), boll.weight(px, sig, tv=tv)
+        w0, w1 = sig.astype(float), boll.weight(px, sig, leg=k)
         a, b = boll.perf(boll.run(px, w0)), boll.perf(boll.run(px, w1))
         out.append(dict(leg=k, name=boll.rule.LEGS[k]["name"],
                         ann0=a["ann"], mdd0=a["mdd"], sharpe0=a["sharpe"],
@@ -436,9 +438,10 @@ def main():
         "- **平仓**：`close < mid`（跌回中轨即退出，不等下轨）",
         "- **无反向开空**；盘中触碰不算，只看收盘；无信号时空仓等待",
         f"- **止损**：默认关闭（`PARAMS['STOP']=None`），敏感性见下文",
-        f"- **波动上限**：`PARAMS['TV'] = {boll.PARAMS['TV']:.0%}`（设 None 关闭）—— 持仓时仓位 × "
-        f"`min(1, TV / σ{boll.PARAMS['TV_WIN']}年化)`，入场判定不变。**下面各主表已含这一层**"
-        "（2026-11-13 起），纯 0/1 的对照见「波动上限层」一节",
+        "- **自适应波动层**（`VOL_LAYER_ON=True` 默认开）：持仓时仓位 × "
+        f"`min(1, TV(ER) / σ{boll.PARAMS['TV_WIN']}年化)`，TV 按腿随 ER(20) 滞回切两档"
+        "（`_adaptive_vol.TV_BY_LEG`，与 v10 同口径），入场判定不变。**下面各主表已含这一层**；"
+        "关层（纯 0/1）与固定 TV 的对照见「波动层」一节",
         "",
         "> 规则与参数权威源 `boll.py::PARAMS`；指标在规则内自算，不依赖指标库；"
         "绩效统一走 `../engine.metrics()`（无风险利率 = 货基 1.40%）。",
@@ -560,23 +563,25 @@ def main():
 
     L += [
         "",
-        "## 波动上限层（`PARAMS[\"TV\"]`，默认 20%）",
+        "## 波动层（自适应默认；关层 / 固定 TV 对照）",
         "",
-        "> 信号 0/1 完全不变；**持仓时**仓位再乘 `min(1, TV / σ20年化)`。σ 取 20 日已实现波动年化，"
-        "`shift(1)` 后才生效（当日仓位只用昨日及以前的波动），预热期取 0。"
+        "> 信号 0/1 完全不变；**持仓时**仓位再乘 `min(1, TV(ER) / σ20年化)`。自适应档的 TV 按腿取 "
+        "`_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；固定 TV 档只作对照。σ 与 ER 均 `shift(1)` 后才生效"
+        "（当日仓位只用昨日及以前的信息），预热期取 0。"
         "成本按**仓位变动比例**计 —— 0→1 时与原来的一次申赎费完全等价。",
         "",
         "| 波动上限 | 逐腿中位年化 | 逐腿中位回撤 | 逐腿中位夏普 | 组合年化 | 组合回撤 | 组合夏普 | 平均投入 |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for t in tv:
-        lab = "关闭（纯 0/1）" if not t["tv"] else f"{t['tv']:.0%}"
-        mark = " **(默认)**" if t["tv"] == boll.PARAMS["TV"] else ""
+        lab = ("自适应（默认）" if t["tv"] is None else
+               ("关闭（纯 0/1）" if not t["tv"] else f"固定 TV {t['tv']:.0%}"))
+        mark = " **(默认)**" if t["tv"] is None else ""
         L.append(f"| {lab}{mark} | {boll.fmt_pct(t['ann'])} | {boll.fmt_pct(t['mdd'])} | "
                  f"{t['sharpe']:.2f} | {boll.fmt_pct(t['port_ann'])} | {boll.fmt_pct(t['port_mdd'])} | "
                  f"{t['port_sharpe']:.2f} | {t['expo']:.0%} |")
 
-    L += ["", f"### 逐腿：纯 0/1 → 波动上限 {boll.PARAMS['TV']:.0%}", "",
+    L += ["", "### 逐腿：关层（纯 0/1）→ 自适应波动层（默认开）", "",
           "| 腿 | 年化 | 最大回撤 | 夏普 | 曝光 |",
           "|---|---:|---:|---:|---:|"]
     for r in tv_legs:
@@ -590,9 +595,8 @@ def main():
     L += ["", f"> 改善最大的是 **{_best['name']}**（夏普 {_best['sharpe0']:.2f} → "
               f"{_best['sharpe1']:.2f}，回撤 {boll.fmt_pct(_best['mdd0'])} → "
               f"{boll.fmt_pct(_best['mdd1'])}）：**高波动腿受益最大，低波动腿几乎不变**"
-              "（20% 高于它们的常态波动，系数恒为 1）。20% 是取整的默认值、不是最优值 —— "
-              "`research/beat_best` 的邻域里 15% 的数字更好看，但那是另一层风险偏好选择，"
-              "这里不为了好看去挑参数。",
+              "（逐腿两档已按各腿波动标定）。关层口径见上表「关闭（纯 0/1）」行；"
+              "固定 TV 档仅作对照。",
           "",
           f"> 含费口径（各腿真实申赎费）**同样改善**：组合夏普 {_off_fee['sharpe']:.2f} → "
           f"{prows[1]['sharpe']:.2f}、年化 {boll.fmt_pct(_off_fee['ann'])} → "

@@ -231,7 +231,8 @@ def main():
         json.dump({
             "strategy": vl.LABEL,
             "as_of": last_date,
-            "rule": {"adaptive": vl.ADAPTIVE, "tv": vl.TV, "tv_low": vl.TV_LOW,
+            "rule": {"vol_layer_on": bool(vl.av.layer_on(bool(vl.VOL_LAYER_ON))),
+                     "adaptive": vl.ADAPTIVE, "tv": vl.TV, "tv_low": vl.TV_LOW,
                      "tv_by_leg": {k: list(v) for k, v in (vl.TV_BY_LEG or {}).items()},
                      "er_n": vl.ER_N, "er_hi": vl.ER_HI, "er_lo": vl.ER_LO,
                      "vol_win": vl.VOL_WIN, "dead": vl.DEAD, "dead_days": vl.DEAD_DAYS,

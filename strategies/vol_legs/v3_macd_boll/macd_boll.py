@@ -10,9 +10,9 @@ ER 自适应窗口）一条没改：
 - **价格** = `data.series_for_leg(leg)`，**恒为真实指数**，与主策略、v1_1_ma20 同一列；
 - **成交** = T 日盘后算信号、**T+1 净值成交**（`pos = sig.shift(1)`），与 vol_legs §2.4 同一纪律；
 - **空仓**按货基 `rule.CASH_ANNUAL`（1.40%）逐日计息，不假设 0 收益（否则择时会被现金拖累误伤）；
-- **波动上限层**（`TV`，默认 0.20，设 None/0 关闭）：信号为 1 时实际仓位再乘
-  `min(1, TV/σ20_年化)`，入场判定完全不变、只压 σ 高时的仓位深度（2026-11-13 加入，
-  依据 `research/beat_best/_beat_best.md`）。
+- **波动层**（`VOL_LAYER_ON`，默认开）：信号为 1 时实际仓位再乘自适应波动层系数
+  `min(1, TV(ER)/σ20_年化)` —— TV 按腿取 `_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；
+  关掉开关即退回纯 0/1 口径。
 
 与源变种的两处**必然**差异（都是换池后绕不开的）：
 
@@ -47,6 +47,7 @@ for _p in (_HERE, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import _adaptive_vol as av  # noqa: E402
 import data as vdata    # noqa: E402
 import engine           # noqa: E402
 import rule             # noqa: E402
@@ -59,10 +60,8 @@ W_FAST, W_SLOW, K = 20, 30, 2.0                 # 布林自适应窗口（趋势
 ER_N, ER_HI, ER_LO = 20, 0.40, 0.30             # Kaufman 效率比：≥0.40 趋势态、≤0.30 震荡态
 WARMUP = 60                                     # 与 tech_indicators 基线引擎同口径
 
-# 波动上限层（2026-11-13 加入，可配）：信号为 1 时实际仓位再乘 min(1, TV/σ20_年化)。
-# 依据 research/beat_best/_beat_best.md：科创50 上「V3 信号 × 波动上限 20%」夏普 0.67→0.81、
-# 回撤 −10.74%→−5.27%，参数邻域 15/20/25% 三格全部仍超越基线（3/3，是机制不是拟合）。
-# 设 TV=None 或 0 即回到纯 0/1 口径。
+# 自适应波动层（默认开；关掉=纯 0/1）：TV 按腿、随 ER(20) 滞回切换，见 `_adaptive_vol.py`。
+VOL_LAYER_ON = True
 TV = 0.20
 TV_WIN = 20
 TV_DEAD = 0.05      # 仓位变化 < 5pp 不动（压换手，场外申赎费很贵）
@@ -174,37 +173,33 @@ def signal(px):
     return pd.Series(sig, index=px.index)
 
 
-def vol_cap(px, tv=None, win=None, dead=None, gap=None):
-    """波动上限系数 `min(1, TV / σ)`，∈(0,1]；`tv=0` 时恒为 1（关闭）。
+def vol_cap(px, tv=None, win=None, dead=None, gap=None, leg=None, on=None, adaptive=True):
+    """自适应波动层系数（∈[0,1]；`on=False` 或 `tv=0` 时恒为 1）。
 
-    σ = `win` 日已实现波动年化（`rolling.std()`，ddof=1），**`shift(1)` 后才生效** ——
-    当日仓位只能用昨日及以前的波动信息。预热期 σ 为 NaN → 系数 0（与 `signal()` 预热期空仓一致）。
+    默认（`tv=None`）：TV 按腿取 `_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；
+    系数 = `min(1, TV(ER) / σ20年化)`，σ 与 ER 均 `shift(1)` 后才生效（无前视）。
+    显式传 `tv` 时退化为固定 TV 对照；预热期 σ 为 NaN → 系数 0。
 
-    **死区 + 限速**（`TV_DEAD` / `TV_GAP`，默认 5pp / 5 日）：σ 每天在变，不加限制就会每天调一点，
-    场外 A 类赎回费 0.50% 会把收益吃掉 —— 实测 V3 组合层含费年化 4.61% → 2.64%。
-    机制与 `_trend_gate.py::vol_scale` 相同。
+    **死区 + 限速**（`TV_DEAD` / `TV_GAP`，默认 5pp / 5 日）：防止连续仓位天天调仓。
     """
-    tv = TV if tv is None else tv
+    if not av.layer_on(VOL_LAYER_ON, on):
+        return pd.Series(1.0, index=px.index)
     win = TV_WIN if win is None else int(win)
     dead = TV_DEAD if dead is None else float(dead)
     gap = TV_GAP if gap is None else int(gap)
     s = px.astype("float64")
-    if not tv:
-        return pd.Series(1.0, index=px.index)
-    vol = s.pct_change().rolling(int(win), min_periods=int(win)).std() * math.sqrt(252.0)
-    raw = (float(tv) / vol).clip(upper=1.0).shift(1)
-    out = np.zeros(len(raw))
-    cur, last = 0.0, -10 ** 9
-    for i, v in enumerate(raw.to_numpy(dtype=float)):
-        if not np.isnan(v) and (i - last) >= gap and abs(v - cur) >= dead - 1e-12:
-            cur, last = float(v), i
-        out[i] = cur
-    return pd.Series(out, index=px.index)
+    if tv is not None:
+        if not tv:
+            return pd.Series(1.0, index=px.index)
+        raw = av.raw_scale(s, adaptive=False, tv=float(tv), win=win)
+    else:
+        raw = av.raw_scale(s, leg=leg, adaptive=adaptive, win=win)
+    return av.deadzone(raw, dead=dead, gap=gap, init=0.0)
 
 
-def weight(px, sig, tv=None, win=None, dead=None, gap=None):
-    """最终仓位权重 = 0/1 信号 × 波动上限（连续 [0,1]）。`run()` 直接吃这个序列。"""
-    cap = vol_cap(px, tv=tv, win=win, dead=dead, gap=gap)
+def weight(px, sig, tv=None, win=None, dead=None, gap=None, leg=None, on=None, adaptive=True):
+    """最终仓位权重 = 0/1 信号 × 自适应波动层（连续 [0,1]）。`run()` 直接吃这个序列。"""
+    cap = vol_cap(px, tv=tv, win=win, dead=dead, gap=gap, leg=leg, on=on, adaptive=adaptive)
     return (sig.astype(float) * cap).clip(0.0, 1.0)
 
 

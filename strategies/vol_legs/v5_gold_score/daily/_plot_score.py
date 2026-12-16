@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""V5 黄金仓位（风险预算 × 实际利率闸门）· 净值 + 操作点 + 预算 + 六档仓位图。
+"""V5 黄金仓位（固定波动预算 × 实际利率闸门 + 自适应波动层）· 净值 + 操作点 + 预算 + 仓位图。
 
 三格：
 - 上格：策略净值（扣真实成本）vs 恒持满带 vs 恒定半仓，▲▼ 标操作点；
-- 中格：90 日已实现波动（右轴）与风险预算 `scale`（左轴）+ 利率闸门 `gate`（虚线）；
-- 下格：目标档 e*（虚线）与实际档 e（实线阶梯），六档 0/20/40/60/80/100%。
+- 中格：90 日已实现波动（右轴）与基础波动层 `scale`（左轴）+ 利率闸门 `gate`（虚线）；
+- 下格：目标仓位 e*（虚线）与实际仓位 e（实线阶梯；开自适应层时为连续值）。
 
 产物（本目录 `daily/`）：`_v5_gold_score.png`（全历史）· `_v5_gold_score_3y.png`（近三年）。
 
@@ -110,7 +110,7 @@ def plot(years=None, out_dir=_HERE):
     # ---- 中格：风险预算 / 波动 / 闸门
     axr.fill_between(idx, 0, scale.to_numpy(), color=C_SCALE, alpha=0.13, lw=0, zorder=1)
     axr.step(idx, scale.to_numpy(), where="post", color=C_SCALE, lw=1.5, zorder=4,
-             label=f"风险预算 scale（目标 {F.VOL_TARGET:.0%}）")
+             label=f"基础波动层 scale（固定 TV {F.VOL_TARGET:.0%}）")
     axr.set_ylim(-0.02, 1.08)
     axr.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     axr.set_yticklabels(["0", "25%", "50%", "75%", "100%"], fontsize=8.2, color="#6b7a8c")
@@ -129,10 +129,12 @@ def plot(years=None, out_dir=_HERE):
     axr2.spines["top"].set_visible(False)
     axr.tick_params(labelbottom=False)
 
-    # ---- 下格：目标档 vs 实际档
-    axp.plot(idx, tgt.to_numpy(), color=C_TGT, lw=1.0, ls="--", zorder=3, label="目标档 e*")
+    # ---- 下格：目标仓位 vs 实际仓位
+    ad_on = bool(df["adaptive_on"].iloc[-1])
+    axp.plot(idx, tgt.to_numpy(), color=C_TGT, lw=1.0, ls="--", zorder=3,
+             label="目标仓位 e*" if not ad_on else "最终目标 e*（连续）")
     axp.fill_between(idx, 0, st.to_numpy(), step="post", color=C_STEP, alpha=0.16, lw=0, zorder=1)
-    axp.step(idx, st.to_numpy(), where="post", color=C_STEP, lw=1.3, zorder=4, label="实际档 e")
+    axp.step(idx, st.to_numpy(), where="post", color=C_STEP, lw=1.3, zorder=4, label="实际仓位 e")
     axp.set_ylim(-0.03, 1.08)
     ticks = np.round(np.arange(0, 1.01, F.STEP), 6)
     axp.set_yticks(ticks)
@@ -165,8 +167,9 @@ def plot(years=None, out_dir=_HERE):
 
     win_txt = f"近 {years:g} 年 · " if years else ""
     fig.text(0.045, 0.962,
-             f"黄金（{S.SIGNAL_CODE}）· V5 仓位 = 风险预算 × 实际利率闸门 → 六档"
-             f" · 波动目标 {F.VOL_TARGET:.0%}/{F.VOL_WINDOW}日"
+             f"黄金（{S.SIGNAL_CODE}）· V5 仓位 = 固定波动预算 × 实际利率闸门"
+             f" + 自适应波动层（{'开' if ad_on else '关'}）"
+             f" · 基础 TV {F.VOL_TARGET:.0%}/{F.VOL_WINDOW}日"
              f" / 闸门 {F.RATE_LEVEL_TH:+.1f}±{F.RATE_LEVEL_BAND:.2f}pp",
              ha="left", fontsize=12.2, color="#1b2b3a", weight="bold")
     fig.text(0.045, 0.928,
@@ -180,10 +183,13 @@ def plot(years=None, out_dir=_HERE):
              ha="left", fontsize=9.6, color="#5b6b7a")
 
     note = [
-        f"规则：scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, {F.VOL_MIN:.0%}, 1)；"
+        f"基础：scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, {F.VOL_MIN:.0%}, 1)；"
         f"gate = 1 if DFII10(T−1) > {F.RATE_LEVEL_TH:+.1f}%+{F.RATE_LEVEL_BAND:.2f}pp else "
-        f"{F.RATE_LEVEL_LOW:g}（之间维持上一状态）；e* = 量化(scale × gate, {F.STEP:.0%})。",
-        f"防抖：|e* − e| ≥ {F.HYST} 档（{F.STEP:.0%} 带内仓位）才动；"
+        f"{F.RATE_LEVEL_LOW:g}（之间维持上一状态）；base = 量化(clip(scale × gate, 0, 1), {F.STEP:.0%})。",
+        f"自适应层（{'开' if ad_on else '关'}）：layer = min(1, TV(ER)/σ{F.ADAPTIVE_VOL_WINDOW})，"
+        f"TV {F.ADAPTIVE_TV:.0%}/{F.ADAPTIVE_TV_LOW:.0%}；"
+        f"target = 死区(base × layer, {F.ADAPTIVE_DEAD:.0%}/{F.ADAPTIVE_DEAD_DAYS}日)。",
+        f"防抖：|target − state| ≥ {F.HYST * F.STEP:.0%} 才动；"
         f"事件冻结 ±{F.EVENT_FREEZE} 日（默认关闭）；T+1 收盘成交。",
         f"成本 = |Δ仓位| × 单边 {S.FEE:.4%} + 滑点 {S.SLIP:.2%}；空仓按货基 {S.CASH_ANNUAL:.2%} 计息；"
         "这是风险归一化，不是方向预测。",

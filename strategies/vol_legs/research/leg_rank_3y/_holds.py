@@ -56,14 +56,12 @@ WARMUP_NOTE = "各引擎自己的预热（300 根量级）全部在窗口之前�
 LEGS = ["a500", "hs300", "ndx", "spx", "kc50", "hkt", "gold"]
 NAMES = {"a500": "中证A500", "hs300": "沪深300", "ndx": "纳指100", "spx": "标普500",
          "kc50": "科创50", "hkt": "恒生科技", "gold": "黄金"}
-# 3y 榜的 vx -> 本脚本的引擎 key（v6 拆三口径；BH = 恒 100% 仓位）
+# 3y 榜的 vx -> 本脚本的引擎 key（BH = 恒 100% 仓位；v6 已于 2026-12-16 删除）
 KEY_OF = {"v1": "v1", "v2": "v2", "v3": "v3", "v5": "v5",
-          "v6A": "v6a", "v6B": "v6b", "v6C": "v6c",
-          "v7": "v7", "v8": "v8", "v9": "v9", "v10": "v10",
+          "v7": "v7", "v10": "v10",
           "v12": "v12", "v13": "v13", "BH": "bh"}
 _LABEL = {"v1": "V1 MA20", "v2": "V2 BOLL", "v3": "V3 MACD+BOLL", "v5": "V5 黄金仓位",
-          "v6a": "V6-A 长期配置", "v6b": "V6-B 控回撤", "v6c": "V6-C 占坑",
-          "v7": "V7 年线闸门", "v8": "V8 金叉×波动层", "v9": "V9 波动目标",
+          "v7": "V7 自适应波动+金叉",
           "v10": "V10 波动层", "v12": "V12 八态趋势", "v13": "V13 九宫格",
           "bh": "买入持有"}
 
@@ -212,15 +210,15 @@ def read_top3():
 
 # ---------------------------------------------------------------- hold 桥
 class Holds:
-    """复用 `Engines` 覆盖 9 个变种；v6a/v6c/v7/v8/bh 在这里补齐。"""
+    """复用 `Engines` 覆盖 7 个变种；v7/bh 在这里补齐（v6/v8/v9 已删除）。"""
 
     def __init__(self, bb):
         self.bb = bb
         self.eng = bb.Engines()
         self.extra = {}
-        for key, sub in (("v7", "v7_us_gate"), ("v8", "v8_golden_cross")):
+        for key, sub in (("v7", "v7_golden_cross"),):
             with isolated(sub):
-                mod = importlib.import_module("us_gate" if key == "v7" else "golden_cross")
+                mod = importlib.import_module("us_gate")
             self.extra[key] = (mod, sub)
 
     def get(self, key, leg, px, lag=True):
@@ -233,11 +231,7 @@ class Holds:
 
     def _raw(self, key, leg, px):
         """各引擎 `hold()` 里 `.shift(1)` 之前的那根 = 该日收盘做出的仓位决策。"""
-        if key in ("v6a", "v6c"):
-            m, sub = self.eng.mods["v6b"], "v6_gold"
-            with isolated(sub):
-                h = m.state_a(px)["state"] if key == "v6a" else m.state_c(px)
-        elif key in ("v7", "v8"):
+        if key == "v7":
             m, sub = self.extra[key]
             with isolated(sub):
                 h = m.build(leg)[1]          # state[t] = t 收盘成交后仓位
@@ -255,11 +249,6 @@ class Holds:
                     # 用调用方的 px（已截掉盘中 bar），别再去 data 里取一份原始序列
                     df5 = m.run(pd.DataFrame({"close": px}), F.read_rate())
                     h = df5["state"]
-                elif key == "v6b":
-                    h = m.state_b(px)["state"]
-                elif key == "v9":
-                    # machine() 的 s[t] = t 收盘已持有仓 = 决策[t-1]（月末才变）
-                    h = m.machine(px, m.leg_params(leg), leg=leg)[0]
                 elif key == "v10":
                     # state_daily[t] = target_raw[t-1]（T+2 生效）
                     h = m.state_daily(px.index, leg)
@@ -273,19 +262,17 @@ class Holds:
                     h = m.target_series(leg).reindex(px.index).ffill().fillna(0.0)
                 else:
                     raise KeyError(key)
-        # 与 `Engines.hold` 的 fillna 语义对齐：V9/V10 的缺失默认满仓（1.0），其余归零
+        # 与 `Engines.hold` 的 fillna 语义对齐：V10 的缺失默认满仓（1.0），其余归零
         h = pd.Series(h).reindex(px.index)
-        h = h.ffill().fillna(1.0 if key in ("v9", "v10") else 0.0)
+        h = h.ffill().fillna(1.0 if key == "v10" else 0.0)
         return h.astype(float).clip(0.0, 1.0)
 
     def native_fee(self, key, leg):
-        """自检用原生费率：BH=0；v7/v8=单边 10bp；v6a/v6c 借 v6b 的费率档。"""
+        """自检用原生费率：BH=0；v7=单边 10bp。"""
         if key.lower() == "bh":
             return 0.0
         if key in ("v7", "v8"):
             return 0.001
-        if key in ("v6a", "v6c"):
-            return self.bb.native_fee("v6b", leg, self.eng)
         return self.bb.native_fee(key, leg, self.eng)
 
 

@@ -8,8 +8,7 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VL = os.path.join(ROOT, "strategies", "vol_legs")
-for p in (VL, os.path.join(VL, "v7_us_gate"), os.path.join(VL, "v10_vol_layer"),
-          os.path.join(VL, "v9_vol_target"), os.path.join(VL, "v8_golden_cross"),
+for p in (VL, os.path.join(VL, "v7_golden_cross"), os.path.join(VL, "v10_vol_layer"),
           os.path.join(VL, "research", "probe_fusion")):
     sys.path.insert(0, p)
 

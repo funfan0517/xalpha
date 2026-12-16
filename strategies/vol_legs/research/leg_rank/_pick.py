@@ -231,41 +231,16 @@ def rows_v4():
     return out
 
 
-def rows_v6():
-    """黄金三口径（A 长期配置 / B 控回撤 / C 低仓位占坑）+ 恒持满带。
-
-    2026-11-13 起 v6 只剩场内 `518880` 一套口径，产物写 `mode="exchange"`，
-    不再有 otc/exchange 分组；只靠 `group` 排除敏感性对照行。
-    """
-    out = []
-    for r in _load_jsonl("v6_gold/backtest/_v6_gold_bt.jsonl"):
-        if r.get("group"):
-            continue
-        key = r.get("key")
-        if key not in ("A", "B", "C", "BH"):
-            continue
-        bench = key == "BH"
-        label = f"V6-{key} {r.get('label')}" if not bench else "买入持有（与 V6 同窗口）"
-        out.append(mk("gold", f"v6{key}", label, r,
-                      "v6_gold/backtest/_v6_gold_bt.jsonl",
-                      fee="含费（场内佣金 0.03% + 滑点 0.05%）",
-                      bench=bench, layer=("leg" if not bench else "基准对照"),
-                      note="黄金专用：没有现金流锚，PE/ERP/股息率都不适用"))
-    return out
-
-
 def rows_v5():
     """黄金仓位规则 V5（风险预算 × 实际利率闸门 → 六档目标仓位）。
 
     2026-11-18 重写：旧 v5.0「三因子计分 → 三档」已整体删除，只剩两件有证据的事
     —— **波动目标的风险预算** + **实际利率水平（FRED DFII10）闸门**。
 
-    与本清单的 V6 各行**同层可比**：它回答的也是「投给黄金的这笔钱该拿几成」
+    与本清单的其它黄金口径**同层可比**：它回答的也是「投给黄金的这笔钱该拿几成」
     （连续 0~100%），不是「买不买黄金」，所以 `layer="leg"` 正常参赛。
 
-    ⚠ **费率档不同**：V5 用场内万 2.5 单边（`score.FEE`、`SLIP=0`），V6 用佣金 0.03% + 滑点 0.05%。
-    两者都算「含费」，但差额约 0.55bp/次 × 15 次/年 ≈ 0.08pp/年，**不足以解释两行 0.28 的夏普差**；
-    真要精确对账就看 §3-② 的费率口径列。
+    ⚠ **费率档不同**：V5 用场内万 2.5 单边（`score.FEE`、`SLIP=0`）。
     """
     out = []
     for r in _load_jsonl("v5_gold_score/backtest/_v5_gold_score_bt.jsonl"):
@@ -414,7 +389,7 @@ def rows_v22():
 
 def collect():
     rows = []
-    for fn in (rows_ladder, rows_bh, rows_v5, rows_v6, rows_v12, rows_v13, rows_v22,
+    for fn in (rows_ladder, rows_bh, rows_v5, rows_v12, rows_v13, rows_v22,
                lambda: rows_simple("v1_price_volume/v1_1_ma20/backtest/_v1_1_ma20_bt.jsonl",
                                    "v1", "V1 MA20 穿越（下车）",
                                    "含费（A 类 0.10/0.50 · C 类 0）",
@@ -428,16 +403,9 @@ def collect():
                                    "含费（A 类 0.10/0.50 · C 类 0）",
                                    "MACD 定多空 + 布林开口入场；追涨型"),
                rows_v4,
-               lambda: rows_us("v7_us_gate/backtest/_v7_us_gate_bt.jsonl",
-                               "v7", "年线闸门",
-                               "年线闸门 + 深破 + 波动层，全七腿（标签里的确认期/死区跟着产物名走）"),
-               lambda: rows_us("v8_golden_cross/backtest/_v8_golden_cross_bt.jsonl",
-                               "v8", "",
-                               "金叉 50/200 × 波动层；对照组/基线，全七腿"),
-               lambda: rows_us("v9_vol_target/backtest/_v9_vol_target_bt.jsonl",
-                               "v9", "波动率目标",
-                               "只调风险预算、不判方向；2026-11-18 起接 v10 自适应/v7 年线/v8 金叉"
-                               "三个 0-1 开关（标普 010、其余 111）；权重 t+2 生效（比其它变种晚一天）"),
+               lambda: rows_us("v7_golden_cross/backtest/_v7_us_gate_bt.jsonl",
+                               "v7", "每周末定仓",
+                               "自适应波动+金叉：每周末按 ER20 切两档 TV、MA50/200 日频金叉/离场，全七腿"),
                lambda: rows_us("v10_vol_layer/backtest/_v10_vol_layer_bt.jsonl",
                                "v10", "波动层",
                                "无方向；仓位随 vol20，TV 随 ER20 在 20%/10% 间切换；全七腿")):
@@ -741,8 +709,8 @@ def render(picked, rows, years=None):
     L.append("")
     L.append("| 变种 | 为什么不参与排序 |")
     L.append("|---|---|")
-    L.append("| `v7_us_gate` / `v8_golden_cross` / 主策略阶梯 | **没有同尺实现**（2026-12-10 起）："
-             "排名要求同一把尺子（赎回费口径 + 10pp 阈值），这三个还没有接进 `apply_same_ruler()`，"
+    L.append("| `v7_golden_cross` / 主策略阶梯 | **没有同尺实现**（2026-12-10 起）："
+             "排名要求同一把尺子（赎回费口径 + 10pp 阈值），这两条还没有接进 `apply_same_ruler()`，"
              "明细表里保留原生数字并标 `·无同尺`，但**不参与 ★1~★3 排名** |")
     L.append("| `v11_support_pressure` 支撑/压力位 | **事件研究，不是仓位规则**：按文档 §4.3 只报信号日后 "
              "20/60/120 日前向收益，刻意不报年化/回撤/夏普（不是漏写） |")
@@ -761,9 +729,7 @@ def render(picked, rows, years=None):
              "所以 V12 这一行已经不是「完整一套参数」—— 它是「同一套八态 + 各自的波动层」。"
              "七腿 Δ夏普全为正但差距大（科创50 最高、纳指最低 ±0.05 量级），"
              "排序每次重跑都可能微调，拿不准就看 v12 回测 §1c 的当期排序 |")
-    L.append("| `v6_gold/research/b_gate_ma` B 加均线闸门 | 实测**更差**（2026-11-09）：跌破 MA250 减到 20% "
-             "= +8.75% / -23.50% / 夏普 0.62、76 次调仓（B 本身 +11.60% / -22.00% / 0.77、10 次），"
-             "回撤反而深 1.5pp —— 研究结论，不进候选 |")
+    L.append("| `v6_gold`（2026-12-16 按用户要求删除） | 原黄金三口径 A/B/C 与 B 加均线闸门研究均已移除，代码与结论留在 git 历史，不进候选 |")
     L.append("| `v4_erp_band/research/stop_overlay` V4 加止损 | 研究结论：`ma` 解冻 10 档全部不过卡玛基准，"
              "`erp` 解冻能把回撤 -38.96% → -21.41% 但年化 -4.28pp（等于换成更保守的产品），"
              "**建议保持关闭**（`atr_stop.CFG['enabled']=False`），不进候选 |")
@@ -792,12 +758,12 @@ def render(picked, rows, years=None):
              "锁仓 7/7 优于「照卖付 1.5%」，所以全仓库统一走锁仓。")
     L.append("")
     L.append("1. **价格口径分三组**：V1 / V2 / V3 / V7~V10 / V12 / V13 / 主策略 = 真实指数"
-             "（六条指数腿走真实指数，黄金走场内 518880）；V4 / V6 = 各自固定口径"
-             "（V4 沪深300 指数 × ERP，V6 场内 518880）。"
+             "（六条指数腿走真实指数，黄金走场内 518880）；V4 = 各自固定口径"
+             "（V4 沪深300 指数 × ERP），V5 用场内 518880 黄金。"
              "跨口径比较时先看「费率口径」列，别把两组的年化直接相减。")
     L.append("2. **「原生夏普」列一律取含费**：V1 / V2 / V3 的产物把零费当主列（`ann` / `sharpe`）、"
              "含费放在 `ann_fee` / `sharpe_fee`，本清单**取含费**（A 类腿 0.10% 买 + 0.50% 卖）；"
-             "V6 / V7~V12 / V13 / 主策略的默认口径本身含费；V4 含月末回锚费用。"
+             "V7~V12 / V13 / 主策略的默认口径本身含费；V4 含月末回锚费用。"
              "差异极大，别忽略：A 类腿一年 12~15 笔、单笔往返 0.6%，一年就吃掉 7~9pp，"
              "能把跑赢买入持有的腿直接打成负的（逐腿「年化拖累」见 v1 报告的「成本」表）。"
              "**但「都含费」≠「费率相同」**：V13 单边 5bp、V7~V10 单边 10bp、A 类往返 60bp、"
@@ -828,7 +794,7 @@ def render(picked, rows, years=None):
     L.append("8. **结算口径的唯一差异**：V9 的权重自 **t+2** 起承担收益（决策日收盘 → 次日收盘成交 → 再隔一日），"
              "其余变种是 t+1。同一条规则 V9 会少赚一点、也更保守 —— 0.05 以内的夏普差别当胜负。")
     L.append("9. **每日流程里的位置**：本清单是**横向决策参考**，不是每日信号。"
-             "每日动作仍由 `run_daily_vol_legs.ps1` 产出（主策略七腿 + 变种层 v2/v3/v4/v6/v9/v12）。")
+             "每日动作仍由 `run_daily_vol_legs.ps1` 产出（主策略七腿 + 变种层 v2/v3/v4/v12）。")
     L.append("")
     return "\n".join(L) + "\n"
 

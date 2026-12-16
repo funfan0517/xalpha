@@ -1,5 +1,5 @@
 {
- "date": "2026-12-10",
+ "date": "2026-12-11",
  "dd_trigger": -0.1,
  "hold_days": 15,
  "combo_target": 0.2,
@@ -122,11 +122,11 @@
    "leg": "gold",
    "name": "黄金",
    "code": "518880",
-   "cell": "向下×站上",
+   "cell": "向下×未定",
    "scope": "诊断",
    "S": 0,
    "bg": "向下",
-   "P": "站上",
+   "P": "未定",
    "cap": 0.2,
    "cap_prev": 0.2,
    "act": 0.0,
@@ -134,7 +134,7 @@
    "weight": null,
    "target": 0.0,
    "last_act": "2026-02-04",
-   "gap_days": 309,
+   "gap_days": 310,
    "pending_floor": false
   }
  ]

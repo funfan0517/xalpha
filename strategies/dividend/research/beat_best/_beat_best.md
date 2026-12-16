@@ -318,7 +318,7 @@
 
 | 信息源 | 能吃到的地方 | 现有产物 |
 |---|---|---|
-| 横截面贵贱（股息率 / 利差 / 温度） | 池内 top2 / top3 的选品 | `research/backtest_dims.py`、`v9_temp5/backtest/_v9_report.md` |
+| 横截面贵贱（股息率 / 利差 / 温度） | 池内 top2 / top3 的选品 | `v0_rank/research/backtest_dims/`、`v9_temp5/backtest/_v9_report.md` |
 | 池的构成（哪些标的适合被择时） | V4/V8 专用池 | `v4_rsi/universe.py`、`v4_rsi/research/_oos_pool.md` |
 | 卖点是否合理（有进有出的规则） | V10 状态机的离场层 | `v10_resonance/research/_sell_lab_report.md` |
 

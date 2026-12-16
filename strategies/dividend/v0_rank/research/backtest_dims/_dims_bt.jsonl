@@ -1,0 +1,13 @@
+{"dim": "pe", "topn": 1, "label": "PE(低者高)", "kind": "single", "years": 4.99, "cum": 0.4669, "ann": 0.0797, "mdd": -0.1326, "sharpe": 0.67, "calmar": 0.6, "obj": 0.0141, "edge": [3.2, 60], "n_rebal": 61}
+{"dim": "pe", "topn": 2, "label": "PE(低者高)", "kind": "single", "years": 4.99, "cum": 0.5028, "ann": 0.085, "mdd": -0.1227, "sharpe": 0.7, "calmar": 0.69, "obj": 0.0285, "edge": [3.2, 60], "n_rebal": 61}
+{"dim": "pe_pct", "topn": 1, "label": "PE分位(低者高)", "kind": "single", "years": 4.99, "cum": 0.3383, "ann": 0.0601, "mdd": -0.2075, "sharpe": 0.44, "calmar": 0.29, "obj": -0.0152, "edge": [12.9, 60], "n_rebal": 61}
+{"dim": "pe_pct", "topn": 2, "label": "PE分位(低者高)", "kind": "single", "years": 4.99, "cum": 0.3309, "ann": 0.0589, "mdd": -0.1605, "sharpe": 0.48, "calmar": 0.37, "obj": -0.0045, "edge": [12.9, 60], "n_rebal": 61}
+{"dim": "dy", "topn": 1, "label": "股息率(高者高)", "kind": "single", "years": 4.99, "cum": 0.3685, "ann": 0.0648, "mdd": -0.1548, "sharpe": 0.5, "calmar": 0.42, "obj": 0.0006, "edge": [-7.4, 60], "n_rebal": 61}
+{"dim": "dy", "topn": 2, "label": "股息率(高者高)", "kind": "single", "years": 4.99, "cum": 0.4614, "ann": 0.0789, "mdd": -0.1416, "sharpe": 0.65, "calmar": 0.56, "obj": 0.0245, "edge": [-7.4, 60], "n_rebal": 61}
+{"dim": "ratio", "topn": 1, "label": "股债收益比(高者高)", "kind": "single", "years": 4.99, "cum": 0.573, "ann": 0.0949, "mdd": -0.1325, "sharpe": 0.74, "calmar": 0.72, "obj": 0.0502, "edge": [38.1, 60], "n_rebal": 61}
+{"dim": "ratio", "topn": 2, "label": "股债收益比(高者高)", "kind": "single", "years": 4.99, "cum": 0.5107, "ann": 0.0861, "mdd": -0.118, "sharpe": 0.77, "calmar": 0.73, "obj": 0.0388, "edge": [38.1, 60], "n_rebal": 61}
+{"dim": "rsi", "topn": 1, "label": "RSI14(低者高)", "kind": "single", "years": 4.99, "cum": 0.4057, "ann": 0.0706, "mdd": -0.1572, "sharpe": 0.56, "calmar": 0.45, "obj": -0.0032, "edge": [23.4, 60], "n_rebal": 61}
+{"dim": "rsi", "topn": 2, "label": "RSI14(低者高)", "kind": "single", "years": 4.99, "cum": 0.468, "ann": 0.0799, "mdd": -0.1454, "sharpe": 0.67, "calmar": 0.55, "obj": 0.015, "edge": [23.4, 60], "n_rebal": 61}
+{"dim": "combined", "topn": 1, "label": "combined(合并5维)", "kind": "combined", "years": 4.99, "cum": 0.3524, "ann": 0.0623, "mdd": -0.1497, "sharpe": 0.51, "calmar": 0.42, "obj": -0.0044, "edge": null, "n_rebal": 61}
+{"dim": "combined", "topn": 2, "label": "combined(合并5维)", "kind": "combined", "years": 4.99, "cum": 0.4418, "ann": 0.076, "mdd": -0.1128, "sharpe": 0.65, "calmar": 0.67, "obj": 0.0258, "edge": null, "n_rebal": 61}
+{"dim": "all", "topn": 0, "label": "全池等权基准", "kind": "bench", "years": 4.99, "cum": 0.4226, "ann": 0.0731, "mdd": -0.1281, "sharpe": 0.63, "calmar": 0.57, "obj": 0.0202, "edge": null, "n_rebal": 61}

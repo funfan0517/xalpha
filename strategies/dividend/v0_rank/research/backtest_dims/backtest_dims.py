@@ -22,13 +22,13 @@ r"""红利基金策略 · 5 个打分指标的重要程度对比回测
   * 参考组合：① 5 维合并价值分（按 `rank` 同口径中位数补齐）→ topN；② 全池等权基准。
   * 另算每维的「选择质量」：每期取该维最高分标的的未来 3 月收益 − 可选池等权未来 3 月收益(bp)。
 
-产物（AGENTS §8.4 ④ 专项分析）
+产物（AGENTS §8.4 ④ 课题子目录）
 ----------------------------------------------------------------------
-    research/backtest/_dims_bt.jsonl      每 (指标, topn) 一行
-    research/backtest/_dims_bt.json       结构化结果
-    research/backtest/_dims_report.md     对比报告
+    v0_rank/research/backtest_dims/_dims_bt.jsonl      每 (指标, topn) 一行
+    v0_rank/research/backtest_dims/_dims_bt.json       结构化结果
+    v0_rank/research/backtest_dims/_dims_report.md     对比报告
 
-用法: python strategies/dividend/research/backtest_dims.py [--refresh-nav] [--refresh-val]
+用法: python strategies/dividend/v0_rank/research/backtest_dims/backtest_dims.py [--refresh-nav] [--refresh-val]
 """
 import json
 import os
@@ -40,11 +40,12 @@ import pandas as pd
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
-_DIR = os.path.dirname(os.path.abspath(__file__))          # .../dividend/research
-_STRAT = os.path.dirname(_DIR)                             # .../dividend
-_V0 = os.path.join(_STRAT, "v0_rank")                      # 被分析的策略（rank/backtest_rank）
-_ROOT = os.path.dirname(os.path.dirname(_STRAT))           # 仓库根
-for _p in (_DIR, _STRAT, _V0):
+_HERE = os.path.dirname(os.path.abspath(__file__))   # .../v0_rank/research/backtest_dims
+_RES = os.path.dirname(_HERE)                        # .../v0_rank/research
+_V0 = os.path.dirname(_RES)                          # .../v0_rank（rank/backtest_rank 在此）
+_STRAT = os.path.dirname(_V0)                        # .../dividend（pool.py 在此）
+_ROOT = os.path.dirname(os.path.dirname(_STRAT))     # 仓库根
+for _p in (_HERE, _RES, _V0, _STRAT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -55,7 +56,7 @@ from backtest_rank import (  # noqa: E402  # 复用纯函数工具
 import pool   # noqa: E402  pylint: disable=wrong-import-position
 import rank   # noqa: E402  pylint: disable=wrong-import-position
 
-BACKTEST_DIR = os.path.join(_DIR, "backtest")
+BACKTEST_DIR = _HERE     # 产物与脚本同处课题子目录（AGENTS §8.4）
 OUT_JSONL = os.path.join(BACKTEST_DIR, "_dims_bt.jsonl")
 OUT_JSON = os.path.join(BACKTEST_DIR, "_dims_bt.json")
 OUT_REPORT = os.path.join(BACKTEST_DIR, "_dims_report.md")

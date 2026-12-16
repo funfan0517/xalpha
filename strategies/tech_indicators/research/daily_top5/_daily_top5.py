@@ -320,12 +320,17 @@ def main():
         pos_seg = poss[s][:, test_idx]
         w_sum = pos_seg.sum(axis=0)                     # 当日总仓位（权重和）
         n_hold = (pos_seg > 0).sum(axis=0)              # 当日持仓只数
-        turnover = float(np.abs(np.diff(poss[s][:, test_idx], axis=1)).sum())
+        d_w = np.abs(np.diff(pos_seg, axis=1)).sum(axis=0)   # 每日总权重变化
+        turnover = float(d_w.sum())
+        yrs = max((pd.Timestamp(seg_dates[-1]) - pd.Timestamp(seg_dates[0])).days / 365.0, 1e-9)
+        n_trade = int((d_w > 1e-12).sum())              # 发生调仓的交易日数
         return dict(ann=m["ann"], mdd=m["mdd"], sharpe=m["sharpe"], calmar=m["calmar"],
                     total=m["total"], avg_w=float(w_sum.mean()),
                     avg_n=float(n_hold.mean()),
                     cash_ratio=float((w_sum == 0).mean()),
-                    turnover=turnover)
+                    turnover=turnover,
+                    ann_trade_n=n_trade / yrs,          # 年换手次数
+                    trade_7d=int((d_w[-7:] > 1e-12).sum()))  # 近 7 个交易日换手次数
 
     res = {s: _metrics(s) for s in schemes}
     years = sorted({d[:4] for d in seg_dates})
@@ -375,7 +380,8 @@ def main():
         r = res[s]
         return (f"| {s} | {_pct(r['ann'])} | {_pct(r['mdd'])} | {r['sharpe']:.2f} | "
                 f"{r['calmar']:.2f} | {r['avg_n']:.1f} | {r['avg_w']:.0%} | "
-                f"{r['cash_ratio']:.0%} | {r['turnover']:.1f} |")
+                f"{r['cash_ratio']:.0%} | {r['turnover']:.1f} | "
+                f"{r['ann_trade_n']:.1f} | {r['trade_7d']} |")
 
     asof = cal[-1]
     best = max((s for s in SCHEMES if s != "BH"), key=lambda s: res[s]["sharpe"])
@@ -407,6 +413,9 @@ def main():
         "- **资金**：固定格 = 入选每只 1/5（缺额持币，进出只动 2 格，换手低）；等分 = 1/n_sel"
         "（n 变化全体调仓，换手高）；F_all 等权不限数；梯度 = 第 1/2/3/4/5 名各 40%/20%/20%/10%/10%，"
         "不满 5 只时其余额度按货基处理。",
+        "- **换手统计**：`换手(Σ|Δw|)` 是检验段累计绝对权重变化；`年换手次数` = 检验段内发生调仓的"
+        "交易日数 ÷ 检验段年数（365 日历日）；`7日内换手次数` = 截至 asof 的最近 7 个交易日中发生"
+        "调仓的交易日数（阈值 1e-12，避免浮点噪声）。",
         "- **执行**：信号 T 日收盘出、T+1 日收盘成交、单边 5bp、空仓货基 1.40%、年化 365 日历日"
         "—— 与家族引擎同口径；组合层与单标的用同一索引规则（W[T] → T+2 段收益生效）。", "",
         "## 2. 方案定义", "",
@@ -444,8 +453,8 @@ def main():
         "> 其余为单维对照：C_pmom60（无信号）、D_delta（Δ年化）、G_top3w（固定 TOP3_W）、"
         "F_all / F_all_top3w（全持等权）、A_eq（等分 1/n）、BH（基准）。", "",
         "## 3. 检验段结果（2023-01-01 起，只跑一次）", "",
-        "| 方案 | 年化 | 最大回撤 | 夏普 | 卡玛 | 平均只数 | 平均仓位 | 空仓日占比 | 换手(Σ|Δw|) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| 方案 | 年化 | 最大回撤 | 夏普 | 卡玛 | 平均只数 | 平均仓位 | 空仓日占比 | 换手(Σ|Δw|) | 年换手次数 | 7日内换手次数 |",
+        "|---|" + "---:|" * 10,
     ]
     L += [_row(s) for s in SCHEMES]
     L += ["", "## 4. 年度累计收益（检验段分年；末年为年初至 " + asof + "）", "",
@@ -459,7 +468,13 @@ def main():
         if s == "BH":
             continue
         cs = current[s]
-        txt = "、".join(f"{picks[c]['name']}({c},{picks[c]['top1']})" for c in cs) if cs else "（空仓）"
+        if s.startswith("F_all_top3w"):        # 组合方案显示该标的专属组合名
+            lab = lambda c: picks[c]["combo_best"]
+        elif s == "G_top3w":                   # 固定 TOP3_W 对照
+            lab = lambda c: "TOP3_W"
+        else:                                  # 其余为专属 top1 方案
+            lab = lambda c: picks[c]["top1"]
+        txt = "、".join(f"{picks[c]['name']}({c},{lab(c)})" for c in cs) if cs else "（空仓）"
         L.append(f"| {s} | {txt} |")
     L += ["", "## 6. 边界与读法", "",
           "- **口径差异继承**：v7 路由分期 2023/2024、v17 预热 270 根接家族行情库、v22 自算指标"
@@ -475,6 +490,9 @@ def main():
           "（多重比较），真实增量以 A vs C vs F 的**相对关系**为准，不要只看绝对数字。",
           "- **F_all_top3w_* 名字沿用用户命名**：带 `mom20/mom60/sharpe` 后缀时是「组合看多 → "
           "对应维度前 5 → 固定格或梯度资金」，并非全持；无后缀的 F_all_top3w 才是组合版全持等权。",
+          "- **快照括号里的标签**：F_all_top3w* 显示该标的训练段选出的**专属组合名**"
+          "（如 TOP2_AVG / TOP3_MAJ），G_top3w 固定显示 TOP3_W，其余方案才显示专属 top1 —— "
+          "不要再按 top1 读组合方案的入选理由。",
           "- **执行细节**：T+1 收盘成交意味着收盘后才成交，实盘按收盘价附近下单；"
           "组合换手费按 |Δw| 计，固定格方案每天最多动 2 格。",
           "- 机械规则输出，非投资建议。研究产物，**不进每日看板/调度**；"

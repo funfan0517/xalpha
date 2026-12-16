@@ -3,6 +3,8 @@
 
 研究问题：对每只 ETF，把 `_comparison_all.md` D 表里那种「top1 / top2 / top3」
 按不同方式合成为一条仓位曲线，是否比只用 top1 更强？
+另按用户要求加入波动层族（照搬 `vol_legs/v10_vol_layer` 默认 ER 自适应规则、ETF 收盘自算）：
+纯波动层、固定 TV20 对照，以及「方向 × 波动层」的交叉档。
 
 两套口径必须分开看：
 - **样本内参考**：top3 由**全样本** Δ年化 排出（等同 D 表的口径），组合在全样本/检验段的结果
@@ -109,7 +111,14 @@ V7_META = V7.load_meta()
 LABELS = ["v2 MACD+KDJ", "v3 MACD+BOLL", "v4 BOLL_KDJ_MACD", "v6 打分制",
           "v7 风格路由", "v11 MA", "v13 MACD", "v17 八态", "v22 布林RSI"]
 COMBOS = ["TOP1", "TOP2_AVG", "TOP3_AVG", "TOP3_W", "TOP2_OR", "TOP3_POS",
-          "TOP3_ALL", "TOP3_MAJ"]
+          "TOP3_ALL", "TOP3_MAJ",
+          "VL_ONLY", "VL_FIX20", "TOP1_VL", "TOP3_ALL_VL", "TOP3_MAJ_VL"]
+# 波动层参数：照搬 vol_legs/v10_vol_layer/vol_layer.py 的默认档（ ER20/10 + vol20 + 10pp/5日死区 ）。
+# 本研究的波动层只用 ETF 自身收盘算（v10 用真实指数），属同规则的代理口径，报告如实标注。
+VL_VOL_WIN, VL_ER_N = 20, 20
+VL_TV_HI, VL_TV_LO = 0.20, 0.10
+VL_ER_HI, VL_ER_LO = 0.40, 0.30
+VL_DEAD, VL_DEAD_DAYS = 0.10, 5
 TRAIN_END, TEST_START = "2022-12-31", "2023-01-01"
 FULL = ("1900-01-01", "9999-12-31")
 TRAIN = ("1900-01-01", TRAIN_END)
@@ -187,6 +196,45 @@ def _sig_set(close, r, code, dates):
     return out
 
 
+def _vol_layer(close, adaptive=True):
+    """v10 默认档波动层：仓位 = clip(TV(ER)/vol20, 0, 1) + 10pp/5日死区。
+
+    ER 只判趋势纯度不判涨跌；adaptive=False 时 TV 恒为 20%（固定 TV20 对照档）。
+    只用 close 自算（v10 用真实指数），Wave 预热 vol/ER 未就绪时 raw=1.0 对齐 v10。
+    """
+    s = pd.Series(np.asarray(close, dtype=float))
+    n = len(s)
+    ret = s.diff()
+    vol = (s.pct_change(fill_method=None).rolling(VL_VOL_WIN, min_periods=VL_VOL_WIN)
+           .std(ddof=1).to_numpy() * np.sqrt(252.0))
+    if adaptive:
+        path = ret.abs().rolling(VL_ER_N, min_periods=VL_ER_N).sum().to_numpy()
+        er = (s - s.shift(VL_ER_N)).abs().to_numpy() / path
+        fast, states = False, []
+        for v in er:
+            if np.isfinite(v):
+                if v >= VL_ER_HI:
+                    fast = True
+                elif v <= VL_ER_LO:
+                    fast = False
+            states.append(fast)
+        tv = np.where(states, VL_TV_HI, VL_TV_LO)
+    else:
+        tv = np.full(n, VL_TV_HI)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        raw = np.clip(tv / vol, 0.0, 1.0)
+    raw = np.where(np.isfinite(raw), raw, 1.0)          # vol=0 / 预热 -> 满仓
+    gap = VL_DEAD_DAYS if adaptive else 0
+    out = np.empty(n, dtype=float)
+    cur, last = float(raw[0]), 0
+    out[0] = cur
+    for i in range(1, n):
+        if abs(raw[i] - cur) >= VL_DEAD - 1e-12 and (i - last) >= gap:
+            cur, last = float(raw[i]), i
+        out[i] = cur
+    return out
+
+
 def _win(eq, dates, trades, d0, d1):
     """在全历史回测出的净值/成交上切窗口（含成本，净值起点归 1）。"""
     idx = [i for i, d in enumerate(dates) if d0 <= d <= d1]
@@ -217,7 +265,7 @@ def _rank(res, bh, win):
     return [x[0] for x in cand[:3]]
 
 
-def _blend(sigs, top, delta):
+def _blend(sigs, top, delta, vl_ad, vl_fix):
     a, b, c = (sigs[x] for x in top)
     pos = [sigs[x] for x in top if delta.get(x, 0.0) > 0.0]
     n_pos = len(pos)
@@ -236,6 +284,11 @@ def _blend(sigs, top, delta):
         "TOP3_POS": np.mean(pos, axis=0) if n_pos >= 2 else a,
         "TOP3_ALL": all_vote,
         "TOP3_MAJ": maj_vote,
+        "VL_ONLY": vl_ad,                              # 纯波动层（v10 ER 自适应），无方向
+        "VL_FIX20": vl_fix,                            # 纯波动层（固定 TV20）对照
+        "TOP1_VL": a * vl_ad,                          # 方向 × 波动层：top1 仓位再乘风险预算
+        "TOP3_ALL_VL": all_vote * vl_ad,
+        "TOP3_MAJ_VL": maj_vote * vl_ad,
     }
 
 
@@ -258,6 +311,7 @@ def main():
         if len(close) != len(dates) or len(close) <= base.WARMUP + MIN_DAYS:
             continue
         sigs = _sig_set(close, r, code, dates)
+        vl_ad, vl_fix = _vol_layer(close, adaptive=True), _vol_layer(close, adaptive=False)
         res = {}
         for lb, sig in sigs.items():
             if lb == BH:
@@ -278,7 +332,7 @@ def main():
             delta = {lb: (res[lb][win]["ann"] - bh[win]["ann"])
                      for lb in LABELS if res[lb].get(win) is not None}
             combos = {}
-            for name, sig in _blend(sigs, top, delta).items():
+            for name, sig in _blend(sigs, top, delta, vl_ad, vl_fix).items():
                 m, eq, tr = base.backtest(close, sig, dates, code)
                 combos[name] = {"m": m}
                 for wn, (d0, d1) in windows.items():
@@ -365,7 +419,11 @@ def main():
         "- 组合 = 对**目标仓位序列**做算术/极值合成（不是对净值合成），换手费按合成后的"
         "`|Δw|` 重新计，因此组合不会白拿分散收益。",
         "- 两段窗口：训练 ≤2022-12-31 用于选 top3；检验 2023-01-01 起只评估一次。"
-        "长历史标的从各自第 61 根开始，窗口不足 60 个交易日的不计入该窗口统计。", "",
+        "长历史标的从各自第 61 根开始，窗口不足 60 个交易日的不计入该窗口统计。",
+        "- 波动层：照搬 `vol_legs/v10_vol_layer` 默认档 `仓位 = min(1, TV(ER)/vol20)` —— "
+        "ER(20)≥0.40 切 TV20%、≤0.30 切 TV10%（中间滞回）；幅度 10pp + 时间 5 日死区；"
+        "ER 只判路径效率不判涨跌。本研究只用 ETF 自身收盘算 vol/ER（v10 用真实指数），"
+        "属同规则代理口径。", "",
         "## 2. 组合定义", "",
         "| 名称 | 合成方式 | 含义 |",
         "|---|---|---|",
@@ -376,7 +434,12 @@ def main():
         "| TOP2_OR | max(1,2) | 任一策略看多就满仓（并集） |",
         "| TOP3_POS | 前三中 Δ年化>0 的等权 | 只保留训练/全样本里真跑赢恒持的 |",
         "| TOP3_ALL | 前三中 Δ年化>0 者全部看多才满仓，否则空仓 | 一票否决（全过才做多） |",
-        "| TOP3_MAJ | 前三中 Δ年化>0 者过半看多就满仓，否则空仓 | 多数决，恰好一半也算通过 |", "",
+        "| TOP3_MAJ | 前三中 Δ年化>0 者过半看多就满仓，否则空仓 | 多数决，恰好一半也算通过 |",
+        "| VL_ONLY | min(1, TV(ER)/vol20) | 纯 v10 波动层，无方向门 |",
+        "| VL_FIX20 | min(1, 20%/vol20) | 固定 TV20 波动层对照（无 ER） |",
+        "| TOP1_VL | top1 仓位 × VL_ONLY | 方向 × 风险预算：看多时再按波动压仓 |",
+        "| TOP3_ALL_VL | TOP3_ALL × VL_ONLY | 全过看多后再过波动层 |",
+        "| TOP3_MAJ_VL | TOP3_MAJ × VL_ONLY | 过半看多后再过波动层 |", "",
     ]
 
     for wn, sec, label in (("full", "3", "全样本（样本内参考）"),
@@ -436,6 +499,11 @@ def main():
           "当作一票看多；前者全票通过才满仓、后者过半（含恰好一半）就满仓，否则空仓。若前三里"
           "没有 Δ年化>0 者，两者都空仓；只剩 1 者时两者都等同该策略本身。与 TOP3_POS 的连续"
           "仓位平均口径不同 —— 投票输出 0/1 全进全出。",
+          "- 波动层五档是**照搬 v10 默认规则的同源实现**：ER / vol 只用本研究 ETF 自身收盘"
+          "自算（v10 用真实指数，且 0.1% 单边成本、252 日年化 vol 相同，但 v10 空仓计息按 252 "
+          "日历、本研究 365 日历日），故数字不能与 v10 报告逐位对照，只作「方向 × 风险预算」的"
+          "方向性探索。VL_ONLY / VL_FIX20 无涨跌方向，只压仓；TOP1_VL / TOP3_*_VL 是方向仓位"
+          "再乘波动层（看多时仍按 vol20 压仓，空仓时乘完仍空仓）。",
           "- 配对胜率的置信区间仍宽；不要把 1~2pp 的差距当结论。",
           "- 机械规则输出，非投资建议。研究产物，不进每日操作看板。", ""]
 

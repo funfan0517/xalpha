@@ -181,6 +181,61 @@ def tercile(panels: dict, rets: pd.DataFrame, h: int = 6) -> dict:
     return {str(k): (float(v["mean"]), int(v["count"])) for k, v in g.iterrows()}
 
 
+# ------------------------------------------------------------------ 权重口径对照
+def drop_top3_excess(strat: pd.Series, bench: pd.Series) -> float:
+    """剔除「策略相对基准贡献最大」的 3 个月后，年化优势还剩多少（pp 小数）。"""
+    d = (strat - bench).dropna()
+    if d.empty:
+        return float("nan")
+    drop = d.nlargest(3).index
+    return stats(strat.drop(drop))["cagr"] - stats(bench.drop(drop))["cagr"]
+
+
+def halves(strat: pd.Series) -> dict:
+    """前半段 / 后半段年化（检验结论是否只在某一段成立）。"""
+    s = strat.dropna()
+    h = len(s) // 2
+    return {"front": stats(s.iloc[:h])["cagr"], "back": stats(s.iloc[h:])["cagr"]}
+
+
+def weight_cmp(S_base: dict, S_eq: dict, rets: pd.DataFrame) -> dict:
+    """原权重 vs 五因子等权 —— 只换 `weights`，标的池/样本/规则全同。"""
+    key = "横截面 top2 + 时间减仓"
+    out = {}
+    for tag, S_, src in (("原权重 35/20/16/15/14", S_base, rule.W),
+                         ("五因子等权 各 1/5", S_eq, rule.W_EQ)):
+        main, bench = S_["sims"][key], S_["sims"][rule.BASE_LABEL]
+        tq = S_["temp_valued"]
+        out[tag] = dict(
+            weights={k: round(float(v), 4) for k, v in src.items()},
+            stats=stats(main),
+            bench=stats(bench),
+            adv=stats(main)["cagr"] - stats(bench)["cagr"],
+            adv_d3=drop_top3_excess(main, bench),
+            halves=halves(main),
+            expo=float(S_["m_time"].mean()),
+            cut_n=int((S_["m_time"] < 1).sum()),
+            board_mean=float(S_["board"].mean()),
+            board_q=float(S_["board_q"].mean()),
+            cs3=cs_ic(tq, rets, hs=(3,))[3][0],
+            cs6=cs_ic(tq, rets, hs=(6,))[6][0],
+        )
+    # 等权相对原权重的温度偏移（用板块温度差衡量，比逐只比更稳）
+    a, b = S_base["board"], S_eq["board"]
+    both = pd.concat([a, b], axis=1).dropna()
+    out["diff"] = {
+        "board_corr": float(both.corr().iloc[0, 1]) if len(both) > 2 else float("nan"),
+        "board_mae": float((both.iloc[:, 1] - both.iloc[:, 0]).abs().mean()),
+        "cagr": (out["五因子等权 各 1/5"]["stats"]["cagr"]
+                 - out["原权重 35/20/16/15/14"]["stats"]["cagr"]),
+        "calmar": (out["五因子等权 各 1/5"]["stats"]["calmar"]
+                   - out["原权重 35/20/16/15/14"]["stats"]["calmar"]),
+        "adv_d3": (out["五因子等权 各 1/5"]["adv_d3"]
+                   - out["原权重 35/20/16/15/14"]["adv_d3"]),
+    }
+    return out
+
+
 # ------------------------------------------------------------------ 主流程
 def load_rets() -> pd.DataFrame:
     navs = pool.load_navs(codes=rule.CODES)
@@ -239,10 +294,12 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     base = build(weights=rule.W, refresh=args.refresh)
+    eqv = build(weights=rule.W_EQ, refresh=False)          # 对照：五因子等权（各 1/5）
     nopb = build(weights=rule.W_NO_PB, refresh=False)
     # 旧口径对照：中证加权 PE + 合成 PB（rule.VALUATION_SRC 改口径后仍可复现）
     legacy = build(weights=rule.W, refresh=False, src="csindex")
     S = sims_of(base)
+    S_eq = sims_of(eqv)
     S4 = sims_of(nopb)
     S_legacy = sims_of(legacy)
 
@@ -302,10 +359,14 @@ def main(argv=None) -> int:
     pb_gap = _pb_gap(legacy["panels"])
     pb_gap_ew = _pb_gap(base["panels"])
 
-    ctx = dict(base=base, nopb=nopb, legacy=legacy, S=S, S4=S4, S_legacy=S_legacy,
+    # 权重口径对照：原权重 vs 五因子等权（同一批标的、同一段样本，只换 weights）
+    wcmp = weight_cmp(S, S_eq, rets)
+
+    ctx = dict(base=base, eqv=eqv, nopb=nopb, legacy=legacy,
+               S=S, S_eq=S_eq, S4=S4, S_legacy=S_legacy,
                sens=sens, sens_abs=sens_abs, xs=xs, yearly=yearly,
                robust=robust, sim_abs=sim_abs, m_abs=m_abs,
-               pb_gap=pb_gap, pb_gap_ew=pb_gap_ew,
+               pb_gap=pb_gap, pb_gap_ew=pb_gap_ew, wcmp=wcmp,
                val_src={c: p.get("val_src") for c, p in base["panels"].items()},
                ic=ts_ic(base["panels"], rets),
                cs=cs_ic(S["temp_valued"], rets), tri=tercile(base["panels"], rets),
@@ -329,6 +390,11 @@ def main(argv=None) -> int:
           f"回撤 {st['dd'] * 100:6.1f}%  Calmar {st['calmar']:5.2f}")
     print(f"[v9bt] 估值口径 {rule.VALUATION_SRC} · 合成口径 PB−PE 最大差 {pb_gap:.6f}"
           f" · 等权口径真实最大差 {pb_gap_ew:.2f} 分")
+    for tag in ("原权重 35/20/16/15/14", "五因子等权 各 1/5"):
+        v = wcmp[tag]
+        print(f"[v9bt] {tag:22s} 年化 {v['stats']['cagr'] * 100:5.1f}%  "
+              f"Calmar {v['stats']['calmar']:5.2f}  vs基准 {v['adv'] * 100:+5.1f}pp  "
+              f"剔3月 {v['adv_d3'] * 100:+5.1f}pp  cs6 {v['cs6']:+.3f}")
     for name, v in ctx["S_legacy"]["sims"].items():
         st = stats(v)
         print(f"[v9bt] 旧口径 {name:20s} 年化 {st['cagr'] * 100:5.1f}%  Calmar {st['calmar']:5.2f}")
@@ -344,6 +410,17 @@ def _write_summary(ctx: dict) -> None:
     legacy_sims = {k: {kk: (None if not np.isfinite(vv) else round(float(vv), 4))
                        for kk, vv in stats(v).items()}
                    for k, v in ctx["S_legacy"]["sims"].items()}
+    wcmp = {}
+    for tag in ("原权重 35/20/16/15/14", "五因子等权 各 1/5"):
+        v = ctx["wcmp"][tag]
+        wcmp[tag] = {"weights": v["weights"],
+                     "stats": {kk: (None if not np.isfinite(vv) else round(float(vv), 4))
+                               for kk, vv in v["stats"].items()},
+                     "adv": round(float(v["adv"]), 4),
+                     "adv_d3": round(float(v["adv_d3"]), 4),
+                     "expo": round(v["expo"], 4),
+                     "cs3": round(float(v["cs3"]), 4),
+                     "cs6": round(float(v["cs6"]), 4)}
     out = {
         "window": f"{rets.index[0]:%Y-%m}~{rets.index[-1]:%Y-%m}",
         "months": int(len(rets)),
@@ -357,6 +434,7 @@ def _write_summary(ctx: dict) -> None:
             "pb_gap_ew": round(float(ctx["pb_gap_ew"]), 6),
             "sources": {c: v for c, v in ctx["val_src"].items()},
         },
+        "weight_cmp": wcmp,
         "legacy_sims": legacy_sims,
         "flags": {"xs": rule.XS_ENABLED, "time": rule.TIME_ENABLED},
     }
@@ -446,6 +524,46 @@ def render(ctx: dict) -> str:
     L += ["",
           f"合成口径下 `PB 分位 − PE 分位` 最大差 **{ctx['pb_gap']:.6f}**（恒等式）；"
           f"等权口径下是 **{ctx['pb_gap_ew']:.2f} 分** —— PB 第一次带上独立信息。", ""]
+
+    # ---------------- 〇.2 权重口径对照
+    wc = ctx["wcmp"]
+    k_old, k_eq = "原权重 35/20/16/15/14", "五因子等权 各 1/5"
+    o, e, df_ = wc[k_old], wc[k_eq], wc["diff"]
+    L += ["## 〇.2 权重口径对照：原权重 vs 五因子等权", "",
+          "外部规则 R0-1 的 35/20/16/15/14 **是生产权重，不改**。本节只做对照 ——"
+          "同池、同样本、同规则，**只把 `rule.W` 换成 `rule.W_EQ`（各 1/5）重算温度**，"
+          "检验「35% 的利差独占权重」是不是过度。", "",
+          "| 口径 | 利差 | PE | PB | 乖离 | 位置 | 年化 | 最大回撤 | Calmar | 平均仓位 |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for tag, v in ((k_old, o), (k_eq, e)):
+        w = v["weights"]
+        st = v["stats"]
+        L.append(f"| {tag} | {w['spread']:.0%} | {w['pe']:.0%} | {w['pb']:.0%} | "
+                 f"{w['dev']:.0%} | {w['pos']:.0%} | {_p(st['cagr'])} | {_p(st['dd'])} | "
+                 f"**{_n(st['calmar'])}** | {v['expo']:.0%} |")
+    L += ["",
+          "| 口径 | vs 基准 | 剔除贡献最大 3 月后 | 前段年化 | 后段年化 | 横截面 IC 3M | 横截面 IC 6M | 板块均温 |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for tag, v in ((k_old, o), (k_eq, e)):
+        L.append(f"| {tag} | {_pp(v['adv'])} | **{_pp(v['adv_d3'])}** | "
+                 f"{_p(v['halves']['front'])} | {_p(v['halves']['back'])} | "
+                 f"{_n(v['cs3'])} | {_n(v['cs6'])} | {v['board_mean']:.1f} |")
+    L += ["",
+          f"- 等权把板块温度整体抬高 **{df_['board_mae']:+.1f} 分**（逐月平均绝对差），"
+          f"两版温度的月份相关系数 **{df_['board_corr']:.4f}** —— 形状几乎不变，只挪了水平。",
+          f"- 主方案（top2 + 时间减仓）年化 {_pp(df_['cagr'])}、Calmar {df_['calmar']:+.2f}；"
+          f"剔除最强 3 月后的超额从 {o['adv_d3'] * 100:+.1f}pp 变成 {e['adv_d3'] * 100:+.1f}pp"
+          f"（改善 {df_['adv_d3'] * 100:+.1f}pp）。",
+          f"- 关键读数：等权版剔除 3 月后超额 **{e['adv_d3'] * 100:+.1f}pp** —— "
+          + ("仍为负，**没有跨过「弱倾斜换不来 alpha」这条线**，"
+             "所以只作对照，不替换生产权重。"
+             if e["adv_d3"] < 0 else
+             "转正，但 80 个月、6 只高相关标的的样本不足以据此改权重，仍只作对照。"),
+          f"- 增量来源归因：年化 {_pp(df_['cagr'])} 来自「利差权重 35% → 20%」，"
+          "不是「五因子等权」这个形式本身 —— 利差是 `_div_yield_m.csv` 的分位，"
+          "4 只标的是 000922 变化率代理、横截面相关 1.000，给它 35% 等于给单一时间序列 35% 暴露。",
+          "", "> 复现：`rule.W_EQ`。`factors.build(weights=rule.W_EQ)` 即可重算，"
+          "`daily.py` 与看板仍走 `rule.W`。", ""]
 
     # ---------------- 一
     L += ["## 一、PB 在**合成口径**下是重复的（等权口径下不是）", "",

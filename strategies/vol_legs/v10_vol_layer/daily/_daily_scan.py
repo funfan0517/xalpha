@@ -4,11 +4,12 @@
 流程：
 1. **先刷新数据**：真实指数长库 `data/_global_index_klines.json` / `_cn_index_klines.json`；
    信号与回测价格同源；加 `--no-refresh` 用本地缓存，报告会标「未刷新」；
-2. 对每条腿各算：ER(20) 状态（趋势态 TV20% / 震荡态 TV10%）、`vol20`、
+2. 对每条腿各算：ER(20) 状态（逐腿趋势档/震荡档 TV）、`vol20`、
    目标仓位 `min(1, TV(ER)/vol20)`、与现仓的差、**下一次会动的阈值**、数据新鲜度；
 3. 输出：今日是否有动作、逐腿读数、仓位阶梯、最近 8 次调仓。
 
-默认档 = `ER20/10 + 10pp 幅度死区 + 5 日时间死区`（2026-11-17 用户指定）。
+默认档 = `ER5/15 + 逐腿覆盖（中证A500 / 沪深300 / 科创50 20%/0%，恒生科技 20%/5%）+ 10pp 幅度死区 + 5 日时间死区`
+（2026-12-16 用户指定；网格扫描方法见 README §3.3）。
 **没有涨跌方向判断**：ER 只判趋势纯度，不判多空；永远做多，只调露多少。
 
 产物（相对本文件）：daily/_v10_vol_layer_daily.md / _v10_vol_layer_daily.json。
@@ -43,8 +44,8 @@ def leg_view(leg, refreshed, fails, us_latest):
     sig = vl.load_signal(leg)
     v = float(vl.vol_series(leg).iloc[-1])
     tv_now = float(vl.tv_series(leg).iloc[-1])
-    er_now = bool(vl.er_state(vl.efficiency_ratio(sig, p["ER_N"]),
-                              p["ER_HI"], p["ER_LO"]).iloc[-1])
+    er_now = bool(vl.state_of(leg).iloc[-1])
+    gate_now = p.get("STATE_BY_LEG", {}).get(leg, p.get("STATE", "er"))
     tgt = vl.target_now(leg)
 
     d_sig = sig.index[-1]
@@ -70,7 +71,7 @@ def leg_view(leg, refreshed, fails, us_latest):
         exec=cfg["exec"], exec_name=cfg["exec_name"], signal=cfg["idx"],
         nav_date=nav.index[-1].date().isoformat(), sig_date=d_sig.date().isoformat(),
         nav=float(nav.iloc[-1]), close=float(sig.iloc[-1]),
-        vol=v, tv=tv_now, er_fast=er_now, scale=tv_now / v,
+        vol=v, tv=tv_now, er_fast=er_now, gate=gate_now, scale=tv_now / v,
         target=tgt, state=state_now, level=vl.level_name(state_now), pending=pending,
         action=("下调 → " if pending is not None and pending < state_now else
                 "上调 → " if pending is not None else "维持") +
@@ -119,13 +120,16 @@ def main():
 
     comb = sum(r["state"] * r["band"] for r in rows)
     comb_tgt = sum(r["target"] * r["band"] for r in rows)
+    _ov = vl.TV_BY_LEG or {}
+    tv_ov_txt = ("、".join(f"{vl.rule.LEGS[k]['name']} {hi:.0%}/{lo:.0%}"
+                          for k, (hi, lo) in _ov.items()) if _ov else "无")
 
     L = [
         f"# 波动资产 · V10（ER 自适应波动层）· 每日操作（{last_date}）",
         f"> 池 = **全七腿**（{', '.join(vl.rule.LEGS[k]['name'] for k in vl.POOL)}）；"
         f"{vl.vdata.us_signal_exec_desc()}。",
         f"> 规则：`仓位 = min(1, TV(ER) / vol{vl.VOL_WIN})`；ER(20) 趋势态 TV {vl.TV:.0%} / "
-        f"震荡态 TV {vl.TV_LOW:.0%}，**无涨跌方向判断**（永远做多，只调深度）；"
+        f"震荡态 TV {vl.TV_LOW:.0%}（逐腿覆盖 {tv_ov_txt}），**无涨跌方向判断**（永远做多，只调深度）；"
         f"日频 · 幅度死区 {vl.DEAD:.0%} + 时间死区 {vl.DEAD_DAYS} 日 · "
         f"单边成本 {vl.COST:.1%} · 空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。",
         "> 成交：信号日收盘决策 → **次一交易日收盘净值**（QDII 净值滞后 1~2 日，实盘按 T+1~T+2 提交）。",
@@ -137,10 +141,11 @@ def main():
         "|---|---|---:|---:|---:|---:|---|---|---:|---:|---|",
     ]
     for r in rows:
+        thr_dn = "—" if r["thr_down"] is None else f"{r['thr_down']:.1%}"
         L.append(f"| {r['name']} | {'趋势态' if r['er_fast'] else '震荡态'} | {r['tv']:.0%} | "
                  f"**{r['state']:.0%}** | {r['vol']:.2%} | {r['scale']:.2f}× | "
                  f"{r['target']:.0%} | {r['action']} | {r['thr_up']:.1%} | "
-                 f"{r['thr_down']:.1%} | {r['fresh']} |")
+                 f"{thr_dn} | {r['fresh']} |")
     L += [
         "",
         (f"**有动作：{'、'.join(r['name'] for r in downs)} 下调"
@@ -152,7 +157,8 @@ def main():
         f"目标 {comb_tgt:.1f}pp（{comb_tgt / 20:.0%}）。",
         "",
         "> 与 v7 / v8 不同：**这一支不看涨跌方向**，但 ER 会判趋势纯度。"
-        "它不会因为「跌破年线」或「死叉」而清仓；震荡态会把 TV 压到 10%，"
+        "它不会因为「跌破年线」或「死叉」而清仓；震荡态会把 TV 压到 "
+        f"{vl.TV_LOW:.0%}（A500/沪深300/科创50 覆盖为 0%），"
         "慢熊不再必然满仓，但仍不是价格方向门。",
         "",
         "## 仓位阶梯（TV(ER) / vol → 仓位）",
@@ -201,11 +207,14 @@ def main():
         "",
         "## 提醒",
         "",
-        "- **没有涨跌方向保护，但有 ER 状态门**：震荡态 TV 压到 10%，慢熊不再必然满仓；"
+        "- **没有涨跌方向保护，但有 ER 状态门**：震荡态 TV 压到 5%（三腿覆盖为 0%），慢熊不再必然满仓；"
         "但 ER 只判趋势纯度，2000-2002 那种慢熊仍是外推，**别把回测数字外推长熊**。",
         "- **它治急跌**：2020 年 3 月波动率 5 天内爆表，仓位自动降下来 —— 不需要判断涨跌方向。",
-        "- **换手不低**：默认 D 档已用 5 日时间死区压过一轮，但仍高于固定 TV20；"
+        "- **换手不低**：默认 D 档已用 5 日时间死区压过一轮，但仍高于固定 TV；"
         "场外 0.6% 口径的拖累见回测对应档，怕摩擦就调宽幅度死区、关掉 ER 或改用 v9。",
+        "- **逐腿覆盖后的仓位差异**：全局 15/5 腿平均仓位约 40%；A500/沪深300/科创50 覆盖为 20%/0% 后"
+        "平均仓位约 25%/25%/22%。要调整年化/回撤权衡，改 `vol_layer.TV_BY_LEG` 逐腿两档"
+        "（标准流程见 README §3.3，须过 §11 五条判定）。",
         "- **QDII 通道**：纳指/标普 QDII 可能限购、暂停申购或溢价 —— 触发降仓时若无法赎回，"
         "按纪律顺延到下一可交易日，**不要为追规则去买场内溢价**。",
         "- 与主策略的关系：本变种只管**全七腿各露多少目标带**（带位仍由 `rule` 决定），"
@@ -221,6 +230,7 @@ def main():
             "strategy": vl.LABEL,
             "as_of": last_date,
             "rule": {"adaptive": vl.ADAPTIVE, "tv": vl.TV, "tv_low": vl.TV_LOW,
+                     "tv_by_leg": {k: list(v) for k, v in (vl.TV_BY_LEG or {}).items()},
                      "er_n": vl.ER_N, "er_hi": vl.ER_HI, "er_lo": vl.ER_LO,
                      "vol_win": vl.VOL_WIN, "dead": vl.DEAD, "dead_days": vl.DEAD_DAYS,
                      "floor": vl.FLOOR, "trigger": vl.TRIGGER, "signal": "index",

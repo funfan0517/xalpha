@@ -31,10 +31,10 @@ import _exec_gate as _EXEC  # noqa: E402
 OUT_MD = os.path.join(_HERE, "_v16_daily.md")
 OUT_JSON = os.path.join(_HERE, "_v16_daily.json")
 RECENT = 20
-RULE_TXT = "MA200 上方用 V10 波动层（ER20/10 + 5 日死区），下方用 V12 八态趋势"
+RULE_TXT = "MA200 上方用 V10 波动层（ER5/15 + 5 日死区，2026-12-14 由 ER10/20 下调），下方用 V12 八态趋势"
 NOTE = ("_beat_best_top3.md（2026-12-03 重跑，含执行层 10pp 阈值）：SW MA200→V12 同尺夏普 "
         "0.77→0.81、后段 0.94→1.01、回撤 −27.38%→−12.97%、换手 20.8→27.7 次/年；"
-        "MA 100~250 邻域仍全部过线。")
+        "MA 100~250 邻域仍全部过线。2026-12-14 V10 档位降到 ER5/15 后本策略数字已变，见 backtest/_v16_bt.md。")
 
 
 def act_of(cur, prev):

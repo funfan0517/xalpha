@@ -5,7 +5,7 @@
 - **上格青色实线** = 本策略净值（起点 = 1，ER 自适应仓位）；
 - **上格浅灰实线** = 恒持满仓的净值（同起点，基准），用来直观看「降仓有没有帮上忙」；
 - **下格实线** = 带内仓位（0~100% 的阶梯，由 `min(1, TV(ER)/vol20)` 决定）；
-- **下格右轴红线** = `vol20`，虚线阶梯 = `TV(ER)`（趋势态 20% / 震荡态 10%）；
+- **下格右轴红线** = `vol20`，虚线阶梯 = `TV(ER)`（逐腿趋势档/震荡档，见 `vol_layer.TV_BY_LEG`）；
   vol 线在 TV 之上 → 仓位 < 100%；
 - **▲/▼** = 单次仓位变动 ≥ 20pp 的大动作（小动作太多，全画会糊）。
 
@@ -115,9 +115,10 @@ def plot(leg, out_dir=_HERE, years=None):
     axv = axp.twinx()
     axv.plot(idx, vol.to_numpy(), color=C_VOL, lw=0.9, alpha=0.85, zorder=4)
     axv.step(idx, tv.to_numpy(), where="post", color=C_VOL, lw=0.9, ls="--", alpha=0.65, zorder=4)
-    axv.set_ylim(0, max(float(vol.max()) * 1.08, vl.TV * 2))
-    axv.set_yticks([0, vl.TV_LOW, vl.TV, 0.4, 0.6, 0.8])
-    axv.set_yticklabels(["0%", f"TV {vl.TV_LOW:.0%}", f"TV {vl.TV:.0%}",
+    tv_hi, tv_lo = vl.tv_pair(leg)
+    axv.set_ylim(0, max(float(vol.max()) * 1.08, tv_hi * 2))
+    axv.set_yticks([0, tv_lo, tv_hi, 0.4, 0.6, 0.8])
+    axv.set_yticklabels(["0%", f"TV {tv_lo:.0%}", f"TV {tv_hi:.0%}",
                          "40%", "60%", "80%"], fontsize=8.2, color=C_VOL)
     axv.set_ylabel(f"vol{vl.VOL_WIN}（年化，右轴）· TV(ER)", fontsize=9, color=C_VOL)
     for a in (ax, axp):
@@ -143,7 +144,7 @@ def plot(leg, out_dir=_HERE, years=None):
               columnspacing=1.0, handletextpad=0.5, borderaxespad=0.2)
 
     fig.text(0.045, 0.968,
-             f"{cfg['name']}（{cfg['idx']}）ER 自适应波动层 TV{vl.TV:.0%}/{vl.TV_LOW:.0%}"
+             f"{cfg['name']}（{cfg['idx']}）ER 自适应波动层 TV{tv_hi:.0%}/{tv_lo:.0%}"
              f" · 日频 · 无涨跌方向判断{period}",
              ha="left", fontsize=13.6, color="#1b2b3a", weight="bold")
     fig.text(0.045, 0.937,
@@ -158,12 +159,12 @@ def plot(leg, out_dir=_HERE, years=None):
              ha="left", fontsize=9.4, color="#5b6b7a")
 
     note = [
-        f"规则：仓位 = min(1, TV(ER)/vol{vl.VOL_WIN})，ER≥{vl.ER_HI:.2f} → TV {vl.TV:.0%}、"
-        f"ER≤{vl.ER_LO:.2f} → TV {vl.TV_LOW:.0%}；幅度死区 {vl.DEAD:.0%} + "
+        f"规则：仓位 = min(1, TV(ER)/vol{vl.VOL_WIN})，ER≥{vl.ER_HI:.2f} → TV {tv_hi:.0%}、"
+        f"ER≤{vl.ER_LO:.2f} → TV {tv_lo:.0%}；幅度死区 {vl.DEAD:.0%} + "
         f"时间死区 {vl.DEAD_DAYS} 日；信号 = 真实指数（{cfg['idx']}）日频，成交 = 次一交易日收盘净值。",
         f"扣费按单边 {vl.COST:.1%}；空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。"
         "下格 vol 线在 TV 虚线之上 → 仓位必然低于 100%。",
-        "ER 只判路径效率、不判涨跌：慢熊里会切 TV10% 档，但仍非价格方向门。"
+        f"ER 只判路径效率、不判涨跌：慢熊里会切 TV{tv_lo:.0%} 档，但仍非价格方向门。"
         "机械规则输出，非投资建议。",
     ]
     fig.text(0.045, 0.012, "\n".join(note), fontsize=8.4, color="#5b6b7a", linespacing=1.5,

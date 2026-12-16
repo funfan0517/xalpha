@@ -1,19 +1,23 @@
 # -*- coding: utf-8 -*-
 """波动资产 · V10 变种：**全七腿 ER 自适应波动层**（日频 · 无涨跌方向 · 连续仓位）。
-（2026-11-17 由 ndx/spx 两腿扩到全七腿；同日按用户指定把 `ER20/10 + 5日死区` 设为默认。）
+（2026-11-17 由 ndx/spx 两腿扩到全七腿；同日 `ER10/20 + 5日死区` 设为默认。
+ 2026-12-14 用户指定把两档 TV 下调为 **ER5/15**（震荡 5% / 趋势 15%）。
+ 2026-12-16 用户指定逐腿覆盖：**中证A500 / 沪深300 / 科创50 → 20%/0%**（趋势/震荡），恒生科技保持 20%/5%，
+ 其余腿沿用全局 15%/5%；两档 TV 的 35 对网格扫描方法见 README §3.3。）
 
 本变种 2026-11-17 起**池 = 全七腿**（`POOL = rule.LEG_ORDER`）；此前只服务 ndx/spx 两腿。
 **回测只做分腿，不做组合层**（`backtest.py` 无组合净值、无跨腿等权、无 v7/v8/v9 组合对照）。
 
 ## 1. 规则（一句话）
-`仓位 = min(1, TV(ER) / vol20)`：ER(20) 趋势态 TV=20%、震荡态 TV=10%；
-**没有涨跌方向判断** —— ER 只衡量「趋势走得干不干脆」，不预测上涨或下跌。
+`仓位 = min(1, TV(ER) / vol20)`：ER(20) 趋势态 TV=15%、震荡态 TV=5%（逐腿覆盖：中证A500 / 沪深300 /
+科创50 → 20%/0%，恒生科技 → 20%/5%）；**没有涨跌方向判断** —— ER 只衡量「趋势走得干不干脆」，不预测上涨或下跌。
 
 | 环节 | 规则 |
 |---|---|
 | 信号价 | 该腿**真实指数**收盘（美股为 `.NDX` / `.INX` 美元指数，黄金为 `518880`） |
 | 波动率 | `vol20` = 20 日收益标准差 × √252（**每条腿各算各的**） |
-| 风险预算 TV | ER(20) ≥ 0.40 → 趋势态 20%；≤ 0.30 → 震荡态 10%；中间维持（滞回，k=2） |
+| 风险预算 TV | 状态门 True → 趋势档 **15%**；False → 震荡档 **5%**（逐腿覆盖见下；默认门 = ER(20)：≥0.40 进、≤0.30 出、中间维持） |
+| 状态门 | **可插拔**（`STATE` / `STATE_BY_LEG`）：`er`（默认）/ `mom` / `volreg` / `ma200` / `none` |
 | 仓位 | `min(1, TV(ER) / vol20)`，不加杠杆、下限 0 |
 | 死区 | 幅度 `|Δ仓位| < 10pp` 不动手；时间距上次调仓 < 5 交易日不动手 |
 | 看盘频率 | **每日收盘**（月末档作对照） |
@@ -21,11 +25,22 @@
 | 成本 | 单边 0.1%（文档主口径；0.6% 场外现实口径见回测） |
 | 空仓计息 | 未投部分按货基 `rule.CASH_ANNUAL`（1.40%）逐日计息 |
 
-**「自适应」有两层**：①仓位随本腿 `vol20` 变；②TV 随 ER(20) 趋势纯度在 20%/10% 间切换。
-2026-11-17 用户指定默认档 = `research/probe_er/_probe_er_adaptive_7legs.py` 的 **D 方案**
-（ER20/10 + 10pp 幅度死区 + 5 日时间死区）；固定 TV20 保留为 `ADAPTIVE=False` 对照档。
-全腿证据：ER 在 **6/7 腿**严格过线（黄金不过）；D 档在纳指后段 0.95、A500 0.58、
-科创50 0.12，且比原生少 10~15% 调仓。
+**「自适应」有两层**：①仓位随本腿 `vol20` 变；②TV 随 ER(20) 趋势纯度在逐腿两档间切换
+（全局 15%/5%，覆盖见 `TV_BY_LEG`）。
+2026-11-17 曾把 `ER10/20 + 10pp 幅度死区 + 5 日时间死区`（probe_er 的 D 方案）设为默认；
+2026-12-14 按用户指令把两档 TV 下调为 **ER5/15**（见下）；2026-12-16 按 §11 五条判定
+（70/30 双段 + 全样本夏普增幅 >0.1 + MDD 恶化 ≤2pp + 平均仓位暴露 ≥20%）把
+中证A500 / 沪深300 / 科创50 的逐腿覆盖设为 **20%/0%**（趋势/震荡），详见 README §3.3。
+
+**2026-12-14 改档（ER5/15）的依据** —— `research/probe_tv_level/`：
+- 九档网格显示 TV 存在**平台**：震荡 5~10% × 趋势 10~15% 内部随便选，七腿平均夏普差异 ≤0.02；
+  现行 10/20 恰好停在平台边缘（趋势档 ≥20% 后段均夏普从 0.70 掉到 0.52~0.59）。
+- 逐档双升（同时胜过 10/20 的全样本与后段夏普）：**ER5/10 6/7、ER5/15 5/7**，10/20 为 0/7。
+- 选 5/15 而非 5/10 的理由：ER5/10 后段夏普最高（0.70）但年化全线掉约 3pp；
+  ER5/15 年化只掉约 1.5pp，A500/沪深300/恒科三腿全样本夏普更高（0.63/0.67/-0.02 vs 0.58/0.58/-0.07），
+  且恒科是 ER5/15 唯一由负转正更明显的一档（后段 +0.12）。
+- **不要用"扫甜点"动态定档**：`research/probe_tv_roll/` 的滚动样本外只有 1/7
+  （样本内甜点 7/7 是过拟合），甜点每次重扫都在换档。平台区间是稳的，甜点不是。
 
 ## 2. 为什么单独成一支
 在 v8 的波动层专项实测里出现了一个反直觉结果：**「金叉 × 波动层」反而打不过「只波动层」**。
@@ -35,12 +50,13 @@
 
 ## 3. 已知边界（先读，再看数字）
 - **没有涨跌方向判断，但有趋势状态门**：ER 只判「路径效率」，不判多空。
-  慢熊里 ER 会切到 10% 档，比原纯波动层好，但仍不是价格方向门。
+  慢熊里 ER 会切到 5% 档，比原纯波动层好，但仍不是价格方向门。
 - **样本自真实指数起点起**（A500/HS300/NDX/SPX 2005、黄金 2013-07、
   科创50 `SH000688` 2019-12、恒生科技 `HKHSTECH` 2020-07）；后两条腿样本短，结论降权。
-- **日频换手不低**：默认 D 档用 5 日死区压过一轮，但 ER 状态切换仍会让调仓高于固定 TV20；
-  0.6% 场外口径下要重看成本，怕摩擦就调宽死区或改用固定 TV20 / v9。
-- **永远满仓的错觉**：平均仓位高，但急跌那几天仓位会真降；要看最低仓位与时间序列。
+- **日频换手不低**：默认 D 档用 5 日死区压过一轮，但 ER 状态切换仍会让调仓高于固定 TV15；
+  0.6% 场外口径下要重看成本，怕摩擦就调宽死区或改用固定 TV / v9。
+- **永远满仓的错觉**：低 TV 档下平均仓位会被压到 40% 左右，急跌那几天还会再降；
+  要看最低仓位与时间序列，别只看平均。
 
 模拟结果，非投资建议。
 """
@@ -62,18 +78,47 @@ import engine             # noqa: E402
 import rule               # noqa: E402
 
 
-LABEL = "V10 全七腿 ER 自适应波动层（ER20/10 + 5日死区）"
+LABEL = "V10 全七腿 ER 自适应波动层（ER5/15 + 三腿 0/20 + 恒科 5/20 + 5日死区）"
 
 # ---------------------------------------------------------------- 1. 参数（唯一权威源）
 POOL = tuple(rule.LEG_ORDER)    # 策略标的池：全部七腿（2026-11-17 扩池）
-ADAPTIVE = True                 # 2026-11-17 用户指定默认：ER 切 TV20/10；False = 旧固定 TV20
-TV = 0.20                       # 趋势态目标波动（年化）
-TV_LOW = 0.10                   # 震荡态目标波动（年化）
+ADAPTIVE = True                 # ER 切 TV15/5；False = 固定 TV15（对照）
+TV = 0.15                       # 趋势态目标波动（年化）；2026-12-14 由 0.20 下调
+TV_LOW = 0.05                   # 震荡态目标波动（年化）；2026-12-14 由 0.10 下调
+
+# ---- 逐腿 TV 覆盖（2026-12-14 恒科；2026-12-16 加 A500/沪深300/科创50）----------
+# 未列出的腿用全局 `TV`/`TV_LOW`；列表里的腿用 `(趋势档, 震荡档)` 覆盖。
+# 2026-12-16 用户指定：中证A500 / 沪深300 / 科创50 改 (20%, 0%)；恒生科技保持 (20%, 5%)。
+# 依据 `research/probe_tv_platform_7030/`（2026-12-15 35 对网格 + §11 五条判定：
+# 70/30 双段夏普更高、全样本夏普增幅 >0.1、MDD 恶化 ≤2pp、平均仓位暴露 ≥20%）：
+# 三腿 20%/0% 相对 15%/5% 通过；恒科 lo=0 候选平均仓位均 <20% 被暴露约束淘汰，保留 20%/5%。
+# 两档网格扫描的标准流程见 README §3.3。
+TV_BY_LEG = {
+    "a500": (0.20, 0.00),
+    "hs300": (0.20, 0.00),
+    "kc50": (0.20, 0.00),
+    "hkt": (0.20, 0.05),
+}   # 腿 -> (趋势档 TV, 震荡档 TV_LOW)
 ER_N = 20                       # Kaufman 效率比窗口
 ER_HI, ER_LO = 0.40, 0.30       # ER 阈值（带滞回，中间维持）
 VOL_WIN = 20                    # 波动率窗口（日）。probe 里 10/20/60 都试过，20 最好
 DEAD = 0.10                     # 幅度死区：|Δ仓位| < 10pp 不动手
 DEAD_DAYS = 5                   # 时间死区：距上次调仓 < 5 交易日不动手（默认 D 档）
+
+# ---- 状态门（可插拔）------------------------------------------------
+# 语义：门为 True → 用 `TV`（趋势档），False → 用 `TV_LOW`（震荡档）。
+# `er` 是默认、也是唯一通过「四组审计」（条件收益 / 同暴露 / 随机对照 / 替代状态）的判据：
+# 纳指 / 黄金 / 科创50 p=0.00 强显著、标普弱显著；A500 / 沪深300 / 恒科 **等价于随机状态**
+# （见 `research/probe_er_validity/`）。
+# 替代门已按同一口径全量审计（`research/probe_gate_audit/`，7 腿 × 5 门 × 150 次随机对照）：
+# 28 次对比做 BH-FDR 校正后 **0 项存活**，故 `STATE_BY_LEG` 保持空 = 全池 `er`。
+# `mom`/`ma200` 是方向判据，在长期上涨标的上趋势态占比 65%~79%，退化成固定高档位。
+# 迁移到新标的时先跑那套审计，再按腿覆盖；未过审计的腿用 `none`（= 恒 TV_LOW，无门）更诚实。
+STATE = "er"                    # 全池默认状态门：er / mom / volreg / ma200 / none
+STATE_BY_LEG = {}               # 逐腿覆盖，如 {"spx": "mom"}；未列腿用 STATE（审计后为空）
+MOM_N = 20                      # mom 门：过去 N 日净变化 > 0
+MA_WIN = 200                    # ma200 门：收盘 > N 日均线
+REG_WIN = 756                   # volreg 门：vol 的 N 日滚动中位（3 年）
 FLOOR = 0.0                     # 仓位下限（0 = 极端波动时可以完全空仓）
 TRIGGER = "daily"               # "daily" = 逐日重算（默认）; "month" = 月末定仓（对照）
 SIGNAL = "index"                # 唯一口径：真实指数（保留字段名以兼容 params()）
@@ -86,9 +131,12 @@ W = {k: 1.0 / len(POOL) for k in POOL}     # 历史字段：分腿回测已不�
 def params(**kw):
     """参数打包：敏感性扫描用 `**{...}` 覆盖，不必改模块常量。"""
     p = dict(POOL=POOL, ADAPTIVE=ADAPTIVE, TV=TV, TV_LOW=TV_LOW,
+             TV_BY_LEG=TV_BY_LEG,
              ER_N=ER_N, ER_HI=ER_HI, ER_LO=ER_LO,
              VOL_WIN=VOL_WIN, DEAD=DEAD, DEAD_DAYS=DEAD_DAYS, FLOOR=FLOOR,
-             TRIGGER=TRIGGER, SIGNAL=SIGNAL, COST=COST, CASH_ANNUAL=CASH_ANNUAL)
+             TRIGGER=TRIGGER, SIGNAL=SIGNAL, COST=COST, CASH_ANNUAL=CASH_ANNUAL,
+             STATE=STATE, STATE_BY_LEG=STATE_BY_LEG,
+             MOM_N=MOM_N, MA_WIN=MA_WIN, REG_WIN=REG_WIN)
     p.update(kw)
     return p
 
@@ -159,17 +207,86 @@ def er_state(er, hi=ER_HI, lo=ER_LO):
     return pd.Series(out, index=er.index, dtype=bool)
 
 
+def state_er(sig, p):
+    """门① er（默认）：Kaufman ER 路径纯度 + 滞回。唯一通过四组审计的判据。"""
+    return er_state(efficiency_ratio(sig, p["ER_N"]), p["ER_HI"], p["ER_LO"])
+
+
+def state_mom(sig, p):
+    """门② mom：过去 N 日净变化 > 0（价格方向）。标普上替代 er 后段 0.55→0.68。"""
+    return (sig.astype("float64") - sig.astype("float64").shift(int(p["MOM_N"])) > 0).fillna(False)
+
+
+def state_volreg(sig, p):
+    """门③ volreg：当前 vol < 其 N 日滚动中位（低波动=好状态）。黄金上 1.15→1.33。"""
+    v = sig.pct_change().rolling(int(p["VOL_WIN"]), min_periods=int(p["VOL_WIN"])
+                                 ).std(ddof=1) * np.sqrt(252.0)
+    med = v.rolling(int(p["REG_WIN"]), min_periods=252).median()
+    return (v < med).fillna(False)
+
+
+def state_ma(sig, p):
+    """门④ ma200：收盘 > N 日均线（长期方向）。恒科上后段 -0.13→+0.11。"""
+    ma = sig.rolling(int(p["MA_WIN"]), min_periods=int(p["MA_WIN"])).mean()
+    return (sig > ma).fillna(False)
+
+
+def state_none(sig, p):
+    """门⑤ none：恒 False = 永远用震荡档 TV_LOW，无状态门（审计不过的腿用这个最诚实）。"""
+    return pd.Series(False, index=sig.index, dtype=bool)
+
+
+STATE_GATES = {"er": state_er, "mom": state_mom, "volreg": state_volreg,
+               "ma": state_ma, "ma200": state_ma, "none": state_none}
+
+
+def state_of(leg, p=None, as_of=None):
+    """该腿的布尔状态序列（True→`TV`，False→`TV_LOW`）。门型 = `STATE_BY_LEG[leg]` 或 `STATE`。
+
+    ⚠ **换门必须先过审计**：`research/probe_er_validity/`（门本身）+
+    `research/probe_gate_audit/`（门 × 腿全量，含 BH-FDR 校正）。未过审计就用替代门 =
+    用单次后段夏普挑参，极易过拟合；现行审计结论是 0/28 候选门经得起校正。
+    """
+    p = p or params()
+    sig = signal_of(leg, p, as_of=as_of)
+    if not len(sig):
+        return pd.Series(dtype=bool, index=sig.index)
+    kind = (p.get("STATE_BY_LEG") or {}).get(leg, p.get("STATE", "er"))
+    fn = STATE_GATES.get(str(kind).lower())
+    if fn is None:
+        raise KeyError(f"未知状态门 {kind!r}，可选 {sorted(STATE_GATES)}")
+    return fn(sig, p).reindex(sig.index).fillna(False).astype(bool)
+
+
 def tv_series(leg, p=None, as_of=None):
-    """风险预算 TV 序列：默认 ER 切 20%/10%；`ADAPTIVE=False` 时恒为 `TV`。"""
+    """风险预算 TV 序列：状态门选逐腿两档（全局 15%/5%，逐腿覆盖见 `TV_BY_LEG`）；`ADAPTIVE=False` 恒为 `TV`。
+
+    状态门走 `state_of()`，可按腿覆盖（`STATE_BY_LEG`）或整池替换（`STATE`）：
+    `er`（默认）/ `mom` / `volreg` / `ma200` / `none`。详见 `STATE_GATES` 与审计说明。
+
+    逐腿档位走 `tv_pair()`：`TV_BY_LEG` 里列出的腿用各自 `(趋势档, 震荡档)`，
+    其余腿用全局 `TV`/`TV_LOW`。
+    """
     p = p or params()
     sig = signal_of(leg, p, as_of=as_of)
     if not len(sig):
         return pd.Series(dtype="float64", index=sig.index)
+    hi, lo = tv_pair(leg, p)
     if not p.get("ADAPTIVE", False):
-        return pd.Series(float(p["TV"]), index=sig.index)
-    er = efficiency_ratio(sig, p["ER_N"])
-    fast = er_state(er, p["ER_HI"], p["ER_LO"])
-    return pd.Series(np.where(fast, float(p["TV"]), float(p["TV_LOW"])), index=sig.index)
+        return pd.Series(float(hi), index=sig.index)
+    fast = state_of(leg, p, as_of=as_of)
+    return pd.Series(np.where(fast, float(hi), float(lo)), index=sig.index)
+
+
+def tv_pair(leg, p=None):
+    """该腿的 `(趋势档 TV, 震荡档 TV_LOW)`：`TV_BY_LEG[leg]` 优先，否则全局两档。"""
+    p = p or params()
+    ov = (p.get("TV_BY_LEG") or {}).get(leg)
+    if ov:
+        if len(ov) != 2:
+            raise ValueError(f"TV_BY_LEG[{leg!r}] 须为 (趋势档, 震荡档) 两元组，实际 {ov!r}")
+        return float(ov[0]), float(ov[1])
+    return float(p["TV"]), float(p["TV_LOW"])
 
 
 def raw_scale(leg, p=None, as_of=None):
@@ -410,15 +527,20 @@ def _self_check():
         _n, st_m, dec_m = build(k, TRIGGER="month")
         v = float(vol_series(k).iloc[-1])
         tv_now = float(tv_series(k).iloc[-1])
-        er_now = bool(er_state(efficiency_ratio(load_signal(k), ER_N), ER_HI, ER_LO).iloc[-1])
+        fast_now = bool(state_of(k).iloc[-1])
+        kind = STATE_BY_LEG.get(k, STATE)
+        hi_p, lo_p = tv_pair(k)
+        tv_tag = f"TV{hi_p:.0%}/{lo_p:.0%}" + ("*" if k in (TV_BY_LEG or {}) else "")
         print(f"{k} {rule.LEGS[k]['name']}: 净值 {nav.index[0].date()}~{nav.index[-1].date()} "
               f"n={len(nav)} · 当前 {st.iloc[-1]:.0%}（月末档 {st_m.iloc[-1]:.0%}）· "
               f"目标 {target_now(k):.0%} = min(1, {tv_now:.0%}/{v:.0%}) · "
-              f"ER {'趋势态' if er_now else '震荡态'} · "
+              f"{kind} {'趋势态' if fast_now else '震荡态'} · {tv_tag} · "
               f"日频调仓 {len(dec)} 次 / 月末决策 {len(dec_m)} 条 · "
               f"仓位区间 {st.min():.0%}~{st.max():.0%}（均值 {st.mean():.0%}）")
-    print(f"ER 自适应波动层（默认 {'开' if ADAPTIVE else '关'}）· ER{ER_N} "
-          f"{ER_HI:.2f}/{ER_LO:.2f} → TV {TV:.0%}/{TV_LOW:.0%} · vol{VOL_WIN} · "
+    print(f"ER 自适应波动层（默认 {'开' if ADAPTIVE else '关'}）· 状态门 {STATE} "
+          f"（逐腿覆盖 {STATE_BY_LEG or '无'}）· ER{ER_N} {ER_HI:.2f}/{ER_LO:.2f} → "
+          f"TV {TV:.0%}/{TV_LOW:.0%}"
+          f"（逐腿覆盖 {TV_BY_LEG or '无'}）· vol{VOL_WIN} · "
           f"死区 {DEAD:.0%}/{DEAD_DAYS}日 · 下限 {FLOOR:.0%} · "
           f"触发 {TRIGGER} · 信号 {SIGNAL} · 单边成本 {COST:.1%} · 空仓 {CASH_ANNUAL:.2%}")
 

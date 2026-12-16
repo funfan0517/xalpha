@@ -590,8 +590,10 @@ _GIDX_LK = os.path.join(_ROOT, "data", "_global_index_klines.json")
 # `_us_index_klines.json` 只存了收盘价 —— 这不是数据取不到，是当时没存。
 GIDX = {
     "a500": ("SH000510", "中证A500 指数"),
+    "hs300": ("SH000300", "沪深300 指数"),
     "ndx": (".NDX", "纳斯达克100 指数"),
     "spx": (".INX", "标普500 指数"),
+    "kc50": ("SH000688", "科创50 指数"),
     "hkt": ("HKHSTECH", "恒生科技指数"),
 }
 
@@ -613,10 +615,11 @@ def refresh_global_index(legs=None, start="20050101"):
     落位仍是 `data/`（AGENTS.md §8.1）。
     """
     latest, fails = _idxcache.refresh(legs, start=start)
-    # 老接口按 leg 返回，转一次；`_idxcache` 内部按 code（它还要管 `SH000001` 这类非腿代码）
-    out_latest = {leg: latest.get(GIDX[leg][0], "") for leg in (legs or list(GIDX))}
-    out_fails = {leg: fails[GIDX[leg][0]] for leg in (legs or list(GIDX))
-                 if GIDX[leg][0] in fails}
+    # 老接口按 leg 返回，转一次；`_idxcache` 内部按 code（它还要管 `SH000001` 这类非腿代码）。
+    # 黄金腿是 ETF、不在 GIDX 里（由 v18 维护），`legs=None` 时跳过，否则 `GIDX[leg]` 会 KeyError。
+    sel = [leg for leg in (legs or list(GIDX)) if leg in GIDX]
+    out_latest = {leg: latest.get(GIDX[leg][0], "") for leg in sel}
+    out_fails = {leg: fails[GIDX[leg][0]] for leg in sel if GIDX[leg][0] in fails}
     return out_latest, out_fails
 
 

@@ -4,7 +4,7 @@
   "status": "★ 双闸门通过（2026-12-10 重跑）",
   "leg": "hkt",
   "as_of": "2026-12-10",
-  "generated": "2026-12-11",
+  "generated": "2026-12-15",
   "rule": {
     "rule": "E2 前二等权（V3 MACD+BOLL + V2 BOLL 突破）+ 波动上限 TV15%",
     "trade_at": "T 日收盘信号 → T+1 收盘成交",

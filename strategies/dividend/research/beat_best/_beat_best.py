@@ -477,7 +477,7 @@ def main() -> int:
           "不在单只标的的择时上 —— 每腿 ★1 拼装的组合并不优于现行 V4 的「5 只池 + top2 + 板块 RSI」。"
           "所以真正值得做的下一件事不是给 RSI 换参数，而是：", "",
           "| 信息源 | 能吃到的地方 | 现有产物 |", "|---|---|---|",
-          "| 横截面贵贱（股息率 / 利差 / 温度） | 池内 top2 / top3 的选品 | `research/backtest_dims.py`、"
+          "| 横截面贵贱（股息率 / 利差 / 温度） | 池内 top2 / top3 的选品 | `v0_rank/research/backtest_dims/`、"
           "`v9_temp5/backtest/_v9_report.md` |",
           "| 池的构成（哪些标的适合被择时） | V4/V8 专用池 | `v4_rsi/universe.py`、"
           "`v4_rsi/research/_oos_pool.md` |",

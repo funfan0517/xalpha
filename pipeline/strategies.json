@@ -432,56 +432,6 @@
       "note": "2026-10-30 由 tech_indicators/v3_macd_boll 复制并按六腿真实指数收盘落地（规则本体一条没动, 只换池与口径）; 同日接进每日操作板块2, 顶替 V1/V4 的卡片。**定位**: 与 v1_1_ma20 同一层（逐腿进出时点）, 但它回答的是「什么时候追突破上车」——**突破追涨型**, 与主策略「跌了才加仓」的阶梯方向相反, 不可叠加在同一份额度上（若要叠加: 主策略管带位, 本变种只管「带内已建仓位要不要临时下车」）。**回测诚实结论**（真实指数收盘口径, 2026-10-30）: 逐腿 6 腿年化跑赢买入持有 3/6、回撤 6/6 全部更小（逐腿年化差中位 -1.70pp）; 组合层 2021-11~2026-10 年化 5.55% / 回撤 -4.89% / 夏普 0.93（扣费 3.74% / -5.01% / 0.52）, 静态带 11.09% / -17.45% / 0.80, 平均只投入 18% —— **只降回撤、不增收益**。**增收益只在「买入持有本来为负」的腿上**: 恒生科技 -11.55% -> +7.26%、科创50 -4.65% -> +9.26%; 美股两条长牛腿让渡最多（纳指 -14.34pp、标普 -11.90pp）。**成本不是决定性变量**: 年笔数 2.1~3.9/年（MA20 是 13~16）, 组合层 5.55% -> 3.74%（-1.81pp）, 费用吃掉约 1/3 毛收益。**定位是保险不是收益引擎**: 2022 年 +1.71% vs 静态带 -12.26%（+13.97pp）, 2023-2025 连续落后 12.9/17.5/18.6pp。**已知边界**: QDII 腿净值滞后 T+1~T+2; 桥接段（000051/050025）不是本基金业绩; C 类 0.2%/年销售服务费未计; 组合层仅 4.9 年样本且曝光天然只有 12%~19%（无突破即空仓）, 收益对少数几笔高度敏感; 窗口/ER 阈值未做敏感性扫描。",
       "pipeline_mode": "full_pool"
     },
-    "v21_livermore_keypoint": {
-      "name": "V21 沪深300 单腿策略 · 利弗莫尔关键点买入法（回撤≥20% 后 20 日突破试仓 + 20/20/20/40 金字塔 + 首买价 -10% 止损）",
-      "source_methodology": "用户 2026-11-19 提供的视频口径（利弗莫尔关键点买入法，2005–2026 沪深300）。规则状态机在 strategies/vol_legs/v21_livermore_keypoint/engine.py 内自实现（路径依赖，不走 leg_rank/_combo 组合桥）；口径扫描与跨标的样本外见 research/_sweep.md。",
-      "universe": {
-        "signal": "沪深300 真实指数收盘（`SH000300`，价格指数，2005 起真实 OHLCV）",
-        "exec": "000051",
-        "note": "**单标的策略**：目标标的只有 `hs300`，不做跨腿配权、不做 A/B 分级；与沪深300 腿上的其它策略同腿不同规则。"
-      },
-      "rules": [
-        "触发：距 252 日最高收盘回撤 ≥ 20% 才允许新开仓（下跌途中不买）",
-        "关键点：过去 20 日最高**收盘价**（不含当日），收盘 > 关键点 才算突破",
-        "建仓：T 日收盘确认 → T+1 收盘买 20%",
-        "加仓：相对**首买价** +5% / +10% / +15% 各一次，+20% / +20% / +40%；每根 K 线最多一档，只在浮盈时加",
-        "止损：收盘价 ≤ 首买价 × 0.90 → T+1 收盘清仓（收盘判定，不用盘中最低价）",
-        "退出：主口径**只有止损**（视频无固定止盈）→ 2009-02 加满后再未退出；备选 trail / hold_days 见 research/_sweep.md",
-        "成本：研究同尺单边 10bp，空仓货基 1.40%；场外 A 类真实费率（申 0.10% / 赎 0.50%）在回测敏感性里单列"
-      ],
-      "thresholds": {
-        "authoritative": "strategies/vol_legs/v21_livermore_keypoint/engine.py::PARAMS",
-        "lookback": 20,
-        "dd_win": 252,
-        "dd_trigger": 0.20,
-        "first_size": 0.2,
-        "add_levels": [0.05, 0.1, 0.15],
-        "add_sizes": [0.2, 0.2, 0.4],
-        "stop_pct": 0.1,
-        "exec_lag": 1,
-        "fee_side": 0.001,
-        "cash_annual": 0.014,
-        "warmup": 252,
-        "trade_at": "T+1 收盘"
-      },
-      "backtest": {
-        "engine": "strategies/vol_legs/v21_livermore_keypoint/backtest.py",
-        "raw_out": "strategies/vol_legs/v21_livermore_keypoint/backtest/_v21_bt.jsonl",
-        "report": "strategies/vol_legs/v21_livermore_keypoint/backtest/_v21_bt.md"
-      },
-      "daily": {
-        "block": "vol",
-        "codes": [],
-        "runner": "",
-        "runner_note": "**不进每日流程**（2026-11-19 用户要求：新策略未稳定前不加进每日操作报告）。run_daily_vol_legs.ps1 第 2/3 步与板块2 看板都不跑它，需要时手跑 daily/_daily_scan.py",
-        "signal_report": "strategies/vol_legs/v21_livermore_keypoint/daily/_v21_daily.md",
-        "signal_json": "strategies/vol_legs/v21_livermore_keypoint/daily/_v21_daily.json",
-        "enabled": false,
-        "enabled_note": "未稳定：不进每日流程、不出看板卡；只保留回测（单腿 + 7 腿）与研究产物"
-      },
-      "note": "**用户视频口径 · 样本内 · 未稳定**。2005–2026 沪深300 只有两笔建仓（2008-04 止损、2008-11 加满），2009-02 后一直满仓：年化 +3.10% / 回撤 −46.70% / 夏普 0.08，同期买入持有 +7.21% / −72.30% / 0.23。7 腿回测见 backtest/_v21_7legs.md。它是风控策略不是收益策略，样本极小 —— **先验证再谈接入每日流程**。机械规则输出，非投资建议。",
-      "pipeline_mode": "single_leg"
-    },
     "vol_full": {
       "name": "波动类 · 全期口径（每条腿的最优组合与仓位）",
       "source_methodology": "落地口径卡(2026-12-16 由原 v14~v20 单标的策略汇总卡合并而来): 读 strategies/vol_legs/research/leg_rank/_daily_positions.json（由 _daily_positions.py 每日从 _leg_rank_adopted.jsonl 重算）；基线 = `research/leg_rank` 全历史 §0 前三名，采用项 = §7 落地汇总（组合/叠加候选 + 用户指定项）；逐日权重来自各变种原生引擎，同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热；研究对比关闭自适应波动层，组合段另列 S1×V10波动层 / S1×V7金叉",

@@ -8,6 +8,9 @@
 - **买入**：该腿价格上穿 MA20（今值 > MA20 且 昨值 ≤ 昨日 MA20）；
 - **卖出**：该腿价格下穿 MA20；
 - 其余时间维持原仓位；不设止损止盈、不做加减仓、**无 MA60 牛熊过滤**。
+- **波动层**（`VOL_LAYER_ON`，默认开）：信号为 1 时实际仓位再乘自适应波动层系数
+  `min(1, TV(ER) / σ20年化)` —— TV 按腿取 `_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回在趋势档/
+  震荡档间切换，再过 5pp/5 日死区（`_adaptive_vol.py`）；关掉即退回纯 0/1 口径。
 
 与主策略的关系：
 - **标的池完全一致** = `rule.LEG_ORDER` 七腿（中证A500 / 沪深300 / 纳指100 / 标普500 /
@@ -33,10 +36,15 @@ _ROOT = os.path.dirname(os.path.dirname(_VL))                 # 仓库根
 if _VL not in sys.path:
     sys.path.insert(0, _VL)
 
+import _adaptive_vol as av  # noqa: E402
 import data as vdata    # noqa: E402
 import engine           # noqa: E402
 import rule             # noqa: E402
 
+VOL_LAYER_ON = True     # 自适应波动层总开关（默认开；关掉 = 纯 0/1）
+TV_WIN = 20
+TV_DEAD = 0.05          # 仓位变化 < 5pp 不动（压换手）
+TV_GAP = 5              # 两次调整至少间隔 5 个交易日
 MA_WIN = 20
 LABEL = "V1-1 MA20穿越"
 CASH_ANNUAL = rule.CASH_ANNUAL
@@ -76,6 +84,28 @@ def signal(px, win=MA_WIN):
     return sig, ma
 
 
+def vol_cap(px, leg, win=None, dead=None, gap=None, on=None, adaptive=True):
+    """自适应波动层系数（∈[0,1]；`on=False` 时恒为 1）。
+
+    TV 按腿取 `_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；系数 =
+    `min(1, TV(ER)/σ20年化)`，σ 与 ER 均 `shift(1)` 后才生效（无前视）。
+    幅度死区 5pp + 时间死区 5 日，防连续调仓；预热期 σ=NaN → 系数 0（与信号空仓一致）。
+    """
+    if not av.layer_on(VOL_LAYER_ON, on):
+        return pd.Series(1.0, index=px.index)
+    win = TV_WIN if win is None else int(win)
+    dead = TV_DEAD if dead is None else float(dead)
+    gap = TV_GAP if gap is None else int(gap)
+    s = pd.Series(px).astype("float64")
+    raw = av.raw_scale(s, leg=leg, adaptive=adaptive, win=win)
+    return av.deadzone(raw, dead=dead, gap=gap, init=0.0)
+
+
+def weight(px, sig, leg, on=None):
+    """最终仓位权重 = 0/1 信号 × 自适应波动层（连续 [0,1]）。"""
+    return (sig.astype(float) * vol_cap(px, leg, on=on)).clip(0.0, 1.0)
+
+
 def run(px, sig, cash=None, fee=None):
     """次日成交的 0/1 择时净值（起点 = 第一个 MA 成形日）。
 
@@ -86,8 +116,9 @@ def run(px, sig, cash=None, fee=None):
     pos = sig.shift(1).fillna(0).astype(float)
     r = pos * ret + (1.0 - pos) * cash
     if fee:
+        # 按仓位变动比例收费（连续权重与 0/1 通用；0/1 时与整笔收费等价）
         d = pos.diff().fillna(pos)
-        r = r - (d > 0) * float(fee[0]) - (d < 0) * float(fee[1])
+        r = r - d.clip(lower=0.0) * float(fee[0]) - (-d.clip(upper=0.0)) * float(fee[1])
     return (1.0 + r).cumprod()
 
 
@@ -159,9 +190,10 @@ def portfolio(frame, signals=None, weight=None, fee=False):
     inv = pos.mul(pd.Series(weight), axis=1)
     r = (inv * ret).sum(axis=1) + (1.0 - inv.sum(axis=1)) * CASH_DAILY
     if fee:
+        # 按仓位变动比例收费（连续权重与 0/1 通用；0/1 时与整笔收费等价）
         d = pos.diff().fillna(pos)
-        buy = sum((d[k] > 0) * float(FEE[k][0]) * weight[k] for k in frame.columns)
-        sell = sum((d[k] < 0) * float(FEE[k][1]) * weight[k] for k in frame.columns)
+        buy = sum(d[k].clip(lower=0.0) * float(FEE[k][0]) * weight[k] for k in frame.columns)
+        sell = sum((-d[k].clip(upper=0.0)) * float(FEE[k][1]) * weight[k] for k in frame.columns)
         r = r - buy - sell
     return (1.0 + r).cumprod()
 
@@ -198,11 +230,14 @@ def _self_check():
     for k in LEGS:
         px = load(k)
         sig, ma = signal(px)
+        w = weight(px, sig, leg=k)
         assert len(sig) == len(px)
         assert set(sig.unique()) <= {0, 1}
+        assert float(w.max()) <= 1.0 + 1e-9 and float(w.min()) >= 0.0
         print(f"{k:6s} {rule.LEGS[k]['name']:8s} {px.index[0].date()} ~ {px.index[-1].date()} "
-              f"n={len(px):5d} MA20末值={ma.iloc[-1]:.4f} 仓位={int(sig.iloc[-1])} "
-              f"曝光={exposure(sig):.0%}")
+              f"n={len(px):5d} MA20末值={ma.iloc[-1]:.4f} 信号={int(sig.iloc[-1])} "
+              f"仓位={float(w.iloc[-1]):.0%} "
+              f"曝光={exposure(sig):.0%}→{float(w.shift(1).fillna(0).mean()):.0%}")
     print(f"带权(Σ=1): " + "  ".join(f"{k}={W[k]:.3f}" for k in LEGS))
 
 

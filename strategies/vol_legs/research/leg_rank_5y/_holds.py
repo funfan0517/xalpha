@@ -87,9 +87,9 @@ _LABEL = {"v1": "V1 MA20", "v2": "V2 BOLL", "v3": "V3 MACD+BOLL", "v5": "V5 黄�
           "v22": "V22 MACD+KDJ", "v23": "V23 黄金三角",
           "bh": "买入持有"}
 
-# v21 自带 engine.py / data.py，会污染 `import engine` / `import data` 的解析
-# （v14~v20 已随全期每日仓位卡上线而删除，2026-12-16）
-_SHADOW = {os.path.join(_VL, d) for d in ("v21_livermore_keypoint",)}
+# 需要从 sys.path 隔离的目录（自带 engine.py / data.py 会污染解析）。
+# v14~v21 已删除（v14~v20 于 2026-12-16，v21 于本次），当前为空，保留为扩展钩子。
+_SHADOW = set()
 
 
 # ---------------------------------------------------------------- 盘中半成品 bar

@@ -21,7 +21,6 @@
 # daily 产物与七张单腿图；需要时手跑各策略自己的 daily/research 脚本):
 #   python strategies\vol_legs\v4_erp_band\daily\_daily_scan.py
 #   python strategies\vol_legs\v2_boll_breakout\research\_plot_leg.py --leg a500 --leg hs300 --leg kc50
-#   python strategies\vol_legs\v21_livermore_keypoint\daily\_daily_scan.py   # v21 规则仍在验证
 # 参数权威源 strategies/vol_legs/rule.py::CFG 与 v3_macd_boll/macd_boll.py; 口径说明 strategies/vol_legs/README.md
 # Usage: powershell -ExecutionPolicy Bypass -File run_daily_vol_legs.ps1
 #        已有存量持仓时校准起点: ... -File run_daily_vol_legs.ps1 --hold a500=2.5,hs300=2.5,ndx=10,spx=10,kc50=2.5,hkt=2.5,gold=10

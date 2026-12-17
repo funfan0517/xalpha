@@ -42,8 +42,10 @@ def leg_rows():
         start = ma_full.first_valid_index()
         px = px_full.loc[start:]
         sig = sig_full.loc[start:]
-        nav = ma20.run(px, sig)
-        nav_fee = ma20.run(px, sig, fee=ma20.FEE[k])
+        # 主表口径已含自适应波动层（VOL_LAYER_ON=True 默认开）：信号 × 波动层系数
+        w = ma20.weight(px, sig, leg=k)
+        nav = ma20.run(px, w)
+        nav_fee = ma20.run(px, w, fee=ma20.FEE[k])
         bh = px / px.iloc[0]
         tr = ma20.trades(sig, px)
         m, b, mf = ma20.perf(nav), ma20.perf(bh), ma20.perf(nav_fee)
@@ -56,7 +58,7 @@ def leg_rows():
             ann=m["ann"], mdd=m["mdd"], vol=m["vol"], sharpe=m["sharpe"],
             ann_fee=mf["ann"], mdd_fee=mf["mdd"], sharpe_fee=mf["sharpe"],
             fee_buy=ma20.FEE[k][0], fee_sell=ma20.FEE[k][1],
-            exposure=ma20.exposure(sig), trades=st["n"], win_rate=st["win_rate"],
+            exposure=float(w.shift(1).fillna(0).mean()), trades=st["n"], win_rate=st["win_rate"],
             payoff=st["payoff"], pf=st["pf"], avg_bars=st["bars"],
             per_year=st["n"] / years,
             bh_ann=b["ann"], bh_mdd=b["mdd"], bh_vol=b["vol"], bh_sharpe=b["sharpe"],
@@ -69,7 +71,7 @@ def leg_rows():
 
 def portfolio_rows():
     frame = ma20.common_frame()
-    sigs = {k: ma20.signal(frame[k])[0] for k in frame.columns}
+    sigs = {k: ma20.weight(frame[k], ma20.signal(frame[k])[0], leg=k) for k in frame.columns}
     nav_v1 = ma20.portfolio(frame, signals=sigs)
     nav_v1f = ma20.portfolio(frame, signals=sigs, fee=True)
     nav_band = ma20.portfolio(frame, signals=None)
@@ -124,6 +126,10 @@ def main():
         "",
         f"> 「上穿买 / 下穿卖 + 其余维持」等价于「{ma20.vdata.price_short()}在 "
         f"MA{ma20.MA_WIN} 上方即持有」的状态序列（首次站上必是上穿）。",
+        "",
+        "> **主表口径已含自适应波动层**（`ma20.VOL_LAYER_ON=True` 默认开，TV 按腿随 ER20 滞回切换）："
+        "信号为 1 时实际仓位 = `min(1, TV(ER)/σ20年化)`（5pp/5 日死区），只压仓位不改穿越判定；"
+        "关掉开关退回纯 0/1。交易笔数仍按 0/1 穿越统计，曝光为实际仓位均值。",
         "",
         "## 逐腿对照（各自 MA20 成形日起 · 按年化差降序）",
         "",

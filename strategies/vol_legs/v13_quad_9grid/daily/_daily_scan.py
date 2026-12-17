@@ -73,9 +73,12 @@ def main():
     rows = []
     for l in avail:
         d = diags[l].iloc[-1]
-        w_now = float(sms[l]["w"].iloc[-1])
-        w_prev = float(sms[l]["w"].iloc[-2])
-        acts = engine.actions(sms[l]["w"])
+        # 2026-12-17 起日报读「许可 × 波动层」生效口径（研究口径仍可用 raw=sm["w"]）
+        w_eff = engine.vol_layer(dfs[l]["close"], sms[l]["w"], l)
+        w_cap = engine.vol_coef(dfs[l]["close"], l)
+        w_now = float(w_eff.iloc[-1])
+        w_prev = float(w_eff.iloc[-2])
+        acts = engine.actions(w_eff)
         last_act = acts[-1][0] if acts else None
         gap = (dfs[l].index[-1] - last_act).days if last_act is not None else None
         rows.append(dict(
@@ -84,6 +87,7 @@ def main():
                    "观察" if l in rule.WATCH_LEGS else "诊断"),
             S=0, bg="", P="",                       # 下面用 engine.score 补
             cap=w_now, cap_prev=w_prev, act=w_now - w_prev,
+            raw_cap=float(sms[l]["w"].iloc[-1]), vol_cap=float(w_cap.iloc[-1]),
             floor=bool(d["floor"]), weight=wgt.get(l), target=wgt.get(l, 0.0) * w_now,
             last_act=last_act, gap_days=gap,
         ))
@@ -112,6 +116,9 @@ def main():
         "其余腿只做诊断，不参与配权与下单）。",
         f"> 口径：兜底阈值 {rule.DD_TRIGGER:.0%} · 迟滞 {rule.HOLD_DAYS} 日（只约束升格）· "
         f"空仓 {rule.CASH_ANNUAL:.2%} 货基。**T 日收盘出信号、T+1 收盘前执行**。",
+        "> **自适应波动层（开关 `rule.VOL_LAYER_ON` 默认开）**：在九宫格许可上限上叠加 "
+        "`min(许可, TV(ER)/σ20)`（TV 按腿 ER20 两档 + 10pp/5 日死区）—— 只压上限，不改格子判定；"
+        "下表「许可」为叠加后的生效值，括号里给出原始许可与波动层系数。",
         "",
         "## 1. 今日需操作（仅执行范围）",
         "",
@@ -154,7 +161,8 @@ def main():
         t_txt = "—" if r["weight"] is None else fmt_w(r["target"])
         gap = "—" if r["gap_days"] is None else f"{r['gap_days']} 天前"
         L.append(f"| {r['name']} | {r['scope']} | `{r['code']}` | {r['S']} | {r['bg']} | {r['P']} | {r['cell']} | "
-                 f"{fmt_w(r['cap'])} | {fmt_w(r['cap_prev'])} | {'⚠' if r['floor'] else ''} | "
+                 f"{fmt_w(r['cap'])} ({fmt_w(r['raw_cap'])}×{fmt_w(r['vol_cap'])}) | "
+                 f"{fmt_w(r['cap_prev'])} | {'⚠' if r['floor'] else ''} | "
                  f"{w_txt} | {t_txt} | {gap} |")
 
     L += [

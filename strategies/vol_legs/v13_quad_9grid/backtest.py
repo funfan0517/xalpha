@@ -111,6 +111,10 @@ def main():
         "",
         "> 规则：`E:\\qianwen\\jijin\\趋势许可九宫格规则_v1.3.md`（2026-11-10 定稿）。"
         "文字 → 参数的映射见 `rule.py`；状态机与兜底见 `engine.py`。",
+        "> **自适应波动层（2026-12-17 叠加，`rule.VOL_LAYER_ON=True` 默认开）**："
+        "许可之上叠加 `min(许可, TV(ER)/σ20)`（逐腿 ER20 两档 + 10pp/5 日死区，参数见 `rule.py::VL_*`），"
+        "只压上限、不改格子判定；`engine.vol_layer()` 实现，研究对比传 `vol_on=False` 或设环境变量 "
+        "`XALPHA_VOL_LAYER_OFF=1` 可关。本表逐腿「平均许可」为叠加后口径。",
         f"> 口径：{_PX_DESC} · 成交 T 日收盘判格、T+1 起承担仓位 · "
         f"空仓计货基 {rule.CASH_ANNUAL:.2%} · 摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · 预热 {rule.WARMUP} 根。",
         "> 口径：**回调加仓**（「向上×跌破」= 满带许可，用户 2026-11-09）。文档版（该格 `hold`）"

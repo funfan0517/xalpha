@@ -30,7 +30,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 
 def plot_leg(leg, years=None):
-    px, st, dec = mk.build(leg)
+    px, st, dec = mk.build(leg, vol_on=False)   # 研究图看原始 0/1 信号，不叠波动层
     if years:
         cut = px.index[-1] - pd.DateOffset(years=years)
         px, st = px.loc[cut:], st.loc[cut:]

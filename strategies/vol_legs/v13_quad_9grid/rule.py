@@ -41,6 +41,23 @@ LEGS = {
 LEG_ORDER = ["a500", "hs300", "ndx", "spx", "kc50", "hkt", "gold"]
 NAMES = {k: v[1] for k, v in LEGS.items()}
 
+# ---------------------------------------------------------------- 自适应波动层（2026-12-17 叠加）
+# 在九宫格「许可上限」之上叠加家族共用的自适应波动层（`_adaptive_vol.py`），形态恒为
+# `min(许可, 波动层系数)`：只压上限，不改格子判定、不加杠杆。逐腿两档 TV 取 v10
+# `TV_BY_LEG`（a500/hs300 20%/0%、ndx 15%/5%、spx 20%/10%、kc50/hkt/gold 10%/5%），
+# ER(20) ≥ 0.40 趋势档 / ≤ 0.30 震荡档、中间维持；10pp 幅度 + 5 日时间死区（与 v12 一致）。
+# 总开关默认开；研究对比可用环境变量 `XALPHA_VOL_LAYER_OFF=1` 全局强制关闭。
+VOL_LAYER_ON = True
+VL_TV_BY_LEG = None          # None = 用 `_adaptive_vol.TV_BY_LEG`；可注入自定义 {leg:(hi,lo)}
+VL_WIN, VL_DEAD, VL_GAP = 20, 0.10, 5
+
+
+def vol_layer_on():
+    """波动层是否生效：开关 + 环境变量（研究排名脚本统一关层）。"""
+    if not VOL_LAYER_ON:
+        return False
+    return str(os.environ.get("XALPHA_VOL_LAYER_OFF", "")).strip().lower() not in ("1", "true", "yes", "on")
+
 # ---------------------------------------------------------------- 执行范围（2026-11-10 用户指定）
 # 用户 2026-11-10 指定：**只做中证A500 + 沪深300** 两个标的（指定口径，不是按回测挑的）。
 # 之前的样本外结论仍留在 `research/_v13_walkforward.md` 备查

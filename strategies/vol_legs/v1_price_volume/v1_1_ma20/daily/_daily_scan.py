@@ -60,8 +60,9 @@ def mk_table(items):
     out = ["| 腿 | 执行代码 | 数据日 | 价格 | MA20 | 距MA20 | 当前仓位 | 数据 |",
            "|---|---|---|---|---|---|---|---|"]
     for x in sorted(items, key=lambda z: z["dist"], reverse=True):
+        pos_txt = x.get("pos_txt") or ('持仓' if x['pos'] else '空仓')
         out.append(f"| {x['name']} | `{x['exec']}` | {x['date']} | {x['nav']:.4f} | "
-                   f"{x['ma20']:.4f} | {x['dist']:+.2%} | {'持仓' if x['pos'] else '空仓'} | "
+                   f"{x['ma20']:.4f} | {x['dist']:+.2%} | {pos_txt} | "
                    f"{x['fresh']} |")
     return out
 
@@ -78,12 +79,15 @@ def main():
             print(f"[跳过] {leg}: MA20 未成形")
             continue
         a = act(sig)
+        pos = int(sig.iloc[-1])
+        w_now = float(ma20.weight(px, sig, leg=leg).iloc[-1])   # 0/1 信号 × 自适应波动层
         rows.append({
             "leg": leg, "name": cfg["name"], "role": cfg["role"], "band": float(cfg["band"]),
             "exec": cfg["exec"], "exec_name": cfg["exec_name"],
             "date": px.index[-1].date().isoformat(), "nav": float(px.iloc[-1]),
             "ma20": float(ma.iloc[-1]), "dist": float(px.iloc[-1] / ma.iloc[-1] - 1.0),
-            "pos": int(sig.iloc[-1]), "action": a,
+            "pos": pos, "w": w_now, "pos_txt": ("空仓" if pos == 0 else f"持仓 {w_now:.0%}"),
+            "action": a,
             "fresh": freshness(leg, px.index[-1].date().isoformat(), fails),
         })
         s = sig.to_numpy()
@@ -105,6 +109,9 @@ def main():
         f"> 池 = 主策略七腿（{' / '.join(ma20.rule.LEGS[k]['name'] for k in ma20.LEGS)}），"
         f"口径 = {ma20.vdata.price_desc()}。",
         f"> 规则：净值上穿 MA{ma20.MA_WIN} **买入** · 下穿 MA{ma20.MA_WIN} **卖出** · 其余维持原仓位（0/1）。",
+        f"> **自适应波动层（开关 `VOL_LAYER_ON` 默认开）**：信号为持仓时，实际仓位 = "
+        f"`min(1, TV(ER)/σ{ma20.TV_WIN}年化)`，TV 按腿取 ER(20) 滞回两档（`_adaptive_vol.TV_BY_LEG`）—— "
+        "穿越判定不变，只在波动高时压浅仓位。表内「当前仓位」即该实际仓位。",
         f"> 空仓按货基 {ma20.CASH_ANNUAL:.2%} 计息；成交按 **T+1 净值**（T 日盘后算，T+1 15:00 前提交）。",
         f"> 七腿 {len(rows)} 只：最新 {len(rows) - len(stale)} 只 · 滞后/失败 {len(stale)} 只。"
         "**QDII 腿（纳指 / 标普 / 恒生科技）净值本身滞后 1~2 日，信号随之延后。**",
@@ -139,7 +146,7 @@ def main():
     for x in sorted(rows, key=lambda z: ma20.LEGS.index(z["leg"])):
         L.append(f"| {x['name']} | {x['role']} | {x['band']:g}pp | `{x['exec']}` "
                  f"{x['exec_name']} | {x['date']} | {x['nav']:.4f} | {x['ma20']:.4f} | "
-                 f"{x['dist']:+.2%} | {'持仓' if x['pos'] else '空仓'} | {x['action']} | {x['fresh']} |")
+                 f"{x['dist']:+.2%} | {x['pos_txt']} | {x['action']} | {x['fresh']} |")
 
     L += ["", "## 非最新数据", ""] + (mk_table(stale) if stale else ["（全部为最新）"])
     L += [

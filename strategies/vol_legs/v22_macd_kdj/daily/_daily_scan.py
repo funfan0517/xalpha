@@ -58,7 +58,9 @@ def main():
     L = [
         "# V22 · 七腿 MACD+KDJ 波段 · 每日信号",
         f"> 信号日 {max(s['date'] for s in sigs)} · 规则：{buy_desc}；{sell_desc}",
-        f"> 仓位 0/1 · `t` 日收盘决策 → 次日承担收益 · 单边 {p0['COST']:.1%} · "
+        f"> 仓位 0/1 信号 × 自适应波动层（开关 `mk.VOL_LAYER_ON` 默认开，" 
+        f"`min(1, TV(ER)/σ20)` 按腿 ER20 两档 + 5pp/5 日死区） · "
+        f"`t` 日收盘决策 → 次日承担收益 · 单边 {p0['COST']:.1%} · "
         f"空仓 {p0['CASH_ANNUAL']:.2%} · 预热 {p0['WARMUP']} 根",
         "> 标的表见 `strategies/vol_legs/README.md` §2.1；"
         "**机械信号，非投资建议**。",
@@ -71,17 +73,19 @@ def main():
     L += [
         "## 一、今日读数",
         "",
-        "| 腿 | 执行标的 | 信号日 | 收盘 | DIF | DEA | K | D | MA20 | 量比(5/20) | 环境 | 金叉 | 现仓 | 目标 | 动作 |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---|",
+        "| 腿 | 执行标的 | 信号日 | 收盘 | DIF | DEA | K | D | MA20 | 量比(5/20) | 环境 | 金叉 | 信号 | 波动层 | 实际仓位 | 动作 |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---:|---|",
     ]
     for s in sigs:
         vr = "—" if s["v_ratio"] != s["v_ratio"] else f"{s['v_ratio']:.2f}"
+        cap = s.get("cap", 1.0)
+        eff = s["state"] * cap     # 叠加波动层后的实际仓位
         L.append(f"| {s['name']} | {s['exec_name']}({s['exec_code']}) | {s['date']} | "
                  f"{s['close']:.2f} | {s['dif']:.2f} | {s['dea']:.2f} | {s['k']:.1f} | "
                  f"{s['d']:.1f} | {s['ma']:.2f} | {vr} | "
                  f"{'水上 ✅' if s['water'] else '水下 🚫'} | "
-                 f"{'金叉 ✅' if s['golden'] else '—'} | {s['state']:.0%} | {s['target']:.0%} | "
-                 f"{_act_txt(s)} |")
+                 f"{'金叉 ✅' if s['golden'] else '—'} | {s['state']:.0%} | {cap:.0%} | "
+                 f"{eff:.0%} | {_act_txt(s)} |")
 
     L += [
         "",
@@ -124,7 +128,8 @@ def main():
         print("刷新失败:", ", ".join(fails))
     for s in sigs:
         act = _act_txt(s)
-        print(f"  {s['name']:8s} {s['date']} 现仓 {s['state']:.0%} 目标 {s['target']:.0%} "
+        print(f"  {s['name']:8s} {s['date']} 信号 {s['state']:.0%} 波动层 {s.get('cap',1.0):.0%} "
+              f"实际 {s['state'] * s.get('cap',1.0):.0%} 目标 {s['target']:.0%} "
               f"{'环境水上' if s['water'] else '环境水下'} {act}")
     return 0
 

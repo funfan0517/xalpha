@@ -14,7 +14,8 @@
 | 入场 | 环境成立 **且** `收盘 > MA20` **且** KDJ 金叉（K 上穿 D） |
 | 离场 | `DIF` 跌破 0（破轴即走；`ENV="both"` 时任一线跌破零轴） |
 | 持有 | 持仓中「水上死叉」**不动**（视为回调） |
-| 仓位 | 0/1（多头 / 空仓），不加杠杆、不判幅度 |
+| 仓位 | 0/1 信号 × 自适应波动层（`VOL_LAYER_ON` 默认开）：实际仓位 `min(1, TV(ER)/σ20年化)`，
+  TV 按腿取 `_adaptive_vol.TV_BY_LEG` 随 ER(20) 滞回切换 + 5pp/5 日死区；关掉即纯 0/1 |
 
 三个可选过滤：`USE_PULLBACK`（未创 N 日新高，默认**关**：负贡献）、
 `USE_MA_SUPPORT`（收盘>MA20，默认**开**）、`VOL_MODE`（`off` / `shrink` 缩量 / `expand` 放量，
@@ -51,6 +52,7 @@ for _p in (_HERE, _VL, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import _adaptive_vol as av   # noqa: E402  自适应波动层（全族共用）
 import _idxcache as idx      # noqa: E402  七腿信号价的唯一数据层（OHLCV）
 import engine                # noqa: E402  绩效指标
 import rule                  # noqa: E402  七腿标的表
@@ -78,6 +80,9 @@ WARMUP = 300            # 预热根数（与研究同尺）
 COST = 0.0010           # 单边成本（研究口径 10bp）
 CASH_ANNUAL = rule.CASH_ANNUAL     # 空仓计息 1.40%
 LAG = 0                 # 额外滞后根数：0 = v2 口径（按信号日收盘价成交）；1 = 场外 T+1 确认后再持有
+# 自适应波动层（2026-12-17 叠加，默认开；研究排名脚本用 XALPHA_VOL_LAYER_OFF=1 关层）
+VOL_LAYER_ON = True
+TV_WIN, TV_DEAD, TV_GAP = 20, 0.05, 5
 
 
 def params(**kw):
@@ -178,6 +183,28 @@ def state_series(leg, p=None):
     return target_series(leg, p).shift(1).fillna(0.0)
 
 
+def vol_cap(px, leg, win=None, dead=None, gap=None, on=None):
+    """自适应波动层系数（∈[0,1]；`on=False` 时恒为 1）。
+
+    TV 按腿取 `_adaptive_vol.TV_BY_LEG`、随 ER(20) 滞回切换；系数 =
+    `min(1, TV(ER)/σ20年化)`，σ 与 ER 均 `shift(1)` 后才生效（无前视）；
+    5pp 幅度 + 5 日时间死区。预热期 σ=NaN → 系数 0（与空仓一致）。
+    """
+    if not av.layer_on(VOL_LAYER_ON, on):
+        return pd.Series(1.0, index=px.index)
+    win = TV_WIN if win is None else int(win)
+    dead = TV_DEAD if dead is None else float(dead)
+    gap = TV_GAP if gap is None else int(gap)
+    s = pd.Series(px).astype("float64")
+    raw = av.raw_scale(s, leg=leg, adaptive=True, win=win)
+    return av.deadzone(raw, dead=dead, gap=gap, init=0.0)
+
+
+def weight(px, st, leg, on=None):
+    """最终可交易仓位 = 0/1 状态 × 自适应波动层（连续 [0,1]）。"""
+    return (st.astype(float) * vol_cap(px, leg, on=on).reindex(st.index).fillna(0.0)).clip(0.0, 1.0)
+
+
 # ---------------------------------------------------------------- 3. 回测
 def run_leg(px, st, cost=None, cash=None):
     """单腿净值（起点 = 1）；`st[t]` 是第 t 根的仓位，只能赚 t+1 的收益。"""
@@ -195,8 +222,11 @@ def perf(nav):
     return engine.metrics(nav)
 
 
-def build(leg, p=None):
-    """-> (px, st, dec)。px / st 都已从 WARMUP 处起算（指标预热段不计入净值）。"""
+def build(leg, p=None, vol_on=None):
+    """-> (px, st, dec)。px / st 都已从 WARMUP 处起算；`st` 已叠加自适应波动层。
+
+    `vol_on=False`（研究口径 / 硬断言）时退回纯 0/1 状态，与叠加前完全一致。
+    """
     p = p or params()
     px = price(leg)
     st_full = state_series(leg, p).reindex(px.index).ffill().fillna(0.0)
@@ -205,6 +235,7 @@ def build(leg, p=None):
         st_full = st_full.shift(lag).fillna(0.0)     # 场外 T+1 确认：再多滞后一根
     w = int(p["WARMUP"])
     px, st = px.iloc[w:], st_full.iloc[w:]
+    st = weight(px, st, leg, on=vol_on)               # 0/1 状态 × 自适应波动层
     return px, st, actions(st)
 
 
@@ -273,6 +304,7 @@ def signal_now(leg, p=None):
         ma=float(row["ma"]), above_ma=bool(row["close"] > row["ma"]),
         v_ratio=v_ratio, water=water, golden=golden,
         target=float(tgt.iloc[-1]), state=float(st.iloc[-1]),
+        cap=float(vol_cap(pan["close"], leg).iloc[-1]),   # 自适应波动层系数（默认开）
         pending=(float(tgt.iloc[-1]) if abs(float(tgt.iloc[-1]) - float(st.iloc[-1])) > 1e-9
                  else None),
     )

@@ -83,15 +83,29 @@ def check_all():
     """硬断言：仓位取值、恒满恒等、无前视、T+1 恒等、放量条件。"""
     out = []
 
-    # 1) 仓位严格 0/1
+    # 1) 仓位严格 0/1（关波动层的原始信号；叠加层后为连续 [0,1]，另在下一条断言）
     ok, note = True, ""
     for leg in mk.POOL:
-        _, st, _ = mk.build(leg)
+        _, st, _ = mk.build(leg, vol_on=False)
         vals = set(np.round(st.unique(), 9))
         if not vals <= {0.0, 1.0}:
             ok, note = False, f"{leg} 仓位取值 {sorted(vals)}"
             break
-    out.append(("仓位取值严格 ∈ {0, 1}（无杠杆、无中间档）", ok, note or "七腿均通过"))
+    out.append(("仓位取值严格 ∈ {0, 1}（无杠杆、无中间档，关层口径）", ok, note or "七腿均通过"))
+
+    # 1b) 叠加波动层后仓位连续 ∈ [0,1]，且均值不超过关层口径（只压不放大）
+    ok, note = True, ""
+    for leg in mk.POOL:
+        px, st_on, _ = mk.build(leg)
+        _, st_off, _ = mk.build(leg, vol_on=False)
+        if float(st_on.max()) > 1.0 + 1e-9 or float(st_on.min()) < -1e-9:
+            ok, note = False, f"{leg} 叠加后越界 [{st_on.min():.3f}, {st_on.max():.3f}]"
+            break
+        if float(st_on.mean()) > float(st_off.mean()) + 1e-9:
+            ok, note = False, f"{leg} 叠加后曝光反增 {st_on.mean():.3f} > {st_off.mean():.3f}"
+            break
+    out.append(("叠加波动层后仓位 ∈ [0,1] 且曝光不高于关层（只压上限）", ok,
+                note or "七腿均通过"))
 
     # 2) 恒满 == 买入持有（零费）
     ok, note = True, ""
@@ -134,7 +148,7 @@ def check_all():
     p_vol = mk.params(VOL_MODE="expand")
     ok, note = True, ""
     for leg in mk.POOL:
-        px, st, dec = mk.build(leg, p_vol)
+        px, st, dec = mk.build(leg, p_vol, vol_on=False)   # 建仓条件检查用纯 0/1
         pan = mk.panel(leg, p_vol).reindex(px.index)
         buys = [o["date"] for o in dec if o["kind"] == "buy"]
         # 决策日 = 成交日的前一根（state 的 shift），建仓信号在成交日的前一根上
@@ -182,8 +196,11 @@ def main():
         "标的表取自 `vol_legs/README.md` §2.1（信号 = 真实指数收盘，黄金 = 场内 `518880`）。",
         f"> 规则来源 `strategies/tech_indicators/v2_macd_kdj/`（2026-12-10 复制为 v22，规则本体未改）；"
         f"默认档 = 该目录参数扫描最优 `dif|0|1|expand`。",
-        f"> 0/1 仓位 · T+1 起承担收益 · 单边成本 {p0['COST']:.1%} · 空仓按货基 "
+        f"> 0/1 信号 × 自适应波动层 · T+1 起承担收益 · 单边成本 {p0['COST']:.1%} · 空仓按货基 "
         f"{p0['CASH_ANNUAL']:.2%} 计息 · 预热 {p0['WARMUP']} 根。**只做分腿，不做组合层。**",
+        "> **自适应波动层（2026-12-17 叠加，`mk.VOL_LAYER_ON=True` 默认开）**：0/1 信号 × "
+        "`min(1, TV(ER)/σ20年化)`，TV 按腿取 `_adaptive_vol.TV_BY_LEG` 随 ER(20) 滞回切换 + 5pp/5 日死区，"
+        "只压仓位不改进出判定；`vol_on=False` 或环境变量 `XALPHA_VOL_LAYER_OFF=1` 退回纯 0/1。下表为主表（叠加层）口径。",
         "",
         "## 1. 规则（可执行版）",
         "",

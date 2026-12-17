@@ -76,7 +76,7 @@ SELL_MAP = {n: d for n, d in SELL_CASES}
 
 def row_for(leg, case, over, cost=None):
     p = bk.params(**over)
-    px, st, _dec = bk.build(leg, p)
+    px, st, _dec = bk.build(leg, p, vol_on=False)
     nv = bk.run_leg(px, st, cost=cost)
     m = bk.perf(nv)
     bh = bk.perf(px / px.iloc[0])
@@ -113,7 +113,7 @@ def summarise(rows, case, full_med=None):
 def half_segment(leg, over):
     """样本对半：各段重算 nav / bh 并从 1 起，返回两段 (策略夏普, BH夏普, 策略回撤)。"""
     p = bk.params(**over)
-    px, st, _ = bk.build(leg, p)
+    px, st, _ = bk.build(leg, p, vol_on=False)
     nav = bk.run_leg(px, st)
     bh = px / px.iloc[0]
     mid = len(px) // 2
@@ -202,7 +202,7 @@ def main():
         for bn in CROSS_BUY:
             for cost in (0.0005, 0.0010, 0.0020):
                 p = dict(BUY_MAP[bn], SELL_MODE="or")
-                px, st, _ = bk.build(leg, bk.params(**p))
+                px, st, _ = bk.build(leg, bk.params(**p), vol_on=False)
                 m = bk.perf(bk.run_leg(px, st, cost=cost))
                 mb = bk.perf(px / px.iloc[0])
                 cost_rows.append(dict(leg=leg, name=bn, cost=cost,

@@ -11,10 +11,18 @@
 3. 下跌格的 5/20 日计数遇「未定」**继续累加**，直到背景票回到 S ≥ 1 才清零（§2 补充 1）。
 4. 急跌兜底**跨格覆盖**任何格，且触发时分两笔减仓（T+1 减半、T+2 到目标，§3.2）。
 """
+import os
+import sys
+
 import numpy as np
 import pandas as pd
 
 import rule
+
+_VL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # strategies/vol_legs
+if _VL not in sys.path:
+    sys.path.insert(0, _VL)
+import _adaptive_vol as av  # noqa: E402
 
 
 # ---------------------------------------------------------------- 指标与打分
@@ -198,6 +206,28 @@ def state_machine(df, callback_add=None, hold_days=None, floor_on=True,
                 diag=pd.DataFrame(diag, index=ind.index))
 
 
+# ---------------------------------------------------------------- 自适应波动层（2026-12-17）
+# 在九宫格许可上限之上叠加家族共用波动层：`min(许可, 系数)`，只压上限、不加杠杆。
+def vol_coef(px, leg, on=None):
+    """波动层系数 `min(1, TV(ER)/σ20年化)`（已过 10pp/5 日死区），∈[0,1]。
+
+    `on=False` 或 `rule.VOL_LAYER_ON=False` 或环境变量 `XALPHA_VOL_LAYER_OFF=1` → 恒为 1。
+    """
+    local = rule.vol_layer_on()
+    if not av.layer_on(local, on):
+        return pd.Series(1.0, index=px.index)
+    s = pd.Series(px).astype("float64")
+    raw = av.raw_scale(s, leg=leg, adaptive=True, win=rule.VL_WIN,
+                       tv_by_leg=rule.VL_TV_BY_LEG)
+    return av.deadzone(raw, dead=rule.VL_DEAD, gap=rule.VL_GAP, init=1.0)
+
+
+def vol_layer(px, w, leg, on=None):
+    """把波动层装到九宫格许可上：`min(许可, 死区后系数)`。初值 1.0 = 预热期不约束。"""
+    coef = vol_coef(px, leg, on=on).reindex(w.index).ffill().fillna(1.0)
+    return pd.concat([w, coef.rename("_cap")], axis=1).min(axis=1)
+
+
 # ---------------------------------------------------------------- 净值与指标
 def run(df, w):
     px = df["close"]
@@ -228,18 +258,21 @@ def actions(w):
     return [(t, float(d.loc[t])) for t in idx]
 
 
-def backtest_leg(leg, callback_add=None, df=None, **kw):
+def backtest_leg(leg, callback_add=None, df=None, vol_on=None, **kw):
     import data as vdata
     df = vdata.frame(leg) if df is None else df
     sm = state_machine(df, callback_add=callback_add, **kw)
+    # 2026-12-17 起在许可上限上叠加自适应波动层（研究对比传 vol_on=False 可关）
+    w_eff = vol_layer(df["close"], sm["w"], leg, on=vol_on)
     st = sm["start"]
     if st is None:                       # 预热不足（A500 563360 2024-10 上市，只有 502 根）
         return dict(leg=leg, name=rule.NAMES[leg], df=df, sm=sm, nav=None, w=None,
-                    perf=None, acts=[], expo=np.nan, start=None, end=df.index[-1], bars=0)
-    nav = run(df, sm["w"])
+                    w_raw=sm["w"], perf=None, acts=[], expo=np.nan, start=None,
+                    end=df.index[-1], bars=0)
+    nav = run(df, w_eff)
     nav_st = nav.loc[nav.index[st]:]
-    w_st = sm["w"].loc[sm["w"].index[st]:]
+    w_st = w_eff.loc[w_eff.index[st]:]
     return dict(leg=leg, name=rule.NAMES[leg], df=df, sm=sm, nav=nav_st, w=w_st,
-                perf=perf(nav_st), acts=actions(w_st),
+                w_raw=sm["w"].loc[sm["w"].index[st]:], perf=perf(nav_st), acts=actions(w_st),
                 expo=float(w_st.mean()), start=df.index[st], end=df.index[-1],
                 bars=len(nav_st))

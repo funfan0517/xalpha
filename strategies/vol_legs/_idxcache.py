@@ -267,7 +267,7 @@ def _frame_gold():
 # 追加一根合成 bar（价格 = 实时点位、量能 = 按交易进度折算的当日量），然后各策略照常算。
 #
 # 为什么用环境变量而不是模块全局：仓库里有多份 `_idxcache` 实例（v12 按路径加载一份、
-# `vol_legs/data.py` import 一份、`_top3_bridge` 又一份），模块全局只能打进其中一份，
+# `vol_legs/data.py` import 一份、`research/leg_rank/_combo.py` 又一份），模块全局只能打进其中一份，
 # 环境变量在**同进程内对所有实例同时生效**，且不产生任何磁盘文件。
 INTRADAY_ENV = "XALPHA_INTRADAY_BARS"
 

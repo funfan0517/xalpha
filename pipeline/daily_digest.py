@@ -53,7 +53,7 @@ CFG = os.path.join(_DIR, "strategies.json")
 DB = os.path.join(_ROOT, "data", "_daily_digest.json")
 HTML = os.path.join(_ROOT, "data", "_daily_digest.html")
 # strategies.json 原文（collect() 时载入）：个别卡片要跨策略读产物路径，
-# 例如板块2 的「变种操作一览」按 vol_variants 的路径取各变种 JSON。
+# 例如板块2 的全期口径卡按 `_VOL_FULL_JSON` 取 `leg_rank/_daily_positions.json`。
 _DOC = {}
 # 看板卡片图的同目录副本（部分预览器只 serve 与 HTML 同目录的文件）
 _IMG_DIR = os.path.join(_ROOT, "data", "_daily_digest_assets")
@@ -1007,6 +1007,13 @@ def parse_v3_macd_boll(_cfg):
     )
 
 
+# 波动类全期口径卡（板块2 第一张卡）的唯一产物：`_daily_positions.py` 每日从
+# `leg_rank/_leg_rank_adopted.jsonl` 重算七条腿的「当前生效 / 今日目标」。
+_VOL_FULL_JSON = "strategies/vol_legs/research/leg_rank/_daily_positions.json"
+# 全期卡里的 leg key -> 板块1 `_PERM_BEST` 的 key（科创50 在板块1 简写为 kc）。
+_PERM_VOL_LEGS = {"ndx": "ndx", "spx": "spx", "gold": "gold",
+                  "a500": "a500", "kc": "kc50", "hs300": "hs300"}
+
 # 板块1：每项标的的「基准 × 最优策略」映射 —— README §9.1 在看板侧的唯一实现处。
 # 换某条腿的执行策略时，这里、README §9.1、strategies.json 的 note 三处一起改。
 # (key, 标的, 场外代码, 最优策略短名, 该策略的 daily 产物仓库相对路径)
@@ -1017,20 +1024,15 @@ _PERM_BEST = {
               "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json"),
     "divlv": ("红利低波", "", "v4_rsi",
               "strategies/dividend/v4_rsi/daily/_v4_signal.json"),
-    "ndx":   ("纳指100", "270042", "v16_ndx_sw_v12",
-              "strategies/vol_legs/v16_ndx_sw_v12/daily/_v16_daily.json"),
-    "spx":   ("标普500", "017641", "v17_spx_eq_v12v10",
-              "strategies/vol_legs/v17_spx_eq_v12v10/daily/_v17_daily.json"),
-    "gold":  ("黄金", "000216", "v20_gold_e2tv10",
-              "strategies/vol_legs/v20_gold_e2tv10/daily/_v20_daily.json"),
+    # 六条波动腿：2026-12-16 起读 leg_rank 全期每日目标仓位（原 v14~v20 落地封装已删除）。
+    "ndx":   ("纳指100", "270042", "全期最优组合", _VOL_FULL_JSON),
+    "spx":   ("标普500", "017641", "全期最优组合", _VOL_FULL_JSON),
+    "gold":  ("黄金", "000216", "全期最优组合", _VOL_FULL_JSON),
     # 货基同样按 V7 现金腿的两只（余额宝 + 存单AAA）显示，2026-12-04 用户要求
     "cash":  ("货币基金", "000198/014437", "现金腿", ""),
-    "a500":  ("中证A500", "023299", "v14_a500_e2_v12v9",
-              "strategies/vol_legs/v14_a500_e2_v12v9/daily/_v14_daily.json"),
-    "kc":    ("科创50", "011609", "v18_kc50_e2tv15",
-              "strategies/vol_legs/v18_kc50_e2tv15/daily/_v18_daily.json"),
-    "hs300": ("沪深300", "006131", "v15_hs300_min2_v12v2",
-              "strategies/vol_legs/v15_hs300_min2_v12v2/daily/_v15_daily.json"),
+    "a500":  ("中证A500", "023299", "全期最优组合", _VOL_FULL_JSON),
+    "kc":    ("科创50", "011609", "全期最优组合", _VOL_FULL_JSON),
+    "hs300": ("沪深300", "006131", "全期最优组合", _VOL_FULL_JSON),
 }
 
 # 「投入资金」列的示例本金（2026-12-04 用户要求：以 10 万为例，逐标的给出下单元额）。
@@ -1127,6 +1129,15 @@ def _perm_leg_pos(key, rel):
         m = float(d.get("mult") or 0)
         codes = "/".join(str(p.get("code", "")) for p in (d.get("positions") or []))
         return m, m, as_of, f"{d.get('tier', '—')} · {codes}"
+    if key in _PERM_VOL_LEGS:
+        leg = _PERM_VOL_LEGS[key]
+        item = next((x for x in (d.get("legs") or []) if x.get("leg") == leg), None)
+        if item is None:
+            raise KeyError(f"全期仓位产物缺腿 {leg}：{rel}")
+        cur = float(item.get("now") or 0)
+        tgt = item.get("target")
+        tgt = cur if tgt is None else float(tgt)
+        return cur, tgt, item.get("last_date") or as_of, str(item.get("adopted") or "")
     cur = float(d.get("current_position") or 0)
     tgt = d.get("next_target")
     tgt = cur if tgt is None else float(tgt)
@@ -1305,483 +1316,92 @@ def parse_vol_legs(_cfg):
     )
 
 
-# ---------------------------------------------------------------- 波动类变种汇总
-# 参考板块5「技术指标」的列法：一行一个策略，列为 [策略 / 动作统计 / 动作 / 明细]。
-# 2026-11-18 起本卡只列 **v14~v20 七个单标的专用策略**（一策略一腿）。
-# v2 / v3 / v4 / v6 / v9 / v12 已从看板移除：其 daily 产物与 PNG 仍由
-# `run_daily_vol_legs.ps1` 照常生成，只是不再进这张卡。
-# v21（利弗莫尔关键点）**不进看板**：规则未稳定、7 腿样本还在验证，见
-# `strategies/vol_legs/v21_livermore_keypoint/backtest/_v21_7legs.md`。
-_VOL_VARIANTS = [
-    # v14~v20：单标的专用策略（一策略一腿）。
-    ("v14", "V14 中证A500 单腿",
-     "strategies/vol_legs/v14_a500_e2_v12v9/daily/_v14_daily.json", {"a500"}),
-    ("v15", "V15 沪深300 单腿",
-     "strategies/vol_legs/v15_hs300_min2_v12v2/daily/_v15_daily.json", {"hs300"}),
-    ("v16", "V16 纳指100 单腿",
-     "strategies/vol_legs/v16_ndx_sw_v12/daily/_v16_daily.json", {"ndx"}),
-    ("v17", "V17 标普500 单腿",
-     "strategies/vol_legs/v17_spx_eq_v12v10/daily/_v17_daily.json", {"spx"}),
-    ("v18", "V18 科创50 单腿",
-     "strategies/vol_legs/v18_kc50_e2tv15/daily/_v18_daily.json", {"kc50"}),
-    ("v19", "V19 恒生科技 单腿",
-     "strategies/vol_legs/v19_hkt_e2tv15/daily/_v19_daily.json", {"hkt"}),
-    ("v20", "V20 黄金 单腿",
-     "strategies/vol_legs/v20_gold_e2tv10/daily/_v20_daily.json", {"gold"}),
-]
+# ---------------------------------------------------------------- 波动类 · 全期口径
+# 2026-12-16：原板块2「变种操作一览 · v14~v20 单标的策略」卡由本卡替代 —— 对应
+# `leg_rank` 全历史研究（每腿前三 + 组合/叠加候选）的落地，不再单独维护 v14~v20 七个策略目录。
+# 数据来自 `research/leg_rank/_daily_positions.json`（由 `_daily_positions.py` 每日重算），
+# 看板**不解析 md**（列宽/文案一改就断），产物结构变更要同步 `_daily_positions.py` 的字段名。
+def parse_vol_full(_cfg):
+    """板块2 · 全期口径：每标的最优组合 + 今日目标仓位（对应原 v14~v20 落地封装）。
 
-# 板块2 口径（2026-11-13 起唯一）：信号 / 回测 / 记账都用该市场真实指数，黄金用场内
-# `518880`；不再有 SIGNAL_MODE 开关，也就不必去 rule.py 读一个可能漂移的字符串。
-_VOL_PRICE = "真实指数"
-_VOL_FILL = "收盘"
-
-
-# 板块2 的图墙：`run_daily_vol_legs.ps1` 第 3 步每天重画的七张单腿长期图（v14~v20）。
-# 每张图下面标注**是哪个标的的图**（代码 + 当前口径），改图名时这里跟着改。
-# v2/v3/v4/v6/v9/v12 的十二张旧图已从看板移除（策略产物仍照常生成，只是不再内嵌）。
-_VOL_FIGS = [
-    # v14~v20：七条腿各一张长期图（近三年图不进看板，见各策略 research/）。
-    ("strategies/vol_legs/v14_a500_e2_v12v9/research/_v14_a500.png",
-     f"**中证A500**（执行 `023299` · {_VOL_PRICE}）· V14 E2 前二等权融合（V12+V9）· 用户指定"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v15_hs300_min2_v12v2/research/_v15_hs300.png",
-     f"**沪深300**（执行 `000051` · {_VOL_PRICE}）· V15 MIN2 双确认：min(V2 BOLL 突破, V12 八态趋势许可)"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v16_ndx_sw_v12/research/_v16_ndx.png",
-     f"**纳指100**（执行 `270042` · {_VOL_PRICE}）· V16 MA200 切换：上=V10 波动层 / 下=V12 八态趋势"
-     "（★ 研究超越项；MA 100~250 邻域仍过线）· 执行层 10pp 阈值 · 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v17_spx_eq_v12v10/research/_v17_spx.png",
-     f"**标普500**（执行 `017641` · {_VOL_PRICE}）· V17 EQ_V12_V10 等权（V12+V10）· 用户指定（2026-12-11 改）"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v18_kc50_e2tv15/research/_v18_kc50.png",
-     f"**科创50**（执行 `011609` · {_VOL_PRICE}）· V18 (V12 + V3 等权融合) × 波动上限 TV15%"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v19_hkt_e2tv15/research/_v19_hkt.png",
-     f"**恒生科技**（执行 `012805` · {_VOL_PRICE}）· V19 `(V3 + V2)/2 × 波动上限 TV15%`，★ 双闸门超越项"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-    ("strategies/vol_legs/v20_gold_e2tv10/research/_v20_gold.png",
-     f"**黄金**（执行 `518880` · {_VOL_PRICE}）· V20 `(V5 + V12)/2 × 波动上限 TV10%`，★ 双闸门超越项"
-     " · 执行层 10pp 阈值（偏离不足不动手）· 长期图（近三年版在策略目录 research/ 下）"),
-]
-
-
-# ---------------------------------------------------------------- 前三组合策略参考
-# 板块2 第 4 列「前三组合策略操作参考」= 该腿**当前前三名**（★1~★3）各自今天的仓位。
-# 两个数据源：
-#   ① 前三名 = `_leg_rank.jsonl` 的 `rank` 字段，由 `leg_rank/_leg_rank.py` 生成，
-#      与 `_leg_rank.md` §0 同源 —— 这里**不自己按夏普排序**，免得和研究报告出现两套口径；
-#   ② 各基础引擎今日在该腿的仓位 = 各变种自己的 `daily/_*_daily.json`。
-# 前三名会随研究重跑而换号（2026-11-19 改 v12 口径后沪深300/标普/科创的 ★1 都翻过），
-# 所以映射从产物读，不写死在代码里。
-_BEST_BY_LEG = "strategies/vol_legs/research/leg_rank/_leg_rank.jsonl"
-
-# 基础引擎 -> (daily 产物, 用哪个字段当「仓位」)。口径差异是历史遗留，逐个注明：
-#   v1            纯 MA20 的 0/1 信号，pos 就是真实仓位（满仓=1）
-#   v2 / v3       pos 只是「在场内 =1/空仓 =0」的状态位，真实仓位在 w（= pos × TV/σ 上限）。
-#                 第 4 列要显示真实仓位，故按候选顺序取 w、回退 pos（兼容没有 w 的旧产物）；
-#                 2026-12-09 修：此前读 pos 让在场的 kc50 显示成 100%，实际只有 26%。
-#   v10           状态机，仓位在 state；pending 才是次一目标
-#   v12           用 pos，另有 state 是八态文字
-#   v13           target 是该腿在组合内的目标权重；cap 只是上限，别拿它当仓位
-#   黄金 v5 仓位在顶层 state（无 legs 列表）
-_VOL_BASE_POS = {
-    "v1": ("strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.json", "pos"),
-    "v2": ("strategies/vol_legs/v2_boll_breakout/daily/_v2_boll_daily.json", ("w", "pos")),
-    "v3": ("strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.json", ("w", "pos")),
-    "v10": ("strategies/vol_legs/v10_vol_layer/daily/_v10_vol_layer_daily.json", "state"),
-    "v12": ("strategies/vol_legs/v12_octo_trend/daily/_v12_daily.json", "pos"),
-    "v13": ("strategies/vol_legs/v13_quad_9grid/daily/_v13_daily.json", "target"),
-    "v5": ("strategies/vol_legs/v5_gold_score/daily/_v5_gold_score_daily.json", "@state"),
-}
-
-# 按 (根目录, 相对路径) 分键缓存：预演版会用 `_rooted(_TMP)` 临时把 `_ROOT` 指到临时树，
-# 跨根复用缓存会读到错误的一棵树。
-_VOL_FILE_CACHE = {}
-
-
-def _vol_file(rel):
-    """读一个产物（json / jsonl）：先按当前 `_ROOT`，读不到再退回**真实仓库根**。
-
-    预演版只把「会被盘中重算」的产物搬进临时树，`research/leg_rank/_leg_rank.jsonl`
-    这类研究产物和没被重算的基础引擎 daily 都还在仓库里 —— 只认 `_ROOT` 会让第 4 列整列
-    变成「—」（2026-11-24 首次预演就是这样）。不存在返回 None。
+    与 `parse_vol_5y` 的分工：本卡 = **全历史窗口**（各腿全样本）的采用项，是落地口径；
+    5y 卡 = 近五年窗口敏感性检验，只作对照。两者在 A500 / 沪深300 等腿上可能不同，
+    冲突时以本卡为准。
     """
-    roots = [_ROOT] + ([_REPO_ROOT] if _REPO_ROOT != _ROOT else [])
-    for root in roots:
-        p = os.path.join(root, rel.replace("/", os.sep))
-        if not os.path.exists(p):
-            continue
-        key = (root, rel)
-        if key not in _VOL_FILE_CACHE:
-            _VOL_FILE_CACHE[key] = (_rows_of_jsonl(p) if rel.endswith(".jsonl")
-                                    else json.loads(_read(p)))
-        return _VOL_FILE_CACHE[key]
-    return None
-
-
-def _fnum(v):
-    """0~1 的仓位数值；None / 非数字 -> None（前端显示「—」）。"""
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
-
-
-def _vol_top3(leg):
-    """-> [(前三名标签, 引擎 key)]，按 rank 1→3。缺产物时返回空列表。"""
-    rows = _vol_file(_BEST_BY_LEG) or []
-    got = [r for r in rows if r.get("leg") == leg and r.get("rank") in (1, 2, 3)]
-    got.sort(key=lambda r: r["rank"])
-    return [(str(r.get("label") or r.get("vx")), str(r.get("vx"))) for r in got]
-
-
-def _vol_base_pos(vx, leg):
-    """某基础引擎今天在该腿上的仓位（0~1）+ 该产物的数据日；拿不到返回 (None, None)。
-
-    **为什么要把产物日一起返回**（2026-12-01 用户要求）：这些基础引擎（v1/v2/v3/v10/
-    v12/v13/v5）多数**不出卡**，曾经整整一周不随每日流程跑，产物就静默停在旧日期 ——
-    v12 停在 `2026-11-24` 的「慢跌 0%」，而隔壁 5y 卡现算出同一天 A500 是「强反弹 46%」，
-    同一策略两个数字打架，看板上却看不出一格是旧值。所以第 4 列必须能显示「哪天算的」。
-    """
-    spec = _VOL_BASE_POS.get(vx)
-    if not spec:
-        return None, None, None
-    rel, fld = spec
-    d = _vol_file(rel)
-    if not d:
-        return None, None, None
-    # v13 只有 `date`，其余是 `as_of`；两种写法都认。
-    as_of = d.get("as_of") or d.get("date")
-    as_of = str(as_of)[:10] if as_of else None
-    if isinstance(fld, str) and fld.startswith("@"):   # 黄金腿：字段在顶层（@state）或某个分支下（@B.state）
-        path = fld[1:].split(".")
-        blk = d
-        for k in path[:-1]:
-            blk = (blk or {}).get(k) or {}
-        return (_fnum(blk.get(path[-1])) if isinstance(blk, dict) else None), as_of, None
-    for x in d.get("legs") or []:
-        if x.get("leg") == leg:
-            # 第三个值 = 场外锁仓 pp（2026-12-08，只有 v12 家族产物带 `stuck`）
-            stuck = _fnum(x.get("stuck"))
-            # fld 可以是候选元组（v2/v3 优先真实仓位 w，退回状态位 pos）；按序取第一个非 None
-            keys = fld if isinstance(fld, tuple) else (fld,)
-            for k in keys:
-                v = _fnum(x.get(k))
-                if v is not None:
-                    return v, as_of, stuck
-            return None, as_of, stuck
-    return None, as_of, None
-
-
-def _vol_base_date():
-    """第 4 列的「当日基准日」= v14~v20 七个变种自己产物的最大 as_of。
-
-    用同板块变种产物当基准、而不是用系统日期：周末/节假日或行情没更新时变种也是旧日期，
-    此时不该把「大家都旧」误报成「引擎过期」。只有引擎比变种落后 >1 天才是真过期。
-    """
-    ds = []
-    for _vx, _label, rel, _emph in _VOL_VARIANTS:
-        d = _vol_file(rel) or {}
-        v = d.get("as_of") or d.get("date")
-        if v:
-            ds.append(str(v)[:10])
-    return max(ds) if ds else None
-
-
-def _day_gap(d, base):
-    """两个 `YYYY-MM-DD` 相隔的自然日；任一缺失/解析失败返回 0（宁可漏报不误报）。"""
-    if not d or not base:
-        return 0
-    try:
-        a = datetime.strptime(str(d)[:10], "%Y-%m-%d")
-        b = datetime.strptime(str(base)[:10], "%Y-%m-%d")
-    except ValueError:
-        return 0
-    return (b - a).days
-
-
-def _vol_ref_txt(leg):
-    """「V3 … 0% / V12 八态趋势（许可上限） 46% / …」，产物过期的标 `⚠旧11-24`。
-
-    标注规则（2026-12-01 用户要求「旧的也要标记为过期」）：
-    - 产物落后基准日 >1 个自然日 → `46% ⚠旧11-24`（那格是几天前算的，不是今天的仓位）；
-    - 产物缺失/该腿没这条例 → `— ⚠缺失`；
-    - 只落后 1 天不标（盘后跑时美股 bar 天然落后 A 股一天，属正常口径）。
-    """
-    base = _vol_base_date()
-    parts = []
-    for label, vx in _vol_top3(leg):
-        p, d, st = _vol_base_pos(vx, leg)
-        if p is None:
-            txt = f"{label} — ⚠缺失"
-        elif _day_gap(d, base) > 1:
-            txt = f"{label} {p:.0%} ⚠旧{d[5:]}"
-        else:
-            txt = f"{label} {p:.0%}"
-        if st and st > 1e-9:            # 场外锁仓（2026-12-08）：这批卖单今天走不掉
-            txt += f"（场外锁 {st * 100:.0f}pp）"
-        parts.append(txt)
-    return " / ".join(parts) or "—"
-
-
-def _vol_classify(x):
-    """逐腿动作归一：买入 / 卖出 / 持有 / 空仓（兼容带档位口径的 '维持' + state）。"""
-    t = str(x.get("action") or "")
-    if "并持有" in t:          # v14~v20 的「买入并持有」= 已在场内、今日无待成交，统计成「持有」
-        return "持有"
-    if "买" in t or "加仓" in t:
-        return "买入"
-    if "卖" in t or "减仓" in t or "清" in t:
-        return "卖出"
-    # v9 的动作列写的是「→ 满仓（快减）」，不含买卖字样 —— 待成交决策靠 pending vs state 判向。
-    # 只在 pending **确实不同**时才判买/卖：v14~v20 的 `action` 写「空仓 / 买入并持有」，
-    # 但 `pending == state`（无待成交），旧写法把它们误标成「卖出 1」「买入 1」，
-    # 于是「今日无动作」的腿在看板上看起来像刚成交（2026-11-19 发现并修正）。
-    if x.get("pending") is not None:
-        try:
-            _p = float(x["pending"])
-            _s = x.get("state")
-            _s = float(_s) if _s is not None else float(x.get("pos") or 0)
-            if _p > _s + 1e-9:
-                return "买入"
-            if _p < _s - 1e-9:
-                return "卖出"
-        except (TypeError, ValueError):
-            pass
-    pos = x.get("pos")
-    if pos is None:
-        pos = x.get("state")
-    try:
-        pos = float(pos or 0)
-    except (TypeError, ValueError):
-        pos = 0.0
-    return "持有" if pos > 1e-9 else "空仓"
-
-
-def _vol_level(x):
-    lvl = x.get("level_txt") or x.get("level")
-    if not lvl:
-        return ""
-    # v9 有「待成交」决策时（月末定仓 / 月中快减快补），把目标仓位一起写出来：
-    # 「（66% → 48%）」比只写当前仓位「（66%）」更接近「今天要动多少」。
-    p = x.get("pending")
-    if p is not None:
-        try:
-            # v14~v20 的 level_txt 本身就写成「当前 X% → 目标 Y%」，再拼一次会变成三段箭头
-            if "→" in str(lvl):
-                return f"（{lvl}）"
-            return f"（{lvl} → {float(p):.0%}）"
-        except (TypeError, ValueError):
-            pass
-    return f"（{lvl}）"
-
-
-def _vol_leg_pcts(x, d):
-    """单腿的 (当前仓位, 目标仓位)：pos/state 找不到就退回卡片顶层的
-    current_position / next_target（v14~v20 两处写的是同一对数）。"""
-    cur = _fnum(x.get("pos"))
-    if cur is None:
-        cur = _fnum(x.get("state"))
-    if cur is None:
-        cur = _fnum(d.get("current_position")) or 0.0
-    tgt = _fnum(x.get("pending"))
-    if tgt is None:
-        tgt = _fnum(d.get("next_target"))
-    return cur, (cur if tgt is None else tgt)
-
-
-def _vol_variant_row(label, d, emph):
-    """单标的变种（v14~v20，一策略一腿）-> 一行（2026-11-24 用户要求的四列）。
-
-    列：变种策略 / 动作 / 目标仓位 / 前三组合策略操作参考。
-    「动作」只说今天有没有待成交（买入 / 卖出 / 无动作），仓位现状在「目标仓位」列里
-    写成 `空仓（当前 0% → 目标 0%）`——两列分工，不重复。
-    """
+    full = os.path.join(_ROOT, _VOL_FULL_JSON)
+    if not os.path.exists(full):
+        return _entry(
+            "vol_full", "波动类 · 全期口径（每条腿的最优组合与仓位）", None, "待刷新", "none",
+            "未找到全期口径产物", [],
+            note="需跑 `python strategies/vol_legs/research/leg_rank/_daily_positions.py` "
+                 "生成 json 后在看板显示",
+            error=f"missing {_VOL_FULL_JSON}")
+    d = json.loads(_read(full))
     legs = d.get("legs") or []
-    x = legs[0] if legs else {}
-    cls = _vol_classify(x) if x else str(d.get("action") or "—")
-    act = "buy" if cls == "买入" else ("sell" if cls == "卖出" else "hold")
-    act_txt = "买入" if act == "buy" else ("卖出" if act == "sell" else "无动作")
-
-    cur, tgt = _vol_leg_pcts(x, d)
-    level = str(x.get("level_txt") or f"当前 {cur:.0%} → 目标 {tgt:.0%}")
-    # 场外执行锁仓（2026-12-08）：有份额未满 7 天时目标仓位今天卖不掉，
-    # 各变种日报在 `legs[0].level_exec` 里给了可执行仓位（`strategies/_exec_gate.py`）。
-    if x.get("level_exec"):
-        level += f" · {x['level_exec']}"
-    target_txt = f"{cls}（{level}）"
-
-    leg = str(x.get("leg") or (sorted(emph)[0] if emph else ""))
-    ref = _vol_ref_txt(leg)
-
-    name = str(d.get("name") or label)      # 「v14 中证A500 · E2 前二等权融合（V3+V12）」
-    row = _row(
-        label, act_txt, act, target_txt, ref,
-        cells=[name, {"v": act_txt, "cls": f"a {act}"}, target_txt,
-               {"v": ref, "cls": "d"}],
-    )
-    return row, act
-
-
-def _vol_v4_row(label, d):
-    """V4 是沪深300 单标的股债通道，没有 A500 腿 —— 只摆当前档位 + 下一跨档。
-
-    **读 ``target_equity`` 而不是 ``plan_weight``**：规则是「带内不动、跨带才执行该带的计划仓位」
-    （``ladder_mode=hold_left``）。z=1.07 落在满仓带里，但实际持仓可以是 0% —— 只有从清仓带
-    升上来的那一刻才补到 100%。早先只读 plan_weight，卡片写成「满仓（目标 100%）」，
-    与报告里「实际目标仓位 0%」自相矛盾（2026-11-04 用户指出）。
-    """
-    rd = d.get("readings") or {}
-    act_d = d.get("action") or {}
-    band_name = rd.get("band_name") or "—"
-    plan = float(rd.get("plan_weight") or 0)
-    tgt = rd.get("target_equity")
-    tgt = plan if tgt is None else float(tgt)
-    cur = act_d.get("current_equity")
-    cur = tgt if cur is None else float(cur)
-    delta = float(act_d.get("delta_amount") or 0)
-    erp, z = rd.get("erp"), rd.get("z")
-    # 当日是否真的要下单：只有跨带日 delta 才非零，其余日子「带内不动」
-    if delta > 0:
-        act, act_txt = "buy", f"加至 {tgt:.0%}"
-    elif delta < 0:
-        act, act_txt = "sell", f"减至 {tgt:.0%}"
-    else:
-        act, act_txt = "hold", f"持有 {tgt:.0%}"
-    detail = (f"★**沪深300** 实际目标 **{tgt:.0%}**（当前 {cur:.0%}）· 所在带「{band_name}」的"
-              f"计划仓位 {plan:.0%}，**离开本带才执行**（带内不动）")
-    if erp is not None and z is not None:
-        detail += f" · ERP {float(erp):.2f} / z {float(z):.2f}"
-    # 带内趋势提前（共享状态机 MA250+20）：B0 读到上涨就买满、B2 读到下跌就清仓
-    tq = rd.get("trend_q")
-    if tq and tq != "—":
-        detail += f" · 趋势 {tq}"
-        if rd.get("intra_events"):
-            detail += f"（带内提前 {int(rd['intra_events'])} 次）"
-    # 锚健康度（只观测）：z 是「相对 250 日均值」的偏离，锚会漂；H 低 = z 退化成短期动量
-    hlt = rd.get("health")
-    if hlt is not None:
-        detail += f" / 锚健康度 H {float(hlt):.2f}"
-        if rd.get("dislocated"):
-            detail += "（**脱钩**，贴线误判风险高）"
-    nxt = act_d.get("next_cross") or []
-    if nxt:
-        detail += " ｜ 下一跨档：" + str(nxt[0])
-    detail += "（v4 仅沪深300 单标的方法论，无 A500 腿）"
-    stats = f"沪深300 单标的 · 实际 {tgt:.0%}"
-    return _row(label, stats, act, act_txt, detail), act
-
-
-def parse_vol_variants(_cfg):
-    """板块2 的变种操作一览：v14~v20（七个单标的专用策略，一行一条腿）。
-
-    **2026-11-24 改版（用户要求）**：四列 =
-    变种策略 / 动作 / 目标仓位 / 前三组合策略操作参考。原「动作统计」列撤掉
-    （一行一腿，统计恒为 1/0，没有信息量）。
-
-    2026-11-18 起 v2 / v3 / v4 / v6 / v9 / v12 从看板移除；
-    其 daily 产物与 PNG 仍由 run_daily_vol_legs.ps1 照常生成，只是不再进这张卡。
-    v21（利弗莫尔关键点）**不进本卡**：规则与 7 腿样本仍在验证，产物只留在策略目录。
-    """
-    rows, srcs, as_ofs = [], [], []
-    n_buy = n_sell = 0
-    dt = {}                    # 各策略产物日
-    ops = []                   # 摘要：一行一条腿的「v14 无动作」
-    for vx, label, rel, emph in _VOL_VARIANTS:
-        full = os.path.join(_ROOT, rel)
-        srcs.append(_rel(full))
-        if not os.path.exists(full):
-            msg = f"未找到 `{rel}`，请先跑该变种 daily 扫描"
-            rows.append(_row(label, "产物缺失", "none", "—", msg,
-                             cells=[label, "产物缺失", "—", msg]))
-            ops.append(f"{vx} 产物缺失")
-            continue
-        d = json.loads(_read(full))
-        if d.get("as_of"):
-            as_ofs.append(str(d["as_of"]))
-            dt[vx] = str(d["as_of"])
-        try:
-            row, act = _vol_variant_row(label, d, emph)
-        except Exception as exc:  # noqa: BLE001
-            msg = f"{type(exc).__name__}: {exc}"
-            row = _row(label, "解析失败", "none", "—", msg,
-                       cells=[label, "解析失败", "—", msg])
-            act = "none"
-        rows.append(row)
-        ops.append(f"{vx} {row['n']}")
-        if act == "buy":
-            n_buy += 1
-        elif act == "sell":
-            n_sell += 1
-
-    as_of = max(as_ofs) if as_ofs else None
-    # 数据时点：各单腿策略产物日（v14~v20）。
-    vals = sorted({v for v in dt.values() if v})
-    data = ""
-    if vals:
-        data = ("/".join(dt) + f" 数据 {vals[0]}" if len(vals) == 1
-                else " · ".join(f"{k} {v}" for k, v in dt.items() if v))
+    rows, n_buy, n_sell, held, held_now = [], 0, 0, [], []
+    for item in legs:
+        tgt = float(item.get("target") or 0.0)
+        now = float(item.get("now") or 0.0)
+        diff = float(item.get("diff") or 0.0)
+        if diff > 0.005:
+            act, alab, n_buy = "buy", f"加 {diff:.0%}", n_buy + 1
+        elif diff < -0.005:
+            act, alab, n_sell = "sell", f"减 {-diff:.0%}", n_sell + 1
+        else:
+            act, alab = "hold", "维持"
+        if tgt > 0.005:
+            held.append(f"{item.get('name')} {tgt:.0%}")
+        if now > 0.005:
+            held_now.append(f"{item.get('name')} {now:.0%}")
+        ret5 = item.get("ret5")
+        code = item.get("code")
+        asof = item.get("last_date")
+        pre = f"`{asof}` 收盘 · " if asof else ""
+        rows.append(_row(
+            f"{item.get('name')} `{code}`" if code else str(item.get("name") or "—"),
+            item.get("adopted") or "—", act, alab,
+            pre + f"当前 {now:.0%} → 目标 **{tgt:.0%}**"
+            + (f"；近 5 日 {ret5:+.1%}" if isinstance(ret5, (int, float)) else "")
+            + f"；{item.get('why') or ''}"))
     tone = "buy" if n_buy else ("sell" if n_sell else "none")
-    summary = "v14–v20 今日操作：" + " · ".join(ops)
-    # 图墙：只收「文件确实存在」的图，缺图不至于在看板上留破图框。
-    figs = [{"path": rel, "cap": cap} for rel, cap in _VOL_FIGS
-            if os.path.exists(os.path.join(_ROOT, rel.replace("/", os.sep)))]
+    total = float(d.get("total_target") or 0)
+    if held:
+        brief = "全期口径：目标仍有仓位 " + "、".join(held)
+    else:
+        brief = "全期口径：目标七腿全空"
+        if held_now:
+            brief += ("（当前仍持 " + "、".join(held_now)
+                      + "，按最新收盘决策清掉）")
+    brief += f"；合计 {total:.0%}"
+    badge = f"加 {n_buy} / 减 {n_sell}"
+    try:
+        gap = (datetime.now().date()
+               - datetime.strptime(str(d.get("as_of")), "%Y-%m-%d").date()).days
+        if gap > 4:
+            badge = f"⚠ 过期 {gap} 天 · {badge}"
+    except (TypeError, ValueError):
+        pass
     return _entry(
-        "vol_variants", "波动类变种操作一览 · v14–v20 单标的策略", as_of,
-        f"买 {n_buy} / 卖 {n_sell}", tone, summary, rows,
-        [["策略", str(len(rows))],
-         ["目标腿", "v14 A500 · v15 沪深300 · v16 纳指100 · v17 标普500 · "
-                    "v18 科创50 · v19 恒生科技 · v20 黄金（一策略一腿）"],
-         ["买入", str(n_buy)], ["卖出", str(n_sell)]],
-        note="**列口径（2026-11-24）**：①变种策略 = 该策略自己的封装名（读 `daily/_*_daily.json::name`）；"
-             "②动作 = 今日有无待成交（买入 / 卖出 / 无动作）；"
-             "③目标仓位 = 动作状态 + 「当前 → 目标」（`level_txt`）；"
-             "④前三组合策略操作参考 = 该腿**当前前三名**（★1~★3，按含费夏普，读 "
-             "`research/leg_rank/_leg_rank.jsonl` 的 `rank`）各自今天在该腿的仓位。"
-             "**该列是基础引擎的裸决策仓位，未过 2026-12-03 起的 10pp 执行阈值**"
-             "（第 ③ 列的 v14~v20 已过阈值），两列不是同一执行口径 —— 只可对照「谁在场、在场多少」，"
-             "不要相减或相加（例如 v18 目标 0% 与它第 ④ 列的 V2 100% 并不矛盾：后者没走 cap 层与阈值）。"
-             "**第 ④ 列只作对照、不叠加**：本卡的实际仓位是第 ②③ 列的变种，"
-             "不是这三支的算术平均；前三名会随研究报告重跑而换号，所以从产物读、不写死。"
-             "**`⚠旧MM-DD` = 该基础引擎的 daily 产物落后本卡变种产物 >1 天，这格是那天的旧仓位"
-             "（不是今天的建议）**；`⚠缺失` = 该腿没有这条例的产物。"
-             "这些基础引擎产物由 `run_daily_vol_legs.ps1` 第 4 步每日刷新"
-             "（2026-12-01 用户要求：v12 曾停在 11-24，导致第 ④ 列与 5y 卡数字打架）。"
-             "2026-11-18 起本卡只列 **v14~v20 七个单标的专用策略**（一策略一腿）："
-             "**2026-12-10 七条腿按 `research/leg_rank/_leg_rank.md` §7 的采用项重写**："
-            "v14 中证A500=E2(V12+V9)、v15 沪深300=MIN2(V12∩V2)、"
-             "v16 纳指100=MA200 切换（上=V10 波动层 / 下=V12 八态）、"
-             "v17 标普500=EQ_V12_V10(V12+V10 等权，2026-12-11 用户改)、"
-             "v18 科创50=E2(V12+V3)×TV15、v19 恒生科技=E2(V3+V2)×TV15、"
-             "v20 黄金=E2(V5+V12)×TV10。"
-            "**v14 / v17 是用户指定项**（未过双闸门：v14 后段 0.50 < 基线 0.55；"
-            "v17 的 EQ_V12_V10 在 3y/5y/全历史均未过，全历史净夏普 0.59 < ★1 V12 的 0.64），"
-            "其余五条为双闸门超越项或原 ★1。"
-             "**2026-11-19 研究重跑**：v12 把「慢跌」改到 0% 后，沪深300/标普500/科创50 的 ★1 都换成 V12；"
-             "黄金腿纳入重构后的 v5_gold_score 后 ★1 换成 V5。"
-             "**2026-11-20**：v12 的美股两腿改 C5（无死区）后，纳指 ★2 由 V9 换成 V12，"
-             "`SW MA200→V12` 成为纳指的超越项，v16 据此由「纯 V10」改为「MA200 切换」；"
-             "v14(E2)/v15(MIN2)/v16(SW-v12)/v18(E2×TV15)/v19(E2×TV15)/v20(E2×TV10) 是 `research/leg_rank/_leg_rank.md` 的采用项；"
-             "v17 是用户指定的 EQ_V12_V10，v15/v16 仍是原 ★1 / 双闸门超越项；"
-             "口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%。"
-             "**2026-12-09**：v12 的 `CAP_OPT` 收窄（标普500 撤回覆盖、纳指100 只留 `强回调 80`，"
-             "见 `v12_octo_trend/research/cap_opt_search/`）后研究重跑 —— **七条腿的采用项不变**；"
-             "v15 的 `E3 前三等权` 同尺 0.94 略高于 MIN2 0.93（差 0.01，暂不换），"
-             "v16 的 SW 增益抬到 0.77→0.81，v17 的标普基线 0.57 且仍无超越项。"
-             "v21 利弗莫尔关键点（用户视频口径）**未稳定前不进本卡**，"
-             "其产物与 7 腿验证只在策略目录。"
-             "★ = 该策略唯一目标腿。"
-             "v2/v3/v4/v6/v9/v12 已从本卡移除（不再单独出卡；其中 v2/v3/v6/v9/v12 作为"
-             "第 ④ 列的基础引擎仍每日刷新产物，v4 不在第 ④ 列、需要时手动跑）。"
-             "括号里是仓位状态（买入/卖出/持有/空仓）；有**待成交决策**时写成「当前 → 目标」，不是 0/1。"
-             f"表下 {len(figs)} 张图 = 各策略目标腿的长期净值/仓位图，由"
-             " `run_daily_vol_legs.ps1` 第 3 步每日重画（近三年版在各自策略 research/ 下）。",
-        src=" · ".join(srcs),
-        data=data,
-        cols=["变种策略", "动作", "目标仓位", "前三组合策略操作参考"],
-        col_cls=["", "", "", "h-d"],
+        "vol_full", "波动类 · 全期口径（每条腿的最优组合与仓位）", d.get("as_of"),
+        badge, tone, brief,
+        rows,
+        [["腿", str(len(rows))], ["合计目标", f"{total:.0%}"],
+         ["加仓", str(n_buy)], ["减仓", str(n_sell)]],
+        note="**落地口径卡**（2026-12-16 起替代原 v14~v20 单标的策略卡）：全历史窗口的 ★1 前三 + "
+             "组合/叠加候选（E2/E3/MIN2/MAX2/ROT/SW/E2×TV10-20，以及 2026-12-16 新增的 "
+             "`S1×V10波动层` 与 `S1×V7金叉`），采用项取 `research/leg_rank/_leg_rank_adopted.jsonl`。"
+             "研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），"
+             "两条叠加候选显式重开波动层/金叉。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + "
+             "空仓货基 1.40%。**本卡含 10pp 执行阈值**（`_daily_positions.py` 调 "
+             "`leg_rank/_combo.py::step`），所以「当前 → 目标」只在偏离 ≥10pp 时才变动。"
+             "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
+             "各腿窗口起点不同（表中「收盘」日与每组依据里的分项可作为读数）；"
+             "与下一张 5y 卡冲突时以本卡为准。数据由 `run_daily_vol_legs.ps1` 第 2 步每日跑 "
+             "`_daily_positions.py` 刷新；仍请看「数据」行的生成时间，过期就是旧仓位。",
+        src=_rel(full),
+        data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
+        cols=["标的", "全期最优策略", "动作", "仓位与依据"],
         all_rows=True,
-        imgs=figs,
     )
 
 
@@ -1795,10 +1415,10 @@ _VOL_5Y_JSON = "strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.jso
 def parse_vol_5y(_cfg):
     """板块2 · 近五年口径：每标的最优组合 + 今日目标仓位。
 
-    与 `parse_vol_variants` 的分工：同板块的第二张卡，**对照用** ——
-    第一张（v14~v20）是**落地封装**（全历史 ★1 + 跨窗口复现的超越项），
+    与 `parse_vol_full` 的分工：同板块的第二张卡，**对照用** ——
+    第一张（全期卡）是**落地口径**（全历史 ★1 + 组合/叠加候选），
     本卡是**近五年窗口内排出来的组合**。两者在 A500 / 沪深300 上技法不同，
-    冲突时以 v14~v20 为准（那套以全历史为准）。
+    冲突时以全期卡为准（那套以全历史为准）。
     """
     full = os.path.join(_ROOT, _VOL_5Y_JSON)
     if not os.path.exists(full):
@@ -1863,14 +1483,14 @@ def parse_vol_5y(_cfg):
         [["腿", str(len(rows))], ["合计目标", f"{total:.0%}"],
          ["加仓", str(n_buy)], ["减仓", str(n_sell)]],
         note="**研究对照卡**：窗口 2021-11 起（含 2022 熊市），基线=近五年前三名，"
-             "超越项经同尺单边 10bp + 双闸门筛选。与上一张 v14~v20 冲突时**以 v14~v20 为准**"
-             "（那是全历史口径的落地封装）；本卡只用于观察「近五年口径会选什么、今天留多少」。"
+             "超越项经同尺单边 10bp + 双闸门筛选。与上一张全期卡冲突时**以全期卡为准**"
+             "（那是全历史口径的落地组合）；本卡只用于观察「近五年口径会选什么、今天留多少」。"
              "A500 / 沪深300 的超越技法跨窗口不复现，不宜单独作为执行依据。"
              "**本卡同样含 10pp 执行阈值**（`_daily_positions_5y.py` 调 `leg_rank/_combo.py::step`），"
              "所以「当前 → 目标」只在偏离 ≥10pp 时才变动；采用项是**近五年窗口**的最优，"
-             "与上一张卡（全历史）可能不同 —— 例如科创50 本卡是 `E2×TV15`、v18 是 `E2×TV20`。"
+             "与上一张卡（全历史）可能不同 —— 例如科创50 本卡是 `E2×TV15`、全期卡是 `E2×TV10`。"
              "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
-             "数据由 `run_daily_vol_legs.ps1` 第 3.5 步每日跑 `_daily_positions_5y.py` 刷新"
+             "数据由 `run_daily_vol_legs.ps1` 第 3 步每日跑 `_daily_positions_5y.py` 刷新"
              "（2026-11-25 起进每日流程）；仍请看「数据」行的生成时间，过期就是旧仓位。",
         src=_rel(full),
         data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
@@ -2368,7 +1988,7 @@ def parse_bond_cash_v5(_cfg):
 
 PARSERS = {
     "dividend": parse_dividend,
-    "vol_variants": parse_vol_variants,
+    "vol_full": parse_vol_full,
     "vol_5y": parse_vol_5y,
     "dividend_v9": parse_dividend_v9,
     "growth_div_rotation": parse_growth_div,
@@ -2419,36 +2039,15 @@ def _rename_old_labels(node):
 
 
 def _normalize_vol_history(db, entries):
-    """2026-11-18 板块2 移除 v2/v3/v4/v6/v9/v12 后，把历史归档里的旧卡片一起收敛。
+    """历史归档收敛：2026-12-16 起板块2 的 v14~v20 卡由全期卡（`vol_full`）替代。
 
-    不这么做的话：翻历史日期还能看到那六行，且 `_img_assets()` 会把旧 12 张图
-    一并 base64 内嵌进 HTML（多 5MB）。行/图按当前 `_VOL_VARIANTS` / `_VOL_FIGS`
-    过滤，描述性字段用当前卡片覆盖，历史数据字段（as_of/badge/tone）保留。
+    旧归档里的 `vol_variants` 卡（引用已删除的 v14~v20 策略目录与图片）不再渲染，
+    直接摘掉；其余已保留的卡片只做旧显示名替换。新卡 `vol_full` 没有历史数据，
+    历史日期翻到时显示为空缺（当前数据见最新一天）。
     """
     _rename_old_labels(db)
-    cur = (entries or {}).get("vol_variants") or {}
-    allow_rows = {lab for _vx, lab, _rel, _em in _VOL_VARIANTS}
-    allow_figs = {rel for rel, _cap in _VOL_FIGS}
     for run in (db.get("runs") or {}).values():
-        card = (run.get("strategies") or {}).get("vol_variants")
-        if not card:
-            continue
-        if allow_rows:
-            card["rows"] = [r for r in (card.get("rows") or [])
-                            if (r.get("c") or "") in allow_rows]
-        if allow_figs:
-            card["imgs"] = [x for x in (card.get("imgs") or [])
-                            if (x.get("path") or "") in allow_figs]
-        for fld in ("name", "summary", "note", "data", "src", "stats"):
-            if fld in cur:
-                card[fld] = cur[fld]
-        # cols / col_cls 只在**历史行已是新格式**（带 cells）时跟着换。
-        # 老归档行还是旧 4 格语义（变种 / 动作统计 / 动作 / 明细），
-        # 直接换表头会让「买0·卖0·持0·空1」落到「目标仓位」列下 —— 2026-11-24 改列时踩到的坑。
-        if any("cells" in r for r in (card.get("rows") or [])):
-            if "cols" in cur:
-                card["cols"] = cur["cols"]
-            card["col_cls"] = cur.get("col_cls") or []
+        (run.get("strategies") or {}).pop("vol_variants", None)
 
 
 def collect():

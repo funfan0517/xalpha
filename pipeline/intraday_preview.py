@@ -19,28 +19,18 @@
 | 板块 | 预演方式 | 数据 |
 |---|---|---|
 | 1 永久组合 | 🟡 无盘中源 | 场外累计净值（T 日盘后披露，QDII 滞后 1~2 日） |
+| 2 全期口径 | 🟡 无盘中源 | 研究产物 `_daily_positions.json`（全历史组合 + 上一收盘决策），不重算 |
 | 2 近五年口径 | 🟡 无盘中源 | 研究产物 `_daily_positions_5y.json`（收盘后跑出的排名 + 上一收盘决策），不重算 |
-| **2 变种卡（v14~v20）** | 🟠 A股/港股 5 腿重算 · 🟢 美股 2 腿 | 见下「盘中注入」 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
 | 4 红利 V4/V9 | 🟡 无盘中源 | 场外累计净值 + 月度估值分位 |
 | 5 技术指标 | 🟢 家族池 ETF（2026-12-11 起 31 只）追加今日盘中 bar + 重算全套指标 | `_long_klines.json` + `xa.get_rt` |
 
-**盘中注入（唯一的机制，`strategies/vol_legs/_idxcache.py::frame`）**：环境变量
-`XALPHA_INTRADAY_BARS` 携带 `{leg: {date, close, volume}}`，`frame()` 在出口把今日 bar
-接到已收盘序列末尾 —— 五个 `_idxcache` 实例同时生效，七个单腿策略与 v12 **一行都不用改**。
-- 价格：A股三腿 + 恒生科技用 `get_rt` 的**指数点位**（指数自己就有实时源，不再用 ETF 外推）；
-  黄金用 `518880` 实时价；美股两腿**不注入**（库里就是今天凌晨收盘那根）。
-- 量能：`rvol` 属强弱档判据，而盘中只有累计量 → 按「已过交易分钟占比」折算当日量
-  （实测 14:19 沪深300 累计量占昨日全天 0.81 vs 时间进度 0.83）。含 V12 成分的腿标 🟠。
-- 美股两腿：正式版产物若已是今天凌晨那根收盘就直接沿用（用户要求不重跑），
-  若产物停在更早（上一次正式流程跑在盘中）则改为重算。
-
-> v2/v3 的预演重算仍在跑（写临时树），但**不进看板**：板块2 自 2026-11-18 起只列 v14~v20。
+> 2026-12-16 起板块2 只有两张「每日目标仓位」卡（全期 / 近五年），均由收盘后研究产物直接算出，
+> 预演不重算它们，也不再有 v14~v20 变种卡（目录已删除）、v2/v3 临时产物不再进看板。
 >
 > ⚠ 2026-11-24 起行情库只存**已收盘**的 bar（`data/_market_clock.py`），所以盘中序列末根是
-> **T-1**。预演必须把实时价**追加**成一根日期为今天的合成 bar（`_intraday_series` /
-> `_intraday_wide`），不能沿用旧的 `px.iloc[-1] = 实时价` —— 那会把今天的价写到昨天的日期上，
-> 让整条信号安静地错一天。
+> **T-1**。板块3 的宽表仍用 `_intraday_wide` 把实时涨幅**追加**成一根日期为今天的合成 bar，
+> 不能沿用旧的 `px.iloc[-1] = 实时价` —— 那会把今天的价写到昨天的日期上，让整条信号安静地错一天。
 
 机械规则输出，非投资建议。预演**不是**信号：收盘价一翻，结论可能整条变。
 """
@@ -223,36 +213,6 @@ def session_progress(market, now=None):
     total = sum(b - a for a, b in segs)
     done = sum(max(0.0, min(m, b) - a) for a, b in segs)
     return max(0.0, min(1.0, done / total)) if total else 1.0
-
-
-def inject_bars():
-    """把 A股/港股/黄金的盘中价 + 折算量能做成注入表（走环境变量，不落盘）。
-
-    美股两腿**不注入**：库里那根已经是「T 日 05:00 凌晨收盘」，与正式版同一根 bar。
-    """
-    ic = _mp("ip_idxcache", os.path.join(_ROOT, "strategies", "vol_legs", "_idxcache.py"))
-    legs = ("a500", "hs300", "kc50", "hkt", "gold")
-    bars, miss = {}, []
-    for leg in legs:
-        code = ic.LEGS[leg][1]
-        raw = _RT_RAW.get(code) or _RT_RAW.get(_bare(code)) or {}
-        cur = raw.get("current")
-        if not cur:
-            miss.append(f"{leg}({code})")
-            continue
-        prog = session_progress(ic.clock.market_of(code))
-        bar = {"date": _TODAY, "close": float(cur)}
-        vol = raw.get("volume")
-        if vol and prog > 0.02:                  # 刚开盘时折算因子太小，宁可不给量能
-            bar["volume"] = float(vol) / prog
-            bar["progress"] = round(prog, 3)
-        bars[leg] = bar
-    os.environ[ic.INTRADAY_ENV] = json.dumps(bars, ensure_ascii=False)
-    _note(f"注入盘中 bar {len(bars)}/{len(legs)} 条 · 量能按交易进度折算"
-          f"（A股 {session_progress('CN'):.0%} / 港股 {session_progress('HK'):.0%}）；"
-          "美股两腿用今天凌晨收盘，不注入"
-          + (f"；缺 {', '.join(miss)}" if miss else ""))
-    return bars
 
 
 # ---------------------------------------------------------------- 盘中 bar 的接法
@@ -537,162 +497,6 @@ def preview_tech(rt):
         pass
 
 
-# ---------------------------------------------------------------- 板块2 变种
-# 原 v5 趋势闸门已于 2026-11-18 删除（状态机下沉为 strategies/vol_legs/_trend_gate.py）；
-# 看板不再读它的产物，预演也就不必重算。
-_VOL_SCANS = (
-    ("v2", "v2_boll_breakout", "boll", "_v2_boll_daily", False),
-    ("v3", "v3_macd_boll", "macd_boll", "_v3_macd_boll_daily", True),
-)
-
-# 真实指数没有稳定盘中源：v2/v3 的预演用这些跟踪 ETF 的实时涨幅代理指数当日涨跌。
-# 代码只在本文件维护（rule.py 里只剩 idx / exec 两套代码，不再保存场内信号标的）。
-_VOL_ETF = {
-    "a500": "563360", "hs300": "510300", "kc50": "588000",
-    "hkt": "513180", "gold": "518880",
-}
-
-
-def preview_vol_variants(rt):
-    """v2/v3 逐腿换成「场内 ETF 实时价」，再跑各自的 daily 扫描（输出到临时树）。"""
-    vl = os.path.join(_ROOT, "strategies", "vol_legs")
-    for key, sub, pkg_name, tag, need_norefresh in _VOL_SCANS:
-        with _isolated(os.path.join(vl, sub), ("data", "rule", "boll", "macd_boll")):
-            mod = _mp(f"ip_{key}", os.path.join(vl, sub, "daily", "_daily_scan.py"))
-        pkg = getattr(mod, pkg_name)
-        rule = pkg.rule
-
-        def px_for(leg, _pkg=pkg):
-            px = _pkg.vdata.series_for_leg(leg)
-            etf = _VOL_ETF.get(leg)
-            # 指数点位与 ETF 价格量纲不同，只能按实时涨幅外推；库末根是 T-1（只存已收盘），
-            # 所以是**追加**今日 bar 而不是替换末根（见 `_intraday_series`）
-            if etf and etf in rt and len(px):
-                px = _intraday_series(px, pct=rt[etf][1])
-            return px
-
-        pkg.load = px_for
-        if hasattr(pkg, "vdata") and need_norefresh:
-            pkg.vdata.refresh_global_index = lambda *a, **k: ({}, {})
-            pkg.vdata.refresh_us = lambda *a, **k: ({}, {})
-        mod.OUT_MD = _tpath(f"strategies/vol_legs/{sub}/daily/{tag}.md")
-        mod.OUT_JSON = _tpath(f"strategies/vol_legs/{sub}/daily/{tag}.json")
-        args = ["scan", "--no-refresh"] if need_norefresh else ["scan"]
-        with _argv(args):
-            mod.main()
-        # v3 的 as_of 取的是「刷新后的净值日」，离线预演下为空 —— 用逐腿日期补上（都是场内口径）
-        jp = mod.OUT_JSON
-        if os.path.exists(jp):
-            dd_ = json.load(open(jp, encoding="utf-8"))
-            dates = [str(x.get("date")) for x in (dd_.get("legs") or []) if x.get("date")]
-            if dates and not dd_.get("as_of"):
-                dd_["as_of"] = max(dates)
-                with open(jp, "w", encoding="utf-8") as fh:
-                    json.dump(dd_, fh, ensure_ascii=False, indent=2)
-        _note(f"{key}: 跟踪 ETF 实时涨幅外推成今日 bar，已重算（代理口径）")
-
-    # v4 / v12 没有盘中源：原样复制已有产物进临时树，让汇总卡能照常解析。
-    # v12 现在**有**注入通道（见 `inject_bars`：A股/港股/黄金的盘中价 + 折算量能都会进
-    # `_idxcache.frame`），但它自己不在看板上，预演不对它单独出卡，保留复制仅供 v14~v20 的
-    # `bridge.v12` 与卡片的「前三名参考」列读取。
-    for rel in ("v4_erp_band/daily/_v4_erp_band_daily.md",
-                "v4_erp_band/daily/_v4_erp_band_daily.json",
-                "v12_octo_trend/daily/_v12_daily.md",
-                "v12_octo_trend/daily/_v12_daily.json"):
-        src = os.path.join(vl, rel.replace("/", os.sep))
-        if os.path.exists(src):
-            shutil.copyfile(src, _tpath(f"strategies/vol_legs/{rel}"))
-    _note("v4（月度 ERP）/ v12（自己不出卡）沿用上一收盘产物")
-
-    try:
-        _stage_vol_variants(vl)
-    except Exception as exc:  # noqa: BLE001
-        _note(f"v14~v20 预演整体失败，全部沿用上一收盘（{type(exc).__name__}: {exc}）")
-        traceback.print_exc()
-
-
-# v14~v20：`run` = 是否在临时树里用盘中 bar 重算。美股两腿（v16/v17）不重跑 ——
-# 它们的行情就是「今天凌晨收盘」，与正式版同一根 bar，重跑只会得到同一组数字。
-_VARIANTS = (
-    ("v14", "v14_a500_e2_v12v9", "_v14_daily", True, "🟠"),
-    ("v15", "v15_hs300_min2_v12v2", "_v15_daily", True, "🟠"),
-    ("v16", "v16_ndx_sw_v12", "_v16_daily", False, "🟢"),
-    ("v17", "v17_spx_eq_v12v10", "_v17_daily", False, "🟢"),
-    ("v18", "v18_kc50_e2tv15", "_v18_daily", True, "🟠"),
-    ("v19", "v19_hkt_e2tv15", "_v19_daily", True, "🟢"),
-    ("v20", "v20_gold_e2tv10", "_v20_daily", True, "🟠"),
-)
-# 🟠 = 含 V12 八态成分：强弱档要 `rvol`，盘中量只能按交易进度折算
-#      （v20 自 2026-11-26 改成 `E2×TV15` 后也含 V12，由 🟢 改 🟠）
-# 🟢 = A股/港股纯价格策略，或美股腿（行情已完整）
-_VARIANT_TONE = {v[0]: v[4] for v in _VARIANTS}
-_US_LEG = {"v16": "ndx", "v17": "spx"}      # 美股两腿：正常情况下沿用正式版产物
-
-
-def _us_artifact_stale(key, rel_js):
-    """美股腿：正式版产物的数据日若落后于库里最新收盘，返回该日期（否则 None）。
-
-    「不重跑」的前提是**正式版今天已经跑过**（产物就是今天凌晨那根收盘）。若产物停在前几天
-    （例如上一次正式流程跑在盘中、只拿到 11-20），照抄会让预演落后好几天 —— 那就重算。
-    """
-    leg = _US_LEG.get(key)
-    if not leg:
-        return None
-    path = os.path.join(_ROOT, rel_js.replace("/", os.sep))
-    if not os.path.exists(path):
-        return None
-    try:
-        d = json.load(open(path, encoding="utf-8"))
-        got = str(d.get("as_of") or ((d.get("legs") or [{}])[0].get("date") or ""))
-    except (OSError, ValueError):
-        return None
-    if not got:
-        return None
-    ic = _mp("ip_idxcache2", os.path.join(_ROOT, "strategies", "vol_legs", "_idxcache.py"))
-    want = str(ic.series(leg).index[-1].date())
-    return got if got < want else None
-
-
-def _stage_vol_variants(vl):
-    """v14~v20 逐条在临时树里出产物：A股/港股腿用盘中 bar 重算，美股两腿默认照抄正式版。"""
-    rerun, copied = [], []
-    for key, sub, tag, run, _tone in _VARIANTS:
-        rel_md = f"strategies/vol_legs/{sub}/daily/{tag}.md"
-        rel_js = f"strategies/vol_legs/{sub}/daily/{tag}.json"
-        rels = (rel_md, rel_js)
-
-        def _copy():
-            for rel in rels:
-                src = os.path.join(_ROOT, rel.replace("/", os.sep))
-                if os.path.exists(src):
-                    shutil.copyfile(src, _tpath(rel))
-
-        if not run:
-            stale = _us_artifact_stale(key, rel_js)
-            if stale:
-                _note(f"{key}: 正式版产物数据日 {stale} 落后于库末根，改为重算"
-                      "（美股腿无盘中替换，只是把收盘补到最新）")
-                run = True
-            else:
-                _copy()
-                copied.append(key)
-                continue
-        try:
-            with _isolated(os.path.join(vl, sub),
-                           ("engine", "data", "rule", "_top3_bridge")):
-                mod = _mp(f"ip_{key}", os.path.join(vl, sub, "daily", "_daily_scan.py"))
-            mod.OUT_MD = _tpath(rel_md)
-            mod.OUT_JSON = _tpath(rel_js)
-            with _argv(["daily_scan"]):
-                mod.main()
-            rerun.append(key)
-        except Exception as exc:  # noqa: BLE001
-            _note(f"{key}: 预演重算失败，沿用上一收盘（{type(exc).__name__}: {exc}）")
-            _copy()
-    _note(f"v14~v20：盘中重算 {len(rerun)} 条（{', '.join(rerun) or '无'}）；"
-          f"沿用正式版 {len(copied)} 条（{', '.join(copied) or '无'}，行情与正式版同值）")
-
-
 # ---------------------------------------------------------------- 板块3 风格轮动
 # 2026-11-24：三个指数**直接有实时点位**（`get_rt("SH000688"/"SZ399006"/"SH000922")` 实测可用），
 # 不再用跟踪 ETF 外推 —— ETF 会掺进溢价与跟踪误差（同日 恒生科技ETF −2.27% vs 指数 −1.82%）。
@@ -808,20 +612,16 @@ def main():
     entries = {}
 
     # 先取全部要用的实时价（一次抓完，失败只影响对应卡片）
-    vol_codes = list(_VOL_ETF.values())
     tech_codes = []
     lk_path = os.path.join(_ROOT, "data", "_long_klines.json")
     if os.path.exists(lk_path):
         tech_codes = list(json.load(open(lk_path, encoding="utf-8")))
-    # 指数腿也要实时价：A股三腿 + 港股 + 黄金（`inject_bars` 用），板块3 的三个指数同批取
-    idx_codes = ["000510", "000300", "000688", "HKHSTECH", "518880"]
-    rt = rt_prices(vol_codes + tech_codes + list(_PROXY) + idx_codes)
-    inject_bars()
+    # 板块5 家族池 ETF + 板块3 的三个指数同批取
+    rt = rt_prices(tech_codes + list(_PROXY))
 
     # 各策略重算（全部落在临时树）
     blocks = [
         ("板块5 技术指标", lambda: preview_tech(rt)),
-        ("板块2 变种", lambda: preview_vol_variants(rt)),
         ("板块3 风格轮动", lambda: preview_growth_div(rt)),
     ]
     ok = {}
@@ -856,7 +656,6 @@ def main():
     # 但**不回填 entries** —— 否则已撤掉的卡会被覆盖回来。
     with _rooted(_TMP):
         for key, block in (("tech_indicators", "板块5 技术指标"),
-                           ("vol_variants", "板块2 变种"),
                            ("gd_v5", "板块3 风格轮动")):
             if not ok.get(block):
                 continue
@@ -872,20 +671,6 @@ def main():
     for key in ("tech_indicators", "gd_v5"):
         if key in entries:
             _mark(entries[key], "🟢", f"盘中价入信号（{t} 快照当收盘）")
-    # 板块2 变种卡：2026-11-24 起 A股/港股腿用盘中价重算（🟠 = 含 V12，量能按进度折算），
-    # 美股两腿沿用正式版（🟢，行情就是今天凌晨收盘）。逐行标注在「变种策略」列。
-    if "vol_variants" in entries:
-        ent = entries["vol_variants"]
-        _mark(ent, "🟠", f"盘中价入信号（{t} 快照）；A股/港股 5 条腿的量能按交易进度折算")
-        for r in ent.get("rows") or []:
-            if r.get("sep"):
-                continue
-            head = str(r.get("c") or "")
-            low = head.lower()
-            for vx, tone in _VARIANT_TONE.items():
-                if low.startswith(vx + " ") or low.startswith(vx + "·"):
-                    r["c"] = f"{head} {tone}"
-                    break
     if "tech_indicators" in entries:
         entries["tech_indicators"]["note"] += (
             "\n\n> **本卡盘中口径（2026-12-11 起 7 策略）**：V2/V3/V6/V7/V11 "
@@ -914,32 +699,23 @@ def main():
             ent["note"] = (ent.get("note") or "") + (
                 "\n\n> 预演版不重画产物 PNG（图是收盘口径的，塞进来会被误读）。")
 
-    # 变种卡口径补一段：逐行说明哪条腿用了盘中价、哪条是正式版同值
-    if "vol_variants" in entries:
-        entries["vol_variants"]["note"] += (
-            "\n\n> **本卡口径（2026-11-24 起）**：A股/港股五条腿（v14 A500 / v15 沪深300 / "
-            "v18 科创50 / v19 恒生科技 / v20 黄金）用 **T+0 盘中价**重算，标记 🟠/🟢；"
-            "美股两条腿（v16 纳指100 / v17 标普500）标记 🟢 且**「数据与正式版同值」** —— "
-            "它们的行情就是今天凌晨 05:00 收盘那根，预演与正式版是同一组数字，不重跑。"
-            "\n> 🟠 = 策略成分含 **V12 八态**，强弱档要 `rvol = 当日量/20日均量`，而盘中只能拿到"
-            "累计量 → 按「已过交易分钟占比」折算成当日量（实测 14:19 沪深300 累计量占昨日全天 "
-            "0.81 vs 时间进度 0.83，误差约 2%）。尾盘放量会让折算略低估，落在阈值 ±0.05 带内时"
-            "强弱档可能翻转 —— 这类腿的结论按「可能变」读。"
-            "\n> 🟢 = 纯价格策略（v19 V3 / v20 V5）或行情已完整（美股两腿），不受量能折算影响。"
-            "图墙本次不重画（图是收盘口径的）。收盘价一翻结论可能整条变，只用于提前准备，"
-            "不作为成交依据。")
-        entries["vol_variants"]["imgs"] = []
 
-    # 板块2 的「近五年口径」对照卡：**不重算**。
-    # 它的落地清单 `_leg_rank_5y_adopted.jsonl` 是收盘后跑的研究产物（~40s，会改写研究产物），
-    # 预演只沿用上一收盘的 `_daily_positions_5y.json`；且七条腿口径混杂（A股 15:00 /
-    # 港股 16:00 / 美股次日凌晨），本来就不存在统一的盘中快照。
+    # 板块2 的「全期口径」「近五年口径」两张卡：**都不重算**。
+    # 它们的落地清单 `_leg_rank_adopted.jsonl` / `_leg_rank_5y_adopted.jsonl` 是收盘后跑的研究产物
+    # （会改写研究产物），预演只沿用上一收盘的 `_daily_positions.json` / `_daily_positions_5y.json`；
+    # 且七条腿口径混杂（A股 15:00 / 港股 16:00 / 美股次日凌晨），本来就不存在统一的盘中快照。
+    if "vol_full" in entries:
+        _mark(entries["vol_full"], "🟡",
+              "无盘中源（全期组合来自收盘后研究产物，七腿含 A股/港股/美股），沿用上一收盘")
+        entries["vol_full"]["note"] += (
+            "\n\n> 本卡是**全历史窗口**的全期口径，预演版不重算研究产物"
+            "（`_leg_rank.py` 会改写研究产物），只沿用上一收盘的仓位快照。")
     if "vol_5y" in entries:
         _mark(entries["vol_5y"], "🟡",
               "无盘中源（排名来自收盘后研究产物，七腿含 A股/港股/美股），沿用上一收盘")
         entries["vol_5y"]["note"] += (
-            "\n\n> 本卡是**近五年窗口**排出的组合，与上一张 v14~v20（全历史落地封装）冲突时"
-            "以 v14~v20 为准。预演版不重跑排名研究（`_leg_rank_5y.py` 会改写研究产物），"
+            "\n\n> 本卡是**近五年窗口**排出的组合，与上一张全期卡（全历史落地口径）冲突时"
+            "以全期卡为准。预演版不重跑排名研究（`_leg_rank_5y.py` 会改写研究产物），"
             "只沿用上一收盘的仓位快照。")
 
     # 与正式版逐行比对（用户要求：某个操作不一致时必须额外提醒）
@@ -948,7 +724,6 @@ def main():
     _emit(entries)
     shutil.rmtree(_TMP, ignore_errors=True)
     _TMP = None
-    os.environ.pop("XALPHA_INTRADAY_BARS", None)
     os.environ.pop("XALPHA_PREVIEW", None)
 
 

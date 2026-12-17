@@ -3,8 +3,9 @@
 把「公共标的池 → 规则化 → 回测报告 → 适配名单 → 每日操作」固化为五阶段标准流程。
 当前已注册策略（**按每日操作板块 1→5 排列**，板块定义见 §3）：
 `permanent`（**板块1 总策略**·永久组合 9 项基准〔现金腿 10，含货基·债 30·红利 20·美股 20·金 10·A500 2.5·科创 5·沪深300 2.5〕±50% 倾斜，组合层，不走 backtest/select）、
-`vol_legs`（**板块2** 波动资产操作规则·A500/纳指100/标普500/科创50/恒生科技/黄金六腿仓位带 + 回撤阶梯 + 季度再平衡，组合层，不走 backtest/select；**2026-11-23 起撤卡（`card=false`），2026-11-24 起不随每日操作跑** —— 板块2 只留「变种操作一览」，产物仍由 `run_daily_vol_legs.ps1` 刷新）、
-`v3_macd_boll`（**板块2 变种**·六腿 **MACD+BOLL 自适应窗口**逐腿进出时点，随 `run_daily_vol_legs.ps1` 第 2 步运行，全腿出信号，不走 backtest/select；2026-10-30 顶替 V1/V4 进入本板块）、
+`vol_full`（**板块2 出卡**·全期口径七腿每日目标仓位，2026-12-16 起替代原 v14~v20 汇总卡，读 `strategies/vol_legs/research/leg_rank/_daily_positions.json`，持有板块2 家族调度权）、
+`vol_legs`（**板块2** 波动资产操作规则·A500/纳指100/标普500/科创50/恒生科技/黄金六腿仓位带 + 回撤阶梯 + 季度再平衡，组合层，不走 backtest/select；**2026-11-23 起撤卡（`card=false`），2026-11-24 起不随每日操作跑** —— 产物仍由 `run_daily_vol_legs.ps1` 第 1 步刷新）、
+`v3_macd_boll`（**板块2 变种**·六腿 **MACD+BOLL 自适应窗口**逐腿进出时点，`daily.enabled=false`，不再由 `run_daily_vol_legs.ps1` 调度（手跑其 `daily/_daily_scan.py`），全腿出信号，不走 backtest/select；2026-10-30 顶替 V1/V4 进入本板块）、
 `v1_1_ma20`（**板块2 变种（已退出看板）**·**V1 的默认（唯一）实现**：**MA20 穿越**逐腿进出时点，七腿场外复权净值，`daily.enabled=false`，脚本与产物仍可手跑；2026-11-07 由 `v1_ma20` 下沉为 v1_1，2026-11-10 删除量价子策略 V1-2 后成为 V1 唯一实现）、
 `v2_boll_breakout`（**板块2 变种（已退出看板）**·六腿 **BOLL(35,2) 上轨突破**逐腿进出时点，**只有回测入口**，`daily.enabled=false` 不参与每日操作；原 `tech_indicators/v16_boll_breakout`）、
 `v4_erp_band`（**板块2 变种（已退出看板）**·股债利差 ERP 通道两带滞回，沪深300 × 10Y 国债 0/100 刻度，2026-11-03 起旧 v4/v8 变种已删除、由原 v10 接任；`daily.enabled=false`，脚本仍可手跑）、
@@ -81,7 +82,7 @@ python pipeline/run_flow.py daily                       # 阶段5 当日信号(�
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File run_daily_all.ps1
-powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators,vol_variants   # 只跑指定上板策略
+powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators,vol_full   # 只跑指定上板策略
 ```
 
 `run_daily_all.ps1` 只遍历**上板策略**（`daily.enabled=true` 且 `daily.card != false`）的 `daily.runner`，**按每日操作板块顺序**（`daily.block` 对应 `blocks` 的序号）依次执行，**同一 runner 去重只跑一次**，**单策略失败不中断**，最后汇总。不出卡的策略（`enabled=false` / `card=false`）**不随每日操作跑**，只在头部打印一行清单；要刷新它们请手动跑对应 `run_daily_*.ps1`。也可逐个走 pipeline：`python pipeline/run_flow.py daily --strategy <name>`（会做前置闸门检查：非 `rotation`/`full_pool` 模式必须先有分级名单）。
@@ -89,10 +90,10 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 | 板块 | 策略 | 每日 runner | 产物（`daily.signal_report`） |
 |---|---|---|---|
 | 1 | permanent | `run_daily_permanent.ps1` | `strategies/permanent/daily/_permanent_report.md` |
-| 2 | vol_variants（出卡 · 持有家族调度权） | `run_daily_vol_legs.ps1` | `strategies/vol_legs/v2_boll_breakout/daily/_v2_boll_daily.md` 等 7 个变种产物 |
-| 2 | vol_5y（研究对照卡） | （空，手跑 `research/beat_best_5y/_daily_positions_5y.py`，不并入每日流程） | `strategies/vol_legs/research/beat_best_5y/_daily_positions_5y.json` |
-| 2 | vol_legs | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_vol_legs.ps1` 生成，调度权在 vol_variants） | `strategies/vol_legs/daily/_vol_legs_report.md` |
-| 2 | v3_macd_boll | （空，由 `run_daily_vol_legs.ps1` 第 2 步带上） | `strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.md` |
+| 2 | vol_full（出卡 · 持有家族调度权） | `run_daily_vol_legs.ps1` 第 2 步 | `strategies/vol_legs/research/leg_rank/_daily_positions.{md,json}`（全期口径七腿每日目标仓位） |
+| 2 | vol_5y（研究对照卡） | （空，由 `run_daily_vol_legs.ps1` 第 3 步带上） | `strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.{md,json}` |
+| 2 | vol_legs | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_vol_legs.ps1` 第 1 步生成，调度权在 vol_full） | `strategies/vol_legs/daily/_vol_legs_report.md` |
+| 2 | v3_macd_boll | （空，`daily.enabled=false` → 不再随每日操作跑；手跑 `v3_macd_boll/daily/_daily_scan.py`） | `strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.md` |
 | 2 | v1_1_ma20 | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；V1 的默认实现；手跑 `v1_price_volume/v1_1_ma20/daily/_daily_scan.py`） | `strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.md` |
 | 2 | v2_boll_breakout | （空，**无每日脚本**，`daily.enabled=false` → 跳过、不出看板卡片） | —（无每日产物，只有回测 `backtest/_v2_boll_breakout_bt.md`） |
 | 2 | v4_erp_band | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；手跑 `v4_erp_band/daily/_daily_scan.py`） | `strategies/vol_legs/v4_erp_band/daily/_v4_erp_band_daily.md` |
@@ -122,7 +123,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 | 板块 | 定位 | 策略 key |
 |---|---|---|
 | **1 总策略 · 永久投资组合** | 先定总盘子：9 项基准（债 30 / 红利 20 / 纳指100 10 / 标普500 10 / 黄金 10 / 现金 0 / A500 5 / 科创50 10 / 沪深300 5）按单项 ±50% 倾斜，输出「每项配多少」；现金并入各择时腿空仓、不再单独配重（2026-11-23）；后续板块都在这套额度内做动作 | `permanent` |
-| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，变种回答「每条腿何时突破上车 / 何时下车」 | `vol_variants`（出卡 · 持有 `run_daily_vol_legs.ps1`）、`vol_5y`（研究对照卡，手跑）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑 |
+| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，变种回答「每条腿何时突破上车 / 何时下车」 | `vol_full`（全期口径出卡 · 持有 `run_daily_vol_legs.ps1`）、`vol_5y`（研究对照卡，同一 runner 第 3 步）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑 |
 | **3 风格轮动 · 成长/红利** | 同一份指数缓存、同一个比值 R：v5 = R 水位 + 双侧 MA200 闸门 + 18% 波动率目标（家族风险调整最优，出卡）；v0/v2 只在产物里留档 | `gd_v5`（出卡 · 持有 `run_daily_growth_div_rotation.ps1`）；`growth_div_rotation`（card=false）、`gd_v1` / `gd_v2` 均不随每日操作跑 |
 | **4 稳健红利 · V4 RSI14 择时 + V9 估值温度** | 红利底仓的进退节奏（V4：5 只专用池，板块 RSI14 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只）＋「贵不贵」体检（V9：6 只有估值标的的五因子温度，只给额度参考、不调仓位） | `dividend`、`dividend_v9` |
 | **5 技术指标 · 全池 54 只（前四类 · 6 策略并列）** | MACD / V3 / V6 / V7 / V9 右侧 / V10 亮灯 同时对全池每只出信号，看共振 | `tech_indicators` |

@@ -9,8 +9,9 @@
    看夏普 / 回撤 / 风险贡献怎么随它移动。**只给灵敏度，不扫最优**。
 
 数据全部来自各策略**自己的引擎与产物**（不重算规则）：
-- 五项 vol_legs 腿：`v14/v16/v17/v18/v20` 的 `engine.py`（→ `_top3_bridge` 的原生引擎），
-  `engine.run(px, engine.weight(px))` 得到该腿「满额择时」的净值；
+- 六条 vol_legs 腿（a500 / hs300 / ndx / spx / gold / kc50）：直接复用
+  `research/leg_rank` 全历史采用项（`_leg_rank_adopted.jsonl`）+ 原生引擎组合公式，
+  得到该腿「满额择时」的净值；
 - 债腿：`bond_cash/v7_risk_budget/engine.py` 的 `backtest(navs)["ret"]`（债腿 30pp 内部，含内部调仓成本）；
 - 红利腿：`dividend/v4_rsi` 的 `_single_signal.run_variants(...)` 的「横截面 top2 + 时间择时」月收益；
 - 现金腿：1.40% 常数（与各策略的空仓假设同）。
@@ -19,9 +20,9 @@
 组合层每月再平衡回目标权重。所以本报告的波动/回撤会比日频口径略小，且**不是**每日盯市的真回撤。
 
 口径边界（读数字前必须先看）：
-- 共同样本受 `011983`（债腿）成立 + 60 日预热限制，只有约 5 年；首尾不完整月已剔除。
+- 共同样本受 `011983`（债腿）成立 + 60 日预热限制（窗口随各腿数据起点变化，见报告 §0）；首尾不完整月已剔除。
 - 五项 vol 腿的价格是**真实指数**（黄金 = 场内 518880），与永久组合的场外联接/QDII 执行口径不同。
-- 成本：vol 腿单边 10bp、债腿 10bp、红利腿单边 3bp（各策略自身口径）；组合层月度回锚不计费。
+- 成本：vol 腿按 `leg_rank` 同尺成本（7 日锁仓 + 不足 7 日赎回 1.5% + 空仓 1.40%）、债腿 10bp、红利腿单边 3bp（各策略自身口径）；组合层月度回锚不计费。
 - 「一直拿着」的债腿取 **全利率 35/65**（v7 的同门基准），不是 §1 的短/中/长三等分。
 
 用法::
@@ -109,24 +110,56 @@ def _monthly_expo(daily_h):
 
 # ---------------------------------------------------------------- 各腿加载
 VOL_LEGS = [
-    ("a500", "中证A500", "v14_a500_e2_v12v9"),
-    ("hs300", "沪深300", "v15_hs300_min2_v12v2"),
-    ("ndx", "纳指100", "v16_ndx_sw_v12"),
-    ("spx", "标普500", "v17_spx_eq_v12v10"),
-    ("gold", "黄金", "v20_gold_e2tv10"),
-    ("kc50", "科创50", "v18_kc50_e2tv15"),
+    ("a500", "中证A500", "a500"),
+    ("hs300", "沪深300", "hs300"),
+    ("ndx", "纳指100", "ndx"),
+    ("spx", "标普500", "spx"),
+    ("gold", "黄金", "gold"),
+    ("kc50", "科创50", "kc50"),
 ]
+_RANK_DIR = os.path.join(_VOL, "research", "leg_rank")
+_RANK_BRIDGE = os.path.join(_VOL, "research", "leg_rank_5y", "_holds.py")
+_RANK_ADOPTED = os.path.join(_RANK_DIR, "_leg_rank_adopted.jsonl")
+_RANK_CACHE = {}
 
 
-def load_vol_leg(sub):
-    """-> (择时月收益, 一直拿着月收益, 月均持仓)。"""
-    eng = _load_engine(os.path.join(_VOL, sub, "engine.py"), f"combo_{sub}")
-    px = eng.load()
-    hold = eng.weight(px)                       # t 日收盘决策
-    nav_timed = eng.run(px, hold)
-    return (_monthly(nav_timed.pct_change()),
-            _monthly(px.pct_change()),
-            _monthly_expo(hold))
+def _rank_ctx():
+    """加载 `leg_rank/_combo.py` 的 Holds 桥与全历史采用清单（惰性、只加载一次）。"""
+    if not _RANK_CACHE:
+        spec = importlib.util.spec_from_file_location("combo_rank_holds", _RANK_BRIDGE)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        bb = m._load_bb()
+        recs = {}
+        with open(_RANK_ADOPTED, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    recs[r["leg"]] = r
+        _RANK_CACHE.update(m=m, bb=bb, holds=m.Holds(bb), recs=recs)
+    return _RANK_CACHE
+
+
+def load_vol_leg(leg):
+    """-> (择时月收益, 一直拿着月收益, 月均持仓)，口径与 leg_rank 全历史采用项一致。"""
+    c = _rank_ctx()
+    m, bb, holds, rec = c["m"], c["bb"], c["holds"], c["recs"][leg]
+    px = bb.vdata.series_for_leg(leg).dropna().astype("float64")
+    hold, dec = {}, {}
+    for t in rec["top3"]:
+        hold[t["key"]] = holds.get(t["key"], leg, px, lag=True)
+        dec[t["key"]] = holds.get(t["key"], leg, px, lag=False)
+    bb.TOP3_LABEL = {t["key"]: t["label"] for t in rec["top3"]}
+    cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
+    cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
+    idx = next((i for i, (lab, _h) in enumerate(cands_d) if lab == rec.get("adopted")),
+               int(rec.get("adopted_idx") or 0))
+    h = cands_h[idx][1]
+    ret = px.pct_change().fillna(0.0)
+    mres = bb.metrics(h, px)
+    h_eff = mres["hold"] if mres else h
+    r = h_eff * ret + (1.0 - h_eff) * bb.CASH_D - bb.cost_series(h_eff, px.index)
+    return _monthly(r), _monthly(ret), _monthly_expo(h_eff)
 
 
 def load_bond():
@@ -250,10 +283,10 @@ def main():
     STATIC = {}
     print("[combo] 加载各腿（原生引擎）…")
     timed, expo = {}, {}
-    for key, _name, sub in VOL_LEGS:
-        t, s, e = load_vol_leg(sub)
+    for key, _name, leg in VOL_LEGS:
+        t, s, e = load_vol_leg(leg)
         timed[key], STATIC[key], expo[key] = t, s, e
-        print(f"  {key:5s} {sub:18s} {t.index[0]:%Y-%m}~{t.index[-1]:%Y-%m} "
+        print(f"  {key:5s} {leg:18s} {t.index[0]:%Y-%m}~{t.index[-1]:%Y-%m} "
               f"平均持仓 {e.mean():.0%}")
     timed["bond"], STATIC["bond"] = load_bond()
     expo["bond"] = pd.Series(1.0, index=timed["bond"].index)
@@ -337,7 +370,7 @@ def main():
         "# 永久组合 · 「每项最优策略」叠加实测（组合层）",
         "",
         f"> 由 `strategies/permanent/research/combo_timed/_combo_timed.py` 生成（{pd.Timestamp.now():%Y-%m-%d}）。"
-        "各腿逐日权重直接调各策略**原生引擎**（`vol_legs/_top3_bridge`、`bond_cash/v7_risk_budget`、"
+        "各腿逐日权重直接调各策略**原生引擎**（`vol_legs/research/leg_rank` 全期采用项、`bond_cash/v7_risk_budget`、"
         "`dividend/v4_rsi`），不重写规则；月频，首尾不完整月已剔除。",
         "",
         "## 0. 口径",
@@ -494,7 +527,7 @@ def main():
     sec31 += ["", *notes31, "",
               "> ⚠ 这张排名**只用于判断某项该不该留**，**不能用来定权重**：按夏普排序加仓会把钱堆到债券和黄金，"
               "正是 §7.1 判据 1 明确禁止的做法（当年「按单项夏普加权」档位年化只有 4.5%）。",
-              "> 口径边界同 §5：月频、月末净值算回撤、真实指数（非场外联接净值）、样本仅 61 个月单一周期；"
+              f"> 口径边界同 §5：月频、月末净值算回撤、真实指数（非场外联接净值）、样本仅 {len(win)} 个月单一周期；"
               "恒生科技不在本窗口，未入排名。",
               ""]
     L += sec31
@@ -515,14 +548,13 @@ def main():
         "",
         "## 5. 边界（不读这一节就别引用上面的数）",
         "",
-        "1. **样本只有约 5 年**，且这段是「A股熊转牛 + 美股长牛 + 黄金大牛 + 港股深跌 + 债牛转债熊」的特定组合；"
-        "债券这段年化 4.24%、回撤仅 -1.14%，加债券几乎是免费降波，所以灵敏度曲线在**夏普上单调偏袒高债券**"
+        f"1. **样本只有约 {len(win)} 个月**，且这段是「A股熊转牛 + 美股长牛 + 黄金大牛 + 港股深跌 + 债牛转债熊」的特定组合；"
+        "债券腿回撤很浅，加债券几乎是免费降波，所以灵敏度曲线在**夏普上单调偏袒高债券**"
         f"（15%→35%：夏普 {sens[0][2]['sharpe']:.2f}→{sens[-1][2]['sharpe']:.2f}）——那是行情的属性，不是配置的结论。"
-        "任何「扫出最优权重」的做法都是在拟合这 5 年（§7.1 判据 1 明确禁止）。",
+        "任何「扫出最优权重」的做法都是在拟合这段样本（§7.1 判据 1 明确禁止）。",
         "2. **月频口径**：组合层没有日内盯市，最大回撤比日频浅，短窗口的夏普也会略好看。"
         "与 `backtest/_permanent_bt.md`（§4，也是月频）可比，与日频产品口径不可比。",
-        "3. **择时会摊薄暴露**：六项 vol 腿的月均持仓只有 11%~61%（沪深300 11%、科创50 12%、A500 22%、"
-        "标普 47%、纳指 54%、黄金 68%），组合平均实际投入远低于 100%，"
+        "3. **择时会摊薄暴露**：各 vol 腿的月均持仓明显低于 100%（见 §3 逐项表），组合平均实际投入远低于 100%，"
         "所以「择时组合收益更低」是必然的，不能直接读成「择时是负贡献」。要比就比同暴露或比夏普/Calmar。",
         "4. **执行口径差异**：真实指数 vs 场外联接/QDII（净值滞后、汇率、跟踪误差、指数不含分红），"
         "本报告是「规则本身」的组合层，不是实盘对账。",

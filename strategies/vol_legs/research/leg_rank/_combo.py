@@ -55,6 +55,8 @@
 - `SW`：MA200 上方用 ★1、下方用三条里平均仓位最低的一条 —— 补 ★1 缺的方向层。
 - `E2×TV`：E2 再乘一层波动上限（复用 v2/v3 的 `vol_cap`），只压 σ 高时的仓位；
   **三档并列**：TV20（v2/v3 既有参数）/ TV15 / TV10（与 V5/V12 自己那层同刻度）。
+- `S1×V10波动层` / `S1×V7金叉`（2026-12-16 新增）：在 ★1 上分别叠加 v10 的自适应波动层
+  （显式开启，即使排名对比口径关闭各引擎自己的波动层）与 v7 的日频 MA50/200 金叉/离场闸门。
 
 产物（由 `_leg_rank.py` 统一写进 `research/leg_rank/`）：
 - `_leg_rank.md`   **一份**正文（第一段 §0~§3 + 本段 §4~§8）；
@@ -92,6 +94,7 @@ if _STRAT not in sys.path:
 
 import data as vdata  # noqa: E402
 import _exec_gate as EX  # noqa: E402  场外 7 日锁仓（跨策略唯一实现）
+import _adaptive_vol as av  # noqa: E402  叠加候选专用：显式开启自适应波动层
 
 OUT = os.path.join(_HERE, "_combo_body.md")        # 中间产物，由 `_leg_rank.py` 合并
 OUT_PNG = os.path.join(_HERE, "_leg_rank_grid.png")
@@ -112,7 +115,7 @@ POST_GATE = 0.02           # 后段夏普门槛：后段只赢 0.00x 属噪声�
 # 合并流程里 `_leg_rank.py` 会把本轮 `_pick` 选出的前三注入 `run(tops=...)`，覆盖这里。
 # key 必须与下方 ENGINE 的 key 一致；第 0 项 = 该腿的基线（★1）。
 # 2026-12-10 费率改成赎回费口径（<7 日 1.5%）后 §0 已整体重排（A500→V9、沪深300→V2、
-#   纳指→V10、标普→V13、科创50/恒科→V3、黄金→V5）。这里**故意不跟着换**：v14~v20 的
+#   纳指→V10、标普→V13、科创50/恒科→V3、黄金→V5）。这里**故意不跟着换**：落地卡的
 #   部署规则按旧 ★1 定的，换序会让 E2/MIN2/SW 的定义跟着变，那是重新选型而非改口径。
 TOP3 = {
     "a500": [("v12", "V12 八态趋势"), ("v3", "V3 MACD+BOLL"), ("v2", "V2 BOLL")],
@@ -133,6 +136,10 @@ ENGINE_SPECS = {
     "v3": ("v3_macd_boll", ("data", "rule", "engine", "macd_boll"), "macd_boll", 0.0030),
     # v5 的 score.py 会 `import engine`（家族根目录那份，取 metrics）与 `import factors`
     "v5": ("v5_gold_score", ("data", "rule", "engine", "factors", "score"), "score", 0.00025),
+    # v7 的同尺实现只取「日频金叉/离场」：波动层强制 VOL_LAYER_ON=False（研究对比口径），
+    # 叠加候选再单独用 v7 的金叉掩码；v7 原生默认是「自适应波动+金叉」。
+    "v7": ("v7_golden_cross", ("data", "rule", "engine", "_adaptive_vol", "us_gate"),
+           "us_gate", 0.0010),
     "v10": ("v10_vol_layer", ("data", "rule", "engine", "vol_layer"), "vol_layer", 0.0010),
     "v12": ("v12_octo_trend", ("data", "rule", "engine"), "engine", 0.0005),
     "v13": ("v13_quad_9grid", ("data", "rule", "engine"), "engine", 0.0005),
@@ -140,6 +147,11 @@ ENGINE_SPECS = {
     # DIF>0 且 收盘>MA20 且 KDJ 金叉入场、DIF 破轴离场、水上死叉不动；0/1、T+1 成交、原生单边 10bp。
     # ⚠ 不要指向 `tech_indicators/v22_boll_rsi_reversion`（那是科技家族的布林 %b + RSI，按 ETF 逐票）。
     "v22": ("v22_macd_kdj", ("data", "rule", "engine", "macd_kdj"), "macd_kdj", 0.0010),
+    # v23（vol_legs 家族，2026-12-11 从 tech_indicators/v4_boll_kdj_macd 复制）：七腿 BOLL + KDJ +
+    # MACD 黄金三角，四重共振买入、DIF 破轴或跌破中轨卖出；0/1、T+1 成交、原生单边 10bp。
+    "v23": ("v23_boll_kdj_macd",
+            ("data", "rule", "engine", "_idxcache", "boll_kdj_macd"),
+            "boll_kdj_macd", 0.0010),
 }
 
 
@@ -196,6 +208,11 @@ class Engines:
                 full = vdata.series_for_leg(leg).dropna().astype("float64")
                 df5 = m.run(pd.DataFrame({"close": full}), F.read_rate())
                 h = df5["state"].shift(1).reindex(px.index).ffill().fillna(0.0)
+            elif key == "v7":
+                # 同尺只取日频金叉/离场（波动层显式关闭），state[t] = t 收盘成交后仓位；
+                # 「t 日收益对应仓位」= state.shift(1)。状态与金叉都在全样本上算再对齐窗口。
+                _, st, _ = m.build(leg, VOL_LAYER_ON=False)
+                h = st.reindex(px.index).ffill().fillna(0.0).shift(1).fillna(0.0)
             elif key == "v10":
                 h = m.state_daily(px.index, leg).shift(1).fillna(1.0)
             elif key == "v12":
@@ -208,6 +225,9 @@ class Engines:
                 # 七腿 MACD+KDJ 波段：`state_series` 已是「t 日收益对应仓位」（内部 shift(1)），
                 # 与其它变种同语义，直接对齐到本段的 px 索引（窗口前的持仓靠 ffill 带进来）。
                 h = m.state_series(leg).reindex(px.index).ffill().fillna(0.0)
+            elif key == "v23":
+                # 七腿 BOLL+KDJ+MACD 黄金三角：与 v22 同为 `state_series` = target.shift(1)。
+                h = m.state_series(leg).reindex(px.index).ffill().fillna(0.0)
             else:
                 raise KeyError(key)
         return h.reindex(px.index).fillna(0.0).clip(0.0, 1.0)
@@ -218,7 +238,7 @@ def lock(hold, px):
     """**场外 7 日锁仓**（2026-12-10 用户指定；`strategies/_exec_gate.py` 是唯一实现）。
 
     持有不足 `FEE_SHORT_DAYS` 个自然日的份额**不许卖**，卖单按 FIFO 顺延到满期；
-    加仓不受限。返回「今天实际能持有的仓位」—— 与 v12/v14~v20 的回测同一套执行层。
+    加仓不受限。返回「今天实际能持有的仓位」—— 与 v12/落地卡的回测同一套执行层。
 
     锁仓后正常路径不再产生赎回费（`cost_series` 只作兜底：窗口首日无批次等边界）。
     """
@@ -335,7 +355,9 @@ def native_fee(key, leg, eng):
     if key == "v5":
         m = eng.mods[key]
         return float(m.FEE) + float(m.SLIP)          # 场内万 2.5 单边、默认计滑点
-    if key in ("v10", "v22"):
+    if key in ("v10", "v22", "v23"):
+        return 0.001
+    if key == "v7":
         return 0.001
     return 0.0005
 
@@ -405,8 +427,8 @@ def grid(detail, out, head, foot, ncol=4):
             label, hold = d["best"][0], d["best"][1]
         else:
             label, hold = d["ev"][0][0], d["ev"][0][1]
-        # 表里的 "S1 V3 BOLL" 是候选序号，图上只写策略名
-        if label[:1] == "S" and label[1:2].isdigit():
+        # 表里的 "S1 V3 BOLL" 是候选序号，图上只写策略名；叠加候选无空格则原样显示
+        if label[:1] == "S" and label[1:2].isdigit() and " " in label:
             label = label.split(" ", 1)[1]
         hh = lock(hold, px)          # 紫线也用锁仓后仓位：与标题数字、正文表同一执行口径
         nav = nav_series(hh, px)
@@ -521,9 +543,32 @@ def switch_ma(h_hi, h_lo, px, ma=200):
 FORCE_ADOPT = {"a500": "E2", "spx": "EQ_V12_V10"}
 
 
+def adaptive_vol_layer(px, leg):
+    """v10_vol_layer 口径的自适应波动层仓位（叠加候选用，显式开启、不受环境变量关闭）。
+
+    与 `v10_vol_layer.state_daily` + `Engines.hold('v10')` 同源同口径：
+    `min(1, TV(ER20) / vol20)`、逐腿两档 TV、10pp 幅度死区 + 5 日时间死区、
+    决策后 T+2 生效。这里直接用 `_adaptive_vol` 复算，避免 `XALPHA_VOL_LAYER_OFF=1`
+    把「叠加波动层」这一候选本身也一起关掉。
+    """
+    full = vdata.series_for_leg(leg).dropna().astype("float64")
+    v = av.vol_series(full, win=20)
+    tv = av.tv_series(full, leg=leg, adaptive=True)
+    raw = (tv / v).replace([np.inf, -np.inf], np.nan).clip(lower=0.0, upper=1.0).fillna(1.0)
+    tgt = av.deadzone(raw, dead=0.10, gap=5, init=1.0)
+    idx = pd.DatetimeIndex(px.index)
+    return (tgt.reindex(idx).ffill().fillna(1.0).shift(1).fillna(1.0)
+            .shift(1).fillna(1.0).clip(0.0, 1.0))
+
+
+def golden_cross_layer(px, leg, eng):
+    """v7 的日频金叉/离场闸门（波动层关闭）→ t 日收益对应的 0/1 仓位序列。"""
+    return eng.hold("v7", leg, px)
+
+
 def candidates(holds, px, eng=None, leg=None):
-    """组合候选。`eng` + `leg` 给定会给纳指/标普追加两条跨信号族等权（见下方）。"""
-    ks = list(holds)
+    """组合候选。`eng` + `leg` 给定后会追加跨信号族等权与两条叠加候选。"""
+    ks = list(holds)[:3]
     h1, h2, h3 = (holds[ks[i]] for i in range(3))
     out = [(f"S{i + 1} {TOP3_LABEL[ks[i]]}", holds[ks[i]]) for i in range(3)]
     out += [
@@ -544,7 +589,7 @@ def candidates(holds, px, eng=None, leg=None):
     out += [
         ("MIN2 双确认", pd.Series(np.minimum(h1, h2), index=px.index)),
         ("MAX2 任一在场", pd.Series(np.maximum(h1, h2), index=px.index)),
-        ("ROT 月末轮动(252d)", rotating(holds, px)),
+        ("ROT 月末轮动(252d)", rotating({k: holds[k] for k in ks}, px)),
         # TV 上限的「刻度」事先固定三档，一起列出来：目标波动 20% / 15% / 10%
         # （10% 与 V5/V12/V10 自己那层同刻度，20% 是 v2/v3 的既有参数）。
         ("E2×TV20 波动上限", ((h1 + h2) / 2.0 * vol_cap(px, 0.20)).clip(0.0, 1.0)),
@@ -554,6 +599,13 @@ def candidates(holds, px, eng=None, leg=None):
     lo_key = min(ks, key=lambda k: float(holds[k].mean()))
     if lo_key != ks[0]:
         out.append((f"SW MA200→{TOP3_LABEL[lo_key]}", switch_ma(h1, holds[lo_key], px)))
+    # 2026-12-16 用户要求增加的两项叠加候选：在 ★1 之上分别叠一层 v10 自适应波动层、
+    # 叠一层 v7 日频金叉/离场闸门（v7 自身的自适应波动层在对比口径下关闭）。
+    if eng is not None and leg is not None:
+        out += [
+            ("S1×V10波动层", (h1 * adaptive_vol_layer(px, leg)).clip(0.0, 1.0)),
+            ("S1×V7金叉", (h1 * golden_cross_layer(px, leg, eng)).clip(0.0, 1.0)),
+        ]
     return out
 
 
@@ -589,6 +641,11 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "",
         "## 0. 口径与判定",
         "",
+        "- **研究对比口径（2026-12-16 用户指定）**：各引擎自带的自适应波动层统一关闭"
+        "（`XALPHA_VOL_LAYER_OFF=1`），让 v2/v3/v5/v7/v12 回到未叠波动层的原始信号后再比较；"
+        "v10 本身即波动层，关闭后退化为恒满仓（等同买入持有）。"
+        "组合段另列 `S1×V10波动层`（显式重开 v10 自适应波动层）与 `S1×V7金叉`"
+        "（只取 v7 日频金叉/离场）两条叠加候选。",
         "- 价格：`data.series_for_leg()`（六腿真实指数 + 黄金 518880）；统一预热 "
         f"{WARMUP} 根，前后段切分在样本 {CUT:.0%} 处。",
         f"- 执行层（2026-12-10 用户指定）：**{FEE_SHORT_DAYS} 个自然日锁仓** —— 不满期份额"
@@ -601,8 +658,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "单腿与候选**一律**套同一阈值，基线因此也换了口径，所以「基线 vs 候选」仍是同尺比较。",
         "- **基线 = 本周第一大节选出的 ★1**（同一把尺子、同一窗口）。合并流程后不再有"
         "「部署时点旧基线」：前三名每轮都随产物重算，E2/MIN2/SW 的定义跟着当轮前三走。"
-        "⚠ 这意味着 v14~v20 的部署规则（按旧 ★1 定的）与本节的「当前采用」列可能不同号 —— "
-        "改号不影响历史产物，但落地时以本报告的「落地汇总」为准。",
+        "落地交易口径直接取本报告的「落地汇总」：每日由 `research/leg_rank/_daily_positions.py` "
+        "重算七条腿的当前生效/今日目标仓位（板块2 全期卡）。",
         "- 阈值前的同一批数字见本文件的上一版（git 历史）；"
         "阈值主要削掉小仓位的细碎调整（科创50 / 黄金 / 美股波动层），对 0/1 型信号的策略几乎无影响。",
         "- 引擎隔离：`pipeline/intraday_preview.py::_isolated` 范式，import 与调用都在隔离上下文里"
@@ -611,7 +668,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "两段都设 0.02 门槛：只赢 0.00x 属舍入级噪声。全样本赢、后段输的标 `全样本↑·后段↓`，"
         "视为过拟合，不采纳。",
         "- 候选全部无参数或单固定参数（E2/E3 等权、双确认、月末 252 日轮动、MA200 切换、"
-        "TV10/15/20 三档上限），不做网格搜索；TV 三档并列报出，避免事后只挑最好的那档。",
+        "TV10/15/20 三档上限、叠加 V10 波动层 / V7 金叉），不做网格搜索；"
+        "TV 三档并列报出，避免事后只挑最好的那档。",
         "- **毛夏普 = 完全不计费**：与净夏普并排看，能分辨「信号更准」还是只是「换手少、省了费」。"
         "若净夏普赢而毛夏普输，那不是策略进步，是成本会计。",
         "",
@@ -757,7 +815,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
           "年化 / 回撤 / 净夏普 / 后段夏普全部为本次同尺重算值（"
           f"{FEE_SHORT_DAYS} 个自然日锁仓、破锁才收 {FEE_REDEEM:.1%}、空仓 1.40%、预热 "
           f"{WARMUP} 根），与第一段的原生费率数字不可逐位对账。"
-          "落地代码见 `strategies/vol_legs/README.md` §v14–v20（一策略一标的）。", "",
+          "落地卡见 `strategies/vol_legs/research/leg_rank/_daily_positions.py`（板块2 全期口径，一腿一组合）。", "",
           "| 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 净夏普 | 后段夏普 |",
           "|---|---|---|---:|---:|---:|---:|"]
     for leg, d in detail.items():

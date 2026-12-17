@@ -30,8 +30,13 @@
 （不满期份额不卖、FIFO 顺延，破锁才收 1.5%，申购免费、满 7 天免费）· 空仓货基 1.40% ·
 先过执行层 10pp 幅度阈值再锁仓**。各变种自己的含费夏普保留在「原生夏普」列，仅作对照。
 
-没有同尺实现的变种不参赛（标 `·无同尺`）：`v4`（股债层）、`v7` / `v8`（引擎入口未接同尺）、
-主策略阶梯（组合层产物，无逐腿权重序列）。基准 `BH` 用恒持 1.0 直接算。
+没有同尺实现的变种不参赛（标 `·无同尺`）：`v4`（股债层）、主策略阶梯
+（组合层产物，无逐腿权重序列）。`v7` / `v22` / `v23` 自 2026-12-16 起接入同尺实现。
+基准 `BH` 用恒持 1.0 直接算。
+
+⚠ 研究对比口径（2026-12-16 用户指定）：`_combo.Engines` 会设置
+`XALPHA_VOL_LAYER_OFF=1`，各引擎的自适应波动层统一关闭后再排名；因此 `v10`
+（整支规则就是波动层）在同尺下退化为恒满仓，等同于买入持有。
 
 产出（本目录 = `strategies/vol_legs/research/leg_rank/`）：
 - `_leg_rank_pick_body.md`  本阶段的正文（中间产物；全历史版由 `_leg_rank.py` 与组合段
@@ -387,9 +392,29 @@ def rows_v22():
     return out
 
 
+def rows_v23():
+    """V23 七腿 BOLL + KDJ + MACD 黄金三角（vol_legs 家族，2026-12-11 从
+    `tech_indicators/v4_boll_kdj_macd` 复制）：四重共振买入 / DIF 破轴或跌破中轨卖出。
+
+    产物 `v23_boll_kdj_macd/backtest/_v23_boll_kdj_macd_bt.jsonl` 每行一腿 + 末行
+    `{"checks": ...}` 汇总（无 `leg` 字段，跳过）；这里直接取逐腿默认档。
+    """
+    out = []
+    for r in _load_jsonl("v23_boll_kdj_macd/backtest/_v23_boll_kdj_macd_bt.jsonl"):
+        leg = r.get("leg")
+        if leg not in LEGS:
+            continue
+        out.append(mk(leg, "v23", "V23 BOLL+KDJ+MACD 黄金三角（四重共振）", r,
+                      "v23_boll_kdj_macd/backtest/_v23_boll_kdj_macd_bt.jsonl",
+                      fee="原生（单边 10bp）",
+                      note="MACD>0+红柱放大 / BOLL 回踩中轨站稳 / KDJ 近5日金叉 / 近3日放量；"
+                           "DIF 破轴或跌破中轨离场"))
+    return out
+
+
 def collect():
     rows = []
-    for fn in (rows_ladder, rows_bh, rows_v5, rows_v12, rows_v13, rows_v22,
+    for fn in (rows_ladder, rows_bh, rows_v5, rows_v12, rows_v13, rows_v22, rows_v23,
                lambda: rows_simple("v1_price_volume/v1_1_ma20/backtest/_v1_1_ma20_bt.jsonl",
                                    "v1", "V1 MA20 穿越（下车）",
                                    "含费（A 类 0.10/0.50 · C 类 0）",
@@ -432,8 +457,8 @@ def apply_same_ruler(rows, eng=None, years=None):
 
     `years` 给定（如 5 / 3）时，先把价格截到「该腿最后一个交易日往前 N 年」再重算 —— 窗口榜
     走同一份代码，只换窗口。原生口径留在 `nat_*` 字段，正文以「原生夏普」列对照。
-    没有同尺实现的变种不参赛：`v4`（股债层，层次不同）、`v7` / `v8`（引擎入口未接同尺）、
-    主策略阶梯（组合层产物，无逐腿权重序列）；基准 `BH` 用恒持 1.0 直接算。
+    没有同尺实现的变种不参赛：`v4`（股债层，层次不同）、主策略阶梯
+    （组合层产物，无逐腿权重序列）；`v7` / `v22` / `v23` 已接入同尺。基准 `BH` 用恒持 1.0 直接算。
     """
     eng = eng or T3.Engines()
     for r in rows:
@@ -709,8 +734,8 @@ def render(picked, rows, years=None):
     L.append("")
     L.append("| 变种 | 为什么不参与排序 |")
     L.append("|---|---|")
-    L.append("| `v7_golden_cross` / 主策略阶梯 | **没有同尺实现**（2026-12-10 起）："
-             "排名要求同一把尺子（赎回费口径 + 10pp 阈值），这两条还没有接进 `apply_same_ruler()`，"
+    L.append("| 主策略阶梯 | **没有同尺实现**（2026-12-10 起）："
+             "排名要求同一把尺子（赎回费口径 + 10pp 阈值），这条还没有接进 `apply_same_ruler()`，"
              "明细表里保留原生数字并标 `·无同尺`，但**不参与 ★1~★3 排名** |")
     L.append("| `v11_support_pressure` 支撑/压力位 | **事件研究，不是仓位规则**：按文档 §4.3 只报信号日后 "
              "20/60/120 日前向收益，刻意不报年化/回撤/夏普（不是漏写） |")

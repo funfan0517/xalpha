@@ -68,14 +68,16 @@ VL_COMBOS = frozenset(c for c in COMBO_NAMES if "VL" in c)
 
 
 def _win(eq, dates, trades, d0, d1):
-    idx = [i for i, d in enumerate(dates) if d0 <= d <= d1]
+    # base.backtest 的 eq 从 dates[WARMUP:] 起算，下标须与日期序列同起点
+    dts = dates[WARMUP:]
+    idx = [i for i, d in enumerate(dts) if d0 <= d <= d1]
     if len(idx) < MIN_DAYS:
         return None
     i0, i1 = idx[0], idx[-1]
     seg = np.asarray(eq[i0:i1 + 1], dtype=float)
     seg = seg / seg[0]
     tr = [t for t in trades if d0 <= t["entry_date"] <= d1]
-    m = base._metrics(seg, tr, dates=dates[i0:i1 + 1])
+    m = base._metrics(seg, tr, dates=dts[i0:i1 + 1])
     if m["vol"] < 1e-8:      # 纯货基直线的夏普无横比意义
         m["sharpe"] = 0.0
     return m
@@ -178,6 +180,7 @@ def prepare():
             has_vl=combo_best in VL_COMBOS,
             combo_sig=np.asarray(blends[combo_best], float),
             vl=np.asarray(vl_ad, float),
+            blends={k: np.asarray(v, float) for k, v in blends.items()},
             combo_sharpe_train=round(combo_sharpe, 4),
             combo_train={k: (round(v["sharpe"], 4), round(v["ann"], 4)) if v else None
                          for k, v in combo_train.items()}))

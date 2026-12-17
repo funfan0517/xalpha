@@ -118,6 +118,20 @@ def explain(rec, legs_dec, px, LAST):
         other = "v10"
         return (f"V12 + {other.upper()} 等权：V12 {_pct(LAST.get('v12'))} / "
                 f"{other.upper()} {_pct(LAST.get(other))}")
+    if kind == "S1×V10波动层":
+        base = LAST.get(ks[0])
+        cap = _last(legs_dec.get("__v10ov__"))
+        if base is None or cap is None:
+            return part
+        return (f"{lab[ks[0]]} {_pct(base)} × V10 自适应波动层 {_pct(cap)} "
+                f"= {_pct(base * cap)}；{part}")
+    if kind == "S1×V7金叉":
+        base = LAST.get(ks[0])
+        gate = _last(legs_dec.get("__v7gc__"))
+        if base is None or gate is None:
+            return part
+        return (f"{lab[ks[0]]} {_pct(base)} × V7 MA50/200 金叉闸门 {_pct(gate)} "
+                f"= {_pct(base * gate)}；{part}")
     return part
 
 
@@ -179,6 +193,9 @@ def main():
         if leg in ("ndx", "spx"):
             if "v10" not in dec:
                 dec["v10"] = holds.get("v10", leg, px, lag=False)
+        # 两条叠加候选的最新系数（仅用于 explain，不参与候选重算）
+        dec["__v10ov__"] = bb.adaptive_vol_layer(px, leg)
+        dec["__v7gc__"] = bb.golden_cross_layer(px, leg, holds.eng)
 
         LAST = {k: _last(dec[k]) for k in dec}
         now = _last(cands_h[idx][1])

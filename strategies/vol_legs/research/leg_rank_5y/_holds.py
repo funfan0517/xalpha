@@ -79,17 +79,17 @@ NAMES = {"a500": "中证A500", "hs300": "沪深300", "ndx": "纳指100", "spx": 
          "kc50": "科创50", "hkt": "恒生科技", "gold": "黄金"}
 # 5y 榜的 vx -> 本脚本的引擎 key（BH = 恒 100% 仓位；v6 已于 2026-12-16 删除）
 KEY_OF = {"v1": "v1", "v2": "v2", "v3": "v3", "v5": "v5",
-          "v7": "v7", "v10": "v10",
+          "v7": "v7", "v10": "v10", "v22": "v22", "v23": "v23",
           "v12": "v12", "v13": "v13", "BH": "bh"}
 _LABEL = {"v1": "V1 MA20", "v2": "V2 BOLL", "v3": "V3 MACD+BOLL", "v5": "V5 黄金仓位",
           "v7": "V7 自适应波动+金叉",
           "v10": "V10 波动层", "v12": "V12 八态趋势", "v13": "V13 九宫格",
+          "v22": "V22 MACD+KDJ", "v23": "V23 黄金三角",
           "bh": "买入持有"}
 
-# v14~v21 自带 engine.py / data.py，会污染 `import engine` / `import data` 的解析
-_SHADOW = {os.path.join(_VL, d) for d in (
-    "v14_a500_e2_v12v9", "v15_hs300_min2_v12v2", "v16_ndx_sw_v12", "v17_spx_eq_v12v10",
-    "v18_kc50_e2tv15", "v19_hkt_e2tv15", "v20_gold_e2tv10", "v21_livermore_keypoint")}
+# v21 自带 engine.py / data.py，会污染 `import engine` / `import data` 的解析
+# （v14~v20 已随全期每日仓位卡上线而删除，2026-12-16）
+_SHADOW = {os.path.join(_VL, d) for d in ("v21_livermore_keypoint",)}
 
 
 # ---------------------------------------------------------------- 盘中半成品 bar
@@ -255,7 +255,7 @@ class Holds:
         if key == "v7":
             m, sub = self.extra[key]
             with isolated(sub):
-                h = m.build(leg)[1]          # state[t] = t 收盘成交后仓位
+                h = m.build(leg, VOL_LAYER_ON=False)[1]   # 仅日频金叉/离场，波动层关闭
         else:
             m = self.eng.mods[key]
             with self.eng._ctx(key):
@@ -281,6 +281,9 @@ class Holds:
                     # 七腿 MACD+KDJ：`target_series` 是「t 日收盘决策」（未 shift），
                     # 与 `_combo.Engines.hold("v22")` 用的 `state_series`（= target.shift(1)）同源。
                     h = m.target_series(leg).reindex(px.index).ffill().fillna(0.0)
+                elif key == "v23":
+                    # 七腿 BOLL+KDJ+MACD 黄金三角：与 v22 同为 target_series / state_series。
+                    h = m.target_series(leg).reindex(px.index).ffill().fillna(0.0)
                 else:
                     raise KeyError(key)
         # 与 `Engines.hold` 的 fillna 语义对齐：V10 的缺失默认满仓（1.0），其余归零
@@ -292,7 +295,7 @@ class Holds:
         """自检用原生费率：BH=0；v7=单边 10bp。"""
         if key.lower() == "bh":
             return 0.0
-        if key in ("v7", "v8"):
+        if key in ("v7", "v22", "v23"):
             return 0.001
         return self.bb.native_fee(key, leg, self.eng)
 

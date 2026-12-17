@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """按「近五年各标的最优组合」给出**当日各标的目标仓位**。
 
-落地清单不在这里维护：读同目录 `_beat_best_5y.jsonl`（由 `_beat_best_5y.py` 生成），
+落地清单不在这里维护：读同目录 `_leg_rank_5y_adopted.jsonl`（由 `_leg_rank_5y.py` 生成），
 每腿取 `adopted_idx` 指向的候选（无超越项时 = 0 = ★1 本身），然后用**同一套组合公式**
 在**决策层**重算最后一根 bar 的仓位。例外见模块常量 `_OVERRIDE`（黄金 2026-11-26
 用户指定改用 E2×TV10 波动上限）—— 只改本卡的采用项，研究产物保持原结论。
@@ -19,18 +19,18 @@
   那正是阈值在起作用，不是数据错误。
 - 对 V9/V10 参与的腿（本清单里是纳指100），引擎是 **T+2** 语义：今日目标自**后天**起生效。
 - SW（MA200 切换）的上下方判断、ROT 的排序都用**前一日及以前**的数据（与
-  `_beat_best_5y.py` 的口径一致），不含当日收盘价，所以今日目标可以在收盘后直接算。
+  `_leg_rank_5y.py` 的口径一致），不含当日收盘价，所以今日目标可以在收盘后直接算。
 - 若当日尚未收盘，脚本读到的最新 bar 是上一交易日 —— 那 `当前生效` 就是「今天全天持有」，
   `今日目标` 是「上一交易日收盘做出的决策」，两者都成立，看数据截止日即可。
 
 ## ⚠ 这不是实盘指令
 
 1. 组合来自**近五年窗口内的双闸门筛选**（同一段数据既选基线又挑超越项），
-   未经样本外验证；其中 A500 / 沪深300 的超越技法**跨窗口不复现**（见 `_beat_best_5y.md`）。
-2. 同尺口径是统一单边 10bp，与各变种原生费率不同；零费 C 类腿上「超越项」可能只是省费。
-3. 真正落地前请对照 `_beat_best_top3.md`（全历史版）：**两版冲突时以全历史版为准**。
+   未经样本外验证；其中 A500 / 沪深300 的超越技法**跨窗口不复现**（见 `_leg_rank_5y.md`）。
+2. 同尺口径是 7 日锁仓 + 不足 7 日赎回 1.5% + 空仓 1.40%，与各变种原生费率不同；零费 C 类腿上「超越项」可能只是省费。
+3. 真正落地前请对照 `research/leg_rank/_leg_rank.md` §7（全期版）：**两版冲突时以全期版为准**。
 
-用法：`python strategies/vol_legs/research/beat_best_5y/_daily_positions_5y.py`
+用法：`python strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.py`
 
 > 模拟结果，非投资建议。
 """
@@ -57,7 +57,7 @@ REC_JSONL = os.path.join(_HERE, "_leg_rank_5y_adopted.jsonl")
 
 # 本卡对采用项的覆盖（**只改落地清单，不动研究结论**）。
 # 2026-11-26 用户指定：黄金采用 **E2×TV10 波动上限**（近五年 1.83 / 后段 2.14，全历史 1.08 也第一），
-# 不用 `_beat_best_5y.jsonl` 默认的 SW MA200→V12 —— SW 的超越只在 5 年窗口成立、跨窗口不复现。
+# 不用 `_leg_rank_5y_adopted.jsonl` 默认的 SW MA200→V12 —— SW 的超越只在 5 年窗口成立、跨窗口不复现。
 # `label` 用于在 `bb.candidates()` 的候选里按前缀定位（TV10/TV15/TV20 三档并列，前缀必须带刻度）。
 _OVERRIDE = {
     "gold": dict(label="E2×TV10", kind="E2×TV", attr="信号效应"),
@@ -104,7 +104,7 @@ def explain(rec, legs_dec, px, LAST):
         used = ks[0] if above else ks[1]
         return (f"MA200 **{'上方' if above else '下方'}**（前一日判断）→ 用 {lab[used]}；"
                 f"{part}")
-    # `_beat_best_5y.py::cand_kind` 会对 TV 分档返回 "E2×TV10 / E2×TV15 / E2×TV20"，
+    # `_combo.py::cand_kind` 会对 TV 分档返回 "E2×TV10 / E2×TV15 / E2×TV20"，
     # 更早的版本只返回 "E2×TV"（不带刻度）—— 两种写法都要认，否则这一支永不命中，
     # 科创50 / 黄金 的解释会退化成裸的「分项 / 分项」。
     if kind.startswith("E2×TV"):
@@ -124,6 +124,20 @@ def explain(rec, legs_dec, px, LAST):
         other = "v10"
         return (f"V12 + {other.upper()} 等权：V12 {_pct(LAST.get('v12'))} / "
                 f"{other.upper()} {_pct(LAST.get(other))}")
+    if kind == "S1×V10波动层":
+        base = LAST.get(ks[0])
+        cap = _last(legs_dec.get("__v10ov__"))
+        if base is None or cap is None:
+            return part
+        return (f"{lab[ks[0]]} {_pct(base)} × V10 自适应波动层 {_pct(cap)} "
+                f"= {_pct(base * cap)}；{part}")
+    if kind == "S1×V7金叉":
+        base = LAST.get(ks[0])
+        gate = _last(legs_dec.get("__v7gc__"))
+        if base is None or gate is None:
+            return part
+        return (f"{lab[ks[0]]} {_pct(base)} × V7 MA50/200 金叉闸门 {_pct(gate)} "
+                f"= {_pct(base * gate)}；{part}")
     return part
 
 
@@ -161,7 +175,7 @@ def main():
             dec[t["key"]] = holds.get(t["key"], leg, px, lag=False)
         bb.TOP3_LABEL = {t["key"]: t["label"] for t in rec["top3"]}
 
-        # 执行层 10pp 幅度阈值（与 `_beat_best_5y.py` / 全历史版同一函数）：
+        # 执行层 10pp 幅度阈值（与 `_combo.py` / 全历史版同一函数）：
         # `now` 取「今日收益对应持仓」的 latch 结果，`tgt` 取「今日收盘决策」的 latch 结果，
         # 于是 diff = 今日实际要动多少 —— 小于 10pp 的微调在这里就显示为 0，与报告口径一致。
         cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
@@ -185,6 +199,9 @@ def main():
         if leg in ("ndx", "spx"):
             if "v10" not in dec:
                 dec["v10"] = holds.get("v10", leg, px, lag=False)
+        # 两条叠加候选的最新系数（仅用于 explain，不参与候选重算）
+        dec["__v10ov__"] = bb.adaptive_vol_layer(px, leg)
+        dec["__v7gc__"] = bb.golden_cross_layer(px, leg, holds.eng)
 
         LAST = {k: _last(dec[k]) for k in dec}
         now = _last(cands_h[idx][1])
@@ -240,7 +257,7 @@ def main():
         brief += ("近 5 日 " + "、".join(f"{r['name']} {r['ret5'] * 100:+.1f}%" for r in worst)
                   + "，多数单腿策略仍在减仓防守。这**不是脚本没跑出数**，是规则在防守。")
     L = ["# 按「近五年各标的最优组合」给出的当日目标仓位", "",
-         f"> 由 `research/beat_best_5y/_daily_positions_5y.py` 生成（{pd.Timestamp.now():%Y-%m-%d %H:%M}）。"
+         f"> 由 `research/leg_rank_5y/_daily_positions_5y.py` 生成（{pd.Timestamp.now():%Y-%m-%d %H:%M}）。"
          f"行情截止：**{'、'.join(str(d) for d in dates)}**。", ""]
     if brief:
         L += [f"> **一句话**：{brief}", ""]
@@ -273,18 +290,17 @@ def main():
           "跨窗口复现的只有纳指100（SW MA200→V12）、科创50 与黄金（E2×TV10）；"
           "**中证A500（MAX2）与沪深300（E2×TV10）的超越技法在两个窗口不一致**，这两条腿的"
           "「超越项」不宜单独当实盘依据。",
-          "2. **同尺口径 vs 原生费率**：本组合的评估用统一单边 10bp。零费 C 类腿"
-          "（A500/科创50/恒科）上的 V1~V3 在原生口径下更强，`_beat_best_5y.md` 的"
+          "2. **同尺口径 vs 原生费率**：本组合的评估用同尺成本（7 日锁仓 + 不足 7 日赎回 1.5% + 空仓 1.40%）。"
+          "零费 C 类腿（A500/科创50/恒科）上的 V1~V3 在原生口径下更强，`_leg_rank_5y.md` 的"
           "`·成本效应` 标记说明哪些「超越」只是省费。",
-          "3. **与全历史版冲突时以全历史版为准**：`beat_best/_beat_best_top3.md` 的基线来自 20 年样本，"
-          "其超越项（A500=E2、沪深300=MIN2、纳指=SW、科创50=E2×TV10、黄金=E2×TV10）才是主要参考。",
+          "3. **与全期版冲突时以全期版为准**：`research/leg_rank/_leg_rank.md` §7「落地汇总」是全期主要参考，"
+          "其每日仓位见 `research/leg_rank/_daily_positions.py`。",
           "4. **仓位是「单腿目标」，不是组合权重**：七条腿合计不等于账户整体风险敞口，"
           "空仓部分只拿货基（1.40%），未计跨腿相关性。",
           "5. **黄金的采用项是本卡覆盖**：用户 2026-11-26 指定用 **E2×TV10 波动上限**"
-          "（近五年 1.83 / 后段 2.14，全历史 1.08 也是第一），不用 `_beat_best_5y.md` 默认的"
-          "SW MA200→V12 —— SW 的超越只在 5 年窗口成立、跨窗口不复现。"
-          "注意本卡（TV10）与 v20 卡（TV15，用户同日定的折中档）**不是同一档**："
-          "本卡是研究口径的「近五年最优」，v20 是落地交易口径。",
+          "，不用 `_leg_rank_5y.md` 默认的 SW MA200→V12 —— SW 的超越只在 5 年窗口成立、跨窗口不复现。"
+          "注意本卡（TV10）与全期卡（`research/leg_rank/_daily_positions.py`）**不是同一档**："
+          "本卡是研究口径的「近五年最优」+ 2026-11-26 用户指定覆盖，全期卡是落地交易口径。",
           "> 机械规则输出，非投资建议。"]
     with io.open(OUT_MD, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")

@@ -199,11 +199,44 @@ def main():
         dec["__v7gc__"] = bb.golden_cross_layer(px, leg, holds.eng)
 
         LAST = {k: _last(dec[k]) for k in dec}
-        now = _last(cands_h[idx][1])
-        tgt = _last(cands_d[idx][1])
-        # 最后一步也要过执行层阈值：策略目标与当前持仓偏离不足 10pp 就维持原仓
-        if now is not None and tgt is not None and abs(tgt - now) < bb.STEP:
-            tgt = now
+
+        def _final(now_s, tgt_s):
+            """取「当前生效 / 今日目标」末值，最后一步过 10pp 执行层阈值。"""
+            a, b = _last(now_s), _last(tgt_s)
+            if a is not None and b is not None and abs(b - a) < bb.STEP:
+                b = a
+            return a, b, (None if a is None or b is None else b - a)
+
+        # ---- 三策略今日持仓（规则阶段三 §14）----
+        # ① 波动层策略：买入持有基准 × 逐标冻结的自适应波动层系数（显式重开、对照基准）
+        lay_h = bb.step(bb.adaptive_vol_layer(px, leg))
+        lay_d = bb.step(bb.adaptive_vol_layer(px, leg, decision=True))
+        lay_now, lay_tgt, lay_diff = _final(lay_h, lay_d)
+        # ② 最优单体策略：阶段一 ★1 = 前三第 0 项（S1），可能是买入持有
+        solo_label = rec["top3"][0]["label"]
+        solo_now, solo_tgt, solo_diff = _final(cands_h[0][1], cands_d[0][1])
+        # ③ 最优组合策略：阶段二采纳项（用户指定优先，否则过闸最佳超越项；无则沿用 ★1）
+        comb_label = rec["adopted"]
+        comb_now, comb_tgt, comb_diff = _final(cands_h[idx][1], cands_d[idx][1])
+
+        strategies = [
+            dict(name="波动层策略（叠加基准）", label="买入持有 × 自适应波动层",
+                 now=lay_now, target=lay_tgt, diff=lay_diff, lag="T+2",
+                 note="对照基准，不参与阶段一/二定级；逐标冻结两档 TV"),
+            dict(name="最优单体策略", label=solo_label,
+                 now=solo_now, target=solo_tgt, diff=solo_diff,
+                 lag=("T+2" if any(t["key"] == "v10" for t in rec["top3"][:1]) else "T+1"),
+                 note="阶段一 ★1（vs 恒持双闸门，选择段同尺夏普第一）"),
+            dict(name="最优组合策略", label=comb_label,
+                 now=comb_now, target=comb_tgt, diff=comb_diff,
+                 lag=("T+2" if (any(t["key"] == "v10" for t in rec["top3"])
+                                or "V10" in str(rec["adopted"])) else "T+1"),
+                 note=("沿用最优单体" if rec["adopted_kind"] == "BASE"
+                       else "阶段二采纳项（含用户指定覆盖）")),
+        ]
+
+        # 看板兼容：主字段仍取「最优组合策略」（= 原 adopted 口径）
+        now, tgt = comb_now, comb_tgt
         rows.append(dict(
             leg=leg, name=rec["leg_name"], adopted=rec["adopted"],
             kind=rec["adopted_kind"], attr=rec.get("attr"),
@@ -214,8 +247,10 @@ def main():
             lag=("T+2" if (any(t["key"] == "v10" for t in rec["top3"])
                           or "V10" in str(rec["adopted"])) else "T+1"),
             why=explain(rec, dec, px, LAST),
+            strategies=strategies,
         ))
-        print(f"  {rec['leg_name']:8s} 当前 {_pct(now):>5s} → 今日目标 {_pct(tgt):>5s}"
+        print(f"  {rec['leg_name']:8s} 组合 {_pct(comb_now):>5s} → {_pct(comb_tgt):>5s}"
+              f" | 单体 {_pct(solo_tgt):>5s} | 波动层 {_pct(lay_tgt):>5s}"
               f"  ({rec['adopted']})")
 
     dates = sorted({r["last_date"] for r in rows})
@@ -238,7 +273,8 @@ def main():
         legs=[dict(leg=r["leg"], name=r["name"], code=codes.get(r["leg"], ""),
                    adopted=r["adopted"], kind=r["kind"], attr=r.get("attr"),
                    now=r["now"], target=r["tgt"], diff=r["diff"], ret5=r["ret5"],
-                   lag=r["lag"], last_date=str(r["last_date"]), why=r["why"])
+                   lag=r["lag"], last_date=str(r["last_date"]), why=r["why"],
+                   strategies=r["strategies"])
               for r in rows],
     )
     with io.open(OUT_JSON, "w", encoding="utf-8") as f:
@@ -253,9 +289,11 @@ def main():
     if worst:
         brief += ("近 5 日 " + "、".join(f"{r['name']} {r['ret5'] * 100:+.1f}%" for r in worst)
                   + "，多数单腿策略仍在减仓防守。这**不是脚本没跑出数**，是规则在防守。")
-    L = ["# 按「全历史各标的最优组合」给出的当日目标仓位", "",
+    L = ["# 按「全历史各标的最优组合」给出的当日目标仓位（三策略）", "",
          f"> 由 `research/leg_rank/_daily_positions.py` 生成（{pd.Timestamp.now():%Y-%m-%d %H:%M}）。"
-         f"行情截止：**{'、'.join(str(d) for d in dates)}**。", ""]
+         f"行情截止：**{'、'.join(str(d) for d in dates)}**。"
+         "每标的给出**波动层策略 / 最优单体策略 / 最优组合策略**三条今日持仓"
+         "（规则阶段三 §14）；四条净值同尺图见 `_leg_rank_grid.png`。", ""]
     if brief:
         L += [f"> **一句话**：{brief}", ""]
     L += ["## 0. 怎么读这三列", "",
@@ -275,8 +313,21 @@ def main():
                  f"**{_pct(r['tgt'])}** | {diff} | {r5} | "
                  f"{r['lag']} | {r['last_date']} |")
     tot = sum(r["tgt"] for r in rows if r["tgt"] is not None)
-    L += ["", f"> 七条腿的目标仓位合计 **{tot * 100:.0f}%**（等权口径下每腿上限 100%，"
+    L += ["", f"> 上表「今日目标」= **最优组合策略**（看板采用口径）；"
+              f"七条腿组合策略目标仓位合计 **{tot * 100:.0f}%**（等权口径下每腿上限 100%，"
               "未做跨品种相关性约束，不是组合建议）。", "",
+          "## 1b. 三策略今日持仓（波动层 / 最优单体 / 最优组合）", "",
+          "| 标的 | 策略 | 当前生效 | **今日目标** | 调整 | 生效 | 说明 |",
+          "|---|---|---:|---:|---:|---|---|"]
+    for r in rows:
+        for s in r["strategies"]:
+            d = ("—" if s["diff"] is None else
+                 "0" if abs(s["diff"]) < 0.005 else f"{s['diff'] * 100:+.0f}%")
+            L.append(f"| {r['name']} | **{s['name']}**：{s['label']} | {_pct(s['now'])} | "
+                     f"**{_pct(s['target'])}** | {d} | {s['lag']} | {s['note']} |")
+    L += ["", "> 三条策略各自独立给出目标仓位，不是三选一，也不相加："
+              "波动层是对照基准、最优单体是阶段一 ★1、最优组合是阶段二采纳项；"
+              "沿用最优单体时组合项与单体项同值。", "",
           "## 2. 每个仓位是怎么来的", "",
           "| 标的 | 组合构成（分项为各支的今日决策） |", "|---|---|"]
     for r in rows:
@@ -284,11 +335,12 @@ def main():
 
     L += ["", "## 3. 边界（必读）", "",
           "1. **这是全历史窗口的筛选结果**：各腿窗口起点因标的不同（A500/沪深300 2006 年起，"
-          "科创50 2021-03 起，恒生科技 2021-10 起，黄金 2014-10 起）。★1 与超越项用同一段数据，"
-          "仍需看后段夏普与跨窗口复现情况。",
-          "2. **口径**：7 个自然日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；"
-          "研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），"
-          "组合段另列 `S1×V10波动层` 与 `S1×V7金叉` 两条叠加候选（2026-12-16 新增）。",
+          "科创50 2021-03 起，恒生科技 2021-10 起，黄金 2014-10 起）。选择段 70% 打分排名、"
+          "留出段 30% 作第二道闸门（阶段一 vs 恒持、阶段二 vs ★1，各 +0.02），"
+          "★1 与采纳项用同一段数据，仍需看留出段能否复现与跨窗口一致性。",
+          "2. **口径**：全历史算信号再对齐窗口 + 7 个自然日锁仓 + 10pp 阈值 + 300 根预热 + "
+          "空仓货基 1.40%；研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），"
+          "三策略里的波动层策略是显式重开的逐标冻结层（对照基准，不参与定级）。",
           "3. **与近五年版冲突时以本卡为准**：`leg_rank_5y/_leg_rank_5y.md` 是窗口敏感性检验，"
           "只作对照；本卡对应原 v14~v20 的全历史落地口径。",
           "4. **仓位是「单腿目标」，不是组合权重**：七条腿合计不等于账户整体风险敞口，"

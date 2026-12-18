@@ -45,7 +45,7 @@
    （**7 个自然日锁仓**：不满期份额不卖、卖单 FIFO 顺延到满期，申购免费、满 7 天赎回免费、
    无佣金滑点，破锁才收 1.5%；空仓 1.40%），不复用各变种自己的费率。
    附录另给「原生费率复现」列，验证引擎加载无误。
-3. **★ 双闸门**：候选全样本夏普 ≥ 当前 ★1 + 0.02，且后段（后 40%）夏普 > ★1 后段。
+3. **★ 双闸门**：候选选择段（前 70%）夏普 ≥ 当前 ★1 + 0.02，且留出段（后 30%）夏普 ≥ ★1 留出段 + 0.02。
    候选全部是**无参数或单一固定参数**的组合/叠加层，不做网格搜索。
 
 候选（机制先写，参数固定）：
@@ -64,8 +64,7 @@
   `v12_octo_trend/research/plot/_v12_grid_all.png`，可直接并排看。采用项 = 过双闸门的超越项，
   否则沿用 ★1 —— 与报告「落地汇总」同一口径。
 用法：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑；
-窗口版 `research/leg_rank_5y/_leg_rank_5y.py` / `research/leg_rank_3y/_leg_rank_3y.py`，
-同一份代码只换窗口）。
+窗口版 `research/leg_rank_5y/_leg_rank_5y.py`，同一份代码只换窗口）。
 模拟结果，非投资建议。
 """
 import contextlib
@@ -107,9 +106,9 @@ FEE_SHORT_DAYS = 7         # 满 7 个自然日赎回免费（场外基金赎回
 FEE_SIDE = 0.0010          # 旧口径「固定单边 10bp」——仅自检表复现原生费率时对照，已不用于排名
 STEP = 0.10                # 执行层幅度阈值：相对当前持仓偏离 ≥10pp 才换仓（2026-12-03 起）
 WARMUP = 300               # 覆盖 V13(290) / V12(270) / V3(60)
-CUT = 0.60                 # 前 60% / 后 40%
-GATE = 0.02                # 全样本夏普门槛（排除舍入级伪超越）
-POST_GATE = 0.02           # 后段夏普门槛：后段只赢 0.00x 属噪声，不予采纳
+CUT = 0.70                 # 选择段 70%（打分排名） / 留出段 30%（第二道闸门）
+GATE = 0.02                # 选择段整体夏普门槛（打分口径，排除舍入级伪超越）
+POST_GATE = 0.02           # 留出段夏普门槛：留出段只赢 0.00x 属噪声，不予采纳
 
 # 旧基线（仅单独跑本文件时用）：**2026-12-09 部署时点的前三名**。
 # 合并流程里 `_leg_rank.py` 会把本轮 `_pick` 选出的前三注入 `run(tops=...)`，覆盖这里。
@@ -363,12 +362,16 @@ def native_fee(key, leg, eng):
 
 
 def evaluate(hold, px, cut):
-    """全样本 + 后段（后 40%）。**先在全样本上锁仓，再切窗** —— 否则后段起点会把
-    已经持有不满 7 天的份额当成「可自由卖出」，后段指标被系统性高估。"""
+    """选择段（前 70%，打分排名口径）+ 留出段（后 30%，第二道闸门）。
+
+    **先在整段上锁仓，再切段** —— 否则留出段起点会把已经持有不满 7 天的份额当成
+    「可自由卖出」，留出段指标被系统性高估。两段都只作同尺对比：选择段主判定、留出段
+    每轮只判一次、不据此回头调参。
+    """
     h = lock(hold, px)
-    full = metrics(h, px, locked=True)
-    post = metrics(h.loc[cut:], px.loc[cut:], locked=True)
-    return full, post
+    sel = metrics(h.loc[:cut], px.loc[:cut], locked=True)
+    holdout = metrics(h.loc[cut:], px.loc[cut:], locked=True)
+    return sel, holdout
 
 
 # ---------------------------------------------------------------- 七腿总览图
@@ -403,17 +406,21 @@ def _plt():
 
 
 def grid(detail, out, head, foot, ncol=4):
-    """七腿总览图：每腿一格，**采用策略**净值 vs 同窗口恒持（都从窗口首日归 1）。
+    """七腿总览图：每腿一格，**同轴叠加四条净值曲线**（都从窗口首日归 1）：
 
-    版式对齐 `v12_octo_trend/research/_plot_state.py::grid`：灰线 = 恒持、紫线 = 采用
-    （**先过 7 日锁仓**，与标题数字/正文表同尺同源）；右下空格放 Δ夏普排序。
+    - **基准策略**：买入持有（灰线，不计费）；
+    - **波动层策略**：买入持有 × 逐标冻结的自适应波动层系数（蓝线，显式重开）；
+    - **最优单体策略**：阶段一 ★1（橙线）；
+    - **最优组合策略**：阶段二采纳项（紫线；沿用 ★1 时画虚线区分）。
 
-    采用项 = `detail[leg]["best"]`（过双闸门）否则 `detail[leg]["ev"][0]`（★1）——
-    与报告 §落地汇总 完全同一条规则，不在这里重排座次。
+    四条都先锁仓再记账，与标题数字/正文表同尺同源；图例标注各策略今日持仓。右下空格放
+    Δ夏普排序（**最优组合 vs 基准，选择段口径**）。采用项 = `detail[leg]["best"]`（过双闸门）
+    否则 `detail[leg]["ev"][0]`（★1），与报告 §落地汇总 同一条规则，不在这里重排座次。
     """
     plt = _plt()
     import matplotlib.dates as mdates
 
+    C_LAYER, C_SOLO, C_COMB = "#4c78a8", "#de8540", "#7b52ab"
     order = [leg for leg in NAMES if leg in detail]
     nrow = int(np.ceil(len(order) / ncol))
     fig, axes = plt.subplots(nrow, ncol, figsize=(4.5 * ncol, 3.9 * nrow + 1.6))
@@ -423,31 +430,51 @@ def grid(detail, out, head, foot, ncol=4):
     for ax, leg in zip(axes, order):
         d = detail[leg]
         px = d["px"]
+        cut = d["cut"]
+        bh_hold = pd.Series(1.0, index=px.index)
+        layer_hold = step(bh_hold * adaptive_vol_layer(px, leg))
+        solo_hold = d["ev"][0][1]                    # ★1（run 里已 step）
         if d.get("best"):
-            label, hold = d["best"][0], d["best"][1]
+            comb_hold, label = d["best"][1], d["best"][0]
+            inherited = False
         else:
-            label, hold = d["ev"][0][0], d["ev"][0][1]
+            comb_hold, label = solo_hold, d["ev"][0][0]
+            inherited = True
         # 表里的 "S1 V3 BOLL" 是候选序号，图上只写策略名；叠加候选无空格则原样显示
         if label[:1] == "S" and label[1:2].isdigit() and " " in label:
             label = label.split(" ", 1)[1]
-        hh = lock(hold, px)          # 紫线也用锁仓后仓位：与标题数字、正文表同一执行口径
-        nav = nav_series(hh, px)
-        nav = nav / nav.iloc[0]
-        bh = px / px.iloc[0]
-        f1 = metrics(hh, px, locked=True) or {}
-        f2 = metrics(pd.Series(1.0, index=px.index), px, fee=0.0) or {}
-        s1, s2 = f1.get("sharpe", np.nan), f2.get("sharpe", np.nan)
+
+        def _nav(hold):
+            hh = lock(hold, px)
+            nv = nav_series(hh, px)
+            return hh, nv / nv.iloc[0]
+
+        _, bh_nav = _nav(bh_hold)
+        _, layer_nav = _nav(layer_hold)
+        _, solo_nav = _nav(solo_hold)
+        comb_held, comb_nav = _nav(comb_hold)
+        # 选择段口径（与正文表 f = evaluate()[0] 一致）；Δ夏普 = 最优组合 − 基准
+        comb_sel = evaluate(comb_hold, px, cut)[0] or {}
+        base_sel = evaluate(bh_hold, px, cut)[0] or {}
+        s1, s2 = comb_sel.get("sharpe", np.nan), base_sel.get("sharpe", np.nan)
         dsh = s1 - s2
-        expo = float(hh.mean())
-        rows.append((leg, label, f1, f2, dsh, expo))
+        expo = float(comb_held.mean())
+        rows.append((leg, label, comb_sel, base_sel, dsh, expo))
         spans.append((px.index[0], px.index[-1]))
 
-        ax.plot(bh.index, bh.to_numpy(), color=C_HOLD, lw=1.05, label="恒持")
-        ax.plot(nav.index, nav.to_numpy(), color=C_NAV, lw=1.45, label="采用")
+        ax.plot(bh_nav.index, bh_nav.to_numpy(), color=C_HOLD, lw=1.05,
+                label=f"基准 {float(bh_hold.iloc[-1]):.0%}")
+        ax.plot(layer_nav.index, layer_nav.to_numpy(), color=C_LAYER, lw=1.05,
+                label=f"波动层 {float(lock(layer_hold, px).iloc[-1]):.0%}")
+        ax.plot(solo_nav.index, solo_nav.to_numpy(), color=C_SOLO, lw=1.1,
+                label=f"单体 {float(lock(solo_hold, px).iloc[-1]):.0%}")
+        ax.plot(comb_nav.index, comb_nav.to_numpy(), color=C_COMB, lw=1.5,
+                ls="--" if inherited else "-",
+                label=f"组合 {float(comb_held.iloc[-1]):.0%}")
         ax.axhline(1.0, color="#cccccc", lw=0.7, ls=":")
         ax.set_title(f"{NAMES[leg]}（{CODES[leg]}）\n"
-                     f"{label}  {fmt(f1.get('ann'))} / 回撤 {fmt(f1.get('mdd'))} / 夏普 {s1:.2f}\n"
-                     f"恒持 {fmt(f2.get('ann'))} / 回撤 {fmt(f2.get('mdd'))} / 夏普 {s2:.2f}"
+                     f"采用 {label}  {fmt(comb_sel.get('ann'))} / 回撤 {fmt(comb_sel.get('mdd'))} / 夏普 {s1:.2f}\n"
+                     f"基准 {fmt(base_sel.get('ann'))} / 回撤 {fmt(base_sel.get('mdd'))} / 夏普 {s2:.2f}"
                      f" · Δ夏普 {dsh:+.2f}",
                      fontsize=8.6, loc="left", color="#1b2b3a")
         ax.set_ylabel("净值（起点 = 1）", fontsize=8.2)
@@ -461,14 +488,14 @@ def grid(detail, out, head, foot, ncol=4):
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
         if leg == order[0]:
-            ax.legend(fontsize=7.6, frameon=False, loc="upper left")
+            ax.legend(fontsize=6.6, frameon=False, loc="upper left", ncol=2)
 
     spare = list(axes[len(order):])
     if spare:
         ax = spare[0]
         ax.axis("off")
         rank = sorted(rows, key=lambda x: -x[4])
-        lines = ["Δ夏普排序（采用 vs 恒持，同窗口）", ""]
+        lines = ["Δ夏普排序（最优组合 vs 基准，选择段）", ""]
         for i, (leg, _lab, _f1, _f2, dsh, expo) in enumerate(rank, 1):
             verdict = "净增益" if dsh >= 0.10 else ("≈噪声" if dsh >= 0 else "负贡献")
             lines.append(f"{i}. {NAMES[leg]:6s} {dsh:+.2f}  仓位 {expo:>3.0%}  {verdict}")
@@ -543,13 +570,16 @@ def switch_ma(h_hi, h_lo, px, ma=200):
 FORCE_ADOPT = {"a500": "E2", "spx": "EQ_V12_V10"}
 
 
-def adaptive_vol_layer(px, leg):
+def adaptive_vol_layer(px, leg, decision=False):
     """v10_vol_layer 口径的自适应波动层仓位（叠加候选用，显式开启、不受环境变量关闭）。
 
     与 `v10_vol_layer.state_daily` + `Engines.hold('v10')` 同源同口径：
     `min(1, TV(ER20) / vol20)`、逐腿两档 TV、10pp 幅度死区 + 5 日时间死区、
     决策后 T+2 生效。这里直接用 `_adaptive_vol` 复算，避免 `XALPHA_VOL_LAYER_OFF=1`
     把「叠加波动层」这一候选本身也一起关掉。
+
+    `decision=False`（默认，兼容既有调用）→ T+2 生效后的「t 日收益对应仓位」（两次 shift）；
+    `decision=True` → 最新收盘做出的决策（未 shift），供每日报告取「今日目标」。
     """
     full = vdata.series_for_leg(leg).dropna().astype("float64")
     v = av.vol_series(full, win=20)
@@ -557,8 +587,10 @@ def adaptive_vol_layer(px, leg):
     raw = (tv / v).replace([np.inf, -np.inf], np.nan).clip(lower=0.0, upper=1.0).fillna(1.0)
     tgt = av.deadzone(raw, dead=0.10, gap=5, init=1.0)
     idx = pd.DatetimeIndex(px.index)
-    return (tgt.reindex(idx).ffill().fillna(1.0).shift(1).fillna(1.0)
-            .shift(1).fillna(1.0).clip(0.0, 1.0))
+    dec = tgt.reindex(idx).ffill().fillna(1.0).clip(0.0, 1.0)
+    if decision:
+        return dec
+    return dec.shift(1).fillna(1.0).shift(1).fillna(1.0).clip(0.0, 1.0)
 
 
 def golden_cross_layer(px, leg, eng):
@@ -621,7 +653,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
 
     `tops` = `{leg: [(key, label), ...]}`（前三，顺序有意义：E2/MIN2 只取前两条），
     由 `_pick.run()` 选出；不给就退回模块里的 `TOP3`（部署时点的旧基线，仅单独跑本文件时用）。
-    `years` 给定 → N 年窗口（5y / 3y；价格先截窗再算信号）。返回 md 正文。
+    `years` 给定 → N 年窗口（如 5y；价格先截窗再算信号）。返回 md 正文。
     """
     global TOP3_LABEL, TOP3
     tops = tops or TOP3
@@ -647,7 +679,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "组合段另列 `S1×V10波动层`（显式重开 v10 自适应波动层）与 `S1×V7金叉`"
         "（只取 v7 日频金叉/离场）两条叠加候选。",
         "- 价格：`data.series_for_leg()`（六腿真实指数 + 黄金 518880）；统一预热 "
-        f"{WARMUP} 根，前后段切分在样本 {CUT:.0%} 处。",
+        f"{WARMUP} 根，选择段 {CUT:.0%}（打分排名） / 留出段 {1 - CUT:.0%}（第二道闸门）；"
+        "信号在全历史算好再对齐窗口。",
         f"- 执行层（2026-12-10 用户指定）：**{FEE_SHORT_DAYS} 个自然日锁仓** —— 不满期份额"
         f"不许卖、卖单 FIFO 顺延到满期，申购免费、满 {FEE_SHORT_DAYS} 天赎回免费、无佣金滑点"
         f"（`strategies/_exec_gate.py`，与第一段同尺）；破锁才收 {FEE_REDEEM:.1%}；"
@@ -664,9 +697,10 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "阈值主要削掉小仓位的细碎调整（科创50 / 黄金 / 美股波动层），对 0/1 型信号的策略几乎无影响。",
         "- 引擎隔离：`pipeline/intraday_preview.py::_isolated` 范式，import 与调用都在隔离上下文里"
         "（V12 `engine.py:296` 在调用时二次 `import data` 且有 fail-fast 断言）。",
-        "- **★ = 全样本夏普 ≥ 当前 ★1 + 0.02，且后段（后 40%）夏普 ≥ ★1 后段 + 0.02**。"
-        "两段都设 0.02 门槛：只赢 0.00x 属舍入级噪声。全样本赢、后段输的标 `全样本↑·后段↓`，"
-        "视为过拟合，不采纳。",
+        f"- **★ = 选择段（前 {CUT:.0%}）夏普 ≥ 当前 ★1 + 0.02，且留出段（后 "
+        f"{1 - CUT:.0%}）夏普 ≥ ★1 留出段 + 0.02**。"
+        "两段都设 0.02 门槛：只赢 0.00x 属舍入级噪声。选择段赢、留出段输的标 `选择段↑·留出段↓`，"
+        "视为过拟合，不采纳。留出段每轮只判一次、不据此回头调参。",
         "- 候选全部无参数或单固定参数（E2/E3 等权、双确认、月末 252 日轮动、MA200 切换、"
         "TV10/15/20 三档上限、叠加 V10 波动层 / V7 金叉），不做网格搜索；"
         "TV 三档并列报出，避免事后只挑最好的那档。",
@@ -688,10 +722,11 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         if len(rows) < 3:
             print(f"  [WARN] {NAMES[leg]} 可参赛策略不足 3 条（{len(rows)}），跳过组合段")
             continue
-        px = vdata.series_for_leg(leg).dropna()
-        if len(px) <= WARMUP + 120:
+        px_full = vdata.series_for_leg(leg).dropna().astype("float64")
+        if len(px_full) <= WARMUP + 120:
             continue
-        px = px.iloc[WARMUP:]
+        # 统计窗口只用来切选择段/留出段；信号在**全历史**上算完再对齐窗口
+        px = px_full.iloc[WARMUP:]
         if years:
             w0 = px.index[-1] - pd.DateOffset(years=int(years))
             px = px.loc[px.index >= w0]
@@ -702,8 +737,9 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         holds = {}
         for key, label in rows:
             # 买入持有也可能进前三（长牛腿）：它没有引擎，直接用恒 100% 仓位
+            # 其余候选：全历史算信号再对齐到统计窗口（窗口起点为延续仓位）
             holds[key] = (pd.Series(1.0, index=px.index) if key == "BH"
-                          else eng.hold(key, leg, px))
+                          else eng.hold(key, leg, px_full).reindex(px.index).fillna(0.0))
         # 自检：用各引擎原生费率近似复现（仅验证加载，不参与候选比较）。
         # 不再写死「已发布夏普」—— 前三每轮都在变，写死的数字会在产物更新后静默说谎。
         pub = [None] * len(rows)
@@ -742,9 +778,9 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             wins.append((leg, best))
         sections += ["", f"## {NAMES[leg]} —— 当前 ★1：{rows[0][1]}", "",
                      f"同尺基线（★1）：夏普 {base_f['sharpe']:.2f} / 年化 {fmt(base_f['ann'])} / "
-                     f"回撤 {fmt(base_f['mdd'])}，后段 {base_p['sharpe']:.4f}；"
-                     f"样本 {px.index[0].date()} ~ {px.index[-1].date()}（{len(px)} 根，后段自 {cut.date()}）。", "",
-                     "| 候选 | 年化 | 回撤 | 净夏普 | 毛夏普 | 后段夏普 | Calmar | 平均仓位 | 调仓/年 | 判定 |",
+                     f"回撤 {fmt(base_f['mdd'])}，留出段 {base_p['sharpe']:.4f}；"
+                     f"样本 {px.index[0].date()} ~ {px.index[-1].date()}（{len(px)} 根，留出段自 {cut.date()}）。", "",
+                     "| 候选 | 年化 | 回撤 | 选择段夏普 | 毛夏普 | 留出段夏普 | Calmar | 平均仓位 | 调仓/年 | 判定 |",
                      "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for label, _h, f, p in ev:
             if f is None or p is None:
@@ -755,7 +791,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             star = ("**★ 采用（用户指定）**" if _fl and label == _fl else
                     "**★ 超越（最佳）**" if best and label == best[0] else
                     "★ 超越" if label in passed_names else
-                    "全样本↑·后段↓" if f["sharpe"] >= base_f["sharpe"] + GATE else "—")
+                    "选择段↑·留出段↓" if f["sharpe"] >= base_f["sharpe"] + GATE else "—")
             sections.append(f"| {label} | {fmt(f['ann'])} | {fmt(f['mdd'])} | {f['sharpe']:.2f} | "
                             f"{gross['sharpe']:.2f} | {p['sharpe']:.2f} | {f['calmar']:.2f} | "
                             f"{f['expo']:.0%} | {f['tpy']:.1f} | {star} |")
@@ -763,9 +799,9 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             g_base = metrics(ev[0][1], px, fee=0.0)["sharpe"]
             g_best = metrics(best[1], px, fee=0.0)["sharpe"]
             ok = ("并通过双闸门" if best[0] in passed_names
-                  else "**未过双闸门**（后段夏普不足）")
-            sections += ["", f"> **采用项（用户 2026-12-10 指定）：{_fl}** —— 夏普 "
-                         f"{base_f['sharpe']:.2f} → **{best[2]['sharpe']:.2f}**，后段 "
+                  else "**未过双闸门**（留出段夏普不足）")
+            sections += ["", f"> **采用项（用户 2026-12-10 指定）：{_fl}** —— 选择段夏普 "
+                         f"{base_f['sharpe']:.2f} → **{best[2]['sharpe']:.2f}**，留出段 "
                          f"{base_p['sharpe']:.4f} → **{best[3]['sharpe']:.4f}**，年化 "
                          f"{fmt(base_f['ann'])} → {fmt(best[2]['ann'])}，回撤 "
                          f"{fmt(base_f['mdd'])} → {fmt(best[2]['mdd'])}；{ok}。毛夏普 "
@@ -777,8 +813,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             g_best = metrics(best[1], px, fee=0.0)["sharpe"]
             attr = ("**信号效应为主**" if g_best > g_base + 0.02 else
                     "**主要是成本效应**（毛夏普没有更高，净夏普靠换手下降换来）")
-            sections += ["", f"> **找到超越项：{best[0]}** —— 夏普 {base_f['sharpe']:.2f} → "
-                         f"**{best[2]['sharpe']:.2f}**，后段 {base_p['sharpe']:.4f} → "
+            sections += ["", f"> **找到超越项：{best[0]}** —— 选择段夏普 {base_f['sharpe']:.2f} → "
+                         f"**{best[2]['sharpe']:.2f}**，留出段 {base_p['sharpe']:.4f} → "
                          f"**{best[3]['sharpe']:.4f}**，年化 {fmt(base_f['ann'])} → "
                          f"{fmt(best[2]['ann'])}，回撤 {fmt(base_f['mdd'])} → {fmt(best[2]['mdd'])}。",
                          f"> 归因：毛夏普 {g_base:.2f} → {g_best:.2f}，换手 "
@@ -788,7 +824,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
             top = max(ev[3:], key=lambda x: x[2]["sharpe"])
             sections += ["", f"> 无候选通过双闸门。最佳候选 **{top[0]}**：夏普 "
                          f"{top[2]['sharpe']:.2f}（基线 {base_f['sharpe']:.2f}，差 "
-                         f"{top[2]['sharpe'] - base_f['sharpe']:+.2f}），后段 "
+                         f"{top[2]['sharpe'] - base_f['sharpe']:+.2f}），留出段 "
                          f"{top[3]['sharpe']:.2f}（基线 {base_p['sharpe']:.2f}）。"]
         sections.append("")
 
@@ -796,7 +832,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
     L += sections
     L += ["## 汇总", "",
           f"七条腿中 **{len(wins)} 条**换用组合（含用户指定项，标「用户指定」）：", "",
-          "| 标的 | 当前 ★1（同尺夏普） | 采用项 | 新夏普 | 后段 新 vs 旧 |",
+          "| 标的 | 当前 ★1（选择段夏普） | 采用项 | 新夏普 | 留出段 新 vs 旧 |",
           "|---|---:|---|---:|---|"]
     for leg, best in wins:
         d = detail[leg]
@@ -812,11 +848,11 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
     L += ["", "## 落地汇总：七条腿当前用哪支（含超越项）", "",
           "上表只列「能赢的」，本表给**每条腿该用哪一支**：用户指定项优先（标「用户指定」），"
           "其次过双闸门的腿用超越项，其余沿用 ★1。"
-          "年化 / 回撤 / 净夏普 / 后段夏普全部为本次同尺重算值（"
+          "年化 / 回撤 / 选择段夏普 / 留出段夏普全部为本次同尺重算值（"
           f"{FEE_SHORT_DAYS} 个自然日锁仓、破锁才收 {FEE_REDEEM:.1%}、空仓 1.40%、预热 "
           f"{WARMUP} 根），与第一段的原生费率数字不可逐位对账。"
           "落地卡见 `strategies/vol_legs/research/leg_rank/_daily_positions.py`（板块2 全期口径，一腿一组合）。", "",
-          "| 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 净夏普 | 后段夏普 |",
+          "| 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 选择段夏普 | 留出段夏普 |",
           "|---|---|---|---:|---:|---:|---:|"]
     for leg, d in detail.items():
         if d["best"]:
@@ -834,7 +870,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
           "> 落地形态见上表「当前采用」列。TV 上限按目标波动分三档并列报出："
           "**TV20** = v2/v3 的既有参数，**TV10** = 与 V5/V12 自身那层同刻度，TV15 居中 —— "
           "三档都是事先固定的单参数，不做网格。",
-          "> 注意后段夏普普遍高于全样本（后 40% 恰好覆盖 2018 年后的美股长牛与 2019 年后的科创行情），"
+          "> 注意留出段夏普不宜与选择段整体直接比高低（留出段覆盖的行情阶段不同），"
           "**只能横向比同一行的新旧**，不能跨腿比高低。"]
     L += ["", "## 结论与边界", "",
           "1. **候选是「组合/叠加」，不是新信号源**：E2/E3、双确认、轮动、MA200 切换、TV 上限"
@@ -845,8 +881,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
           "对被反复收割的 0/1 策略尤其如此 —— 这是场外基金的真实成本，不是假设。"
           "所以自检表的『同尺夏普』会低于第一段的原生含费数字。"
           "**同尺内基线 vs 候选的比较仍成立**，但绝对数不要跨报告对账。",
-          "3. **短样本腿要打折看**：科创50 / 恒生科技只有约 6 年，后段 40% 只有 2~3 年；"
-          "这两条腿上的任何 ★ 置信度都低于长样本腿。",
+          "3. **短样本腿要打折看**：科创50 / 恒生科技只有约 6 年，留出段 30% 只有 1.5~2 年；"
+          "这两条腿上的任何 ★ 置信度都低于长样本腿，两道闸门都要看留出段能否复现。",
           "4. **净夏普赢不等于信号更准**：看毛夏普列。若毛夏普没升而净夏普升，增益全部来自"
           "换手下降省下的费用 —— 这类改进在**原生低费率通道**（如 V13 的 5bp）里会消失，"
           "不能当成策略本身的进步。逐腿结论已自动标注归因。",
@@ -868,7 +904,8 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
              f"各腿最优策略 · 七腿总览（{'近 ' + str(years) + ' 年' if years else '全历史'}）",
              f"口径：7 个自然日锁仓（不满期份额不卖、FIFO 顺延，破锁才收 {FEE_REDEEM:.1%}）、"
              f"空仓货基 1.40%、T 日收盘决策 → T+1 收益、执行层 {STEP:.0%} 幅度阈值 ｜ "
-             "灰线 = 同窗口恒持（不计费） ｜ 采用项取自本报告「落地汇总」 ｜ 机械规则输出，非投资建议")
+             "灰线 = 基准（买入持有）/ 蓝线 = 波动层 / 橙线 = 最优单体 / 紫线 = 最优组合（沿用单体时虚线）"
+             " ｜ 采用项取自本报告「落地汇总」 ｜ 机械规则输出，非投资建议")
     for leg, best in wins:
         d = detail[leg]
         print(f"  {NAMES[leg]:8s} {d['base_f']['sharpe']:.2f} -> {best[0]} {best[2]['sharpe']:.2f} "

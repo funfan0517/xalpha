@@ -268,8 +268,8 @@ strategies/vol_legs/
 │                  #   leg_rank/（**一个流程两段**：① 逐腿同尺重排前三 ② 用前三构造组合候选；
 │                  #            7 日锁仓 + 10pp 阈值 + 300 根预热、含 v22/v23/v7 → _leg_rank.{md,jsonl} + 图；
 │                  #            _daily_positions.py → 全期口径每日卡 _daily_positions.{md,json}）、
-│                  #   leg_rank_5y/、leg_rank_3y/（同一份代码换窗口的薄壳 → _leg_rank_5y.* / _leg_rank_3y.*、
-│                  #            每日卡 _daily_positions_{5y,3y}.{md,json}）
+│                  #   leg_rank_5y/（同一份代码换窗口的薄壳 → _leg_rank_5y.*、
+│                  #            每日卡 _daily_positions_5y.{md,json}）
 ├── data/          # _val_inputs.json(人工回填: FOMC、PB/ERP 分位、保险丝、QDII 额度)
 ├── backtest/      # _vol_legs_bt.md / .json
 ├── daily/         # _vol_legs_report.md / _vol_legs_signal.json / _universe_vol_legs_active.{md,json}
@@ -697,18 +697,13 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 科创50 E2×TV20 0.93 → **0.94**；恒科 V3 0.28（无超越项）；黄金 E2×TV10 1.09 → **1.12**（落地仍取 TV15）。
 > v16 / v17 的 `backtest.py`、日报、README 已同步重跑；v14/v15/v18/v19/v20 的 v12 腿未变，产物一并重跑确认无差异。
 
-> **窗口敏感性：同一套流程换成近 5 / 近 3 年窗口再排一次** ——
-> [`research/leg_rank_5y/_leg_rank_5y.md`](research/leg_rank_5y/_leg_rank_5y.md)、
-> [`research/leg_rank_3y/_leg_rank_3y.md`](research/leg_rank_3y/_leg_rank_3y.md)。
-> **2026-12-10 用户要求恢复 3 年窗口**（此前一度停用）：薄壳只覆盖窗口参数，逻辑复用
-> `research/leg_rank/_leg_rank.py`，口径（7 日锁仓 + 10pp 阈值 + 300 根预热）与全历史版**完全一致**
-> —— 三个窗口的差异**只来自样本区间**，可直接对照。
-> 5 年窗口含 2022 年熊市（A 股与美股同步大跌、港股续跌），排名会与全历史版互换，夏普标准误 ≈ ±0.22；
-> 3 年窗口标准误 ≈ ±0.3、后段仅约 1.2 年，**只作近期敏感性检验，不上看板、不进每日调度**。
+> **窗口敏感性：同一套流程换成近 5 年窗口再排一次** ——
+> [`research/leg_rank_5y/_leg_rank_5y.md`](research/leg_rank_5y/_leg_rank_5y.md)。
+> 薄壳只覆盖窗口参数，逻辑复用 `research/leg_rank/_leg_rank.py`，口径（7 日锁仓 + 10pp 阈值 +
+> 300 根预热）与全历史版**完全一致** —— 两个窗口的差异**只来自样本区间**，可直接对照。
+> 5 年窗口含 2022 年熊市（A 股与美股同步大跌、港股续跌），排名会与全历史版互换，夏普标准误 ≈ ±0.22。
 > **与全历史版冲突时以全历史版为准**，5 年窗口是第二参考。
-> 跑一次：
-> `python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`、
-> `python strategies/vol_legs/research/leg_rank_3y/_leg_rank_3y.py`（互不依赖）。
+> 跑一次：`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`。
 
 > **窗口版的超越项研究** ——
 > [`research/leg_rank_5y/_leg_rank_5y.md`](research/leg_rank_5y/_leg_rank_5y.md)：
@@ -738,7 +733,6 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 看板**不解析 md**），显示每腿的最优策略与今日目标仓位。数据由
 > `_daily_positions_5y.py` 生成，`run_daily_vol_legs.ps1` 尾部每天刷一次
 > （**只刷仓位、不重跑排名研究**，否则会改写研究产物）。与全期卡冲突时以全期卡为准。
-> 3 年窗口的 `_daily_positions_3y.json` 只是研究对照，**不接看板、不进每日调度**。
 
 > **单标的 × 多策略的同尺对比（沪深300；原 `hs300_five_compare` 研究，脚本与产物已删除）**
 > （2026-11-13）。当时把 **V2 / V4 / V12 / V13** 拉到**同一份 `SH000300` 收盘 + 同一个成本模型**
@@ -766,7 +760,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 | 恒生科技 | S1×V10波动层 | 超越项（0.13 → 0.28） | +4.00% | -9.66% | 0.28 | 0.25 |
 | 黄金 | S1×V10波动层 | 超越项（1.09 → 1.17） | +7.35% | -4.47% | 1.17 | 1.78 |
 
-> 数字与口径详见 `research/leg_rank/_leg_rank.md` §7「落地汇总」；`S1×V7金叉` 只在 3 年窗口黄金腿获胜（2.06），全期未采用。
+> 数字与口径详见 `research/leg_rank/_leg_rank.md` §7「落地汇总」。
 > 10pp 幅度阈值函数保留在 `research/leg_rank/_combo.py::step`（`|目标 − 当前持仓| ≥ 10pp` 才换仓，无时间冷却；对称死区 + 时间冷却实测会把降仓拖慢 5 日以上，不可用）。
 > 原 v14~v20 的命名沿革与历轮重排结论见 git 历史；成本同尺口径已统一为 7 日锁仓 + 提前赎回 1.5%，绝对数不再沿用旧版的单边 10bp 口径，跨报告不可逐位对账。机械规则输出，非投资建议。
 

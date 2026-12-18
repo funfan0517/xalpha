@@ -11,7 +11,7 @@
    （买入持有也参赛）；
 2. **第二段（`_combo.py`）**：拿**本轮前三**构造组合/叠加候选（E2/E3 等权、
    MIN2/MAX2 双确认、ROT 月末轮动、SW MA200 切换、E2×TV10/15/20），同一把尺子重算，
-   **全样本夏普 ≥ ★1+0.02 且后段 ≥ ★1后段+0.02** 才判「超越」；
+   **选择段（前 70%）夏普 ≥ ★1+0.02 且留出段（后 30%）≥ ★1 留出段+0.02** 才判「超越」；
 3. 两段合并成一份 `_leg_rank.md`（§0~§7），机读见 `_leg_rank.jsonl`
    （第一段逐行）与 `_leg_rank_adopted.jsonl`（第二段落地的每腿采用项）。
 
@@ -23,16 +23,14 @@
 
 ## 窗口
 
-`YEARS=None`（默认）→ 各腿全历史；`research/leg_rank_5y/_leg_rank_5y.py`（5 年）与
-`research/leg_rank_3y/_leg_rank_3y.py`（3 年）是薄壳，把 `YEARS` 改掉再调 `main()`，
-产出各自目录的 `_leg_rank_5y.*` / `_leg_rank_3y.*`。**同一份代码、同一套口径**，
-三个窗口的差异只来自样本区间。3y 只做近期敏感性检验，不上看板、不进每日调度。
+`YEARS=None`（默认）→ 各腿全历史；`research/leg_rank_5y/_leg_rank_5y.py`（5 年）是薄壳，
+把 `YEARS` 改掉再调 `main()`，产出 `_leg_rank_5y.*`。**同一份代码、同一套口径**，
+两个窗口的差异只来自样本区间。近 5 年版只作窗口敏感性检验。
 
 跑一次：
 ```
 python strategies/vol_legs/research/leg_rank/_leg_rank.py
 python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py
-python strategies/vol_legs/research/leg_rank_3y/_leg_rank_3y.py
 ```
 
 > 模拟结果，非投资建议。
@@ -151,8 +149,7 @@ def main():
             "> 由一个流程生成：**① 逐腿同尺重排前三 → ② 用前三构造组合候选**。"
             "两段共用同一把尺子（7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%），"
             "所以「前三」与「组合」的夏普可直接对比。"
-            + ("窗口版：`research/leg_rank_5y/_leg_rank_5y.py`（5 年）、"
-               "`research/leg_rank_3y/_leg_rank_3y.py`（3 年，只做敏感性检验，不上看板）。"
+            + ("窗口版：`research/leg_rank_5y/_leg_rank_5y.py`（5 年，只做敏感性检验，不上看板）。"
                if YEARS is None else "全历史版：`research/leg_rank/_leg_rank.py`（同一份代码）。"),
             "> 模拟结果，非投资建议。", ""]
     md = "\n".join(head) + "\n" + body_pick + "\n" + body_combo

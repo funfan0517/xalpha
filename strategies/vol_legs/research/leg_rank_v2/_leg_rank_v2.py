@@ -11,11 +11,11 @@
   且至少两段>−0.1、整体 Δ>−0.1、ΔMDD≥0.5×|基准 MDD|）+ 暴露 → 闸2 一致性（≥2 段进 top_m，
   至多 1 段进后 1/3）→ 闸3 换手闸（年均换手 < 50 次/年，tpy 口径）。
   留出段口径与闸1一致（含留出段整体 Δ>−0.1）。暴露下限：常规 10%、弱势 5%；叠波动层再减半（5%、1%）。
-- 阶段二（§10~§13）：成分池取阶段一「配置」/「观察」级，按留出段 ΔSharpe 降序取前 3（A/B/C，
-  0 个不启动、1 个仅 A）；固定枚举底仓候选（A/E2_AB/E3_ABC/MIN2/MAX2/ROT/SW）× 允许的叠加层组合
+- 阶段二（§10~§13）：成分池取阶段一「配置」/「观察」级，按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序取前 3（A/B/C，
+  0 个不启动；底仓候选含每个成分本身 A/B/C 按实际成分数取用，再加 E2_AB/E3_ABC/MIN2/MAX2/ROT/SW）× 允许的叠加层组合
   （CAP_A(TV) 三档、LAYER_A、XC_A、LAYER_XC_A 及 CAP_A×XC_A），叠加层与底仓在 10pp 阈值前完成并统一执行；
   逐候选过三闸 + 留出 + 增量检验（选择段 Δ ≥ 最佳成分 + 0.05 且留出段 Δ ≥ 最佳成分），每标的至多采纳 1 项；
-  多个组合项同时达标时按（留出段 ΔSharpe + 选择段 ΔSharpe）降序列出全部达标项，默认采纳排第 1 项。
+  多个组合项同时达标时按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序列出全部达标项，默认采纳排第 1 项。
   LAYER_A 两档 TV (hi,lo) 用 §5.2 的 35 对网格在选择段内事前扫描冻结（内部分切 70/30，另验 60/40、80/20）。
 - 弱势腿豁免：基准夏普 ≤ 0.05 的腿，暴露下限 20% → 10%；叠波动层的策略再减半（常规 10%、弱势腿 5%）。
 
@@ -607,7 +607,7 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
         combo_short = adopted_rec["candidate"]
         combo_h = adopted_series
         combo_gate, combo_path = "采纳", adopted_rec["path"]
-        combo_note = (f"组合采纳（排序第 1；留出Δ+选择Δ "
+        combo_note = (f"组合采纳（排序第 1；（留出Δ+选择Δ）/2 "
                       f"{adopted_rec['adoption_score']:.3f}）")
         combo_inherited = False
     else:
@@ -637,11 +637,13 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
 
 
 def evaluate_combo(leg, rows, ctx, layer_on=True):
-    """§10~§13 阶段二：成分池（配置/观察级，按留出段 ΔSharpe 降序取前 3）→ 固定候选 → 三闸+留出+增量。"""
+    """§10~§13 阶段二：成分池（配置/观察级，按（留出Δ+选择Δ）/2 降序取前 3）→ 固定候选 → 三闸+留出+增量。"""
     full, px, segs, hold, cut = ctx["full"], ctx["px"], ctx["segs"], ctx["hold"], ctx["cut"]
     weak = ctx["weak"]
     comps = [r for r in rows if r["leg"] == leg and r["tier"] in ("配置", "观察")]
-    comps.sort(key=lambda r: (r["holdout"]["delta_sharpe"], r["delta_full"]), reverse=True)
+    # §10/§11：A/B/C 按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序，同分取选择段 ΔSharpe 高者
+    comps.sort(key=lambda r: ((r["holdout"]["delta_sharpe"] + r["delta_full"]) / 2.0,
+                              r["delta_full"]), reverse=True)
     comps = comps[:3]
     ledger = dict(
         record_type="ledger", stage=2, leg=leg, leg_name=NAMES[leg], layer_on=layer_on,
@@ -689,9 +691,11 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
     low_k = None
     if len(names) >= 2:
         B_s = ctx["target_full"][names[1]]
+        bases.append(("B", B_s))          # §11 底仓候选：成分 B 本身
         bases.append(("E2_AB", (A_s + B_s) / 2.0))
         if len(names) >= 3:
             C_s = ctx["target_full"][names[2]]
+            bases.append(("C", C_s))      # §11 底仓候选：成分 C 本身
             bases.append(("E3_ABC", (A_s + B_s + C_s) / 3.0))
         bases.append(("MIN2", pd.Series(np.minimum(A_s, B_s), index=full.index)))
         bases.append(("MAX2", pd.Series(np.maximum(A_s, B_s), index=full.index)))
@@ -704,6 +708,12 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
             sw = (A_s * gate + ctx["target_full"][low_k] * (1.0 - gate)).clip(0.0, 1.0)
             bases.append(("SW", sw))
     ledger["bases"] = [b[0] for b in bases]
+    # 底仓里属于「成分本身」的候选（A/B/C），闸2 名次按已在池内的成分算，不当作新增候选
+    base_comp = {"A": names[0]}
+    if len(names) >= 2:
+        base_comp["B"] = names[1]
+    if len(names) >= 3:
+        base_comp["C"] = names[2]
 
     # §5.2 两档 TV 事前扫描（只在选择段，留出段不参与）
     frozen_tv, layer_scale = None, None
@@ -751,7 +761,7 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
                 for coeff in ov_coeffs:
                     tgt = tgt * coeff.reindex(full.index).fillna(1.0)
             tgt = tgt.reindex(full.index).fillna(0.0).clip(0.0, 1.0)
-            is_component = (base_id == "A" and not ov_labels)
+            is_component = (base_id in base_comp and not ov_labels)
             contains_layer = bool(has_layer) or any(
                 x.startswith("CAP") or x.startswith("LAYER") for x in ov_labels)
             if has_layer or not contains_layer:
@@ -771,7 +781,7 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
                              comp_metrics[k]["seg"][i]["expo"]) for k in names]
                     pool.sort(key=lambda x: (-x[1], -x[2]))
                     rk.append(next(j for j, (k, _s, _e) in enumerate(pool, 1)
-                                   if k == names[0]))
+                                   if k == base_comp[base_id]))
                 n_pool = len(names)
             else:
                 for i in range(3):
@@ -816,7 +826,7 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
                 cur=dict(ann=m_sel["ann"], mdd=m_sel["mdd"], sharpe=m_sel["sharpe"],
                          expo=m_sel["expo"], calmar=m_sel["calmar"], tpy=tpy_sel),
                 delta_sharpe=ev["dseg"], delta_full=ev["dfull"],
-                adoption_score=ev["dg"] + ev["dfull"],
+                adoption_score=(ev["dg"] + ev["dfull"]) / 2.0,   # §13：（留出Δ+选择Δ）/2
                 delta_mdd=m_sel["mdd"] - bh_sel["mdd"],
                 mdd_ok=ev["mdd_ok"], mdd_better=ev["mdd_better"], expo_ok=ev["expo_ok"],
                 gate1=ev["gate1"], path=ev["path"],
@@ -840,7 +850,7 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
             )
             recs.append(rec)
 
-    # §13 多个组合项同时达标：按（留出段 ΔSharpe + 选择段 ΔSharpe）降序排列，
+    # §13 多个组合项同时达标：按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序排列，
     # 列出全部达标项；默认采纳排第 1 的组合项，每标的只采纳 1 个。
     qualified = [c for c in recs if c["tier"] == "采纳"]
     qualified.sort(key=lambda c: (c["adoption_score"], c["holdout"]["delta_sharpe"],
@@ -1173,8 +1183,10 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     # ------------------------------------------------------------ 阶段二
     L.append("## 3. 阶段二 · 组合优化（§10~§13）")
     L.append("")
-    L.append("> 成分池 = 阶段一定级「配置」或「观察」的全部策略（「不参与」不得进池），按**留出段 ΔSharpe 降序**取前 3"
-             "（同分取选择段 ΔSharpe 高者）记为 A/B/C；仅 0 个成分不启动，1 个成分仅 A 作为底仓、仍枚举叠加层候选。")
+    L.append("> 成分池 = 阶段一定级「配置」或「观察」的全部策略（「不参与」不得进池），"
+             "按**（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序**取前 3"
+             "（同分取选择段 ΔSharpe 高者）记为 A/B/C；仅 0 个成分不启动。"
+             "底仓候选含成分本身 A/B/C（有几个成分取几个）+ E2_AB/E3_ABC/MIN2/MAX2/ROT/SW，再枚举允许的叠加层。")
     L.append("> 成分仓位用阶段一同尺「当日收益对应仓位」的**原始目标**（step 之前、全历史计算后对齐统计窗口）；"
              "融合/叠加在 10pp 阈值之前完成，再统一过 10pp 阈值与 7 日 FIFO 锁仓；基准仍为满仓买入持有。")
     L.append("> 组合项作为新增候选加入成分池重算三段名次（N = 成分数 + 1）；判定 = 三闸（§8/§12）+ 留出段（§9）+ "
@@ -1182,7 +1194,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     L.append("> 暴露下限：常规 10% / 弱势 5%；叠加含波动层因子（CAP_A(TV)、LAYER_A、LAYER_A×XC_A）再减半（常规 5% / 弱势 1%）。")
     L.append("> 固定候选集不做网格：CAP_A(TV) 三档 10%/15%/20% 并列；LAYER_A 两档 (hi,lo) 由 §5.2 的 35 对网格"
              "在选择段内事前扫描冻结（内部分切 70/30，另验 60/40 与 80/20），留出段只在最后验收一次。")
-    L.append("> 多个组合项同时达标：按「留出段 ΔSharpe + 选择段 ΔSharpe」降序排列并列出全部达标项，"
+    L.append("> 多个组合项同时达标：按「（留出段 ΔSharpe + 选择段 ΔSharpe）/2」降序排列并列出全部达标项，"
              "默认采纳排第 1 项，每标的只采纳 1 个。")
     L.append("")
     if ledgers:
@@ -1200,7 +1212,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
             best = max(comps, key=lambda x: x["delta_full"])["key"]
             lines.append([NAMES[lg["leg"]], str(len(comps)), desc, best, "启动"])
         L.append(fmt_table(
-            ["标的", "成分数", "成分（按留出段 ΔSharpe 降序 A/B/C）", "最佳成分（选择段 Δ 最高）", "组合优化"],
+            ["标的", "成分数", "成分（按（留出Δ+选择Δ）/2 降序 A/B/C）", "最佳成分（选择段 Δ 最高）", "组合优化"],
             ["|---|---:|---|---|---|"], lines))
         L.append("")
         L.append("### 3.2 组合候选结论（每标的至多采纳 1 项）")
@@ -1219,7 +1231,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
             adopted = [r for r in sub if r["tier"] == "采纳"]
             watch = [r for r in sub if r["tier"] == "观察" and not r.get("demoted")]
             demoted = [r for r in sub if r["tier"] == "观察" and r.get("demoted")]
-            L.append(f"- 成分池（留出段 ΔSharpe 降序）：{comp_desc}")
+            L.append(f"- 成分池（（留出Δ+选择Δ）/2 降序）：{comp_desc}")
             L.append(
                 f"- 候选全集 {lg['candidate_count']} 个（底仓 {len(set(r['base'] for r in sub))} 种 × 允许叠加层组合，"
                 f"三档 TV 分别计数）；三闸+留出全过 {lg.get('n_pass_gates', 0)} 个；"
@@ -1245,7 +1257,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
             qualified = lg.get("qualified") or []
             if qualified:
                 L.append("")
-                L.append("达标项完整排名（按「留出段 ΔSharpe + 选择段 ΔSharpe」降序；"
+                L.append("达标项完整排名（按「（留出段 ΔSharpe + 选择段 ΔSharpe）/2」降序；"
                          "默认采纳排第 1 项，每标的只采纳 1 项，其余标「达标未采纳」保留观察）：")
                 L.append("")
                 qlines = []
@@ -1259,7 +1271,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
                         "采纳（排序第 1）" if q.get("selected") else "达标未采纳",
                     ])
                 L.append(fmt_table(
-                    ["顺位", "候选", "定义", "选择Δ", "留出Δ", "留出Δ+选择Δ", "增量(选/留)",
+                    ["顺位", "候选", "定义", "选择Δ", "留出Δ", "（留出Δ+选择Δ）/2", "增量(选/留)",
                      "换手/年", "暴露", "闸1/路径", "结论"],
                     ["|---:|---|---|---:|---:|---:|---:|---:|---:|---|---|"], qlines))
             if watch:
@@ -1363,14 +1375,14 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
              f"+留出段全过（与闸1 同口径，含留出段整体 Δ>{PATHB_TOL}）；"
              "`观察` = 三闸过但留出段未过；"
              "`不参与` = 三闸任一未过或样本不足。闸1、闸2 在计算上互不依赖，定级要求同时通过。"
-             "阶段二 `采纳` = 三闸+留出+增量全过；多个组合项同时达标时按「留出段 ΔSharpe + 选择段 ΔSharpe」"
+             "阶段二 `采纳` = 三闸+留出+增量全过；多个组合项同时达标时按「（留出段 ΔSharpe + 选择段 ΔSharpe）/2」"
              "降序列出全部达标项，默认采纳排第 1 项，其余标「达标未采纳」并保留观察（`demoted=true`）；"
              "`观察` = 三闸+留出过但增量不足（或同标的已采纳其他项）；其余 `不参与`。")
     sfx = "" if layer_on else "_off"
     L.append(f"4. 机读产物：阶段一 `_leg_rank_v2{sfx}.jsonl` 的 `tier` / `gate1` / `gate2` / `gate3` / "
              "`holdout.pass_` 为判定字段，`tpy_sel` / `holdout.tpy` 为年均换手次数；"
              f"阶段二 `_leg_rank_v2{sfx}_combo.jsonl` 的 `record_type=candidate` 行含 `tier` / `gates` / "
-             "`incremental` / `frozen_tv` / `adoption_score`（留出Δ+选择Δ）/ `adoption_rank`，"
+             "`incremental` / `frozen_tv` / `adoption_score`（（留出Δ+选择Δ）/2）/ `adoption_rank`，"
              "`record_type=ledger` 行含成分排序、候选全集、35 对扫描全表"
              "（`layer_scan`）、邻域检验（`neighborhood`）、达标项排名（`qualified`）"
              "与终局对比（`final_compare`）。要引用结论请读这些字段，不要硬写策略名。")
@@ -1386,7 +1398,7 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     L.append("> 同尺口径：全部过 7 日锁仓，预热后全样本统计年化/回撤/夏普/Calmar/平均仓位/换手；"
              "选择Δ、留出Δ = 该策略相对满仓买入持有基准的 ΔSharpe。"
              "「最优单体」= 阶段一定级最高者（配置级优先，同级别选择段 ΔSharpe 最高）；"
-             "「最优组合」= 阶段二按（留出Δ+选择Δ）降序排第 1 的达标项；"
+             "「最优组合」= 阶段二按（留出Δ+选择Δ）/2 降序排第 1 的达标项；"
              "该标的无达标组合项时沿用最优单体。")
     L.append("")
     flines = []
@@ -1723,7 +1735,7 @@ def build_daily_report(ledgers, layer_on=True, grid_chart=None):
              "空仓按年化 1.40% 货基计息）；报告已标注各标的行情截止日。")
     L.append("2. **三条策略来源**：自适应波动层（叠加基准）= 买入持有 × 第 5 节组件 2 的自适应波动层系数"
              "（逐腿冻结两档 TV），仅作对照；最优单体 = 阶段一定级最高者（配置优先，同级按选择段 ΔSharpe 最高）；"
-             "最优组合 = 阶段二按（留出段 ΔSharpe + 选择段 ΔSharpe）降序排第 1 的达标项，"
+             "最优组合 = 阶段二按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序排第 1 的达标项，"
              "无达标组合项时沿用最优单体并在表/图中标注。")
     L.append("3. **单腿目标不是账户组合**：各腿合计不等于账户整体风险敞口，跨腿相关性、总杠杆与同时持仓上限"
              "不在本规则内。")

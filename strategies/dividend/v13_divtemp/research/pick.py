@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V13 候选温度算法选取 —— 严格按 doc/_pick_rule.md v3 执行。
+"""V13 候选温度算法选取 —— 严格按 doc/_strategy_rule.md 执行。
 
 与 compare.py（全历史 Calmar/Sharpe 名次平均，属"全历史取 max"、有赢家诅咒）不同，
 本脚本实现规则的核心纪律：
@@ -338,7 +338,7 @@ def main() -> None:
 
     # ---------------------------------------------------------------- 报告
     L = []
-    L.append("# V13 · 候选温度算法选取（按 `doc/_pick_rule.md` v3）\n")
+    L.append("# V13 · 候选温度算法选取（按 `doc/_strategy_rule.md` v3）\n")
     L.append(f"> 生成 {pd.Timestamp.now():%Y-%m-%d %H:%M} · 数据截至 **{raw['asof'].date()}** · "
              f"统一执行：温度折扣 0.25/0.5/0.75/1，月再平衡，单边 0.10%，现金 1.5%/年\n")
     L.append("> 与 `_v13_research.md`（全历史 Calmar/Sharpe 名次平均）不同：本表用**选择段/留出段物理隔离**"
@@ -513,7 +513,7 @@ def main() -> None:
         return out
 
     payload = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
-                   rule="doc/_pick_rule.md v3",
+                   rule="doc/_strategy_rule.md",
                    frozen=dict(sel_ratio=SEL_RATIO, k_sel=K_SEL, embargo_m=EMBARGO_M,
                                min_months=MIN_MONTHS, expo_floor=EXPO_FLOOR,
                                weak_expo_floor=WEAK_EXPO_FLOOR, mdd_worse_pp=MDD_WORSE_PP,

@@ -1,6 +1,6 @@
 {
  "asof": "2026-12-11",
- "rule": "doc/_pick_rule.md v3",
+ "rule": "doc/_strategy_rule.md",
  "frozen": {
   "sel_ratio": 0.7,
   "k_sel": 3,

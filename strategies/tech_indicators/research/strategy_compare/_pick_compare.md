@@ -1,6 +1,6 @@
 # 技术指标家族 · 按选取规则 v3 重新对比（9 策略 × 31 标的）
 
-> 生成 2026-12-17 · 脚本 `strategies/tech_indicators/research/strategy_compare/_pick_compare.py` · 判定口径 `doc/_pick_rule.md`（单标的策略选取规则 v3）· 同尺信号 `_sig9.py`。
+> 生成 2026-12-17 · 脚本 `strategies/tech_indicators/research/strategy_compare/_pick_compare.py` · 判定口径 `doc/_strategy_rule.md`（单标的策略选取规则 v3）· 同尺信号 `_sig9.py`。
 > **与 compare.py / compare_all.py 的「全历史中位数」口径不同**：本表按规则 §0 铁律，全历史最优只作描述；每只标的独立做 70/30 切段 + 三闸 + 留出段验收 + 三级定级。模拟结果，非投资建议；研究产物，不进每日看板/调度。
 
 ## 0. 冻结超参（看结果前定好）

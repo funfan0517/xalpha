@@ -671,8 +671,9 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > `research/leg_rank/_daily_positions.py` 直接读 `_leg_rank_adopted.jsonl` 输出每日
 > 仓位卡（见下方 §全期口径每日卡）。
 > 以上均为**同尺重算值**，与第一段里各变种**原生费率**的含费数字不可逐位对账。
-> 图：`research/leg_rank/_leg_rank_grid.png` —— 七腿各一格，「**采用策略**净值 vs 同窗口恒持」
-> （版式对齐 `v12_octo_trend/research/plot/_v12_grid_all.png`，可直接并排看），重跑主脚本即刷新。
+> 图：这一版的 `_leg_rank_grid.png` 已在 2026-12-18 重建时删除；四策略同尺图改到
+> `research/leg_rank/charts/_curves_{leg}{,_off}.png` + `charts/_curves_grid{,_off}.png`，
+> 由 `_leg_rank.py`（开层/关层各一次）刷新。
 
 > **2026-12-03 重跑：全部单腿与候选在执行层加 10pp 幅度阈值** ——
 > `|目标仓位 − 当前持仓| ≥ 10pp` 才换仓，**不设时间冷却**（函数
@@ -707,6 +708,21 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 2014 起则是 **V12.1 0.69** 第一（V2 0.62）；**V13** 用 1/8 的换手拿到 84%~92% 的夏普；
 > **V4 是股债层**（本表只取股票腿、空仓按货基），不参与排序。
 
+## 简单版规则重研 · 开层/关层对比（2026-12-18）
+
+> 用户指令：删除旧 `research/leg_rank/` 的两段式脚本（`_pick.py` / `_combo_body` / `_leg_rank_grid.png` 等），
+> **原地重建**为 `doc/_strategy_rule_simple.md` 口径，目录与文件布局照 `research/leg_rank_v2/`，
+> 并出开层/关层两套对比产物。三段一致性版仍在 `research/leg_rank_v2/`，两者判定字段不可混用。
+
+- **主脚本**：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（开层，默认）；
+  加 `--off` 出关层版。一脚本同时跑阶段一（vs 恒持双闸，(留出Δ+选择Δ)/2 排名取前三）、
+  阶段二（vs ★1 双闸，固定候选集 + 用户指定覆盖）、阶段三（三策略今日持仓 + 四策略同尺图）。
+- **产物**：`_leg_rank{,_off}.{md,jsonl}`、`_leg_rank{,_off}_combo.jsonl`、
+  `_daily_report{,_off}.{md,json}`、`charts/_curves_{leg}{,_off}.png` 与 `charts/_curves_grid{,_off}.png`。
+- **执行层**：仍统一 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%（`_combo.py::step/lock/metrics`）。
+- **看板**：沿用本节下方的 `_leg_rank_adopted.jsonl` → `_daily_positions.py` → `_daily_positions.json`
+  链路（由 `--off` 关层口径写出，研究对比时关闭引擎自带波动层），板块2 `vol_full` 卡不变。
+
 ## 全期口径每日卡（2026-12-16 起，替代原 v14–v20 单标的策略）
 
 原 `v14~v20` 七支单标的落地策略目录与 `_top3_bridge.py` 已于 **2026-12-16 删除**（用户决定：不再维护七套落地引擎，全期口径直接由研究流程输出每日仓位卡）。看板板块2 的「全期口径」卡改为读 `research/leg_rank/_daily_positions.json`（机读；看板不解析 md）。
@@ -714,7 +730,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 - **生成**：`python strategies/vol_legs/research/leg_rank/_daily_positions.py` —— 读 `_leg_rank_adopted.jsonl`（采用项）＋ `leg_rank/_holds.py` 的 Holds 桥（逐日仓位）＋ 候选/步骤/指标，写 `_daily_positions.{md,json}`。`run_daily_vol_legs.ps1` 第 2 步每天刷一次。
 - **看板**：`pipeline/daily_digest.py::parse_vol_full`（key `vol_full`），板块2 唯一出卡。
 - **研究口径（2026-12-16 重跑）**：研究对比时各引擎自带的自适应波动层统一**关闭**（`XALPHA_VOL_LAYER_OFF=1`），组合段在 ★1 之上另加 `S1×V10波动层` 与 `S1×V7金叉` 两条叠加候选（不做网格）。执行层仍为 **7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%**。
-- **阶段一双闸门（2026-12-18 起）**：进前三要求候选的选择段与留出段夏普各 ≥ 恒持 +0.02（`_pick.py`）。**可参赛策略不足 3 条时不构造组合、沿用 ★1** —— `E2/E3/MIN2` 等候选需要三条腿；这类腿仍会写进 `_leg_rank_adopted.jsonl` 与每日卡，保证七条腿齐全（否则板块1 的永久组合卡会缺腿）。
+- **阶段一双闸门（2026-12-18 起）**：进前三要求候选的选择段与留出段夏普各 ≥ 恒持 +0.02（新 `_leg_rank.py` 阶段一）。**可参赛策略不足 3 条时不构造组合、沿用 ★1** —— `E2/E3/MIN2` 等候选需要三条腿；这类腿仍会写进 `_leg_rank_adopted.jsonl` 与每日卡，保证七条腿齐全（否则板块1 的永久组合卡会缺腿）。
 
 | 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 选择段夏普 | 留出段夏普 |
 |---|---|---|---:|---:|---:|---:|
@@ -726,7 +742,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 | 恒生科技 | E2×TV10 波动上限 | 超越项（0.34 → 0.81） | +6.03% | -4.49% | 0.81 | -0.66 |
 | 黄金 | V5 黄金仓位（风险预算 × 利率闸门） | —（无超越项，保持 ★1） | +6.56% | -7.15% | 0.78 | 1.67 |
 
-> 上表为 **2026-12-18** 重跑的快照；数字与口径详见 `research/leg_rank/_leg_rank.md` §7「落地汇总」。
+> 上表为 **2026-12-18** 重跑的快照（旧口径）；新报告改为 `research/leg_rank/_leg_rank{,_off}.md` 的 §1/§3/§4（阶段一前三 / 阶段二采纳 / 终局对比）。
 > 10pp 幅度阈值函数保留在 `research/leg_rank/_combo.py::step`（`|目标 − 当前持仓| ≥ 10pp` 才换仓，无时间冷却；对称死区 + 时间冷却实测会把降仓拖慢 5 日以上，不可用）。
 > 原 v14~v20 的命名沿革与历轮重排结论见 git 历史；成本同尺口径已统一为 7 日锁仓 + 提前赎回 1.5%，绝对数不再沿用旧版的单边 10bp 口径，跨报告不可逐位对账。机械规则输出，非投资建议。
 

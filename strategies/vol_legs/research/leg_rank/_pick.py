@@ -41,13 +41,12 @@
 （整支规则就是波动层）在同尺下退化为恒满仓，等同于买入持有。
 
 产出（本目录 = `strategies/vol_legs/research/leg_rank/`）：
-- `_leg_rank_pick_body.md`  本阶段的正文（中间产物；全历史版由 `_leg_rank.py` 与组合段
-  合并成 `_leg_rank.md`，窗口版对应 `_leg_rank_5y_pick_body.md`）
+- `_leg_rank_pick_body.md`  本阶段的正文（中间产物；由 `_leg_rank.py` 与组合段
+  合并成 `_leg_rank.md`）
 - `_leg_rank.jsonl` 机读结果（每行 = 一个 标的×策略；含 `rank` / `short` 标记）
 
 > 2026-12-10 起本文件是**合并流程的第一段**（挑前三），第二段「在前三之上找组合」在
-> `_combo.py`，由 `_leg_rank.py` 串起来跑。窗口榜有一份薄壳：
-> `research/leg_rank_5y/_leg_rank_5y.py`（同一套代码，只换窗口，只做敏感性检验）。
+> `_combo.py`，由 `_leg_rank.py` 串起来跑。
 
 跑一次：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑）
 
@@ -448,7 +447,7 @@ SR_FIELDS = ("ann", "mdd", "sharpe", "calmar", "vol", "exposure", "trades")
 
 
 def apply_same_ruler(rows, eng=None, years=None):
-    """把参与排名的行换成**同一把尺子**（2026-12-18 起对齐 `doc/_strategy_rule_legacy.md`）。
+    """把参与排名的行换成**同一把尺子**（2026-12-18 起对齐 `doc/_strategy_rule_simple.md`）。
 
     口径与组合段 `_combo.py` **逐项对齐**：
       · 价格 `data.series_for_leg()`（六腿真实指数 + 黄金场内 518880）；
@@ -652,8 +651,7 @@ def render(picked, rows, years=None):
     L.append(f"> 生成 {gen} · 本文件由 `strategies/vol_legs/research/leg_rank/_leg_rank.py` 生成"
              "（第一段：逐腿挑前三；第二段在同一把尺子上找组合，见后半篇）。")
     L.append("> 重跑：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`"
-             "（任一变种回测产物更新后重跑一次即可）；窗口版："
-             "`python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py`。")
+             "（任一变种回测产物更新后重跑一次即可）。")
     L.append("> 七条腿的定义与执行代码见 `strategies/vol_legs/README.md` §2.1；"
              "本文件 = 该家族**所有变种的横向汇编**（前三名 / 全量明细 / 组合加强）。"
              "模拟结果，非投资建议。")
@@ -851,7 +849,7 @@ def render(picked, rows, years=None):
              "并在 `_combo.py` 的 `ENGINE_SPECS` / `Engines.hold()` 里接上同尺实现，"
              "同时在本文件 §2 说明它是否参与排序。")
     L.append("6. **名次会随产物变动**：排名按夏普，样本/口径一改就可能换位（±0.05 夏普内的差别等于噪声）。"
-             "要机读就把 `_leg_rank.jsonl`（窗口版为 `_leg_rank_5y.jsonl`）"
+             "要机读就把 `_leg_rank.jsonl`"
              "的 `rank` 字段当索引用，"
              "别在别处硬写策略名。")
     L.append("7. **美股两腿的指数价还要再打一次折**：表里是 `.NDX`/`.INX` 指数收盘，实盘走场外 QDII A 类"

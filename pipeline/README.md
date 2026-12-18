@@ -91,7 +91,6 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 |---|---|---|---|
 | 1 | permanent | `run_daily_permanent.ps1` | `strategies/permanent/daily/_permanent_report.md` |
 | 2 | vol_full（出卡 · 持有家族调度权） | `run_daily_vol_legs.ps1` 第 2 步 | `strategies/vol_legs/research/leg_rank/_daily_positions.{md,json}`（全期口径七腿每日目标仓位） |
-| 2 | vol_5y（研究对照卡） | （空，由 `run_daily_vol_legs.ps1` 第 3 步带上） | `strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.{md,json}` |
 | 2 | vol_legs | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_vol_legs.ps1` 第 1 步生成，调度权在 vol_full） | `strategies/vol_legs/daily/_vol_legs_report.md` |
 | 2 | v3_macd_boll | （空，`daily.enabled=false` → 不再随每日操作跑；手跑 `v3_macd_boll/daily/_daily_scan.py`） | `strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.md` |
 | 2 | v1_1_ma20 | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；V1 的默认实现；手跑 `v1_price_volume/v1_1_ma20/daily/_daily_scan.py`） | `strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.md` |
@@ -123,7 +122,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 | 板块 | 定位 | 策略 key |
 |---|---|---|
 | **1 总策略 · 永久投资组合** | 先定总盘子：9 项基准（债 30 / 红利 20 / 纳指100 10 / 标普500 10 / 黄金 10 / 现金 0 / A500 5 / 科创50 10 / 沪深300 5）按单项 ±50% 倾斜，输出「每项配多少」；现金并入各择时腿空仓、不再单独配重（2026-11-23）；后续板块都在这套额度内做动作 | `permanent` |
-| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，变种回答「每条腿何时突破上车 / 何时下车」 | `vol_full`（全期口径出卡 · 持有 `run_daily_vol_legs.ps1`）、`vol_5y`（研究对照卡，同一 runner 第 3 步）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑 |
+| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，变种回答「每条腿何时突破上车 / 何时下车」 | `vol_full`（全期口径出卡 · 持有 `run_daily_vol_legs.ps1` 调度权）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑（2026-12-18 起近五年口径卡 `vol_5y` 已删除） |
 | **3 风格轮动 · 成长/红利** | 同一份指数缓存、同一个比值 R：v5 = R 水位 + 双侧 MA200 闸门 + 18% 波动率目标（家族风险调整最优，出卡）；v0/v2 只在产物里留档 | `gd_v5`（出卡 · 持有 `run_daily_growth_div_rotation.ps1`）；`growth_div_rotation`（card=false）、`gd_v1` / `gd_v2` 均不随每日操作跑 |
 | **4 稳健红利 · V4 RSI14 择时 + V9 估值温度** | 红利底仓的进退节奏（V4：5 只专用池，板块 RSI14 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只）＋「贵不贵」体检（V9：6 只有估值标的的五因子温度，只给额度参考、不调仓位） | `dividend`、`dividend_v9` |
 | **5 技术指标 · 全池 54 只（前四类 · 6 策略并列）** | MACD / V3 / V6 / V7 / V9 右侧 / V10 亮灯 同时对全池每只出信号，看共振 | `tech_indicators` |

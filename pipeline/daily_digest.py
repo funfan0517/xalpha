@@ -1324,9 +1324,7 @@ def parse_vol_legs(_cfg):
 def parse_vol_full(_cfg):
     """板块2 · 全期口径：每标的最优组合 + 今日目标仓位（对应原 v14~v20 落地封装）。
 
-    与 `parse_vol_5y` 的分工：本卡 = **全历史窗口**（各腿全样本）的采用项，是落地口径；
-    5y 卡 = 近五年窗口敏感性检验，只作对照。两者在 A500 / 沪深300 等腿上可能不同，
-    冲突时以本卡为准。
+    本卡 = **全历史窗口**（各腿全样本）的采用项，是板块2 的落地口径。
     """
     full = os.path.join(_ROOT, _VOL_FULL_JSON)
     if not os.path.exists(full):
@@ -1396,7 +1394,7 @@ def parse_vol_full(_cfg):
              "`leg_rank/_combo.py::step`），所以「当前 → 目标」只在偏离 ≥10pp 时才变动。"
              "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
              "各腿窗口起点不同（表中「收盘」日与每组依据里的分项可作为读数）；"
-             "与下一张 5y 卡冲突时以本卡为准。数据由 `run_daily_vol_legs.ps1` 第 2 步每日跑 "
+             "数据由 `run_daily_vol_legs.ps1` 第 2 步每日跑 "
              "`_daily_positions.py` 刷新；仍请看「数据」行的生成时间，过期就是旧仓位。",
         src=_rel(full),
         data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
@@ -1405,98 +1403,9 @@ def parse_vol_full(_cfg):
     )
 
 
-# ---------------------------------------------------------------- 波动类 · 近五年口径
-# 2026-11-23 用户要求：板块2 再挂一张「近五年口径」卡，显示每个标的最优策略与仓位占比。
-# 数据来自研究产物 `research/leg_rank_5y/_daily_positions_5y.json`（由
-# `_daily_positions_5y.py` 手跑生成），看板**不解析 md**（列宽/文案一改就断）。
-_VOL_5Y_JSON = "strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.json"
-
-
-def parse_vol_5y(_cfg):
-    """板块2 · 近五年口径：每标的最优组合 + 今日目标仓位。
-
-    与 `parse_vol_full` 的分工：同板块的第二张卡，**对照用** ——
-    第一张（全期卡）是**落地口径**（全历史 ★1 + 组合/叠加候选），
-    本卡是**近五年窗口内排出来的组合**。两者在 A500 / 沪深300 上技法不同，
-    冲突时以全期卡为准（那套以全历史为准）。
-    """
-    full = os.path.join(_ROOT, _VOL_5Y_JSON)
-    if not os.path.exists(full):
-        return _entry(
-            "vol_5y", "波动类 · 近五年口径（研究对照）", None, "待刷新", "none",
-            "未找到近五年口径产物", [],
-            note="需手跑 `python strategies/vol_legs/research/leg_rank_5y/"
-                 "_daily_positions_5y.py` 生成 json 后在看板显示",
-            error=f"missing {_VOL_5Y_JSON}")
-    d = json.loads(_read(full))
-    legs = d.get("legs") or []
-    rows, n_buy, n_sell, held, held_now = [], 0, 0, [], []
-    for item in legs:
-        tgt = float(item.get("target") or 0.0)
-        now = float(item.get("now") or 0.0)
-        diff = float(item.get("diff") or 0.0)
-        if diff > 0.005:
-            act, alab, n_buy = "buy", f"加 {diff:.0%}", n_buy + 1
-        elif diff < -0.005:
-            act, alab, n_sell = "sell", f"减 {-diff:.0%}", n_sell + 1
-        else:
-            act, alab = "hold", "维持"
-        if tgt > 0.005:
-            held.append(f"{item.get('name')} {tgt:.0%}")
-        if now > 0.005:
-            held_now.append(f"{item.get('name')} {now:.0%}")
-        ret5 = item.get("ret5")
-        code = item.get("code")
-        # 各市场收盘时间不同（A 股 15:00 / 港股 16:00 / 美股次日凌晨），
-        # 只写一个 as_of 会把这种差异藏掉 —— 每行标出自己的信号日。
-        asof = item.get("last_date")
-        pre = f"`{asof}` 收盘 · " if asof else ""
-        rows.append(_row(
-            f"{item.get('name')} `{code}`" if code else str(item.get("name") or "—"),
-            item.get("adopted") or "—", act, alab,
-            pre + f"当前 {now:.0%} → 目标 **{tgt:.0%}**"
-            + (f"；近 5 日 {ret5:+.1%}" if isinstance(ret5, (int, float)) else "")
-            + f"；{item.get('why') or ''}"))
-    tone = "buy" if n_buy else ("sell" if n_sell else "none")
-    total = float(d.get("total_target") or 0)
-    if held:
-        brief = "近五年口径：目标仍有仓位 " + "、".join(held)
-    else:
-        brief = "近五年口径：目标七腿全空"
-        if held_now:
-            brief += ("（当前仍持 " + "、".join(held_now)
-                      + "，按最新收盘决策清掉）")
-    brief += f"；合计 {total:.0%}"
-    # 数据过期提醒：产物每天刷，但行情只能到 T-1；as_of 落后太多就必须显式说明
-    badge = f"加 {n_buy} / 减 {n_sell}"
-    try:
-        gap = (datetime.now().date()
-               - datetime.strptime(str(d.get("as_of")), "%Y-%m-%d").date()).days
-        if gap > 4:
-            badge = f"⚠ 过期 {gap} 天 · {badge}"
-    except (TypeError, ValueError):
-        pass
-    return _entry(
-        "vol_5y", "波动类 · 近五年口径（每条腿的最优组合与仓位）", d.get("as_of"),
-        badge, tone, brief,
-        rows,
-        [["腿", str(len(rows))], ["合计目标", f"{total:.0%}"],
-         ["加仓", str(n_buy)], ["减仓", str(n_sell)]],
-        note="**研究对照卡**：窗口 2021-11 起（含 2022 熊市），基线=近五年前三名，"
-             "超越项经同尺单边 10bp + 双闸门筛选。与上一张全期卡冲突时**以全期卡为准**"
-             "（那是全历史口径的落地组合）；本卡只用于观察「近五年口径会选什么、今天留多少」。"
-             "A500 / 沪深300 的超越技法跨窗口不复现，不宜单独作为执行依据。"
-             "**本卡同样含 10pp 执行阈值**（`_daily_positions_5y.py` 调 `leg_rank/_combo.py::step`），"
-             "所以「当前 → 目标」只在偏离 ≥10pp 时才变动；采用项是**近五年窗口**的最优，"
-             "与上一张卡（全历史）可能不同 —— 例如科创50 本卡是 `E2×TV15`、全期卡是 `E2×TV10`。"
-             "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
-             "数据由 `run_daily_vol_legs.ps1` 第 3 步每日跑 `_daily_positions_5y.py` 刷新"
-             "（2026-11-25 起进每日流程）；仍请看「数据」行的生成时间，过期就是旧仓位。",
-        src=_rel(full),
-        data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
-        cols=["标的", "近五年最优策略", "动作", "仓位与依据"],
-        all_rows=True,
-    )
+# ---------------------------------------------------------------- 波动类 · 近五年口径（已删除）
+# 2026-12-18 用户要求：删除 leg_rank_5y 对比目录，并移除板块2 的 5y 卡片。
+# 历史归档里旧的 `vol_5y` 记录由 `_normalize_vol_history` 在归档/渲染时摘掉。
 
 
 def parse_bond_cash(_cfg):
@@ -1989,7 +1898,6 @@ def parse_bond_cash_v5(_cfg):
 PARSERS = {
     "dividend": parse_dividend,
     "vol_full": parse_vol_full,
-    "vol_5y": parse_vol_5y,
     "dividend_v9": parse_dividend_v9,
     "growth_div_rotation": parse_growth_div,
     "gd_v1": parse_gd_v1,
@@ -2039,15 +1947,16 @@ def _rename_old_labels(node):
 
 
 def _normalize_vol_history(db, entries):
-    """历史归档收敛：2026-12-16 起板块2 的 v14~v20 卡由全期卡（`vol_full`）替代。
+    """历史归档收敛：板块2 旧卡（`vol_variants` / `vol_5y`）已删除，不再渲染。
 
-    旧归档里的 `vol_variants` 卡（引用已删除的 v14~v20 策略目录与图片）不再渲染，
-    直接摘掉；其余已保留的卡片只做旧显示名替换。新卡 `vol_full` 没有历史数据，
-    历史日期翻到时显示为空缺（当前数据见最新一天）。
+    旧归档里的 `vol_variants` 与 `vol_5y` 卡直接摘掉；其余已保留的卡片只做旧显示名替换。
+    新卡 `vol_full` 没有历史数据，历史日期翻到时显示为空缺（当前数据见最新一天）。
     """
     _rename_old_labels(db)
     for run in (db.get("runs") or {}).values():
-        (run.get("strategies") or {}).pop("vol_variants", None)
+        strategies = run.get("strategies") or {}
+        strategies.pop("vol_variants", None)
+        strategies.pop("vol_5y", None)
 
 
 def collect():

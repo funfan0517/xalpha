@@ -23,14 +23,12 @@
 
 ## 窗口
 
-`YEARS=None`（默认）→ 各腿全历史；`research/leg_rank_5y/_leg_rank_5y.py`（5 年）是薄壳，
-把 `YEARS` 改掉再调 `main()`，产出 `_leg_rank_5y.*`。**同一份代码、同一套口径**，
-两个窗口的差异只来自样本区间。近 5 年版只作窗口敏感性检验。
+`YEARS=None`（默认）→ 各腿全历史；如需临时做窗口敏感性检验，可由调用方覆盖 `YEARS` 后调 `main()`。
+**同一份代码、同一套口径**。
 
 跑一次：
 ```
 python strategies/vol_legs/research/leg_rank/_leg_rank.py
-python strategies/vol_legs/research/leg_rank_5y/_leg_rank_5y.py
 ```
 
 > 模拟结果，非投资建议。
@@ -59,7 +57,7 @@ if _VL not in sys.path:
 import _pick as P  # noqa: E402
 import _combo as C  # noqa: E402
 
-YEARS = None                    # None = 全历史；5y 薄壳改成 5
+YEARS = None                    # None = 全历史
 WORD = "全历史"
 OUT_MD = os.path.join(_HERE, "_leg_rank.md")
 OUT_JSONL = os.path.join(_HERE, "_leg_rank.jsonl")          # 第一段逐行（`_pick` 写）
@@ -95,7 +93,7 @@ def renumber(md):
 
 
 def adopted_records(detail, tops):
-    """第二段落地的每腿采用项（供 `_daily_positions_5y.py` 之类取当日目标仓位）。"""
+    """第二段落地的每腿采用项（供 `_daily_positions.py` 取当日目标仓位）。"""
     recs = []
     for leg, d in detail.items():
         rows = tops.get(leg) or []
@@ -127,8 +125,8 @@ def adopted_records(detail, tops):
 
 def main():
     print(f"=== 合并流程（{WORD}）：① 挑前三 → ② 找组合 ===")
-    # 中间产物跟着 `OUT_MD` 走：5y 薄壳把 OUT_MD 指到 leg_rank_5y/，这里的 body 也落那边，
-    # 否则 5y 会覆盖全历史版的 `_pick_body.md` / `_combo_body.md`（读起来完全同名的两份数）。
+    # 中间产物跟着 `OUT_MD` 走：若调用方把 OUT_MD 指到别处，body 也落那边，
+    # 避免覆盖全历史版的 `_pick_body.md` / `_combo_body.md`。
     _stem = OUT_MD[:-3] if OUT_MD.endswith(".md") else OUT_MD
     body_pick = _stem + "_pick_body.md"
     body_combo = _stem + "_combo_body.md"
@@ -148,9 +146,7 @@ def main():
     head = [f"# 波动资产 · 每腿最优三策略 + 前三之上的组合加强（{WORD}）", "",
             "> 由一个流程生成：**① 逐腿同尺重排前三 → ② 用前三构造组合候选**。"
             "两段共用同一把尺子（7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%），"
-            "所以「前三」与「组合」的夏普可直接对比。"
-            + ("窗口版：`research/leg_rank_5y/_leg_rank_5y.py`（5 年，只做敏感性检验，不上看板）。"
-               if YEARS is None else "全历史版：`research/leg_rank/_leg_rank.py`（同一份代码）。"),
+            "所以「前三」与「组合」的夏普可直接对比。",
             "> 模拟结果，非投资建议。", ""]
     md = "\n".join(head) + "\n" + body_pick + "\n" + body_combo
     with io.open(OUT_MD, "w", encoding="utf-8") as f:

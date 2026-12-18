@@ -5,10 +5,6 @@
 每腿取 `adopted` 指向的候选，然后用**同一套组合公式**在**决策层**重算最后一根 bar
 的仓位。本卡不做人工覆盖（`_OVERRIDE` 为空），完全按全历史研究结论。
 
-与 `leg_rank_5y/_daily_positions_5y.py`（板块2 近五年对照卡）的关系：
-- 本卡 = 全历史窗口（各腿全样本、起点因标的而异），对应原 v14~v20 落地封装；
-- 5y 卡 = 近五年窗口敏感性检验，两者冲突时以本卡为准。
-
 ## 三个仓位概念，别混
 
 | 列 | 含义 | 什么时候用 |
@@ -54,15 +50,14 @@ OUT_MD = os.path.join(_HERE, "_daily_positions.md")
 # `_PERM_BEST` 也读同一份 json 取各腿仓位。产物结构变更要同步那边的字段名。
 OUT_JSON = os.path.join(_HERE, "_daily_positions.json")
 REC_JSONL = os.path.join(_HERE, "_leg_rank_adopted.jsonl")
-_HOLDS_PY = os.path.join(os.path.dirname(_HERE), "leg_rank_5y", "_holds.py")
+_HOLDS_PY = os.path.join(_HERE, "_holds.py")
 
-# 全期卡不做人工覆盖（5y 卡上的黄金 E2×TV10 是用户 2026-11-26 对 5y 口径的指定，
-# 不自动外推到全期）。完全按 `_leg_rank_adopted.jsonl` 的采用项出仓位。
+# 全期卡不做人工覆盖。完全按 `_leg_rank_adopted.jsonl` 的采用项出仓位。
 _OVERRIDE = {}
 
 
 def _load_holds():
-    """加载 `leg_rank_5y/_holds.py` 的 Holds 桥（只取纯函数/Holds，不跑它的 main）。"""
+    """加载 `leg_rank/_holds.py` 的 Holds 桥（只取纯函数/Holds，不跑其它入口）。"""
     spec = importlib.util.spec_from_file_location("_holds_full", _HOLDS_PY)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -168,14 +163,22 @@ def main():
 
         # 执行层 10pp 幅度阈值（与全历史研究同一函数 `bb.step`）：
         # `now` 取「今日收益对应持仓」的 latch 结果，`tgt` 取「今日收盘决策」的 latch 结果。
-        cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
-        cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
-        # 按 adopted 标签在候选里精确匹配（候选顺序依赖前三均值，可能与环境/窗口差细位）；
-        # 匹配不到再退回 adopted_idx。
-        idx = int(rec.get("adopted_idx") or 0)
-        hit = [i for i, item in enumerate(cands_d) if item[0] == rec.get("adopted")]
-        if hit:
-            idx = hit[0]
+        if len(rec["top3"]) < 3:
+            # 阶段一双闸门后可能只剩 1~2 条可参赛策略（如纳指只剩恒持、黄金只剩 2 条）：
+            # 研究侧不构造组合、沿用 ★1；`candidates()` 固定解包三条腿，这里不能调它。
+            _t0 = rec["top3"][0]
+            cands_h = [(f"S1 {_t0['label']}", bb.step(hold[_t0["key"]]))]
+            cands_d = [(f"S1 {_t0['label']}", bb.step(dec[_t0["key"]]))]
+            idx = 0
+        else:
+            cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
+            cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
+            # 按 adopted 标签在候选里精确匹配（候选顺序依赖前三均值，可能与环境/窗口差细位）；
+            # 匹配不到再退回 adopted_idx。
+            idx = int(rec.get("adopted_idx") or 0)
+            hit = [i for i, item in enumerate(cands_d) if item[0] == rec.get("adopted")]
+            if hit:
+                idx = hit[0]
         ov = _OVERRIDE.get(leg)
         if ov:
             hit = [i for i, item in enumerate(cands_d) if item[0].startswith(ov["label"])]
@@ -341,9 +344,7 @@ def main():
           "2. **口径**：全历史算信号再对齐窗口 + 7 个自然日锁仓 + 10pp 阈值 + 300 根预热 + "
           "空仓货基 1.40%；研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），"
           "三策略里的波动层策略是显式重开的逐标冻结层（对照基准，不参与定级）。",
-          "3. **与近五年版冲突时以本卡为准**：`leg_rank_5y/_leg_rank_5y.md` 是窗口敏感性检验，"
-          "只作对照；本卡对应原 v14~v20 的全历史落地口径。",
-          "4. **仓位是「单腿目标」，不是组合权重**：七条腿合计不等于账户整体风险敞口，"
+          "3. **仓位是「单腿目标」，不是组合权重**：七条腿合计不等于账户整体风险敞口，"
           "空仓部分只拿货基（1.40%），未计跨腿相关性。",
           "> 机械规则输出，非投资建议。"]
     with io.open(OUT_MD, "w", encoding="utf-8") as f:

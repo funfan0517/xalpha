@@ -10,8 +10,8 @@
     {
       "no": 2,
       "key": "vol",
-      "title": "波动类资产 · 全期口径 + 近五年口径",
-      "desc": "两张对照卡：**全期口径**（2026-12-16 起替代原 v14~v20 单标的策略卡）按全历史 ★1 前三 + 组合/叠加候选给出每条腿的最优组合与今日目标仓位；**近五年口径**为窗口敏感性对照。",
+      "title": "波动类资产 · 全期口径",
+      "desc": "**全期口径**（2026-12-16 起替代原 v14~v20 单标的策略卡）按全历史 ★1 前三 + 组合/叠加候选给出每条腿的最优组合与今日目标仓位。",
       "note": "**2026-12-16 改版（用户要求）**：原 v14~v20 七个单标的策略卡合并为 `research/leg_rank/_daily_positions.py` 全期卡（采用项、组合公式与研究报告同一份代码，v14~v20 目录已删除）；研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），组合段新增 `S1×V10波动层` / `S1×V7金叉` 两项叠加候选。**2026-11-23 改版**：板块2 移除主策略「波动资产（仓位带）」卡（card=false，产物仍由 `run_daily_vol_legs.ps1` 刷新）；旧的 v2/v3/v4/v6/v9/v12 也早已撤出看板。"
     },
     {
@@ -441,12 +441,12 @@
         "block": "vol",
         "codes": [],
         "runner": "run_daily_vol_legs.ps1",
-        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 一次刷新 v0 七腿报告 + 全期/近五年每日目标仓位快照（_daily_positions.py / _daily_positions_5y.py）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
+        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 一次刷新 v0 七腿报告 + 全期每日目标仓位快照（_daily_positions.py）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
         "signal_json": "strategies/vol_legs/research/leg_rank/_daily_positions.json",
         "signal_report": "strategies/vol_legs/research/leg_rank/_daily_positions.md",
         "automation": "(run_daily_vol_legs.ps1 第 2 步)"
       },
-      "note": "2026-12-16 起本卡替代原「变种操作一览 · v14~v20 单标的策略」：全历史窗口的 ★1 前三 + 组合/叠加候选（E2/E3/MIN2/MAX2/ROT/SW/E2×TV10-20，2026-12-16 新增 S1×V10波动层 与 S1×V7金叉），采用项取 `research/leg_rank/_leg_rank_adopted.jsonl`。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；研究对比时各引擎自带自适应波动层统一关闭（XALPHA_VOL_LAYER_OFF=1）。仓位是单腿目标，不是组合权重；与下一张近五年卡冲突时以本卡为准。",
+      "note": "2026-12-16 起本卡替代原「变种操作一览 · v14~v20 单标的策略」：全历史窗口的 ★1 前三 + 组合/叠加候选（E2/E3/MIN2/MAX2/ROT/SW/E2×TV10-20，2026-12-16 新增 S1×V10波动层 与 S1×V7金叉），采用项取 `research/leg_rank/_leg_rank_adopted.jsonl`。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；研究对比时各引擎自带自适应波动层统一关闭（XALPHA_VOL_LAYER_OFF=1）。仓位是单腿目标，不是组合权重。",
       "pipeline_mode": "summary"
     },
     "v22_boll_rsi_reversion": {
@@ -510,23 +510,6 @@
       },
       "note": "**用户视频口径 + 2026-12-10 优化（RSI20 / 无止损）· 家族池第三类 31 只 · 未稳定 · 只回测**。优化版有效样本（首笔成交起，2018-02-12 可交易）97 笔：年化 +5.28% / 回撤 −5.25% / 累计 +57.48%，vs 视频原版（RSI14/10%止损）年化 +4.03% / −15.37% / +41.83%，vs 31 只等权买入持有 年化 +1.98% / −35.90% / +18.87% —— **收益更高、回撤不到原版一半**。样本外优化累计 +57.65%（年化 +5.22%）；逐笔胜率 86.6%、配对 51.5%、年度胜率 100%、年度配对 55.6%。优化依据：训练 2018-2022 最优 RSI20/无止损，测试 2023-2026 同向，邻域非孤峰；样本内调参，仍脆弱。机械规则输出，非投资建议。",
       "pipeline_mode": "multi_stock"
-    },
-    "vol_5y": {
-      "name": "波动类 · 近五年口径（每条腿的最优组合与仓位）",
-      "source_methodology": "研究对照卡(2026-12-10 合并为一套流程): 读 strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.json；基线 = `research/leg_rank`（同一份代码、5 年窗口）§0 前三名，采用项 = §7 落地汇总（双闸门超越项 + 用户指定项）；逐日权重来自各变种原生引擎，同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热",
-      "daily": {
-        "enabled": true,
-        "enabled_note": "2026-11-23 用户要求（原话：在板块2中再加一个5y口径的卡片，显示每个标的最优策略及仓位占比）",
-        "block": "vol",
-        "codes": [],
-        "runner": "",
-        "runner_note": "研究对照卡（本条目不单独调度）：数据由板块2 家族 runner run_daily_vol_legs.ps1 第 3 步调用 research/leg_rank_5y/_daily_positions_5y.py 刷新（需先跑 _leg_rank_5y.py 更新落地清单 `_leg_rank_5y_adopted.jsonl`）；看板只读取 json",
-        "signal_json": "strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.json",
-        "signal_report": "strategies/vol_legs/research/leg_rank_5y/_daily_positions_5y.md",
-        "automation": "(run_daily_vol_legs.ps1 第 3 步)"
-      },
-      "note": "**研究对照卡**，不是落地封装：窗口 2021-11 起（含 2022 熊市），基线=近五年前三名，超越项经双闸门。与全期卡（vol_full）冲突时以全期卡为准（全历史口径）。A500/沪深300 的超越技法跨窗口不复现。数据由 run_daily_vol_legs.ps1 每日刷新，卡上「数据」行显示生成时间，过期即为旧仓位。",
-      "pipeline_mode": "summary"
     },
     "v4_erp_band": {
       "name": "波动资产 V4 · 股债利差两带滞回(0.8 买满 100% / 0.2-0.8 维持 / 0.2 以下清仓 0% · 离带执行 · 沪深300 × 10Y 国债)",

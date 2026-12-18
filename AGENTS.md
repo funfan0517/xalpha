@@ -100,7 +100,7 @@ Set-Location g:\xalpha          # 禁止
 | **① 规则** | 策略包**根** | `rule.py`（参数权威源）、`factors.py`、`engine.py`、`data.py` | **不能** —— 它们是包的可导入核心，被大量文件 `import`（lights 有 21 处会失败），挪进子目录会让所有引用方的 `sys.path` 失效 |
 | **② 数据** | `<策略>/data/` | 该策略自己的行情缓存等 | 能（改路径常量） |
 | **③ 回测** | `<策略>/backtest/` | 回测产物 `_*_bt.jsonl` + 报告 `_*_report.md` / `.png` / `.html` | 能 |
-| **④ 测试调优** | `<策略>/research/` | 专项分析脚本 + 同名报告；**内部再按课题分子目录**（脚本与该课题的 `.md`/`.png`/`.jsonl` 同放一处，如 `vol_legs/research/{leg_rank,leg_rank_5y}/`） | 能（每个改 1 行 `sys.path`；下移一层后 `_RES=dirname(_HERE)`、`_VL=dirname(_RES)` 要同步补） |
+| **④ 测试调优** | `<策略>/research/` | 专项分析脚本 + 同名报告；**内部再按课题分子目录**（脚本与该课题的 `.md`/`.png`/`.jsonl` 同放一处，如 `vol_legs/research/leg_rank/`） | 能（每个改 1 行 `sys.path`；下移一层后 `_RES=dirname(_HERE)`、`_VL=dirname(_RES)` 要同步补） |
 | **⑤ 每日推荐操作报告** | `<策略>/daily/` | 扫描产物、分级名单、信号报告与看板 | 能 |
 
 > **入口脚本留在根**：`backtest.py`、`scan.py`、`_reportbt.py`、`_scan_report.py`。它们被 `pipeline/strategies.json` 的 `engine` 字段按**路径**调用，或被其他模块 `import`（如 `research/_tune.py` 会 `import backtest`），移动它们的收益远小于代价。
@@ -156,7 +156,7 @@ python pipeline/check_daily_config.py          # E3 缺显式 enabled / E4 上�
 
 - `run_daily_all.ps1` 的调度名单 = 上板策略（`enabled=true` 且 `card != false`），其余一律不执行，只在头部打印一行清单。
 - 同一 `daily.runner` 被多张出卡卡共享时**去重执行一次**（家族脚本一次聚合多张卡的产物，不可能也不该按卡重复跑）。
-- 家族 runner 只跑**看板要读的产物**（2026-11-25 用户要求「和看板无关的策略不要执行」）：`run_daily_vol_legs.ps1` 跑 3 步 —— scan.py 刷新七腿指数库（v0 报告） + `leg_rank/_daily_positions.py`（全期卡） + `leg_rank_5y/_daily_positions_5y.py`（近五年卡）；bond_cash 只跑 V7；tech 跑 panel 自检 + v9/v10 scan + 每日汇总 + V17；dividend 只跑 V4/V9 的 signal json；gd 只跑 data.py + v5。
+- 家族 runner 只跑**看板要读的产物**（2026-11-25 用户要求「和看板无关的策略不要执行」）：`run_daily_vol_legs.ps1` 跑 2 步 —— scan.py 刷新七腿指数库（v0 报告） + `leg_rank/_daily_positions.py`（全期卡）；bond_cash 只跑 V7；tech 跑 panel 自检 + v9/v10 scan + 每日汇总 + V17；dividend 只跑 V4/V9 的 signal json；gd 只跑 data.py + v5。**2026-12-18 用户要求**：`research/leg_rank_5y/` 对比目录删除，板块2 的近五年对照卡 `vol_5y` 移除。
 - **2026-12-16 起板块2 改造**：原 v14~v20 七个单标的策略目录 + `_top3_bridge.py` 已删除；看板板块2 第 4 列「前三组合策略操作参考」与「变种操作一览」均撤掉，原九个基础引擎的每日产物刷新一并取消（需要时手动跑各目录 `daily/_daily_scan.py`）。`daily_digest.py::_vol_ref_txt` 兜底函数随之删除。
 - 其余产物全部退出每日流程，**不再有 `-Full` 开关**（2026-11-25 用户要求「-Full 与默认一样」）：v4 的 daily_scan、各引擎的图、`_3y.png`、bond_cash v0/v1~v6/v8、v9/v10 的 md/html/png、红利逐标的图/dashboard/独立 fit、gd 的 v0/v2。
 - 想刷新这些不出卡的产物：手动跑对应命令（都写在各 `run_daily_*.ps1` 的头注释里）；不要再给它们配 `daily.runner`。

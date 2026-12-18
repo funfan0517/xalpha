@@ -63,8 +63,7 @@
 - `_leg_rank_grid.png` 七腿总览图：每腿一格，「**采用策略**净值 vs 同窗口恒持」，版式对齐
   `v12_octo_trend/research/plot/_v12_grid_all.png`，可直接并排看。采用项 = 过双闸门的超越项，
   否则沿用 ★1 —— 与报告「落地汇总」同一口径。
-用法：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑；
-窗口版 `research/leg_rank_5y/_leg_rank_5y.py`，同一份代码只换窗口）。
+用法：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（两段一起跑）。
 模拟结果，非投资建议。
 """
 import contextlib
@@ -719,9 +718,11 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
     checks, sections = [], []
     detail, wins = {}, []
     for leg, rows in tops.items():
-        if len(rows) < 3:
-            print(f"  [WARN] {NAMES[leg]} 可参赛策略不足 3 条（{len(rows)}），跳过组合段")
-            continue
+        # 不足 3 条（阶段一双闸门后会出现，如纳指只剩恒持、黄金只剩 2 条）：组合候选
+        # E2/E3/MIN2 需要三条腿，构造不了，按规则沿用 ★1。但**仍要写进 `detail`** ——
+        # 落地卡 `_daily_positions.py` 与「七条腿全列」的汇总表都按它出，漏一条会让
+        # 板块1 的永久组合卡缺腿报错。
+        thin = len(rows) < 3
         px_full = vdata.series_for_leg(leg).dropna().astype("float64")
         if len(px_full) <= WARMUP + 120:
             continue
@@ -734,6 +735,21 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
                 print(f"  [WARN] {NAMES[leg]} 窗口不足 {years} 年，跳过")
                 continue
         cut = px.index[int(len(px) * CUT)]
+        if thin:
+            key0, lab0 = rows[0]
+            h0 = (pd.Series(1.0, index=px.index) if key0 == "BH"
+                  else eng.hold(key0, leg, px_full).reindex(px.index).fillna(0.0))
+            h0 = step(h0)
+            f0, p0 = evaluate(h0, px, cut)
+            detail[leg] = dict(rows=rows, ev=[(lab0, h0, f0, p0)], base_f=f0, base_p=p0,
+                               best=None, passed=[], cut=cut, px=px, pub=[None], forced=None)
+            sections += ["", f"## {NAMES[leg]} —— 当前 ★1：{lab0}", "",
+                         f"可参赛策略只有 {len(rows)} 条（不足 3 条），按规则**不构造组合**，沿用 ★1。"
+                         f"同尺：夏普 {f0['sharpe']:.2f} / 年化 {fmt(f0['ann'])} / 回撤 "
+                         f"{fmt(f0['mdd'])}，留出段 {p0['sharpe']:.4f}；样本 "
+                         f"{px.index[0].date()} ~ {px.index[-1].date()}。", ""]
+            print(f"  [WARN] {NAMES[leg]} 可参赛策略不足 3 条（{len(rows)}），沿用 ★1、不构造组合")
+            continue
         holds = {}
         for key, label in rows:
             # 买入持有也可能进前三（长牛腿）：它没有引擎，直接用恒 100% 仓位

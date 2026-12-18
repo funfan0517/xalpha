@@ -118,7 +118,7 @@ VOL_LEGS = [
     ("kc50", "科创50", "kc50"),
 ]
 _RANK_DIR = os.path.join(_VOL, "research", "leg_rank")
-_RANK_BRIDGE = os.path.join(_VOL, "research", "leg_rank_5y", "_holds.py")
+_RANK_BRIDGE = os.path.join(_VOL, "research", "leg_rank", "_holds.py")
 _RANK_ADOPTED = os.path.join(_RANK_DIR, "_leg_rank_adopted.jsonl")
 _RANK_CACHE = {}
 
@@ -150,10 +150,18 @@ def load_vol_leg(leg):
         hold[t["key"]] = holds.get(t["key"], leg, px, lag=True)
         dec[t["key"]] = holds.get(t["key"], leg, px, lag=False)
     bb.TOP3_LABEL = {t["key"]: t["label"] for t in rec["top3"]}
-    cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
-    cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
-    idx = next((i for i, (lab, _h) in enumerate(cands_d) if lab == rec.get("adopted")),
-               int(rec.get("adopted_idx") or 0))
+    if len(rec["top3"]) < 3:
+        # 阶段一双闸门后可能只剩 1~2 条可参赛策略（如纳指只剩恒持、黄金只剩 2 条）：
+        # 研究侧不构造组合、沿用 ★1；`candidates()` 固定解包三条腿，不能直接调。
+        _t0 = rec["top3"][0]
+        cands_h = [(f"S1 {_t0['label']}", bb.step(hold[_t0["key"]]))]
+        cands_d = [(f"S1 {_t0['label']}", bb.step(dec[_t0["key"]]))]
+        idx = 0
+    else:
+        cands_h = [(lab, bb.step(h)) for lab, h in bb.candidates(hold, px, eng=holds.eng, leg=leg)]
+        cands_d = [(lab, bb.step(h)) for lab, h in bb.candidates(dec, px, eng=holds.eng, leg=leg)]
+        idx = next((i for i, (lab, _h) in enumerate(cands_d) if lab == rec.get("adopted")),
+                   int(rec.get("adopted_idx") or 0))
     h = cands_h[idx][1]
     ret = px.pct_change().fillna(0.0)
     mres = bb.metrics(h, px)

@@ -19,17 +19,16 @@
   LAYER_A 两档 TV (hi,lo) 用 §5.2 的 35 对网格在选择段内事前扫描冻结（内部分切 70/30，另验 60/40、80/20）。
 - 弱势腿豁免：基准夏普 ≤ 0.05 的腿，暴露下限 20% → 10%；叠波动层的策略再减半（常规 10%、弱势腿 5%）。
 
-产物（本目录）：
-- 开层口径（默认）：`_leg_rank_v2.md` + `_leg_rank_v2.jsonl` + `_leg_rank_v2_combo.jsonl`
-- 关层口径（`--off`）：`_leg_rank_v2_off.md` + `_leg_rank_v2_off.jsonl` + `_leg_rank_v2_off_combo.jsonl`
-  （阶段一记录在 `.jsonl`；阶段二候选与台账记录在 `_combo.jsonl`）
-- 阶段三每日操作报告：`_daily_report.md` + `_daily_report.json`
-  （关层口径对应 `_daily_report_off.md` / `_daily_report_off.json`）
-- 阶段三绘图统一放入 `charts/` 子目录：每标的四策略同尺图 `charts/_curves_{leg}.png`
-  + 七腿总图 `charts/_curves_grid.png`（关层口径加 `_off` 后缀）。
+产物（按口径分子目录，脚本入口留本目录根）：
+- `layer_on/`：开层口径（默认）`_leg_rank_v2.md` + `_leg_rank_v2.jsonl` + `_leg_rank_v2_combo.jsonl`
+  + `_daily_report.md` / `_daily_report.json` + `charts/`（每标的四策略同尺图 + 七腿总图）。
+- `layer_off/`：关层口径（`--off`）`_leg_rank_v2_off.*` + `_daily_report_off.*` + `charts/`（均带 `_off` 后缀）。
+- `comparison/`：开/关层对照脚本 `_compare_on_off.py` 与 `charts/_compare_{leg}.png`。
+  注：阶段一记录在 `.jsonl`；阶段二候选与台账记录在 `_combo.jsonl`；图路径在报告里相对本口径目录写成 `charts/xxx`。
 重跑：
 - 开层：`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py`
 - 关层：`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py --off`
+- 对照：`python strategies/vol_legs/research/leg_rank_v2/comparison/_compare_on_off.py [leg ...]`
 """
 from __future__ import annotations
 
@@ -54,11 +53,29 @@ for _p in (_LR, _VL):
 import rule  # noqa: E402
 import _combo as C  # noqa: E402
 
-OUT_MD = os.path.join(_HERE, "_leg_rank_v2.md")
-OUT_JSONL = os.path.join(_HERE, "_leg_rank_v2.jsonl")
-OUT_DAILY_MD = os.path.join(_HERE, "_daily_report.md")
-OUT_DAILY_JSON = os.path.join(_HERE, "_daily_report.json")
-CHART_DIR = os.path.join(_HERE, "charts")   # 阶段三所有 PNG 统一落此目录（§14.3）
+_LAYER_ON = os.path.join(_HERE, "layer_on")
+_LAYER_OFF = os.path.join(_HERE, "layer_off")
+
+
+def _out_paths(layer_on=True):
+    """开层/关层各自独立的产物目录；文件名保留 _off 后缀便于与外部引用对齐。"""
+    d = _LAYER_ON if layer_on else _LAYER_OFF
+    cdir = os.path.join(d, "charts")
+    sfx = "" if layer_on else "_off"
+    return dict(
+        md=os.path.join(d, "_leg_rank_v2" + sfx + ".md"),
+        jsonl=os.path.join(d, "_leg_rank_v2" + sfx + ".jsonl"),
+        daily_md=os.path.join(d, "_daily_report" + sfx + ".md"),
+        daily_json=os.path.join(d, "_daily_report" + sfx + ".json"),
+        chart_dir=cdir,
+    )
+
+
+OUT_MD = _out_paths(True)["md"]
+OUT_JSONL = _out_paths(True)["jsonl"]
+OUT_DAILY_MD = _out_paths(True)["daily_md"]
+OUT_DAILY_JSON = _out_paths(True)["daily_json"]
+CHART_DIR = os.path.join(_LAYER_ON, "charts")   # 阶段三所有 PNG 统一落此目录（§14.3）
 
 # ---------------------------------------------------------------- 冻结超参
 SELECT_FRAC = 0.70
@@ -1379,7 +1396,8 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
              "降序列出全部达标项，默认采纳排第 1 项，其余标「达标未采纳」并保留观察（`demoted=true`）；"
              "`观察` = 三闸+留出过但增量不足（或同标的已采纳其他项）；其余 `不参与`。")
     sfx = "" if layer_on else "_off"
-    L.append(f"4. 机读产物：阶段一 `_leg_rank_v2{sfx}.jsonl` 的 `tier` / `gate1` / `gate2` / `gate3` / "
+    sub = "layer_on" if layer_on else "layer_off"
+    L.append(f"4. 机读产物（在 `{sub}/` 下）：阶段一 `_leg_rank_v2{sfx}.jsonl` 的 `tier` / `gate1` / `gate2` / `gate3` / "
              "`holdout.pass_` 为判定字段，`tpy_sel` / `holdout.tpy` 为年均换手次数；"
              f"阶段二 `_leg_rank_v2{sfx}_combo.jsonl` 的 `record_type=candidate` 行含 `tier` / `gates` / "
              "`incremental` / `frozen_tv` / `adoption_score`（（留出Δ+选择Δ）/2）/ `adoption_rank`，"
@@ -1785,6 +1803,7 @@ def main(layer_on=True):
     eng = C.Engines()                      # 关层加载；叠加在脚本里显式完成
     rows, combo_rows, ledgers, grid_items = [], [], [], []
     sfx = "" if layer_on else "_off"
+    P = _out_paths(layer_on)          # 开层/关层产物分目录
     for leg in LEGS:
         print(f"[leg_rank_v2] {leg} ...", flush=True)
         ctx = evaluate_leg(leg, eng, rows, layer_on)
@@ -1793,7 +1812,7 @@ def main(layer_on=True):
         chart_name = f"_curves_{leg}{sfx}.png"
         plot_leg_curves(leg, ledger.get("final_compare", []),
                         ctx.get("final_curves", {}), ctx["px"],
-                        os.path.join(CHART_DIR, chart_name), layer_on)
+                        os.path.join(P["chart_dir"], chart_name), layer_on)
         # 报告与 JSON 中的图路径相对报告所在目录（_HERE），统一用正斜杠
         ledger["chart"] = "charts/" + chart_name
         grid_items.append((leg, ledger.get("final_compare", []),
@@ -1802,15 +1821,12 @@ def main(layer_on=True):
         print(f"[leg_rank_v2]   stage2 {leg}: {len(crows)} candidates, "
               f"adopted={ledger.get('adopted')}", flush=True)
     grid_name = f"_curves_grid{sfx}.png"
-    plot_grid_curves(grid_items, os.path.join(CHART_DIR, grid_name), layer_on,
+    plot_grid_curves(grid_items, os.path.join(P["chart_dir"], grid_name), layer_on,
                      head="七腿四策略同尺净值 · 总图")
     grid_chart = "charts/" + grid_name
-    out_md = OUT_MD if layer_on else OUT_MD.replace(".md", "_off.md")
-    out_jsonl = OUT_JSONL if layer_on else OUT_JSONL.replace(".jsonl", "_off.jsonl")
+    out_md, out_jsonl = P["md"], P["jsonl"]
     out_combo = out_jsonl.replace(".jsonl", "_combo.jsonl")
-    out_daily_md = OUT_DAILY_MD if layer_on else OUT_DAILY_MD.replace(".md", "_off.md")
-    out_daily_json = (OUT_DAILY_JSON if layer_on
-                      else OUT_DAILY_JSON.replace(".json", "_off.json"))
+    out_daily_md, out_daily_json = P["daily_md"], P["daily_json"]
     with io.open(out_md, "w", encoding="utf-8") as f:
         f.write(build_md(rows, layer_on, combo_rows, ledgers))
     with io.open(out_jsonl, "w", encoding="utf-8") as f:

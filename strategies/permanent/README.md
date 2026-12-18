@@ -366,12 +366,12 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 - **目前未自动叠加**：`_signal.py` 仍只按 §2 的得分给权重，**不读**这些策略的产物。
   要把两者接起来，先定「谁优先」（§2 说加、策略说清仓时听谁），再改代码 —— 否则会出现两套指令打架。
 - **「哪支最优」的判据不在本文件**：`vol_legs` 侧见
-  `strategies/vol_legs/research/leg_rank/_leg_rank.md` §7「落地汇总」（全期采用项；2026-12-16 重跑）；
+  `strategies/vol_legs/research/leg_rank/layer_on/_leg_rank.md` §4「终局对比」（全期采用项；2026-12-16 重跑）；
   `bond_cash` / `dividend` 侧见各自 README 的对比表。
 - **刷新**：任一变种回测产物更新后，重跑对应 `backtest.py` 并同步本节数字：
   `python strategies/vol_legs/research/leg_rank/_daily_positions.py`（全期每日卡；要改采用项则先重跑 `_leg_rank.py`）、
   `python strategies/bond_cash/v7_risk_budget/backtest.py`、`python strategies/dividend/v4_rsi/backtest.py`。
-  本表 vol 腿数字的出处：`strategies/vol_legs/research/leg_rank/_leg_rank.md` §7；债/红利见 `strategies/*/backtest/_*_bt.md`、`dividend/v4_rsi/backtest/_v4_report.md`。
+  本表 vol 腿数字的出处：`strategies/vol_legs/research/leg_rank/layer_on/_leg_rank.md`；债/红利见 `strategies/*/backtest/_*_bt.md`、`dividend/v4_rsi/backtest/_v4_report.md`。
 - **换策略要留痕**：某条腿换了执行策略，本节与 `pipeline/strategies.json` 的 `note`、看板卡片口径说明一起改
   （参照 `AGENTS.md` §9 的上板/下板纪律）。
 - **组合层复算**：任一条腿换策略 / 改参数后，重跑

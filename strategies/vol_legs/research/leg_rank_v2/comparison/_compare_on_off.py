@@ -12,9 +12,9 @@
 让下方被重合的单体曲线仍能透出。
 
 用法：
-    python strategies/vol_legs/research/leg_rank_v2/_compare_on_off.py [leg ...]
+    python strategies/vol_legs/research/leg_rank_v2/comparison/_compare_on_off.py [leg ...]
 不给 leg 时默认 `a500`；可一次传多个，如 `a500 ndx gold`。
-产物：`charts/_compare_{leg}.png`。
+产物：`comparison/charts/_compare_{leg}.png`（本脚本已移入 comparison/ 子目录）。
 """
 from __future__ import annotations
 
@@ -23,9 +23,12 @@ import sys
 
 import pandas as pd
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
+_HERE = os.path.dirname(os.path.abspath(__file__))            # .../leg_rank_v2/comparison
+_ROOT = os.path.dirname(_HERE)                                 # .../leg_rank_v2（主脚本所在）
+_CHART_DIR = os.path.join(_HERE, "charts")
+for _p in (_ROOT, _HERE):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import _leg_rank_v2 as M  # noqa: E402  (导入时会补好 leg_rank / vol_legs 的 sys.path)
 import _combo as C  # noqa: E402
@@ -136,7 +139,7 @@ def plot(leg, eng):
              "波动层两口径为同一序列，组合沿用单体时半透明叠画。机械规则输出，非投资建议。",
              fontsize=7.8, color="#5b6b7a")
     fig.tight_layout(rect=(0.0, 0.05, 1.0, 1.0))
-    out = os.path.join(M.CHART_DIR, f"_compare_{leg}.png")
+    out = os.path.join(_CHART_DIR, f"_compare_{leg}.png")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, dpi=140, facecolor="white")
     plt.close(fig)

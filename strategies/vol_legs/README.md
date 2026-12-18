@@ -622,7 +622,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 单腿年化差在 ±3pp 内属噪声，别与全历史版逐位对比。
 
 > **各标的「策略表现 × 前三名」清单**：见
-> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md)
+> [`research/leg_rank/layer_on/_leg_rank.md`](research/leg_rank/layer_on/_leg_rank.md)
 > —— 把上面这些对比收敛成一页决策表：**七只标的各列前三名（按夏普）+ 年化 / 最大回撤 / 夏普 / Calmar /
 > 平均仓位 / 样本 / 相对买入持有**，外加每只标的的完整候选明细（谁在什么窗口、什么费率口径下排第几）。
 > 口径：**只读各变种回测产物、不重跑回测**，全部取**含费**字段（V1-1/V2/V3 的零费主列不用，
@@ -637,7 +637,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > （任一变种回测产物更新后重跑即可刷新）。
 
 > **再往前推一步：能不能超过上面的「当前最优」** —— 见
-> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md)
+> [`research/leg_rank/layer_on/_leg_rank.md`](research/leg_rank/layer_on/_leg_rank.md)
 > （2026-11-13）。七条腿各自照规则**重写基线并同尺重算**（同一份真实指数收盘、申 0.10%/赎 0.50%、
 > 空仓 1.40%、T+1 收盘成交），再跑 15 档候选 + 参数邻域检验。结论：**只有科创50 能被超越**
 > —— `V3 信号 × 波动上限 20%`（C8）夏普 0.67 → **0.81**、回撤 −10.74% → **−5.27%**，邻域 3/3；
@@ -648,7 +648,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 跑一次：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`
 
 > **当前各标的最优策略（含超越项）与表现** —— 七条腿一页落地清单（年化 / 回撤 / 净夏普 / 后段夏普）见
-> [`research/leg_rank/_leg_rank.md`](research/leg_rank/_leg_rank.md) §「落地汇总」。
+> [`research/leg_rank/layer_on/_leg_rank.md`](research/leg_rank/layer_on/_leg_rank.md) §「落地汇总」。
 > 这一版口径已升级（逐日权重取自各变种**原生引擎**、基线取合并报告第一段选出的前三名），
 > **取代上面 2026-11-13 手写基线版（已废弃）的「只有科创50 能被超越」结论**。
 > 同尺口径（单边 10bp / 空仓 1.40% / 预热 300 根，行情库截至 2026-11-25 的最新一次重跑；与前文各轮次
@@ -672,7 +672,7 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 > 仓位卡（见下方 §全期口径每日卡）。
 > 以上均为**同尺重算值**，与第一段里各变种**原生费率**的含费数字不可逐位对账。
 > 图：这一版的 `_leg_rank_grid.png` 已在 2026-12-18 重建时删除；四策略同尺图改到
-> `research/leg_rank/charts/_curves_{leg}{,_off}.png` + `charts/_curves_grid{,_off}.png`，
+> `research/leg_rank/layer_on/charts/_curves_{leg}.png` + `layer_off/charts/_curves_{leg}_off.png`（总图同理），
 > 由 `_leg_rank.py`（开层/关层各一次）刷新。
 
 > **2026-12-03 重跑：全部单腿与候选在执行层加 10pp 幅度阈值** ——
@@ -711,14 +711,15 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
 ## 简单版规则重研 · 开层/关层对比（2026-12-18）
 
 > 用户指令：删除旧 `research/leg_rank/` 的两段式脚本（`_pick.py` / `_combo_body` / `_leg_rank_grid.png` 等），
-> **原地重建**为 `doc/_strategy_rule_simple.md` 口径，目录与文件布局照 `research/leg_rank_v2/`，
+> **原地重建**为 `doc/_strategy_rule_simple.md` 口径，目录与文件布局照 `research/leg_rank_v2/`（产物按口径分 `layer_on/` / `layer_off/` / `comparison/` 子目录），
 > 并出开层/关层两套对比产物。三段一致性版仍在 `research/leg_rank_v2/`，两者判定字段不可混用。
 
 - **主脚本**：`python strategies/vol_legs/research/leg_rank/_leg_rank.py`（开层，默认）；
   加 `--off` 出关层版。一脚本同时跑阶段一（vs 恒持双闸，(留出Δ+选择Δ)/2 排名取前三）、
   阶段二（vs ★1 双闸，固定候选集 + 用户指定覆盖）、阶段三（三策略今日持仓 + 四策略同尺图）。
 - **产物**：`_leg_rank{,_off}.{md,jsonl}`、`_leg_rank{,_off}_combo.jsonl`、
-  `_daily_report{,_off}.{md,json}`、`charts/_curves_{leg}{,_off}.png` 与 `charts/_curves_grid{,_off}.png`。
+  `layer_on/`（开层）与 `layer_off/`（关层）各含 `_daily_report{,_off}.{md,json}`、
+  `charts/_curves_{leg}{,_off}.png` 与总图；`leg_rank_v2/` 另设 `comparison/` 放对照脚本与图。
 - **执行层**：仍统一 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%（`_combo.py::step/lock/metrics`）。
 - **看板**：沿用本节下方的 `_leg_rank_adopted.jsonl` → `_daily_positions.py` → `_daily_positions.json`
   链路（由 `--off` 关层口径写出，研究对比时关闭引擎自带波动层），板块2 `vol_full` 卡不变。

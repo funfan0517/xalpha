@@ -268,5 +268,5 @@
 
 ## 5. 机读产物与重跑
 
-机读：阶段一 `_leg_rank_off.jsonl` 的 `tier` / `gate_sel` / `gate_hold` / `holdout.pass_` 为判定字段；阶段二 `_leg_rank_off_combo.jsonl` 的 `record_type=candidate` 行含 `gates` / `adoption_score` / `adoption_rank` / `user_override`，`record_type=ledger` 行含成分/候选全集/邻域检验/达标排名/终局对比。
+机读产物（在 `layer_off/` 下）：阶段一 `_leg_rank_off.jsonl` 的 `tier` / `gate_sel` / `gate_hold` / `holdout.pass_` 为判定字段；阶段二 `_leg_rank_off_combo.jsonl` 的 `record_type=candidate` 行含 `gates` / `adoption_score` / `adoption_rank` / `user_override`，`record_type=ledger` 行含成分/候选全集/邻域检验/达标排名/终局对比。
 重跑：`python strategies/vol_legs/research/leg_rank/_leg_rank.py --off`（两阶段 + 阶段三同步）。

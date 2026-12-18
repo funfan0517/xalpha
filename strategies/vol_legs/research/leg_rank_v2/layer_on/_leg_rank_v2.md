@@ -277,7 +277,7 @@
 1. 仓位层叠法：`叠加仓位 = clip(原始目标仓位 × 波动层系数, 0, 1)`，在 `step`（10pp 幅度阈值）之前完成；波动层系数由 `_combo.adaptive_vol_layer(full, leg)` 计算（逐腿两档 TV、ER20 滞回、10pp+5日死区、T+2 生效）。与 `_combo` 既有叠加候选 `S1×V10波动层` 同叠法；0/1 仓位下与 `min` 等价，连续仓位下等比缩仓。
 2. 切段：信号用各自全历史计算后再对齐统计窗口（规则 §2）；执行层（10pp 阈值 + 7 日 FIFO 锁仓）亦在全历史上运行后切统计窗口。选择段内等长三段（各约 1/3），embargo 只在统计段边界剔除，三段 + 留出段之间不重叠；每子段≥250 根、留出段≥250 根，不足则判样本不足、只描述不参与定级。留出段只在最终定级时用一次，不回头改超参。
 3. 三闸独立判定，任一不过即淘汰：`配置` = 闸1+闸2+闸3（换手<50 次/年）+留出段全过（与闸1 同口径，含留出段整体 Δ>-0.1）；`观察` = 三闸过但留出段未过；`不参与` = 三闸任一未过或样本不足。闸1、闸2 在计算上互不依赖，定级要求同时通过。阶段二 `采纳` = 三闸+留出+增量全过；多个组合项同时达标时按「（留出段 ΔSharpe + 选择段 ΔSharpe）/2」降序列出全部达标项，默认采纳排第 1 项，其余标「达标未采纳」并保留观察（`demoted=true`）；`观察` = 三闸+留出过但增量不足（或同标的已采纳其他项）；其余 `不参与`。
-4. 机读产物：阶段一 `_leg_rank_v2.jsonl` 的 `tier` / `gate1` / `gate2` / `gate3` / `holdout.pass_` 为判定字段，`tpy_sel` / `holdout.tpy` 为年均换手次数；阶段二 `_leg_rank_v2_combo.jsonl` 的 `record_type=candidate` 行含 `tier` / `gates` / `incremental` / `frozen_tv` / `adoption_score`（（留出Δ+选择Δ）/2）/ `adoption_rank`，`record_type=ledger` 行含成分排序、候选全集、35 对扫描全表（`layer_scan`）、邻域检验（`neighborhood`）、达标项排名（`qualified`）与终局对比（`final_compare`）。要引用结论请读这些字段，不要硬写策略名。
+4. 机读产物（在 `layer_on/` 下）：阶段一 `_leg_rank_v2.jsonl` 的 `tier` / `gate1` / `gate2` / `gate3` / `holdout.pass_` 为判定字段，`tpy_sel` / `holdout.tpy` 为年均换手次数；阶段二 `_leg_rank_v2_combo.jsonl` 的 `record_type=candidate` 行含 `tier` / `gates` / `incremental` / `frozen_tv` / `adoption_score`（（留出Δ+选择Δ）/2）/ `adoption_rank`，`record_type=ledger` 行含成分排序、候选全集、35 对扫描全表（`layer_scan`）、邻域检验（`neighborhood`）、达标项排名（`qualified`）与终局对比（`final_compare`）。要引用结论请读这些字段，不要硬写策略名。
 5. 重跑（两阶段同步，§15）：任一引擎回测产物更新后执行 `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py `（同时重生成阶段三每日操作报告与四策略走势图）。
 
 ## 5. 终局对比记录（基准 / 波动层 / 最优单体 / 最优组合，同尺）

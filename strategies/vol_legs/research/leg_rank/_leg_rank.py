@@ -17,10 +17,13 @@
   TV 三档并列不扫描，自适应波动层逐标冻结 20%/10%。
 - 用户指定覆盖（§13）：中证A500 → E2_AB、标普500 → EQ_V12_V10，命中即采纳并标注。
 
-产物（v2 式布局）：开层 `_leg_rank.{md,jsonl}` + `_leg_rank_combo.jsonl`；关层加 `_off` 后缀；
-阶段三 `_daily_report{,_off}.{md,json}`；四策略同尺图 `charts/_curves_{leg}{,_off}.png` + 总图。
-重跑：open = `python strategies/vol_legs/research/leg_rank/_leg_rank.py`；
-关层 = 同命令加 `--off`。模拟结果，非投资建议。
+产物（按口径分子目录，脚本入口/共享引擎/看板依赖留本目录根）：
+- `layer_on/`：开层 `_leg_rank.{md,jsonl}` + `_leg_rank_combo.jsonl` + `_daily_report.{md,json}` + `charts/`。
+- `layer_off/`：关层 `_leg_rank_off.{md,jsonl}` + `_leg_rank_off_combo.jsonl` + `_daily_report_off.{md,json}` + `charts/`。
+- 根目录保留 `_combo.py`、`_holds.py`、`_daily_positions.py`、`_daily_positions.{md,json}`、
+  `_leg_rank_adopted.jsonl`（看板/永久组合依赖，路径不变）。
+重跑：开层 = `python strategies/vol_legs/research/leg_rank/_leg_rank.py`；关层 = 同命令加 `--off`。
+模拟结果，非投资建议。
 """
 from __future__ import annotations
 
@@ -45,11 +48,29 @@ for _p in (_LR, _VL):
 import rule  # noqa: E402
 import _combo as C  # noqa: E402
 
-OUT_MD = os.path.join(_HERE, "_leg_rank.md")
-OUT_JSONL = os.path.join(_HERE, "_leg_rank.jsonl")
-OUT_DAILY_MD = os.path.join(_HERE, "_daily_report.md")
-OUT_DAILY_JSON = os.path.join(_HERE, "_daily_report.json")
-CHART_DIR = os.path.join(_HERE, "charts")   # 阶段三所有 PNG 统一落此目录（§15）
+_LAYER_ON = os.path.join(_HERE, "layer_on")
+_LAYER_OFF = os.path.join(_HERE, "layer_off")
+
+
+def _out_paths(layer_on=True):
+    """开层/关层各自独立的产物目录；文件名保留 _off 后缀便于与外部引用对齐。"""
+    d = _LAYER_ON if layer_on else _LAYER_OFF
+    cdir = os.path.join(d, "charts")
+    sfx = "" if layer_on else "_off"
+    return dict(
+        md=os.path.join(d, "_leg_rank" + sfx + ".md"),
+        jsonl=os.path.join(d, "_leg_rank" + sfx + ".jsonl"),
+        daily_md=os.path.join(d, "_daily_report" + sfx + ".md"),
+        daily_json=os.path.join(d, "_daily_report" + sfx + ".json"),
+        chart_dir=cdir,
+    )
+
+
+OUT_MD = _out_paths(True)["md"]
+OUT_JSONL = _out_paths(True)["jsonl"]
+OUT_DAILY_MD = _out_paths(True)["daily_md"]
+OUT_DAILY_JSON = _out_paths(True)["daily_json"]
+CHART_DIR = os.path.join(_LAYER_ON, "charts")   # 阶段三所有 PNG 统一落此目录（§15）
 
 # ---------------------------------------------------------------- 冻结超参（doc/_strategy_rule_simple.md）
 SELECT_FRAC = 0.70                 # 选择段 70% / 留出段 30%
@@ -773,7 +794,8 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     L.append("")
     L.append("## 5. 机读产物与重跑")
     L.append("")
-    L.append(f"机读：阶段一 `_leg_rank{sfx}.jsonl` 的 `tier` / `gate_sel` / `gate_hold` / "
+    sub = "layer_on" if layer_on else "layer_off"
+    L.append(f"机读产物（在 `{sub}/` 下）：阶段一 `_leg_rank{sfx}.jsonl` 的 `tier` / `gate_sel` / `gate_hold` / "
              f"`holdout.pass_` 为判定字段；阶段二 `_leg_rank{sfx}_combo.jsonl` 的 "
              "`record_type=candidate` 行含 `gates` / `adoption_score` / `adoption_rank` / `user_override`，"
              "`record_type=ledger` 行含成分/候选全集/邻域检验/达标排名/终局对比。")
@@ -1213,6 +1235,7 @@ def main(layer_on=True):
     eng = C.Engines()                      # 关层加载；叠加在脚本里显式完成
     rows, combo_rows, ledgers, grid_items = [], [], [], []
     sfx = "" if layer_on else "_off"
+    P = _out_paths(layer_on)          # 开层/关层产物分目录
     for leg in LEGS:
         print(f"[leg_rank] {leg} ...", flush=True)
         ctx = evaluate_leg(leg, eng, rows, layer_on)
@@ -1221,7 +1244,7 @@ def main(layer_on=True):
         chart_name = f"_curves_{leg}{sfx}.png"
         plot_leg_curves(leg, ledger.get("final_compare", []),
                         ctx.get("final_curves", {}), ctx["px"],
-                        os.path.join(CHART_DIR, chart_name), layer_on)
+                        os.path.join(P["chart_dir"], chart_name), layer_on)
         # 报告与 JSON 中的图路径相对报告所在目录（_HERE），统一用正斜杠
         ledger["chart"] = "charts/" + chart_name
         grid_items.append((leg, ledger.get("final_compare", []),
@@ -1230,15 +1253,12 @@ def main(layer_on=True):
         print(f"[leg_rank]   stage2 {leg}: {len(crows)} candidates, "
               f"adopted={ledger.get('adopted')}", flush=True)
     grid_name = f"_curves_grid{sfx}.png"
-    plot_grid_curves(grid_items, os.path.join(CHART_DIR, grid_name), layer_on,
+    plot_grid_curves(grid_items, os.path.join(P["chart_dir"], grid_name), layer_on,
                      head="七腿四策略同尺净值 · 总图")
     grid_chart = "charts/" + grid_name
-    out_md = OUT_MD if layer_on else OUT_MD.replace(".md", "_off.md")
-    out_jsonl = OUT_JSONL if layer_on else OUT_JSONL.replace(".jsonl", "_off.jsonl")
+    out_md, out_jsonl = P["md"], P["jsonl"]
     out_combo = out_jsonl.replace(".jsonl", "_combo.jsonl")
-    out_daily_md = OUT_DAILY_MD if layer_on else OUT_DAILY_MD.replace(".md", "_off.md")
-    out_daily_json = (OUT_DAILY_JSON if layer_on
-                      else OUT_DAILY_JSON.replace(".json", "_off.json"))
+    out_daily_md, out_daily_json = P["daily_md"], P["daily_json"]
     with io.open(out_md, "w", encoding="utf-8") as f:
         f.write(build_md(rows, layer_on, combo_rows, ledgers))
     with io.open(out_jsonl, "w", encoding="utf-8") as f:

@@ -23,6 +23,10 @@
 - 开层口径（默认）：`_leg_rank_v2.md` + `_leg_rank_v2.jsonl` + `_leg_rank_v2_combo.jsonl`
 - 关层口径（`--off`）：`_leg_rank_v2_off.md` + `_leg_rank_v2_off.jsonl` + `_leg_rank_v2_off_combo.jsonl`
   （阶段一记录在 `.jsonl`；阶段二候选与台账记录在 `_combo.jsonl`）
+- 阶段三每日操作报告：`_daily_report.md` + `_daily_report.json`
+  （关层口径对应 `_daily_report_off.md` / `_daily_report_off.json`）
+- 阶段三绘图统一放入 `charts/` 子目录：每标的四策略同尺图 `charts/_curves_{leg}.png`
+  + 七腿总图 `charts/_curves_grid.png`（关层口径加 `_off` 后缀）。
 重跑：
 - 开层：`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py`
 - 关层：`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py --off`
@@ -52,6 +56,9 @@ import _combo as C  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_leg_rank_v2.md")
 OUT_JSONL = os.path.join(_HERE, "_leg_rank_v2.jsonl")
+OUT_DAILY_MD = os.path.join(_HERE, "_daily_report.md")
+OUT_DAILY_JSON = os.path.join(_HERE, "_daily_report.json")
+CHART_DIR = os.path.join(_HERE, "charts")   # 阶段三所有 PNG 统一落此目录（§14.3）
 
 # ---------------------------------------------------------------- 冻结超参
 SELECT_FRAC = 0.70
@@ -525,8 +532,25 @@ def _eval_target(tgt_full, full, px, segs, hold, cut, bh_seg, bh_sel, bh_hold, f
     )
 
 
+def _pos_info(h):
+    """今日持仓口径：最新已收盘 bar 对应的实际执行仓位（已含 10pp 阈值与 7 日锁仓）。"""
+    if h is None:
+        return dict(today=None, prev=None, diff=None, last_change=None, cutoff=None)
+    s = pd.Series(h).dropna().astype("float64")
+    if not len(s):
+        return dict(today=None, prev=None, diff=None, last_change=None, cutoff=None)
+    last = float(s.iloc[-1])
+    prev = float(s.iloc[-2]) if len(s) >= 2 else None
+    diff = (last - prev) if prev is not None else None
+    chg = s.diff().fillna(0.0).abs()
+    hit = chg[chg > 1e-9]
+    last_change = str(hit.index[-1].date()) if len(hit) else None
+    return dict(today=last, prev=prev, diff=diff, last_change=last_change,
+                cutoff=str(s.index[-1].date()))
+
+
 def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_series=None):
-    """§14 终局对比记录：基准 / 波动层 / 最优单体 / 最优组合，同一全样本同尺口径。"""
+    """§15 终局对比记录：基准 / 波动层 / 最优单体 / 最优组合，同一全样本同尺口径。"""
     px, hold, cut = ctx["px"], ctx["hold"], ctx["cut"]
     bh = ctx["use"]["bh"]
 
@@ -543,7 +567,7 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
         return (float(m[k]) if m is not None and np.isfinite(m.get(k, np.nan))
                 else None)
 
-    def _row(role, name, h, gate, path, note):
+    def _row(role, name, short, h, gate, path, note, inherited=False):
         mf, ms, mh = _m(h)
         dsel = None
         if ms is not None and bh_s is not None:
@@ -551,13 +575,15 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
         dho = None
         if mh is not None and bh_h is not None:
             dho = float(mh["sharpe"] - bh_h["sharpe"])
-        return dict(
-            role=role, name=name,
+        rec = dict(
+            role=role, name=name, short=short,
             ann=_fin(mf, "ann"), mdd=_fin(mf, "mdd"), sharpe=_fin(mf, "sharpe"),
             calmar=_fin(mf, "calmar"), expo=_fin(mf, "expo"), tpy=_fin(mf, "tpy"),
             delta_sel=dsel, delta_hold=dho,
-            gate=gate, path=path, note=note,
+            gate=gate, path=path, note=note, inherited=bool(inherited),
         )
+        rec.update(_pos_info(h))
+        return rec
 
     leg_rows = [r for r in rows if r["leg"] == leg]
     conf = [r for r in leg_rows if r["tier"] == "配置"]
@@ -566,31 +592,47 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
                 if pool else None)
     if best_row is not None:
         best_name = f"{best_row['key']}（{best_row['label']}）"
+        best_short = best_row["key"]
         best_h = ctx["use"][best_row["key"]]
         best_gate, best_path = best_row["tier"], best_row["path"]
         best_note = f"阶段一{best_row['tier']}级最优（选择Δ {best_row['delta_full']:.3f}）"
     else:
         best_name = "—（无配置/观察级）"
+        best_short = "沿用基准"
         best_h, best_gate, best_path = bh, "沿用基准", ""
         best_note = "阶段一无配置/观察级单体，沿用基准"
 
     if adopted_rec is not None and adopted_series is not None:
         combo_name = f"{adopted_rec['candidate']}（{adopted_rec['label']}）"
+        combo_short = adopted_rec["candidate"]
         combo_h = adopted_series
         combo_gate, combo_path = "采纳", adopted_rec["path"]
         combo_note = (f"组合采纳（排序第 1；留出Δ+选择Δ "
                       f"{adopted_rec['adoption_score']:.3f}）")
+        combo_inherited = False
     else:
         combo_name = "—（沿用最优单体）"
+        combo_short = "沿用单体"
         combo_h, combo_gate, combo_path = best_h, "沿用阶段一", best_path
         combo_note = "无组合项通过全闸，沿用最优单体"
+        combo_inherited = True
 
+    vol_h = ctx["vol_layer_px"]
+    ctx["final_curves"] = {
+        "基准策略": bh,
+        "波动层策略": vol_h,
+        "最优单体策略": best_h,
+        "最优组合策略": combo_h,
+    }
     return [
-        _row("基准策略", "满仓买入持有（不叠层）", bh, "基准", "", "对照基准"),
-        _row("波动层策略", "V10 自适应波动层（纯波动层）", ctx["vol_layer_px"],
+        _row("基准策略", "满仓买入持有（不叠层）", "bh", bh,
+             "基准", "", "对照基准"),
+        _row("波动层策略", "自适应波动层（叠加基准）", "vol_layer", vol_h,
              "对照", "", "仅作对照，不参与定级"),
-        _row("最优单体策略", best_name, best_h, best_gate, best_path, best_note),
-        _row("最优组合策略", combo_name, combo_h, combo_gate, combo_path, combo_note),
+        _row("最优单体策略", best_name, best_short, best_h,
+             best_gate, best_path, best_note),
+        _row("最优组合策略", combo_name, combo_short, combo_h,
+             combo_gate, combo_path, combo_note, inherited=combo_inherited),
     ]
 
 
@@ -1333,8 +1375,9 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
              "（`layer_scan`）、邻域检验（`neighborhood`）、达标项排名（`qualified`）"
              "与终局对比（`final_compare`）。要引用结论请读这些字段，不要硬写策略名。")
     argv = "--off" if not layer_on else ""
-    L.append("5. 重跑（两阶段同步，§14）：任一引擎回测产物更新后执行 "
-             f"`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py {argv}`。".replace("  ", " "))
+    L.append("5. 重跑（两阶段同步，§15）：任一引擎回测产物更新后执行 "
+             f"`python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py {argv}`"
+             "（同时重生成阶段三每日操作报告与四策略走势图）。".replace("  ", " "))
     L.append("")
 
     # ------------------------------------------------------------ §5 终局对比
@@ -1372,20 +1415,390 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     return "\n".join(L)
 
 
+def _pct_pos(x):
+    return "—" if x is None or not np.isfinite(x) else f"{x * 100:.1f}%"
+
+
+def _role_label(role, row):
+    if role == "波动层策略":
+        return "自适应波动层（叠加基准）"
+    if role == "最优单体策略":
+        return f"最优单体（{row.get('short', row.get('name', ''))}）"
+    if role == "最优组合策略":
+        if row.get("inherited"):
+            return "最优组合（沿用最优单体）"
+        return f"最优组合（{row.get('short', row.get('name', ''))}）"
+    return role
+
+
+# 四策略曲线统一样式（单腿图与总图共用，§14.3）
+CURVE_ROLES = ("基准策略", "波动层策略", "最优单体策略", "最优组合策略")
+CURVE_STYLES = {
+    "基准策略": ("#8a8a8a", 1.25, "--"),
+    "波动层策略": ("#2b7bba", 1.55, "-"),
+    "最优单体策略": ("#d9822b", 1.70, "-"),
+    "最优组合策略": ("#7b52ab", 1.95, "-"),
+}
+CURVE_LABELS = {
+    "基准策略": "基准策略（买入持有）",
+    "波动层策略": "自适应波动层（叠加基准）",
+    "最优单体策略": "最优单体策略",
+    "最优组合策略": "最优组合策略",
+}
+
+
+def _curve_nav(role, row, curves, px):
+    """单策略同尺净值（起点归 1）→ (nav, color, lw, ls, label)；无数据返回 None。"""
+    h = curves.get(role)
+    if row is None or h is None:
+        return None
+    hs = pd.Series(h).reindex(px.index).fillna(0.0).astype("float64").clip(0.0, 1.0)
+    nav = C.nav_series(hs, px)
+    nav = nav / nav.iloc[0]
+    color, lw, ls = CURVE_STYLES[role]
+    if role == "最优组合策略" and row.get("inherited"):
+        ls = ":"
+    lab = CURVE_LABELS[role]
+    if role == "最优单体策略":
+        lab = f"{lab}（{row.get('short', '')}）"
+    elif role == "最优组合策略" and not row.get("inherited"):
+        lab = f"{lab}（{row.get('short', '')}）"
+    elif role == "最优组合策略":
+        lab = f"{lab}（沿用最优单体）"
+    lab += f" · 今日 {_pct_pos(row.get('today'))}"
+    return nav, color, lw, ls, lab
+
+
+def _stage3_plt():
+    """阶段三绘图统一样式（matplotlib Agg，中文字体）。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+    return plt
+
+
+def plot_leg_curves(leg, fc_rows, curves, px, out_png, layer_on=True):
+    """阶段三：每标的一张四策略同尺净值图（基准 / 波动层叠加基准 / 最优单体 / 最优组合）。"""
+    plt = _stage3_plt()
+    import matplotlib.dates as mdates
+
+    by_role = {r["role"]: r for r in fc_rows}
+    fig, ax = plt.subplots(figsize=(12.8, 6.8))
+    for role in ("基准策略", "波动层策略", "最优单体策略", "最优组合策略"):
+        got = _curve_nav(role, by_role.get(role), curves, px)
+        if got is None:
+            continue
+        nav, color, lw, ls, lab = got
+        ax.plot(nav.index, nav.to_numpy(), color=color, lw=lw, ls=ls, label=lab)
+
+    ax.axhline(1.0, color="#cccccc", lw=0.8, ls=":")
+    cutoff = max(((r.get("cutoff") or "") for r in fc_rows), default="") or "—"
+    mode = "统一开自适应波动层口径" if layer_on else "关层对照口径"
+    ax.set_title(f"{NAMES[leg]}（{leg}）· 四策略同尺净值走势（{mode}）\n"
+                 f"行情截止 {cutoff} · 预热 300 根后的统计窗口 · 起点归 1",
+                 fontsize=13, loc="left", color="#1b2b3a")
+    ax.set_ylabel("净值（起点 = 1）", fontsize=9.5)
+    ax.grid(ls="--", lw=0.5, alpha=0.3)
+    locator = mdates.AutoDateLocator(maxticks=10)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    ax.set_xlim(px.index[0], px.index[-1])
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.legend(fontsize=8.4, frameon=False, loc="upper left")
+    foot = ("同尺口径：7 日锁仓 + 10pp 幅度阈值；空仓按年化 1.40% 货基计息；"
+            "今日持仓 = 最新已收盘 bar 对应执行仓位。模拟结果，非投资建议。")
+    fig.text(0.012, 0.015, foot, fontsize=8.0, color="#5b6b7a")
+    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    fig.savefig(out_png, dpi=130, facecolor="white")
+    plt.close(fig)
+
+
+def plot_grid_curves(grid_items, out_png, layer_on=True, head=None, ncol=4):
+    """阶段三总图：七腿四策略同尺净值网格（版式参考 research/leg_rank/_leg_rank_grid.png）。
+
+    grid_items: [(leg, fc_rows, curves, px), ...]，每腿四策略与单腿图完全同源同尺；
+    末格留白放 Δ夏普排序（最优组合 vs 基准，选择段），与参考总图一致。
+    """
+    plt = _stage3_plt()
+    import matplotlib.dates as mdates
+
+    order = [it[0] for it in grid_items]
+    nrow = int(np.ceil((len(order) + 1) / ncol))   # 额外 1 格给 Δ夏普排序
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.5 * ncol, 3.9 * nrow + 1.6))
+    axes = np.atleast_1d(axes).ravel()
+    codes = C.CODES
+
+    rank, spans = [], []
+    for ax, (leg, fc_rows, curves, px) in zip(axes, grid_items):
+        by_role = {r["role"]: r for r in fc_rows}
+        for role in CURVE_ROLES:
+            got = _curve_nav(role, by_role.get(role), curves, px)
+            if got is None:
+                continue
+            nav, color, lw, ls, _lab = got
+            ax.plot(nav.index, nav.to_numpy(), color=color, lw=lw, ls=ls)
+        ax.axhline(1.0, color="#cccccc", lw=0.7, ls=":")
+        combo = by_role.get("最优组合策略") or {}
+        base = by_role.get("基准策略") or {}
+        dsh = combo.get("delta_sel")
+        dsh = dsh if (dsh is not None and np.isfinite(dsh)) else float("nan")
+        c_shp = "—" if combo.get("sharpe") is None else f"{combo['sharpe']:.2f}"
+        b_shp = "—" if base.get("sharpe") is None else f"{base['sharpe']:.2f}"
+        ax.set_title(f"{NAMES[leg]}（{codes.get(leg, leg)}）\n"
+                     f"组合 {pct(combo.get('ann'))}/回撤 {pct(combo.get('mdd'))}/夏普 {c_shp}"
+                     f" · Δ夏普 {sgn(dsh)}\n"
+                     f"基准 {pct(base.get('ann'))}/回撤 {pct(base.get('mdd'))}/夏普 {b_shp}",
+                     fontsize=8.3, loc="left", color="#1b2b3a")
+        ax.set_ylabel("净值（起点 = 1）", fontsize=8.0)
+        ax.grid(ls="--", lw=0.5, alpha=0.3)
+        ax.tick_params(labelsize=7.4)
+        span_y = (px.index[-1] - px.index[0]).days / 365.25
+        ax.xaxis.set_major_locator(mdates.YearLocator(
+            base=5 if span_y > 15 else (2 if span_y > 8 else 1)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        ax.set_xlim(px.index[0], px.index[-1])
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        rank.append((leg, combo.get("short") or "—", dsh, combo.get("today")))
+        spans.append((px.index[0], px.index[-1]))
+
+    spare = list(axes[len(grid_items):])
+    if spare:
+        ax = spare[0]
+        ax.axis("off")
+        lines = ["Δ夏普排序（最优组合 vs 基准，选择段）", ""]
+        for i, (leg, short, dsh, today) in enumerate(
+                sorted(rank, key=lambda x: -x[2]), 1):
+            verdict = "净增益" if dsh >= 0.10 else ("≈噪声" if dsh >= 0 else "负贡献")
+            lines.append(f"{i}. {NAMES[leg]:6s} {dsh:+.2f}  今日 {_pct_pos(today)}  {verdict}")
+        ax.text(0.0, 1.0, "\n".join(lines), va="top", ha="left", fontsize=8.0,
+                color="#1b2b3a", linespacing=1.6, transform=ax.transAxes)
+        for a in spare[1:]:
+            a.axis("off")
+
+    first = min(s[0] for s in spans)
+    last = max(s[1] for s in spans)
+    mode = "开层" if layer_on else "关层"
+    fig.suptitle(f"{head or '七腿四策略同尺净值 · 总图'}（{mode}口径；"
+                 f"{first.date()} ~ {last.date()}，各腿起点归 1；样本较短的腿从自身首根起）",
+                 x=0.012, ha="left", y=0.985, fontsize=13.0,
+                 color="#1b2b3a", weight="bold")
+    fig.text(0.012, 0.014,
+             "口径：基准 / 自适应波动层叠加基准 / 最优单体 / 最优组合同尺对比；"
+             "7 日锁仓 + 10pp 阈值 + 空仓 1.40% 货基；起点归 1；T+1 信号；"
+             "模拟结果，非投资建议。",
+             fontsize=7.4, color="#5b6b7a", linespacing=1.5, va="bottom")
+    fig.subplots_adjust(left=0.045, right=0.99, top=0.885, bottom=0.125,
+                        hspace=0.52, wspace=0.24)
+    # 总图图例（仅一处，避免每格重复）
+    handles, labels = [], []
+    grid_labels = {"基准策略": "基准（买入持有）", "波动层策略": "自适应波动层（叠加基准）",
+                   "最优单体策略": "最优单体", "最优组合策略": "最优组合"}
+    for role in CURVE_ROLES:
+        color, lw, ls = CURVE_STYLES[role]
+        handles.append(plt.Line2D([0], [0], color=color, lw=lw, ls=ls))
+        labels.append(grid_labels[role])
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.052),
+               fontsize=8.0, frameon=False, ncol=4)
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    fig.savefig(out_png, dpi=125, facecolor="white")
+    plt.close(fig)
+
+
+def build_daily_report(ledgers, layer_on=True, grid_chart=None):
+    """阶段三：Markdown 每日操作报告。"""
+    tag = "开层口径（统一叠加自适应波动层）" if layer_on else "关层口径（对照）"
+    L = []
+    L.append(f"# 阶段三 · 每日操作报告（{tag}）")
+    L.append("")
+    L.append(f"> 生成 {date.today()} · 口径 `doc/_strategy_rule.md` §14（阶段三）· "
+             "由 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` 同尺计算生成 · "
+             "机械规则输出，非投资建议。")
+    cutoffs = sorted({r.get("cutoff") for lg in ledgers
+                      for r in lg.get("final_compare", []) if r.get("cutoff")})
+    L.append(f"> 行情截止：**{'、'.join(cutoffs) if cutoffs else '—'}**。"
+             "若行情未刷新到当前交易日，本文为缓存最新已收盘 bar 的机械结果；"
+             "实际执行前请先更新行情并重跑。")
+    L.append("")
+    L.append("> 今日持仓 = 最新已收盘 bar 对应的实际执行仓位（`h[-1]`，已过 10pp 幅度阈值与 7 日锁仓）。"
+             "每个标的给出三条推荐策略：自适应波动层（叠加基准）、最优单体策略、最优组合策略；"
+             "基准策略（满仓买入持有）只作对照，不出推荐。")
+    L.append("")
+    L.append("## 0. 七腿总图")
+    L.append("")
+    L.append(f"![七腿四策略同尺净值总图]({grid_chart})")
+    L.append("")
+    L.append("> 七腿同尺对比总览（每格四条净值曲线 + 末格 Δ夏普排序），版式参考 "
+             "`research/leg_rank/_leg_rank_grid.png`；各策略口径、今日持仓见下图与下表。")
+    L.append("")
+    L.append("## 1. 今日持仓一览（每标的 × 三条推荐策略）")
+    L.append("")
+    lines = []
+    totals = {"波动层策略": 0.0, "最优单体策略": 0.0, "最优组合策略": 0.0}
+    for lg in ledgers:
+        fc = {r["role"]: r for r in lg.get("final_compare", [])}
+        cells = []
+        for role in ("波动层策略", "最优单体策略", "最优组合策略"):
+            r = fc.get(role)
+            if r is None:
+                cells.append("—")
+                continue
+            if r.get("today") is not None:
+                totals[role] += float(r["today"])
+            if role == "波动层策略":
+                nm = "叠加基准"
+            elif r.get("inherited"):
+                nm = "沿用最优单体"
+            else:
+                nm = r.get("short") or r.get("name") or ""
+            cells.append(f"**{_pct_pos(r.get('today'))}**（{nm}）")
+        leg_cut = "、".join(sorted({r.get("cutoff") for r in fc.values()
+                                    if r.get("cutoff")})) or "—"
+        lines.append([NAMES[lg["leg"]]] + cells + [leg_cut])
+    L.append(fmt_table(
+        ["标的", "自适应波动层（叠加基准）", "最优单体策略", "最优组合策略", "行情截止"],
+        ["|---|---|---|---|---|"], lines))
+    L.append("")
+    L.append(f"> 单腿目标仓位简单合计：自适应波动层 {totals['波动层策略'] * 100:.1f}%、"
+             f"最优单体 {totals['最优单体策略'] * 100:.1f}%、"
+             f"最优组合 {totals['最优组合策略'] * 100:.1f}%"
+             "（等权单腿口径、每腿上上限 100%，未做跨腿相关性约束，不是账户组合建议）。")
+    L.append("")
+    L.append("## 2. 逐标的三策略今日持仓明细")
+    L.append("")
+    for lg in ledgers:
+        leg = lg["leg"]
+        fc = lg.get("final_compare", [])
+        fmap = {r["role"]: r for r in fc}
+        L.append(f"### {NAMES[leg]}（{leg}）")
+        L.append("")
+        dlines = []
+        for role in ("波动层策略", "最优单体策略", "最优组合策略"):
+            r = fmap.get(role)
+            if r is None:
+                continue
+            diff = r.get("diff")
+            if diff is None:
+                diff_txt = "—"
+            elif abs(diff) < 1e-9:
+                diff_txt = "0.0pp"
+            else:
+                diff_txt = f"{diff * 100:+.1f}pp"
+            gate_txt = r.get("gate") or "—"
+            if r.get("path"):
+                gate_txt = f"{gate_txt}/{r['path']}"
+            dlines.append([
+                _role_label(role, r),
+                _pct_pos(r.get("today")),
+                diff_txt,
+                r.get("last_change") or "—",
+                pct(r.get("ann")), pct(r.get("mdd")),
+                num(r.get("sharpe")), num(r.get("calmar")),
+                pct(r.get("expo")),
+                "—" if r.get("tpy") is None else f"{r['tpy']:.1f}",
+                sgn(r.get("delta_sel"), 3), sgn(r.get("delta_hold"), 3),
+                gate_txt, r.get("note", ""),
+            ])
+        L.append(fmt_table(
+            ["策略", "今日持仓", "较前日", "最近调仓日", "年化", "最大回撤", "夏普",
+             "Calmar", "平均仓位", "换手/年", "选择Δ", "留出Δ", "级别/路径", "说明"],
+            ["|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"], dlines))
+        b = fmap.get("基准策略")
+        if b:
+            L.append("")
+            L.append(f"> 基准策略（满仓买入持有，不叠层）今日 {_pct_pos(b.get('today'))}，"
+                     f"仅作对照；数据截止 {b.get('cutoff')}。")
+        chart = lg.get("chart")
+        if chart:
+            L.append("")
+            L.append(f"![{NAMES[leg]} 四策略同尺净值走势]({chart})")
+        L.append("")
+    L.append("## 3. 口径与边界")
+    L.append("")
+    L.append("1. **今日持仓口径**：最新已收盘 bar 对应的实际执行仓位（`h[-1]`，已过 10pp 幅度阈值与 7 日锁仓、"
+             "空仓按年化 1.40% 货基计息）；报告已标注各标的行情截止日。")
+    L.append("2. **三条策略来源**：自适应波动层（叠加基准）= 买入持有 × 第 5 节组件 2 的自适应波动层系数"
+             "（逐腿冻结两档 TV），仅作对照；最优单体 = 阶段一定级最高者（配置优先，同级按选择段 ΔSharpe 最高）；"
+             "最优组合 = 阶段二按（留出段 ΔSharpe + 选择段 ΔSharpe）降序排第 1 的达标项，"
+             "无达标组合项时沿用最优单体并在表/图中标注。")
+    L.append("3. **单腿目标不是账户组合**：各腿合计不等于账户整体风险敞口，跨腿相关性、总杠杆与同时持仓上限"
+             "不在本规则内。")
+    L.append("4. **口径隔离**：开层（默认）与关层（`--off`）各自出报告与图，文件名以 `_off` 区分，不得混用。")
+    L.append("5. **四策略图**：每标的一张 PNG，同坐标系绘制基准、自适应波动层（叠加基准）、最优单体、最优组合四条净值曲线，"
+             "起点归 1、预热 300 根后的统计窗口；最优组合沿用最优单体时曲线与最优单体重合（虚线标注）。")
+    L.append("")
+    return "\n".join(L)
+
+
+def build_daily_payload(ledgers, layer_on=True, grid_chart=None):
+    """阶段三机读产物（JSON）。"""
+    legs = []
+    for lg in ledgers:
+        fc = lg.get("final_compare", [])
+        fmap = {r["role"]: r for r in fc}
+        recs = []
+        for role in ("波动层策略", "最优单体策略", "最优组合策略"):
+            r = fmap.get(role)
+            if r is None:
+                continue
+            recs.append(dict(
+                role=role, label=_role_label(role, r),
+                strategy=r.get("short"), name=r.get("name"),
+                today=r.get("today"), prev=r.get("prev"), diff=r.get("diff"),
+                last_change=r.get("last_change"), inherited=bool(r.get("inherited")),
+                ann=r.get("ann"), mdd=r.get("mdd"), sharpe=r.get("sharpe"),
+                calmar=r.get("calmar"), expo=r.get("expo"), tpy=r.get("tpy"),
+                delta_sel=r.get("delta_sel"), delta_hold=r.get("delta_hold"),
+                gate=r.get("gate"), path=r.get("path"), note=r.get("note"),
+            ))
+        leg_cut = max((r.get("cutoff") or "" for r in fc), default="") or None
+        legs.append(dict(
+            leg=lg["leg"], name=NAMES[lg["leg"]], cutoff=leg_cut,
+            chart=lg.get("chart"), recommendations=recs, compare=fc,
+        ))
+    all_cut = sorted({x["cutoff"] for x in legs if x.get("cutoff")})
+    return dict(
+        stage=3, mode="open" if layer_on else "off", layer_on=bool(layer_on),
+        generated=str(date.today()), rule="doc/_strategy_rule.md",
+        as_of=all_cut[-1] if all_cut else None, cutoffs=all_cut,
+        grid_chart=grid_chart, legs=legs,
+    )
+
+
 def main(layer_on=True):
     eng = C.Engines()                      # 关层加载；叠加在脚本里显式完成
-    rows, combo_rows, ledgers = [], [], []
+    rows, combo_rows, ledgers, grid_items = [], [], [], []
+    sfx = "" if layer_on else "_off"
     for leg in LEGS:
         print(f"[leg_rank_v2] {leg} ...", flush=True)
         ctx = evaluate_leg(leg, eng, rows, layer_on)
         crows, ledger = evaluate_combo(leg, rows, ctx, layer_on)
         combo_rows += crows
+        chart_name = f"_curves_{leg}{sfx}.png"
+        plot_leg_curves(leg, ledger.get("final_compare", []),
+                        ctx.get("final_curves", {}), ctx["px"],
+                        os.path.join(CHART_DIR, chart_name), layer_on)
+        # 报告与 JSON 中的图路径相对报告所在目录（_HERE），统一用正斜杠
+        ledger["chart"] = "charts/" + chart_name
+        grid_items.append((leg, ledger.get("final_compare", []),
+                           ctx.get("final_curves", {}), ctx["px"]))
         ledgers.append(ledger)
         print(f"[leg_rank_v2]   stage2 {leg}: {len(crows)} candidates, "
               f"adopted={ledger.get('adopted')}", flush=True)
+    grid_name = f"_curves_grid{sfx}.png"
+    plot_grid_curves(grid_items, os.path.join(CHART_DIR, grid_name), layer_on,
+                     head="七腿四策略同尺净值 · 总图")
+    grid_chart = "charts/" + grid_name
     out_md = OUT_MD if layer_on else OUT_MD.replace(".md", "_off.md")
     out_jsonl = OUT_JSONL if layer_on else OUT_JSONL.replace(".jsonl", "_off.jsonl")
     out_combo = out_jsonl.replace(".jsonl", "_combo.jsonl")
+    out_daily_md = OUT_DAILY_MD if layer_on else OUT_DAILY_MD.replace(".md", "_off.md")
+    out_daily_json = (OUT_DAILY_JSON if layer_on
+                      else OUT_DAILY_JSON.replace(".json", "_off.json"))
     with io.open(out_md, "w", encoding="utf-8") as f:
         f.write(build_md(rows, layer_on, combo_rows, ledgers))
     with io.open(out_jsonl, "w", encoding="utf-8") as f:
@@ -1396,10 +1809,16 @@ def main(layer_on=True):
             f.write(json.dumps(lg, ensure_ascii=False, sort_keys=True) + "\n")
         for r in combo_rows:
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    with io.open(out_daily_md, "w", encoding="utf-8") as f:
+        f.write(build_daily_report(ledgers, layer_on, grid_chart))
+    with io.open(out_daily_json, "w", encoding="utf-8") as f:
+        json.dump(build_daily_payload(ledgers, layer_on, grid_chart), f,
+                  ensure_ascii=False, indent=1)
     n_conf = sum(1 for r in rows if r["tier"] == "配置")
     n_adopt = sum(1 for r in combo_rows if r["tier"] == "采纳")
     print(f"[leg_rank_v2] 阶段一 {len(rows)} 条（配置 {n_conf}）；"
           f"阶段二候选 {len(combo_rows)} 条（采纳 {n_adopt}）→ {out_md}")
+    print(f"[leg_rank_v2] 阶段三每日操作报告 → {out_daily_md}")
     return rows, combo_rows
 
 

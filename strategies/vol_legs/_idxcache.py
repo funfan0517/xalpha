@@ -144,10 +144,75 @@ def _col(df, name):
     return [None if pd.isna(v) else float(v) for v in s]
 
 
+# 雪球 cookie 失效时（`xq_a_token` 缺失 / 反爬验证页）的回退源：腾讯 fqkline。
+# 与 `data/_refresh_data.py::_fetch_qq` 同一套接口；close/OHL 在重叠日期上与雪球逐值相同
+# （2026-12-18 实测六腿完全一致），只有 volume 口径不同，故在 refresh() 里按重叠段比例校准。
+QQ_CODE = {
+    "SH000510": "sh000510", "SH000300": "sh000300", "SH000688": "sh000688",
+    "SH000001": "sh000001", ".NDX": "us.NDX", ".INX": "us.INX",
+    "HKHSTECH": "hkHSTECH",
+}
+
+
+def _fetch_qq(code, start=START):
+    """腾讯前复权日线回退源 -> DataFrame(date/open/high/low/close/volume)。
+
+    腾讯 kline 列序是 `date,open,close,high,low,volume`（不是 OHLC）。单次最多 640 根，
+    向前分页直到覆盖 `start`。A 股量单位是手，×100 对齐雪球的股。
+    """
+    import requests
+    sym = QQ_CODE.get(code)
+    if sym is None:
+        raise KeyError(f"{code} 无腾讯回退代码（QQ_CODE 未登记）")
+    beg = (start or START).replace("-", "")
+    beg_date = f"{beg[:4]}-{beg[4:6]}-{beg[6:]}"
+    rows = []
+    end_date = None                      # None = 今天（含盘中 bar，落库前由 trim_partial 剔除）
+    for _ in range(30):
+        cur = end_date or ""
+        r = requests.get(
+            "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
+            params={"param": f"{sym},day,{beg_date},{cur},640,qfq"},
+            headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.qq.com/"},
+            timeout=20,
+        )
+        d = (r.json().get("data") or {}).get(sym) or {}
+        part = d.get("qfqday") or d.get("day") or []
+        if not part:
+            break
+        rows = part + rows
+        if len(part) < 640:
+            break
+        first = str(part[0][0])
+        if first <= beg_date:
+            break
+        from datetime import timedelta as _td
+        import datetime as _dt
+        end_date = (_dt.datetime.strptime(first, "%Y-%m-%d") - _td(days=1)).strftime("%Y-%m-%d")
+    if not rows:
+        raise RuntimeError(f"{code} 腾讯返回空")
+    mult = 100.0 if code[:2] in ("SH", "SZ") else 1.0
+    return pd.DataFrame({
+        "date": [r[0] for r in rows],
+        "open": [float(r[1]) for r in rows],
+        "close": [float(r[2]) for r in rows],
+        "high": [float(r[3]) for r in rows],
+        "low": [float(r[4]) for r in rows],
+        "volume": [float(r[5]) * mult for r in rows],
+    })
+
+
 def _fetch(code, start=START):
-    """单码全量 -> node(dates/open/high/low/close/volume)。"""
+    """单码全量 -> (node, used_qq)。先雪球，cookie/反挂失败回退腾讯（失败即抛，不静默降级）。"""
     import xalpha as xa
-    df = xa.get_daily(code, start=start)
+    df = None
+    try:
+        df = xa.get_daily(code, start=start)
+    except Exception:                     # noqa: BLE001 - 雪球 token 失效/反爬时走回退源
+        df = None
+    used_qq = df is None or not len(df)
+    if used_qq:
+        df = _fetch_qq(code, start)
     if df is None or not len(df):
         raise RuntimeError(f"{code} 返回空")
     node = dict(dates=[str(pd.Timestamp(d).date()) for d in df["date"]],
@@ -156,7 +221,7 @@ def _fetch(code, start=START):
         v = _col(df, k)
         if v is not None:
             node[k] = v
-    return node
+    return node, used_qq
 
 
 def _targets(legs=None, codes=None):
@@ -195,17 +260,70 @@ def refresh(legs=None, codes=None, start=START):
     latest, fails, dirty = {}, {}, set()
     for code, (kind, _name) in _targets(legs, codes).items():
         lib = _read(LIB[kind])
+        old = lib.get(code)
         try:
-            node = _fetch(code, start)
-            trim_partial({code: node})          # 未收盘的尾部 bar 不入库、也不上报
-            lib[code] = node
-            latest[code] = (node["dates"] or [""])[-1]
+            node, used_qq = _fetch(code, start)
+            if used_qq:
+                # 腾讯 close/OHL 与雪球逐值一致（实测），但 volume 口径不同（美股/港股尤甚）。
+                # v12 的 rvol 吃的是同一列，故按重叠日期的中位比例把**新增**量校准到旧库口径。
+                k = _volume_factor(old, node)
+                if k is not None:
+                    SOURCE[code] = SOURCE.get(code, "") + f" · 新增 volume×{k:.4g}（腾讯回退校准）"
+            lib[code] = _merge_node(old, node, k if used_qq else 1.0)
+            # 未收盘的尾部 bar 不入库、也不上报
+            lib[code] = trim_partial({code: lib[code]})[code]
+            latest[code] = (lib[code]["dates"] or [""])[-1]
         except Exception as exc:  # noqa: BLE001
             fails[code] = f"{type(exc).__name__}: {exc}"
             latest[code] = ((lib.get(code) or {}).get("dates") or [""])[-1]
         dirty.add(kind)
         _write(LIB[kind], trim_partial(lib))
     return latest, fails
+
+
+def _volume_factor(old, new):
+    """腾讯 volume 相对旧库的中位比；重叠 <20 根返回 None（不校准，标注口径变化）。"""
+    if not old or not old.get("dates") or not old.get("volume"):
+        return None
+    om = {d: v for d, v in zip(old["dates"], old["volume"]) if v and v > 0}
+    ratio = [om[d] / v for d, v in zip(new["dates"], new.get("volume") or [])
+             if d in om and v and v > 0]
+    if len(ratio) < 20:
+        return None
+    ratio.sort()
+    n = len(ratio)
+    return ratio[n // 2] if n % 2 else (ratio[n // 2 - 1] + ratio[n // 2]) / 2.0
+
+
+def _merge_node(old, new, vol_factor=1.0):
+    """只追加新日期，重叠日期一律保留旧值（含真实 OHLCV 与雪球精度）。
+
+    上游重取时数值可能因复权/精度变动几个最小单位；若整段覆盖会让 20 年回测静默变脸
+    （A500 早期 bar 雪球有回溯、腾讯只有 2024 起），故历史段以旧库为准。
+    """
+    if not old or not old.get("dates"):
+        return new
+    have = set(old["dates"])
+    add = [i for i, d in enumerate(new["dates"]) if d not in have]
+    if not add:
+        return old
+    out = {k: (list(v) if isinstance(v, list) else v) for k, v in old.items()}
+    cols = [k for k in ("close", "volume", "open", "high", "low") if k in new]
+    for k in cols:
+        if k not in out:
+            out[k] = [None] * len(old["dates"])
+        for i in add:
+            v = new[k][i] if i < len(new[k]) else None
+            if k == "volume" and v is not None:
+                v = v * vol_factor
+            out[k].append(v)
+    out["dates"] = list(out["dates"]) + [new["dates"][i] for i in add]
+    # 新 bar 都晚于旧末根时无需重排；个别回补日期用 pandas argsort（已依赖）
+    if list(out["dates"]) != sorted(out["dates"]):
+        order = pd.Series(out["dates"]).sort_values().index.tolist()
+        for k in ("dates",) + tuple(cols):
+            out[k] = [out[k][i] for i in order]
+    return out
 
 
 # ---------------------------------------------------------------- 读取

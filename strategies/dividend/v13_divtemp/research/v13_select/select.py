@@ -41,8 +41,8 @@ v13 是**月度再平衡**，故按频率折算：最小样本 12 月（≈250 �
 
 本脚本不自动改生产参数/看板（AGENTS.md §9/§11）。
 
-产物：research/_v13_select.md · research/_v13_select.json
-重跑：python strategies/dividend/v13_divtemp/research/select.py
+产物：research/v13_select/_v13_select.md · research/v13_select/_v13_select.json
+重跑：python strategies/dividend/v13_divtemp/research/v13_select/select.py
 """
 from __future__ import annotations
 
@@ -54,11 +54,13 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))
-_V13 = os.path.dirname(_DIR)
-_STRAT = os.path.dirname(_V13)
-_ROOT = os.path.dirname(os.path.dirname(_STRAT))
-for p in (_DIR, _V13, _STRAT, _ROOT):
+_DIR = os.path.dirname(os.path.abspath(__file__))          # research/v13_select
+_RES = os.path.dirname(_DIR)                               # research（candidates/pick 所在）
+_V13 = os.path.dirname(_RES)                               # v13_divtemp
+_STRAT = os.path.dirname(_V13)                             # dividend
+_ROOT = os.path.dirname(os.path.dirname(_STRAT))           # 仓库根
+_PICK = os.path.join(_RES, "v13_pick")                     # 复用的 pick.py 新落位
+for p in (_DIR, _RES, _PICK, _V13, _STRAT, _ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -1090,7 +1092,7 @@ def main():
 
     L.append("## 6. 重跑\n")
     L.append("```powershell")
-    L.append("python strategies/dividend/v13_divtemp/research/select.py")
+    L.append("python strategies/dividend/v13_divtemp/research/v13_select/select.py")
     L.append("```")
 
     md = os.path.join(_DIR, "_v13_select.md")

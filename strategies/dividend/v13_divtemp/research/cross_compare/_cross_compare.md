@@ -1,6 +1,6 @@
 # V13 research · 跨策略对比：v13 温度 / v9 温度 / v0 打分
 
-> 生成 2026-12-15 11:29 · 数据截至 **2026-12-11** · 6 只 A 股红利，基金累计净值；统一执行：温度折扣 0.25/0.5/0.75/1，月再平衡，单边 0.10%，现金 1.5%/年
+> 生成 2026-12-20 11:57 · 数据截至 **2026-12-11** · 6 只 A 股红利，基金累计净值；统一执行：温度折扣 0.25/0.5/0.75/1，月再平衡，单边 0.10%，现金 1.5%/年
 
 ## 一、统一口径与不可比项
 
@@ -33,5 +33,5 @@
 ## 四、重跑
 
 ```powershell
-python strategies/dividend/v13_divtemp/research/cross_compare.py
+python strategies/dividend/v13_divtemp/research/cross_compare/cross_compare.py
 ```

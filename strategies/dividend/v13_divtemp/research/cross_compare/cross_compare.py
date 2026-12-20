@@ -19,7 +19,7 @@ v0 的历史分数**无法精确回放**（`pool.valuation()` 只给最新快照
   * 总分 = 0.6×业绩分 + 0.4×价值分（与原版一致），缺业绩分时退化为价值分（原版同样逻辑）。
 故 v0 一列应读作「v0 信号的可回溯代理」，不是原版历史值。
 
-产物：research/_cross_compare.md · research/_cross_compare.json
+产物：research/cross_compare/_cross_compare.md · research/cross_compare/_cross_compare.json
 """
 from __future__ import annotations
 
@@ -30,11 +30,12 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))          # v13/research
-_V13 = os.path.dirname(_DIR)                               # v13_divtemp
+_DIR = os.path.dirname(os.path.abspath(__file__))          # research/cross_compare
+_RES = os.path.dirname(_DIR)                               # research
+_V13 = os.path.dirname(_RES)                               # v13_divtemp
 _STRAT = os.path.dirname(_V13)                             # dividend
 _ROOT = os.path.dirname(os.path.dirname(_STRAT))           # 仓库根
-for p in (_DIR, _V13, os.path.join(_STRAT, "v0_rank"), _STRAT):
+for p in (_DIR, _RES, _V13, os.path.join(_STRAT, "v0_rank"), _STRAT, _ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -209,7 +210,7 @@ def main() -> None:
 
     L.append("## 四、重跑\n")
     L.append("```powershell")
-    L.append("python strategies/dividend/v13_divtemp/research/cross_compare.py")
+    L.append("python strategies/dividend/v13_divtemp/research/cross_compare/cross_compare.py")
     L.append("```")
 
     out_md = os.path.join(_DIR, "_cross_compare.md")

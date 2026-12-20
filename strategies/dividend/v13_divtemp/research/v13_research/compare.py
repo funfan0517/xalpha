@@ -22,7 +22,7 @@
 `south` 因拥挤度/情绪只能用代理且需要 12 个月分位，样本更短；`abs_div` 的绝对股息率
 在港股上依赖「期末快照派息率/PE」反推值（前视）——两者都**不参与排名**，单列参考。
 
-产物：research/_v13_research.md · research/_v13_choice.json
+产物：research/v13_research/_v13_research.md · research/v13_research/_v13_choice.json
 """
 from __future__ import annotations
 
@@ -33,9 +33,12 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))
-_ROOT = os.path.dirname(_DIR)
-for p in (_ROOT, os.path.dirname(_ROOT)):
+_DIR = os.path.dirname(os.path.abspath(__file__))     # research/v13_research
+_RES = os.path.dirname(_DIR)                          # research（candidates 所在）
+_V13 = os.path.dirname(_RES)                          # v13_divtemp
+_STRAT = os.path.dirname(_V13)                        # dividend
+_ROOT = os.path.dirname(os.path.dirname(_STRAT))      # 仓库根
+for p in (_DIR, _RES, _V13, _STRAT, _ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 import data as D  # noqa: E402
@@ -214,7 +217,7 @@ def main() -> None:
     L.append("4. 排名是多候选、多指标的样本内比较，存在选择偏差；结论应作为“默认方案”，不是不可质疑的最优。")
     L.append("5. 分项标准化仍是历史相对位置（滚动 60 月），固定阈值会受窗口选择影响；三个样本高度重叠（A⊂B，C 与 B 时间重叠）。")
     L.append("6. 本表只比较「温度算法」。与 V9 五因子温度、V0 选品打分的跨策略对比见 "
-             "`_cross_compare.md`（同标的、同收益、同执行规则，v0 为可回溯代理）。")
+             "`../cross_compare/_cross_compare.md`（同标的、同收益、同执行规则，v0 为可回溯代理）。")
     L.append("")
 
     out = os.path.join(_DIR, "_v13_research.md")

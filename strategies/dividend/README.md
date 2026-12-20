@@ -67,7 +67,7 @@ strategies/dividend/
 | ⑤ V10 每日状态机读数 | `v10_resonance/daily.py` → `daily/_v10_signal.{md,json}`（**不进每日流程**；只出状态、三条买点条件、三条卖线、分批计划） |
 | ③ **V11** | `v11_gate/`（**闸门**：V9 板块温度只修饰 V4 的仓位档位深度）→ `backtest/_v11_report.md`（消融 / 冷热闸网格 / 暴露对照 / 剔除与分窗 / 置换 / 触发诊断）· `data/_board_temp.csv`（板块温度月频，跨策略数据类） |
 | ⑤ V11 读数 | `v11_gate/daily.py` → `daily/_v11_signal.{md,json}`（**不进每日流程**、不出仓位建议；闸门状态 + 「为什么不采纳」） |
-| ③ **V13** | `v13_divtemp/`（**红利双估值温度**：PE 50% + PB 50%，滚动 5 年分位；港股 930914 无 PB → PE；股息率/利差/RSI 仅作旁证。2026-12 用 7 种网上算法做 3 样本横向研究，`pe_pb` 综合第一，旧四维退居研究项）→ `backtest/_v13_report.md`（分档×未来收益、Spearman IC、窗口敏感性）+ `research/_v13_research.md`（候选排名）。**定位：档位纪律表，不是择时信号**（IC 偏负但弱） |
+| ③ **V13** | `v13_divtemp/`（**红利双估值温度**：PE 50% + PB 50%，滚动 5 年分位；港股 930914 无 PB → PE；股息率/利差/RSI 仅作旁证。2026-12 用 7 种网上算法做 3 样本横向研究，`pe_pb` 综合第一，旧四维退居研究项）→ `backtest/_v13_report.md`（分档×未来收益、Spearman IC、窗口敏感性）+ `research/v13_research/_v13_research.md`（候选排名）+ `research/rule_full/`（完整版规则两阶段产物与开层四策略图）。**定位：档位纪律表，不是择时信号**（IC 偏负但弱） |
 | ⑤ V13 读数 | `v13_divtemp/daily.py` → `daily/_v13_signal.{md,json}`（**不进每日流程**；逐只温度/档位/建议操作 + PE/PB 分位 + 红利旁证 + 港股税后利差） |
 | ③ **V12** | `v12_pe_gate/`（**PE 闸门**：只把「自身 PE 分位」接到 V4 的仓位深度上，标的级 / 板块级两种口径）→ `backtest/_v12_report.md`（覆盖诊断 / 阈值网格 / 分年度 / 等暴露去杠杆对照 / 子样本）。**结论：不接**（等暴露对照 1.41 ≥ V12 1.33 → 只是降仓位），`daily.enabled=false` |
 | ⑤ V4 今日信号 | `v4_rsi/daily.py`（当前档位 + 持仓 + 下个决策点）→ `v4_rsi/daily/_v4_signal.md` |
@@ -206,7 +206,7 @@ python strategies/dividend/v12_pe_gate/backtest.py        # V12 PE 分位闸门 
 python strategies/dividend/v13_divtemp/daily.py           # V13 红利双估值温度读数+档位操作(A股/港股) → daily/_v13_signal.md
 python strategies/dividend/v13_divtemp/backtest.py        # V13 温度分档×未来收益 / IC / 窗口敏感性 → backtest/_v13_report.md
 python strategies/dividend/v13_divtemp/strategy_backtest.py  # V13-T 档位组合回测 vs 等权恒持 → backtest/_v13_strategy.md
-python strategies/dividend/v13_divtemp/research/compare.py      # V13 候选温度横向研究（7 种算法/3 样本）→ research/_v13_research.md
+python strategies/dividend/v13_divtemp/research/v13_research/compare.py  # V13 候选温度横向研究（9 算法/3 样本）→ research/v13_research/_v13_research.md
 python strategies/dividend/v0_rank/rank.py --refresh      # V0 打分排序 + 推荐操作(已退出每日流程)
 python strategies/dividend/v0_rank/backtest_rank.py       # V0 打分窗权 walk-forward 调优回测
 python strategies/dividend/pool_rule_v1.py                # v1.0 利差读数卡（不替换 V0）

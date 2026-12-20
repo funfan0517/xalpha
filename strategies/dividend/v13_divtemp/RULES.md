@@ -4,7 +4,7 @@
 > 一句话：用 **PE 分位 + PB 分位** 给红利指数量体温（0–100，越高越热），按档位给出买卖纪律。
 > 2026-12 重构与复评：原先的四维（利差/股息率/PE/RSI）作为研究项与 9 个候选横向比较；
 > 2026-12-15 统一温度口径为“分项先滚动分位标准化 → 加权合成 → 固定 0–100 与固定阈值”，
-> 统一口径下 `pe_pb` 第一；**执行信号仍是双估值 `pe_pb`**（研究见 `research/_v13_research.md`）。
+> 统一口径下 `pe_pb` 第一；**执行信号仍是双估值 `pe_pb`**（研究见 `research/v13_research/_v13_research.md`）。
 
 ## 一、它解决什么（以及不解决什么）
 
@@ -54,7 +54,7 @@
    反推的；绝对阈值直接把这个前视写进信号。跨市场搬绝对阈值的思路也确实不行。
 
 > 注：`south`（南方红利温度计代理）因成交额/QVIX 只能用代理、需要 12 个月分位、样本更短，
-> **不参与排名**；`abs_div` 同上只作参考行。两者在 `_v13_research.md` 各样本表里单列。
+> **不参与排名**；`abs_div` 同上只作参考行。两者在 `research/v13_research/_v13_research.md` 各样本表里单列。
 
 ## 三、公式与口径
 
@@ -154,7 +154,7 @@
 5. **不构成投资建议**；温度只用于仓位纪律，实际下单自行承担风险。
 6. **候选排名边界**：`abs_div`（港股 dy 为期末快照反推，绝对阈值含前视）与 `south`（代理+短样本）
    不参与综合排名，只在研究表里作参考；横向比较统一使用固定 0–100 温度口径
-   （`research/_v13_research.md`）。
+   （`research/v13_research/_v13_research.md`）。
 7. **复评口径**：2026-12-15 新增 `pe_pb_rsi14` / `v13_4d_opt` / `div61_opt` 后，两个优化版按 `v5_spread`
    口径把股息率项换成「高利差=冷」的股债利差项，`v13_4d_opt` 为 PE/PB/RSI分位/利差四因子等权；
    全候选统一为“分项滚动分位标准化 → 加权合成 → 固定阈值”，统一口径下 `pe_pb` 仍第一。
@@ -171,19 +171,26 @@ strategies/dividend/v13_divtemp/
   backtest.py    温度分档 × 未来收益 / IC → backtest/_v13_report.md
   strategy_backtest.py  档位组合回测（V13-T vs 等权恒持）→ backtest/_v13_strategy.md
   research/
-    candidates.py    9 种参与排名的候选 + 2 种参考（abs_div / south）
-    compare.py       3 样本横向比较、分项标准化固定温度口径排名 → _v13_research.md · _v13_choice.json
-    cross_compare.py 跨策略对比：v13 温度 / v9 五因子温度 / v0 打分代理，同标的同收益同执行规则
-                     → _cross_compare.md · _cross_compare.json
+    candidates.py     共享模块：9 种参与排名的候选 + 2 种参考（abs_div / south）
+    v13_research/     compare.py → _v13_research.md · _v13_choice.json（3 样本横向比较、固定温度口径排名）
+    cross_compare/    cross_compare.py → _cross_compare.md · _cross_compare.json（v13/v9/v0 跨策略对比）
+    v13_pick/         pick.py → _v13_pick.md · _v13_pick.json（完整版规则 v3 单阶段选取）
+    v13_select/       select.py → _v13_select.md · _v13_select.json（完整版规则两阶段：选取+组合）
+    rule_full/        _rule_full.py → _rule_full.md · _rule_full.jsonl · charts/（完整版规则两阶段 + 开层四策略图）
+    _rule_plot.py     阶段三四策略同尺图（rule_full 专用，开层）
   RULES.md       本文件
   data/_idx/     7 个指数日频缓存（close/high/low/pe/amount）
 ```
 
 ```powershell
-python strategies/dividend/v13_divtemp/daily.py              # 用缓存出读数
-python strategies/dividend/v13_divtemp/daily.py --refresh    # 先抓最新数据
-python strategies/dividend/v13_divtemp/backtest.py           # 温度分档 × 未来收益 / IC
-python strategies/dividend/v13_divtemp/strategy_backtest.py  # 档位组合回测 vs 等权恒持
-python strategies/dividend/v13_divtemp/research/compare.py   # 候选横向研究（选型）
-python strategies/dividend/v13_divtemp/research/cross_compare.py  # 跨策略对比（v13/v9/v0）
+python strategies/dividend/v13_divtemp/daily.py                       # 用缓存出读数
+python strategies/dividend/v13_divtemp/daily.py --refresh             # 先抓最新数据
+python strategies/dividend/v13_divtemp/backtest.py                    # 温度分档 × 未来收益 / IC
+python strategies/dividend/v13_divtemp/strategy_backtest.py           # 档位组合回测 vs 等权恒持
+# research（按课题分目录，逐个重跑）
+python strategies/dividend/v13_divtemp/research/v13_research/compare.py       # 候选横向研究（选型）
+python strategies/dividend/v13_divtemp/research/cross_compare/cross_compare.py  # 跨策略对比（v13/v9/v0）
+python strategies/dividend/v13_divtemp/research/v13_pick/pick.py              # 完整版 v3 单阶段
+python strategies/dividend/v13_divtemp/research/v13_select/select.py          # 完整版两阶段
+python strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py       # 完整版两阶段 + 开层四策略图
 ```

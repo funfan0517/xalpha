@@ -33,8 +33,8 @@ embargo ≥5 交易日）。本策略是**月度再平衡**，故按频率折算
 
 本脚本只做"选哪个温度算法"的研究判定，不自动改生产参数/看板（AGENTS.md §9/§11）。
 
-产物：research/_v13_pick.md · research/_v13_pick.json
-重跑：python strategies/dividend/v13_divtemp/research/pick.py
+产物：research/v13_pick/_v13_pick.md · research/v13_pick/_v13_pick.json
+重跑：python strategies/dividend/v13_divtemp/research/v13_pick/pick.py
 """
 from __future__ import annotations
 
@@ -46,11 +46,12 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))          # v13/research
-_V13 = os.path.dirname(_DIR)                               # v13_divtemp
+_DIR = os.path.dirname(os.path.abspath(__file__))          # research/v13_pick
+_RES = os.path.dirname(_DIR)                               # research（candidates 所在）
+_V13 = os.path.dirname(_RES)                               # v13_divtemp
 _STRAT = os.path.dirname(_V13)                             # dividend
 _ROOT = os.path.dirname(os.path.dirname(_STRAT))           # 仓库根
-for p in (_DIR, _V13, _STRAT, _ROOT):
+for p in (_DIR, _RES, _V13, _STRAT, _ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -468,7 +469,7 @@ def main() -> None:
 
     L.append("## 8. 重跑\n")
     L.append("```powershell")
-    L.append("python strategies/dividend/v13_divtemp/research/pick.py")
+    L.append("python strategies/dividend/v13_divtemp/research/v13_pick/pick.py")
     L.append("```")
 
     md = os.path.join(_DIR, "_v13_pick.md")

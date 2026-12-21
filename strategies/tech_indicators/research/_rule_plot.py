@@ -155,7 +155,7 @@ def build_curves(code, r, lk, s1, s2):
     dates = lk[code]["dates"]
     idx = pd.DatetimeIndex(pd.to_datetime(dates))
     px = pd.Series(close, index=idx, dtype="float64")
-    sigs = S.sig_set(close, r, code, dates)
+    sigs = S.sig_set_v20(close, r, code, dates)
     raw = {lb: pd.Series(np.asarray(v, float), index=idx).shift(1).fillna(0).clip(0, 1)
            for lb, v in sigs.items()}
     n = len(px) - RC.W
@@ -165,13 +165,8 @@ def build_curves(code, r, lk, s1, s2):
     # 基线（恒持）
     h_bh = RC.execute(pd.Series(1.0, index=idx), px)
 
-    # 波动层叠加基准：逐标冻结 TV（只取本标的 s2 行的 frozen_tv，否则缺省 20/10）
-    ft = None
-    for row in s2:
-        if row.get("code") == code and row.get("frozen_tv"):
-            ft = row["frozen_tv"]
-            break
-    hi, lo = (float(ft[0]), float(ft[1])) if ft else (0.20, 0.10)
+    # 波动层叠加基准：TV 参数与 v20 同源（TV_BY_LEG 逐标权威配置，2026-12-21 用户指定）
+    hi, lo = S.V20_VL.tv_pair(code, S.V20_VL.params())
     h_vol = RC.execute((pd.Series(1.0, index=idx) * RC.adaptive_scale(px, hi, lo)).clip(0, 1), px)
 
     # 最优单体：本标的配置级按选择段 ΔSharpe 最高（无配置级则买入持有）
@@ -392,6 +387,34 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
                  "灰线=同窗口指数买入持有基准；T 日收盘决策→次日收益；"
                  "「最优组合」沿用最优单体时用点线标注；模拟结果，非投资建议。")
         L.append("")
+
+        # 按最优策略总夏普（选择段绝对夏普）降序的逐标的汇总：恒持基准 / 波动层基准 / 最优策略
+        def _mcell(m):
+            return "/".join([_sgn(m["sharpe"]), _pct_pos(m["ann"]), _pct_pos(m["mdd"]),
+                             _pct_pos(m["expo"]), f"{m['tpy']:.0f}"])
+
+        ranked = sorted(items, key=lambda t: t[2]["roles"]["最优组合策略"]["metrics"]["sharpe"],
+                        reverse=True)
+        srows = []
+        for code, nm, b in ranked:
+            rr = b["roles"]
+            hi = rr["最优组合策略"]
+            srows.append([nm, hi["short"],
+                          _mcell(rr["基准策略"]["metrics"]),
+                          _mcell(rr["波动层策略"]["metrics"]),
+                          _mcell(hi["metrics"]),
+                          _sgn(hi["metrics"]["sharpe"] - rr["基准策略"]["metrics"]["sharpe"])])
+        L += ["", "### 逐标的策略总览（按最优策略总夏普降序）", ""]
+        L.append("> 每格口径 = 夏普/年化/MDD/暴露/换手（年）；夏普为选择段**绝对**夏普，"
+                 "非 Δ（基准的 Δ 恒为 0，无法据之排序）。最优策略 = 阶段二采纳项，无则沿用最优单体。")
+        L.append("")   # 引用块与表格间必须空行，否则整表被 markdown 吞进引用块
+        L.append("| 标的 | 最优策略 | 恒持基准(夏普/年化/MDD/暴露/换手) | 波动层基准(同口径) | "
+                 "最优策略(同口径) | 最优−基准夏普 |")
+        L.append("|---|---|---|---|---|---|")
+        for row in srows:
+            L.append("| " + " | ".join(row) + " |")
+        L.append("")
+
         with io.open(md, "a", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(L) + "\n")
 

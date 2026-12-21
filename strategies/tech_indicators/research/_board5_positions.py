@@ -1,0 +1,346 @@
+# -*- coding: utf-8 -*-
+"""为板块5「技术指标」卡生成保留策略的今日仓位目录。
+
+data/digest/board5/_tech_board5_picks.md 是人类维护的保留策略清单；
+本脚本按每行的「策略来源」读该策略的每日产物，解析成目录 JSON：
+data/digest/board5/_tech_board5_positions.json，供 pipeline/daily_digest.py::parse_tech_indicators
+渲染期直接读取（不重算策略，保持看板轻量），与板块1 `_board1_positions.py`、
+板块2 `_board2_positions.py` 的分工一致。
+
+板块5 自 2026-12-21 起保留两行：
+- V20 波动层（v20_vol_layer）：全池 31 只 ETF 逐标的仓位，取前五；
+- 最优策略前五（rule_full_ops）：读 rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60
+  的标的按总仓位降序），取前五及今日仓位/波动层仓位/总仓位。
+其余策略（V2/V3/V6/V7/V11/V17/V22）与旧研究目录 daily_top5 全部删掉。
+
+用法：python strategies/tech_indicators/research/_board5_positions.py
+产物：data/digest/board5/_tech_board5_positions.json + 同表 AUTO-DATA 区块
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import sys
+from datetime import date
+
+_HERE = os.path.dirname(os.path.abspath(__file__))          # .../strategies/tech_indicators/research
+_TECH = os.path.dirname(_HERE)                              # .../strategies/tech_indicators
+_ROOT = os.path.dirname(os.path.dirname(_TECH))             # 仓库根 g:/xalpha
+if _TECH not in sys.path:
+    sys.path.insert(0, _TECH)
+import _pool  # noqa: E402  (仅用于 名称 -> 代码 映射)
+
+_D5 = os.path.join(_ROOT, "data", "digest", "board5")
+_PICKS = os.path.join(_D5, "_tech_board5_picks.md")
+_CATALOG = os.path.join(_D5, "_tech_board5_positions.json")
+_TOP_MARKS = "①②③④⑤"
+
+
+def _read(path):
+    with io.open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _json(path):
+    return json.loads(_read(path))
+
+
+def _pct(v):
+    return f"{round(float(v), 2):g}%"
+
+
+def _cell(s):
+    return str(s).strip().strip("*").strip()
+
+
+def _pct_parse(s):
+    s = _cell(s)
+    if not s or s == "—":
+        return None
+    return round(float(s.rstrip("%")) / 100.0, 6)
+
+
+def _num_parse(s):
+    s = _cell(s)
+    if not s or s == "—":
+        return None
+    return float(s)
+
+
+def parse_picks():
+    """读板块5 picks MD 指定清单 -> 有序 [(策略名, key, 来源相对路径, 备注)]。"""
+    out = []
+    in_tbl = False
+    for line in _read(_PICKS).splitlines():
+        s = line.strip()
+        if s.startswith("<!-- AUTO-DATA:BEGIN"):
+            break
+        if not s.startswith("|"):
+            in_tbl = False
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) >= 4 and cells[1] == "key" and "策略来源" in cells[2]:
+            in_tbl = True
+            continue
+        if not in_tbl or len(cells) < 4 or cells[1].startswith("-"):
+            continue
+        name, key, rel, note = cells[:4]
+        out.append((name, key, rel, note))
+    return out
+
+
+def _v20_item(name, key, rel, note):
+    """V20 波动层每日产物 -> 目录条目（全池逐标的仓位 + 前五 + 汇总）。"""
+    d = _json(os.path.join(_ROOT, rel.replace("/", os.sep)))
+    as_of = d.get("as_of")
+    legs = d.get("legs") or []
+    summary = d.get("summary") or {}
+    top5 = summary.get("top5") or []
+    if not top5:
+        top5 = sorted(legs, key=lambda x: (-float(x.get("state") or 0),
+                                           -float(x.get("target") or 0),
+                                           str(x.get("leg") or "")))[:5]
+    avg_state = summary.get("avg_state")
+    if avg_state is None and legs:
+        avg_state = sum(float(x.get("state") or 0) for x in legs) / len(legs)
+    avg_target = summary.get("avg_target")
+    if avg_target is None and legs:
+        avg_target = sum(float(x.get("target") or 0) for x in legs) / len(legs)
+
+    clean_legs = []
+    for x in sorted(legs, key=lambda y: (-float(y.get("state") or 0),
+                                        -float(y.get("target") or 0),
+                                        str(y.get("leg") or ""))):
+        clean_legs.append({
+            "leg": str(x.get("leg") or ""),
+            "name": str(x.get("name") or ""),
+            "state": float(x.get("state") or 0),
+            "target": float(x.get("target") or 0),
+            "level": x.get("level") or "",
+            "action": x.get("action") or "",
+            "rank": x.get("rank"),
+            "top5": bool(x.get("top5")),
+            "er_fast": bool(x.get("er_fast")),
+            "tv": x.get("tv"),
+            "vol": x.get("vol"),
+            "scale": x.get("scale"),
+            "nav_date": x.get("nav_date"),
+            "sig_date": x.get("sig_date"),
+        })
+
+    clean_top5 = []
+    for i, x in enumerate(top5[:5]):
+        clean_top5.append({
+            "rank": int(x.get("rank") or i + 1),
+            "leg": str(x.get("leg") or ""),
+            "name": str(x.get("name") or ""),
+            "state": float(x.get("state") or 0),
+            "target": float(x.get("target") or 0),
+            "level": x.get("level") or "",
+            "action": x.get("action") or "",
+        })
+
+    return {
+        "key": key,
+        "name": name,
+        "source": "v20_vol_layer",
+        "strat": name,
+        "data_source": rel,
+        "as_of": as_of,
+        "n_legs": len(clean_legs),
+        "avg_state": float(avg_state or 0),
+        "avg_target": float(avg_target or 0),
+        "up": [str(x) for x in (summary.get("up") or [])],
+        "down": [str(x) for x in (summary.get("down") or [])],
+        "top5": clean_top5,
+        "legs": clean_legs,
+        "note": note,
+    }
+
+
+def _rule_full_ops_item(name, key, rel, note):
+    """rule_full 每日操作 MD -> 目录条目（最优策略夏普≥0.60 按总仓位降序，取前五）。"""
+    txt = _read(os.path.join(_ROOT, rel.replace("/", os.sep)))
+    m_cut = re.search(r"冻结截至\s*(\d{4}-\d{2}-\d{2})", txt)
+    as_of = m_cut.group(1) if m_cut else None
+    m_gen = re.search(r"生成\s*(\d{4}-\d{2}-\d{2})", txt)
+    generated = m_gen.group(1) if m_gen else str(date.today())
+    m_shp = re.search(r"夏普\s*≥\s*([0-9.]+)", txt)
+    sharpe_min = float(m_shp.group(1)) if m_shp else 0.60
+    m_drop = re.search(r"剔除\s*(\d+)\s*个", txt)
+    n_dropped = int(m_drop.group(1)) if m_drop else 0
+    codes = {r["inner_name"]: r["code"] for r in _pool.rows()}
+
+    legs, in_main = [], False
+    for line in txt.splitlines():
+        s = line.strip()
+        if s.startswith("| 排名 |"):
+            in_main = True
+            continue
+        if not in_main:
+            continue
+        if not s.startswith("|"):
+            break
+        if s.startswith("|---"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) < 12:
+            continue
+        rank_raw, nm, strat = cells[0], _cell(cells[1]), cells[2].strip()
+        try:
+            rank = int(rank_raw.lstrip("★"))
+        except ValueError:
+            continue
+        inherited = "（沿用单体）" in strat
+        short = strat.replace("（沿用单体）", "").strip()
+        legs.append({
+            "rank": rank,
+            "leg": codes.get(nm, ""),
+            "name": nm,
+            "strategy": strat,
+            "short": short,
+            "inherited": inherited,
+            "sharpe": _num_parse(cells[3]),
+            "ann": _pct_parse(cells[4]),
+            "mdd": _pct_parse(cells[5]),
+            "expo": _pct_parse(cells[6]),
+            "tpy": _num_parse(cells[7]),
+            "today": _pct_parse(cells[8]),
+            "vol": _pct_parse(cells[9]),
+            "basis": cells[10].strip(),
+            "total": _pct_parse(cells[11]),
+            "top5": bool(rank_raw.startswith("★") and rank <= 5),
+        })
+    if not legs:
+        raise ValueError(f"rule_full 每日操作表为空：{rel}")
+    top5 = [x for x in legs if x["top5"]][:5]
+    avg = sum(float(x.get("total") or 0) for x in top5) / len(top5) if top5 else 0.0
+    return {
+        "key": key,
+        "name": name,
+        "source": "rule_full",
+        "strat": "最优策略（夏普≥0.6）",
+        "data_source": rel,
+        "as_of": as_of,
+        "generated": generated,
+        "sharpe_min": sharpe_min,
+        "n_kept": len(legs),
+        "n_dropped": n_dropped,
+        "top5_avg_total": round(avg, 6),
+        "top5": [dict(x) for x in top5],
+        "legs": [dict(x) for x in legs],
+        "note": note,
+    }
+
+
+def run():
+    picks = parse_picks()
+    if not picks:
+        raise ValueError("板块5 picks 表为空，无法生成目录")
+    items, warns = [], []
+    for name, key, rel, note in picks:
+        if key == "v20_vol_layer":
+            items.append(_v20_item(name, key, rel, note))
+        elif key == "rule_full_ops":
+            items.append(_rule_full_ops_item(name, key, rel, note))
+        else:
+            raise ValueError(f"未知板块5 策略 key：{key}")
+
+    dates = [str(x["as_of"]) for x in items if x.get("as_of")]
+    as_of = max(dates) if dates else None
+    data = " · ".join(
+        (f"V20 行情 {it.get('as_of')}" if it.get("key") == "v20_vol_layer"
+         else f"最优策略指数冻结 {it.get('as_of')}")
+        for it in items if it.get("as_of"))
+    catalog = dict(
+        generated=str(date.today()),
+        as_of=as_of,
+        source_md="data/digest/board5/_tech_board5_picks.md",
+        data=data,
+        warns=warns,
+        items=items,
+    )
+    with io.open(_CATALOG, "w", encoding="utf-8") as f:
+        json.dump(catalog, f, ensure_ascii=False, indent=2)
+    print(f"[board5_positions] {len(items)} items -> {_CATALOG}")
+    for w in warns:
+        print(f"[board5_positions] WARN {w}")
+    render_md(catalog)
+    return catalog
+
+
+def _pct1(v):
+    return "—" if v is None else f"{float(v) * 100:.1f}%"
+
+
+def _num2(v):
+    return "—" if v is None else f"{float(v):+.2f}"
+
+
+def render_md(catalog):
+    """刷新 picks MD 的 AUTO-DATA 区块（可读镜像，勿手改）。"""
+    L = ["<!-- AUTO-DATA:BEGIN 由 _board5_positions.py 生成，勿手改 -->"]
+    for it in catalog["items"]:
+        if it.get("key") == "v20_vol_layer":
+            desc = f"{it['n_legs']} 只 ETF 逐标的仓位"
+        else:
+            desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
+                    f"保留 {it.get('n_kept')} 只）")
+        L.append(f"> 自动生成 {catalog['generated']} · 行情截止 {it.get('as_of') or '—'} · "
+                 f"数据源 `{it['data_source']}`（{it['name']}，{desc}）。")
+    L.append("")
+    for it in catalog["items"]:
+        if it.get("key") == "v20_vol_layer":
+            L.append(f"## 已解析仓位（{it['name']} · 按现仓从高到低）")
+            L.append("")
+            L.append("| 排名 | 标的 | leg | 现仓 | 目标 | 档位 | 今日动作 |")
+            L.append("|---:|---|---|---:|---:|---|---|")
+            for i, x in enumerate(it.get("legs") or []):
+                nm = x["name"]
+                if i < len(_TOP_MARKS):
+                    nm = f"{_TOP_MARKS[i]} ★ {nm}" if i < 5 else nm
+                L.append(f"| {i + 1} | {nm} | {x['leg']} | {_pct(x['state'] * 100)} | "
+                         f"{_pct(x['target'] * 100)} | {x.get('level') or '—'} | "
+                         f"{x.get('action') or '—'} |")
+            L.append("")
+            up, down = it.get("up") or [], it.get("down") or []
+            if up or down:
+                L.append(f"> 有动作：上调 {len(up)} 只 / 下调 {len(down)} 只"
+                         + (f"（下调：{', '.join(down)}）" if down else ""))
+            else:
+                L.append("> 今日无动作。")
+            L.append(f"> 组合观察：平均仓位 {it['avg_state']:.0%} / 平均目标 {it['avg_target']:.0%}"
+                     "（逐标的独立，无跨标的等权组合净值）。")
+        else:
+            L.append(f"## 已解析仓位（{it['name']} · 按总仓位从高到低）")
+            L.append("")
+            L.append("| 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
+            L.append("|---:|---|---|---|---:|---:|---:|---|---:|")
+            for x in it.get("legs") or []:
+                nm = x["name"]
+                if x.get("top5"):
+                    nm = f"★ {nm}"
+                L.append(f"| {x['rank']} | {nm} | {x.get('leg') or '—'} | "
+                         f"{x.get('strategy') or '—'} | {_num2(x.get('sharpe'))} | "
+                         f"{_pct1(x.get('today'))} | {_pct1(x.get('vol'))} | "
+                         f"{x.get('basis') or '—'} | {_pct1(x.get('total'))} |")
+            L.append("")
+            L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
+                     f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
+                     f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
+    for w in catalog.get("warns", []):
+        L.append(f"> ⚠ {w}")
+    L += ["", "<!-- AUTO-DATA:END -->"]
+    block = "\n".join(L)
+    txt = _read(_PICKS)
+    pat = re.compile(r"<!-- AUTO-DATA:BEGIN.*?<!-- AUTO-DATA:END -->", re.S)
+    txt = pat.sub(lambda _m: block, txt) if pat.search(txt) else txt.rstrip() + "\n\n" + block + "\n"
+    with io.open(_PICKS, "w", encoding="utf-8") as f:
+        f.write(txt)
+    print(f"[board5_positions] MD AUTO-DATA -> {_PICKS}")
+
+
+if __name__ == "__main__":
+    run()

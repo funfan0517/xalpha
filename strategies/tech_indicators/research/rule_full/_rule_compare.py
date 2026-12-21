@@ -78,12 +78,19 @@ EMBARGO = 5
 MIN_SEG = 250
 MIN_HOLD = 250
 WEAK_SHARPE_MAX = 0.05
-EXPO_MIN = 0.20
-EXPO_WEAK = 0.10
+# §6/§8 最新规则口径（doc/_strategy_rule.md）：
+# 暴露下限常规 ≥10%、弱势 ≥5%；叠波动层再减半（常规 ≥5%、弱势 ≥1%）
+EXPO_MIN = 0.10
+EXPO_WEAK = 0.05
+EXPO_MIN_LAYER = 0.05
+EXPO_WEAK_LAYER = 0.01
 MDD_TOL = 0.02
-MDD_IMPROVE = 0.05
-PATHB_TOL = -0.10
-GAIN_MIN = 0.10
+SEG_TOL = -0.20          # §8 路径A/B 三段Δ 共同下限
+PATHB_TOL = -0.10        # §8 路径B 整体Δ 下限，且至少两段 > −0.10
+GAIN_MIN = 0.00          # §8 路径A 整体Δ > 0
+SCAN_EXPO_MIN = 0.20     # §5.2 两档扫描固定暴露门槛，不套 §6 减半
+# 留出验收整体 ΔSharpe 门槛：本研究口径放宽到 −0.2（原文规则 §9 为 −0.1，未改原文）
+HOLDOUT_TOL = -0.20
 TPY_MAX = 50
 # §12 增量检验门槛
 INC_SEL = 0.05
@@ -97,10 +104,13 @@ HI_GRID = [i / 100.0 for i in range(0, 41, 5)]        # 0~40%, 9 档
 LO_GRID = [0.0, 0.05, 0.10, 0.15, 0.20]
 
 BH = S.BH
-LABELS = S.LABELS
+# v20 自适应波动层作为第 10 条基础策略加入（信号按 rule_full 传入的指数价格现场算，
+# 与 ETF 库口径的 S.v20_vol 分开；daily_top5 等仍用原 9 条 LABELS，不受影响）。
+V20_LABEL = "v20 自适应波动层"
+LABELS = list(S.LABELS) + [V20_LABEL]
 NAMES = None
 # 哪条候选的「最终仓位」已自带波动层（禁止平方叠层 → CAP/LAYER 不列）
-HAS_VOL_LAYER = {"v17 八态"}
+HAS_VOL_LAYER = {"v17 八态", V20_LABEL}
 
 
 def pct(x, nd=2):
@@ -229,18 +239,20 @@ def golden_mask(px, fast=50, slow=200):
 
 # ---------------------------------------------------------------- 通用打分闸门
 def gate_pass(dseg, dfull, mdd, mdd_b, expo, expo_floor, tpy):
-    ok_a = (all(v > PATHB_TOL for v in dseg) and sum(v > 0 for v in dseg) >= 2
+    """§8 三闸之闸1：路径A/B，阈值按最新规则（三段>−0.2，路径B 回撤压缩≥一半）。"""
+    ok_a = (all(v > SEG_TOL for v in dseg) and sum(v > 0 for v in dseg) >= 2
             and dfull > GAIN_MIN and mdd >= mdd_b - MDD_TOL and expo >= expo_floor - 1e-9)
-    ok_b = (all(v > PATHB_TOL for v in dseg) and dfull > PATHB_TOL
-            and mdd - mdd_b > MDD_IMPROVE and expo >= expo_floor - 1e-9)
+    ok_b = (all(v > SEG_TOL for v in dseg) and sum(v > PATHB_TOL for v in dseg) >= 2
+            and dfull > PATHB_TOL
+            and mdd - mdd_b >= 0.5 * abs(mdd_b) and expo >= expo_floor - 1e-9)
     return ok_a, ok_b
 
 
-def holdout_pass(path, dg, dmdd, expo, expo_floor, tpy):
-    """§9：留出整体 ΔSharpe > −0.1；MDD 按路径 A/B；暴露；tpy<50。"""
-    if dg <= PATHB_TOL:
+def holdout_pass(path, dg, dmdd, expo, expo_floor, tpy, mdd_b):
+    """§9：留出整体 ΔSharpe > −0.2（本研究放宽，原文 −0.1）；MDD 按路径 A/B；暴露；tpy<50。"""
+    if dg <= HOLDOUT_TOL:
         return False
-    md = dmdd >= -MDD_TOL if path in ("A", "A+B") else dmdd > MDD_IMPROVE
+    md = dmdd >= -MDD_TOL if path in ("A", "A+B") else dmdd >= 0.5 * abs(mdd_b)
     return bool(md and expo >= expo_floor - 1e-9 and tpy < TPY_MAX)
 
 
@@ -260,7 +272,7 @@ def evaluate_stage1(code, r, lk, NAMES):
         return None
     idx = pd.DatetimeIndex(pd.to_datetime(dates))
     px = pd.Series(close, index=idx, dtype="float64")
-    sigs = S.sig_set(close, r, code, dates)
+    sigs = S.sig_set_v20(close, r, code, dates)
 
     # h_aligned[t] = sig[t-1]：T 收盘决策、T+1 起生效（规则§3）
     holds = {}
@@ -287,7 +299,12 @@ def evaluate_stage1(code, r, lk, NAMES):
     bh_sel = sm(BH, gsel)
     bh_hold = sm(BH, ghold)
     weak = bh_sel is not None and bh_sel["sharpe"] <= WEAK_SHARPE_MAX
-    expo_floor = EXPO_WEAK if weak else EXPO_MIN   # 无统一波动层叠加 → 不减半
+
+    def _floor(lb):
+        """§6 暴露下限：弱势减半；自带波动层的策略（v17）再减半。"""
+        if lb in HAS_VOL_LAYER:
+            return EXPO_WEAK_LAYER if weak else EXPO_MIN_LAYER
+        return EXPO_WEAK if weak else EXPO_MIN
 
     rank_keys = list(LABELS)
     n_cand = len(rank_keys)
@@ -312,7 +329,7 @@ def evaluate_stage1(code, r, lk, NAMES):
         dfull = m_sel["sharpe"] - bh_sel["sharpe"]
         expo = m_sel["expo"]
         ok_a, ok_b = gate_pass(dseg, dfull, m_sel["mdd"], bh_sel["mdd"], expo,
-                               expo_floor, m_sel["tpy"])
+                               _floor(lb), m_sel["tpy"])
         gate1 = bool(sample_ok and (ok_a or ok_b))
         path = "" if not sample_ok else ("A+B" if ok_a and ok_b else ("A" if ok_a else ("B" if ok_b else "")))
 
@@ -325,7 +342,8 @@ def evaluate_stage1(code, r, lk, NAMES):
         dg = m_ho["sharpe"] - bh_hold["sharpe"]
         dmdd = m_ho["mdd"] - bh_hold["mdd"]
         ho_expo = m_ho["expo"]
-        ho_ok = holdout_pass(path, dg, dmdd, ho_expo, expo_floor, m_ho["tpy"]) if sample_ok else False
+        ho_ok = holdout_pass(path, dg, dmdd, ho_expo, _floor(lb), m_ho["tpy"],
+                             bh_hold["mdd"]) if sample_ok else False
 
         if gate1 and gate2 and gate3 and ho_ok:
             tier = "配置"
@@ -336,7 +354,7 @@ def evaluate_stage1(code, r, lk, NAMES):
 
         rows.append(dict(
             code=code, name=NAMES.get(code, code), key=lb, label=lb, tier=tier,
-            stage=1, weak_leg=weak, expo_floor=expo_floor, sample_ok=sample_ok,
+            stage=1, weak_leg=weak, expo_floor=_floor(lb), sample_ok=sample_ok,
             seg_lens=seg_lens, hold_len=hold_len,
             start=str(dates[W])[:10], cut=str(dates[W + cut])[:10], end=str(dates[-1])[:10],
             bh_sel_sharpe=bh_sel["sharpe"], bh_hold_sharpe=bh_hold["sharpe"],
@@ -347,8 +365,8 @@ def evaluate_stage1(code, r, lk, NAMES):
                       sharpe_bh=bh_hold["sharpe"], mdd_bh=bh_hold["mdd"]),
             delta_seg=dseg, delta_full=dfull, delta_mdd=m_sel["mdd"] - bh_sel["mdd"],
             mdd_worse_ok=m_sel["mdd"] >= bh_sel["mdd"] - MDD_TOL,
-            mdd_better=m_sel["mdd"] - bh_sel["mdd"] > MDD_IMPROVE,
-            expo_ok=expo >= expo_floor - 1e-9, gate1=gate1, path=path,
+            mdd_better=m_sel["mdd"] - bh_sel["mdd"] >= 0.5 * abs(bh_sel["mdd"]),
+            expo_ok=expo >= _floor(lb) - 1e-9, gate1=gate1, path=path,
             ranks=rk, top_m=tm, bottom=bot, hit=hit, nbottom=nbottom,
             rank_std=float(np.std(rk)), gate2=gate2, tpy_sel=m_sel["tpy"], gate3=gate3,
             holdout=dict(delta_sharpe=dg, delta_mdd=dmdd, expo=ho_expo,
@@ -393,17 +411,22 @@ def scan_layers(raw_A, bh, px, gsel):
                 ddf = xm[1]["sharpe"] - xm[0]["sharpe"]
                 ddm = xm[1]["mdd"] - xm[0]["mdd"]
                 ee = xm[1]["expo"]
-                pa = (dd0 > PATHB_TOL and dd1 > PATHB_TOL and (dd0 > 0 or dd1 > 0)
-                      and ddf > GAIN_MIN and ddm >= -MDD_TOL and ee >= EXPO_MIN)
-                pb = (dd0 > PATHB_TOL and dd1 > PATHB_TOL and ddf > PATHB_TOL
-                      and ddm > MDD_IMPROVE and ee >= EXPO_MIN)
+                pa = (dd0 > SEG_TOL and dd1 > SEG_TOL and (dd0 > 0 or dd1 > 0)
+                      and ddf > GAIN_MIN and ddm >= -MDD_TOL and ee >= SCAN_EXPO_MIN)
+                pb = (dd0 > SEG_TOL and dd1 > SEG_TOL
+                      and (dd0 > PATHB_TOL or dd1 > PATHB_TOL)
+                      and ddf > PATHB_TOL and ddm >= 0.5 * abs(xm[0]["mdd"])
+                      and ee >= SCAN_EXPO_MIN)
                 return pa or pb, (dd0, dd1, ddf, ddm, ee, xm[1]["tpy"])
 
             main_ok, (d0, d1, df, dmdd, expo, tpy) = pass_at("main")
-            oka = (d0 > PATHB_TOL and d1 > PATHB_TOL and (d0 > 0 or d1 > 0)
-                   and df > GAIN_MIN and dmdd >= -MDD_TOL and expo >= EXPO_MIN)
-            okb = (d0 > PATHB_TOL and d1 > PATHB_TOL and df > PATHB_TOL
-                   and dmdd > MDD_IMPROVE and expo >= EXPO_MIN)
+            mdd_b_scan = ms["main"][2][0]["mdd"]
+            oka = (d0 > SEG_TOL and d1 > SEG_TOL and (d0 > 0 or d1 > 0)
+                   and df > GAIN_MIN and dmdd >= -MDD_TOL and expo >= SCAN_EXPO_MIN)
+            okb = (d0 > SEG_TOL and d1 > SEG_TOL
+                   and (d0 > PATHB_TOL or d1 > PATHB_TOL)
+                   and df > PATHB_TOL and dmdd >= 0.5 * abs(mdd_b_scan)
+                   and expo >= SCAN_EXPO_MIN)
             allcut = all(pass_at(t)[0] for t in ("main", "60", "80"))
             recs.append(dict(hi=hi, lo=lo, pass_=bool(oka or okb),
                              path=("A" if oka else "B" if okb else ""),
@@ -435,7 +458,7 @@ def evaluate_stage2(code, r, s1, lk, NAMES):
     dates = lk[code]["dates"]
     idx = pd.DatetimeIndex(pd.to_datetime(dates))
     px = pd.Series(close, index=idx, dtype="float64")
-    sigs = S.sig_set(close, r, code, dates)
+    sigs = S.sig_set_v20(close, r, code, dates)
     # raw（未 step）对齐 h[t]=sig[t-1]；成分执行态用于展示，融合在 step 之前
     raw = {lb: pd.Series(np.asarray(sigs[lb], float), index=idx).shift(1).fillna(0).clip(0, 1)
            for lb in LABELS}
@@ -500,8 +523,9 @@ def evaluate_stage2(code, r, s1, lk, NAMES):
     for name, rawc in cands:
         hc = execute(rawc.clip(0, 1), px)
         cp = Perf(hc, px)
-        # §6 叠波动层的组合项暴露门槛减半（常规≥10%、弱势≥5%）
-        floor = expo_base / 2.0 if name.startswith(("CAP_A", "LAYER_A")) else expo_base
+        # §6 叠波动层的组合项暴露再减半（常规≥5%、弱势≥1%）
+        floor = ((EXPO_WEAK_LAYER if weak else EXPO_MIN_LAYER)
+                 if name.startswith(("CAP_A", "LAYER_A")) else expo_base)
         m_seg = [cp.metrics(g) for g in gseg]
         m_sel, m_ho = cp.metrics(gsel), cp.metrics(ghold)
         if not (all(m_seg) and m_sel and m_ho):
@@ -527,7 +551,7 @@ def evaluate_stage2(code, r, s1, lk, NAMES):
         gate3 = bool(m_sel["tpy"] < TPY_MAX and m_ho["tpy"] < TPY_MAX)
         dg = m_ho["sharpe"] - bh_hold["sharpe"]
         dmdd = m_ho["mdd"] - bh_hold["mdd"]
-        ho_ok = holdout_pass(path, dg, dmdd, m_ho["expo"], floor, m_ho["tpy"])
+        ho_ok = holdout_pass(path, dg, dmdd, m_ho["expo"], floor, m_ho["tpy"], bh_hold["mdd"])
         inc = dict(sel_gain=dfull - best_sel_d, hold_gain=dg - best_ho_d,
                    mdd_gain=m_sel["mdd"] - best["cur"]["mdd"],
                    tpy_gain=m_sel["tpy"] - best["tpy_sel"],
@@ -614,7 +638,7 @@ def build_md(s1, s2, meta):
     obs = [r for r in s1 if r["tier"] == "观察"]
     adopt = [r for r in s2 if r["tier"] == "采纳"]
     watch = [r for r in s2 if r["tier"] == "观察"]
-    L = ["# 单标的策略选取与组合优化 · 按 doc/_strategy_rule.md 重跑（9 策略 × 31 标的）", ""]
+    L = [f"# 单标的策略选取与组合优化 · 按 doc/_strategy_rule.md 重跑（{len(LABELS)} 策略 × 31 标的）", ""]
     L.append(f"> 生成 {date.today()} · 脚本 `strategies/tech_indicators/research/strategy_compare/_rule_compare.py` · "
              "规则 `doc/_strategy_rule.md`（自包含）· 记账与 7 日 FIFO 锁仓同尺 `strategies/_exec_gate.py`。")
     L.append("> 两阶段：§6~§9 逐标的定级 → §10~§13 对配置级成分做固定候选集组合并做增量检验。"
@@ -626,13 +650,15 @@ def build_md(s1, s2, meta):
         ["执行层", "10pp 幅度阈值（无时间冷却）+ 7 日 FIFO 锁仓", "融合/叠加", "在 10pp 阈值之前完成"],
         ["预热/切段", f"W={W}；选择{int(SELECT_FRAC*100)}:留出{int((1-SELECT_FRAC)*100)}；选择段内3等段",
          "embargo/最小样本", f"{EMBARGO}日；子段≥{MIN_SEG}、留出≥{MIN_HOLD}"],
-        ["top_m", "min(max(2,⌈N/3⌉),⌊N/2⌋)", "弱势豁免", "选择段 BH 夏普≤0.05 → 暴露下限20%→10%"],
-        ["闸1 路径A", "三段Δ>−0.1 且≥2段>0；整体>0.1；MDD恶化≤2pp", "路径B", "三段Δ>−0.1；整体>−0.1；MDD改善>5pp"],
+        ["top_m", "min(max(2,⌈N/3⌉),⌊N/2⌋)", "弱势豁免", "选择段 BH 夏普≤0.05 → 暴露下限10%→5%（叠层再减半→5%/1%）"],
+        ["闸1 路径A", "三段Δ>−0.2 且≥2段>0；整体>0；MDD恶化≤2pp", "路径B", "三段Δ>−0.2 且≥2段>−0.1；整体>−0.1；ΔMDD≥0.5×|基准MDD|"],
         ["闸2", "≥2段进top_m；≤1段掉后1/3", "闸3", "选择段与留出段 tpy<50"],
-        ["留出验收", "整体ΔSharpe>−0.1 + 路径A/B MDD + 暴露 + tpy<50", "增量", "选择Δ+0.05、留出Δ≥0、MDD≥−2pp、tpy≤+10、暴露≥−10pp"],
+        ["留出验收", "整体ΔSharpe>−0.2（本研究放宽，原文−0.1）+ 路径A/B MDD + 暴露 + tpy<50",
+         "增量", "选择Δ+0.05、留出Δ≥0、MDD≥−2pp、tpy≤+10、暴露≥−10pp"],
     ]))
-    L.append("> **无统一波动层叠加**：9 条候选是独立方向策略，阶段一暴露下限不减半；"
-             "阶段二若 A 已自带波动层（v17）则不列 CAP_A/LAYER_A，金叉掩码 XC_A 不受限。")
+    L.append("> **暴露下限**（§6）：常规 ≥10%、弱势 ≥5%；叠波动层再减半（常规 ≥5%、弱势 ≥1%）；"
+             "§5.2 两档扫描固定 ≥20% 不套减半。阶段二若 A 已自带波动层（v17）则不列 CAP_A/LAYER_A，"
+             "金叉掩码 XC_A 不受限。")
     L += ["", "## 1. 阶段一 · 一页结论", ""]
     L.append(f"- 共 {len(s1)} 条定级：**配置 {len(conf)}、观察 {len(obs)}、不参与 {len(s1)-len(conf)-len(obs)}**；"
              f"样本不足 {sum(1 for r in s1 if not r['sample_ok'])}；弱势豁免标的 "

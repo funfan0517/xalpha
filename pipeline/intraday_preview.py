@@ -22,7 +22,7 @@
 | 2 全期口径 | 🟡 无盘中源 | 研究产物 `_daily_positions.json`（全历史组合 + 上一收盘决策），不重算 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
 | 4 红利 V4/V9 | 🟡 无盘中源 | 场外累计净值 + 月度估值分位 |
-| 5 技术指标 | 🟢 家族池 ETF（2026-12-11 起 31 只）追加今日盘中 bar + 重算全套指标 | `_long_klines.json` + `xa.get_rt` |
+| 5 技术指标（V20 + 最优策略前五） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（V20 逐标的仓位 + rule_full 最优策略前五），预演不重算 |
 
 > 2026-12-16 起板块2 只有一张「每日目标仓位」卡（全期），由收盘后研究产物直接算出，
 > 预演不重算它，也不再有 v14~v20 变种卡（目录已删除）、v2/v3 临时产物不再进看板。
@@ -257,245 +257,6 @@ def _intraday_wide(wide, pct_by_code):
     return pd.concat([wide, row])
 
 
-# ---------------------------------------------------------------- 板块5 技术指标
-_V17_DAILY = (
-    "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.json",
-    "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.md",
-)
-_V20_DAILY = (
-    "strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.json",
-    "strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.md",
-)
-_TOP5_DAILY = (
-    "strategies/tech_indicators/research/daily_top5/_daily_top5.jsonl",
-)
-
-
-def _stage_v17():
-    """把 V17 的每日产物搬进临时树（**不重算**）。
-
-    V17 八态不能盘中重算：强弱回调/反弹由 `rvol`（完整日成交量比）判定，盘中量是半成品，
-    硬换实时量会把「弱回调 ↔ 强回调」系统性判反。所以只搬上一收盘的产物并在卡片里标 🟡。
-    复制是必须的 —— `parse_tech_indicators` 在 `_rooted(_TMP)` 下按临时树找 signal_json，
-    不复制就会显示「无 V17 行」。
-    """
-    hit = 0
-    for rel in _V17_DAILY:
-        src = os.path.join(_ROOT, rel)
-        if os.path.exists(src):
-            shutil.copy2(src, _tpath(rel))
-            hit += 1
-    _note(f"V17 八态：搬上一收盘产物 {hit}/{len(_V17_DAILY)} 个（盘中量能不全，不重算）")
-    return hit
-
-
-def _stage_v20():
-    """把 V20 波动层每日产物搬进临时树（**不重算**，沿用上一收盘，卡片标 🟡）。
-
-    `parse_tech_indicators` 在 `_rooted(_TMP)` 下按临时树找 v20 的 signal_json，
-    不复制就会缺「V20 波动层 仓位前五」一行。
-    """
-    hit = 0
-    for rel in _V20_DAILY:
-        src = os.path.join(_ROOT, rel)
-        if os.path.exists(src):
-            shutil.copy2(src, _tpath(rel))
-            hit += 1
-    _note(f"V20 波动层：搬上一收盘产物 {hit}/{len(_V20_DAILY)} 个（盘中不重算）")
-    return hit
-
-
-def _stage_top5():
-    """把 daily_top5 研究产物搬进临时树（**不重算**，沿用上一收盘，卡片标 🟡）。
-
-    `parse_tech_indicators` 在 `_rooted(_TMP)` 下按临时树找 daily_top5.jsonl，
-    不复制就会缺「最终目标仓位 前五」一行。
-    """
-    hit = 0
-    for rel in _TOP5_DAILY:
-        src = os.path.join(_ROOT, rel)
-        if os.path.exists(src):
-            shutil.copy2(src, _tpath(rel))
-            hit += 1
-    _note(f"daily_top5 最终目标仓位：搬上一收盘产物 {hit}/{len(_TOP5_DAILY)} 个（盘中不重算）")
-    return hit
-
-
-def _mark_v17(entry):
-    """给技术指标卡里的 V17 行打 🟡（卡片整体是 🟢，这一行不是）。"""
-    for r in entry.get("rows") or []:
-        if r.get("c") == "V17 八态":
-            # 明细本身是分行的（`td.d` 用 white-space:pre-line），标记单独占一行更清楚
-            r["d"] = ("🟡 上一收盘口径（盘中量能不全，八态不重算）\n"
-                      + str(r.get("d") or ""))
-
-
-def _mark_v22(entry):
-    """V22 没有盘中源（独立的 RSI/%b 面板与自身行情库），沿用上一收盘，标 🟡。"""
-    for r in entry.get("rows") or []:
-        if r.get("c") == "V22 超跌":
-            r["d"] = ("🟡 上一收盘口径（V22 无盘中源，沿用上一收盘产物）\n"
-                      + str(r.get("d") or ""))
-
-
-def _mark_v20(entry):
-    """V20 波动层前五没有盘中源（沿用上一收盘产物），标 🟡。"""
-    for r in entry.get("rows") or []:
-        if r.get("c") == "V20 波动层 仓位前五":
-            r["d"] = ("🟡 上一收盘口径（V20 盘中不重算，沿用上一收盘产物）\n"
-                      + str(r.get("d") or ""))
-
-
-def _mark_v9(entry):
-    """给 V9 行打 🟡：五票确认里含「放量上涨」，盘中量是半成品，本卡不重算它。"""
-    for r in entry.get("rows") or []:
-        if r.get("c") == "V9 右侧":
-            r["d"] = ("🟡 上一收盘口径（五票含「放量上涨」，盘中量能不全，不重算）\n"
-                      + str(r.get("d") or ""))
-
-
-def _mark_top5(entry):
-    """daily_top5 最终目标仓位前五没有盘中源（沿用上一收盘研究产物），标 🟡。"""
-    for r in entry.get("rows") or []:
-        if r.get("c") == "最终目标仓位 前五":
-            r["d"] = ("🟡 上一收盘口径（daily_top5 盘中不重算，沿用上一收盘研究产物）\n"
-                      + str(r.get("d") or ""))
-
-
-# V10 的扫描产物与它自己的行情缓存（预演一律写临时树）
-_V10_SCAN_REL = "strategies/tech_indicators/v10_lights/daily/_lights_scan_out.jsonl"
-_V10_CACHE_REL = "strategies/tech_indicators/v10_lights/data/_lights_klines.json"
-
-
-def _preview_v10(rt):
-    """V10 亮灯：先把家族池 ETF 接上盘中价，再重扫一遍，产物写临时树。
-
-    正式流程自 2026-12-02 起只吃**已收盘** bar（`v10_lights/data.py::load_panels`
-    默认 trim，半根成交量只有全天 5~6 成，会让量比/资金衰竭/放量上涨失真），
-    所以「盘中 V10」只在预演里发生：
-
-    * 面板：联网抓一次到**临时树**缓存（`intraday=True` 不 trim，今天那根是半成品 OHLCV，
-      但写的是 `G:\\xalpha_preview_*/…/_lights_klines.json`，跑完即删，不碰正式缓存）；
-    * 今天那根：close 换最新实时价，high/low 取与实时价的极值，成交量把「当日累计」
-      按已过交易分钟占比折算成全天口径（与板块2 `rvol` 折算同一套标定）；
-    * 上游今天没有这根（停牌/非交易日）的标的不补 bar —— 不编假交易。
-    """
-    import pandas as pd
-
-    sub = os.path.join(_ROOT, "strategies", "tech_indicators", "v10_lights")
-    out = _tpath(_V10_SCAN_REL)
-    tmp_cache = _tpath(_V10_CACHE_REL)
-    prog = session_progress("CN")
-    today = pd.Timestamp(_TODAY)
-    with _isolated(sub, ("data", "rule", "v10_lights.data", "v10_lights.rule")):
-        mod = _mp("ip_v10scan", os.path.join(sub, "scan.py"))
-        dm = mod.rule._data
-        orig = dm.load_panels
-
-        def load_panels(refresh=False, cache=None, ffill=False, intraday=False, **_kw):
-            # refresh=True 是故意的：今天那根 OHLC 只有现抓才有；缓存落在临时树
-            panels = orig(refresh=True, cache=tmp_cache, ffill=ffill, intraday=True)
-            close = panels.get("close")
-            if close is None or not len(close):
-                return panels
-            if close.index[-1].normalize() != today:
-                _note("V10 亮灯：上游没有今日 bar（非交易日？），按上一收盘，不重算")
-                return panels
-            hit = skip = 0
-            for code, (price, _p) in rt.items():
-                if code not in close.columns or pd.isna(close.at[today, code]):
-                    skip += 1                       # 今天没有这根（停牌）→ 不编 bar
-                    continue
-                close.at[today, code] = float(price)
-                for f, fn in (("high", max), ("low", min)):
-                    df = panels.get(f)
-                    if df is None or code not in df.columns:
-                        continue
-                    v = df.at[today, code]
-                    df.at[today, code] = (float(price) if pd.isna(v)
-                                          else fn(float(v), float(price)))
-                vol = panels.get("volume")
-                raw = _RT_RAW.get(code) or _RT_RAW.get(_bare(code)) or {}
-                cum = raw.get("volume")
-                if vol is not None and code in vol.columns and cum and prog > 0.02:
-                    vol.at[today, code] = float(cum) / prog
-                hit += 1
-            _note(f"V10 亮灯：{hit} 只接入 {_TODAY} 盘中价重扫（量能按 {prog:.0%} 折算成全天）"
-                  + (f"；{skip} 只今天无 bar 未注入" if skip else ""))
-            return panels
-
-        dm.load_panels = load_panels
-        mod.OUT = out
-        with _argv(["v10_scan", "--intraday"]):     # 让 scan 自己的日志也写「盘中未收盘 bar」
-            mod.main()
-        dm.load_panels = orig
-    return out
-
-
-def preview_tech(rt):
-    """把家族池 ETF 的实时价接成「今日 bar」并重算指标，再跑一遍 7 策略每日汇总。
-
-    库末根是上一交易日（只存已收盘），所以是**追加**今日 bar，不是替换末根。
-    V2/V3/V6/V7/V11 在进程内重算；V17 读 staging 后的当日产物，V22 无盘中源沿用上一收盘（🟡）。
-    2026-12-11 起 v9/v10 与 v4/v5/v13/v15 均不在每日表里，故不再跑 `_preview_v10`。
-    """
-    _stage_v17()
-    _stage_v20()
-    _stage_top5()
-    rec = _mp("ip_tech", os.path.join(_ROOT, "strategies", "tech_indicators",
-                                      "daily", "_daily_recommend.py"))
-    # 1) 关掉刷新（ensure_fresh 会写 _long_klines.json / _indicators_hist.json）
-    #    但「最新日」必须报**注入后的末根**：库里只存已收盘 bar（末根 T-1），若照抄
-    #    `last_dates()`，看板就会写「ETF 行情 T-1」而逐行数字是今天的实时价（自相矛盾），
-    #    且所有行会被判成「⚠️陈旧」。所以有实时价的代码一律报到今天。
-    def _fresh_dates(codes=None, verbose=True):
-        latest = rec._refresh_data.last_dates()
-        for code in rt:
-            if code in latest:                  # 只有落进了 lk（load 里才会被追加今日 bar）
-                latest[code] = _TODAY
-        return latest, set()
-
-    rec._refresh_data.ensure_fresh = _fresh_dates
-    # 2) 末根换成实时价 + 内存重算指标（_recompute 是纯函数）
-    orig_load = rec.base.load
-
-    def load():
-        ind, lk = orig_load()
-        hit = app = 0
-        for code, (price, _p) in rt.items():
-            if code not in lk or code not in ind:
-                continue
-            node = lk[code]
-            vols = list(ind[code].get("volume") or [])
-            if node["dates"] and node["dates"][-1] == _TODAY:      # 旧库：原地替换今天那根
-                node["close"][-1] = price
-            else:                                                  # 新库：末根是 T-1，追加今日
-                node["dates"].append(_TODAY)
-                node["close"].append(price)
-                vols = vols[:len(node["dates"]) - 1] + [None]      # 盘中量不完整 -> 不编假量
-                app += 1
-            close = [float("nan") if v is None else float(v) for v in node["close"]]
-            ind[code] = rec._refresh_data._recompute(node["dates"], close, vols)
-            hit += 1
-        _note(f"技术指标：{hit}/{len(ind)} 只 ETF 已换实时价"
-              + (f"（其中 {app} 只在 T-1 序列末尾追加了今日盘中 bar）" if app else ""))
-        return ind, lk
-
-    rec.base.load = load
-    rec.OUT = _tpath("strategies/tech_indicators/daily/_daily_recommend.md")
-    rec.WRITE_PER_STRATEGY = False   # 逐策略 daily/ 产物只由正式版写，预演不碰正式树
-    # V17 是状态机型：产物已由 _stage_v17() 复制进临时树，汇总脚本必须读那份
-    # （读回正式树会把 T-1 的仓位挂上 🟢）。V22 无盘中源，沿用上一收盘，靠卡片 🟡 标注。
-    rec.V17_FILE = _tpath(os.path.join("strategies", "tech_indicators",
-                                      "v17_octo_trend", "daily", "_v17_octo_daily.json"))
-    with _argv(["daily_recommend", "--no-refresh"]):
-        rec.main()
-    try:
-        rec.base.load = orig_load
-    except Exception:  # noqa: BLE001
-        pass
-
-
 # ---------------------------------------------------------------- 板块3 风格轮动
 # 2026-11-24：三个指数**直接有实时点位**（`get_rt("SH000688"/"SZ399006"/"SH000922")` 实测可用），
 # 不再用跟踪 ETF 外推 —— ETF 会掺进溢价与跟踪误差（同日 恒生科技ETF −2.27% vs 指数 −1.82%）。
@@ -610,17 +371,11 @@ def main():
     cfg = json.loads(dd._read(CFG))["strategies"]
     entries = {}
 
-    # 先取全部要用的实时价（一次抓完，失败只影响对应卡片）
-    tech_codes = []
-    lk_path = os.path.join(_ROOT, "data", "market", "_long_klines.json")
-    if os.path.exists(lk_path):
-        tech_codes = list(json.load(open(lk_path, encoding="utf-8")))
-    # 板块5 家族池 ETF + 板块3 的三个指数同批取
-    rt = rt_prices(tech_codes + list(_PROXY))
+    # 先取要用的实时价（板块3 的三个指数；失败只影响对应卡片）
+    rt = rt_prices(list(_PROXY))
 
-    # 各策略重算（全部落在临时树）
+    # 各策略重算（全部落在临时树）；板块5 自 2026-12-21 起只保留 V20，无盘中源，不重算
     blocks = [
-        ("板块5 技术指标", lambda: preview_tech(rt)),
         ("板块3 风格轮动", lambda: preview_growth_div(rt)),
     ]
     ok = {}
@@ -653,36 +408,28 @@ def main():
     # 用临时树覆盖可预演板块的卡片
     # 板块3 自 2026-11-23 起只出 v5 一张卡（v0 已下板）：v0 产物仍在临时树里重算，
     # 但**不回填 entries** —— 否则已撤掉的卡会被覆盖回来。
+    # 板块5 只保留 V20（无盘中源），卡片直接沿用收盘口径解析结果（读仓库真实 board5 目录）。
     with _rooted(_TMP):
-        for key, block in (("tech_indicators", "板块5 技术指标"),
-                           ("gd_v5", "板块3 风格轮动")):
-            if not ok.get(block):
-                continue
-            if key not in entries:      # 收盘口径没出这张卡（daily.enabled=false）→ 预演也不许加回来
-                continue
+        if ok.get("板块3 风格轮动") and "gd_v5" in entries:
             try:
-                entries[key] = dd.PARSERS[key](cfg[key])
+                entries["gd_v5"] = dd.PARSERS["gd_v5"](cfg["gd_v5"])
             except Exception as exc:  # noqa: BLE001
-                _note(f"{key} 预演解析失败，保留收盘口径：{type(exc).__name__}: {exc}")
+                _note(f"gd_v5 预演解析失败，保留收盘口径：{type(exc).__name__}: {exc}")
 
     # 口径标注
     t = datetime.now().strftime("%H:%M")
-    for key in ("tech_indicators", "gd_v5"):
+    for key in ("gd_v5",):
         if key in entries:
             _mark(entries[key], "🟢", f"盘中价入信号（{t} 快照当收盘）")
     if "tech_indicators" in entries:
+        _mark(entries["tech_indicators"], "🟡",
+              "无盘中源（板块5 为 V20 波动层 + 最优策略前五，沿用上一收盘产物）")
         entries["tech_indicators"]["note"] += (
-            "\n\n> **本卡盘中口径（2026-12-11 起 7 策略）**：V2/V3/V6/V7/V11 "
-            "用 T+0 盘中价在主引擎内重算；**V17 八态**（`rvol` 强弱档依赖完整日成交量）、 "
-            "**V22 超跌**（没有盘中源）与 **V20 波动层仓位前五**（读收盘产物）"
-            "以及 **最终目标仓位 前五**（研究产物 daily_top5，读收盘口径）"
-            "是 🟡 上一收盘口径，只沿用各自产物。"
-            "V4/V5/V13/V15 已于 2026-12-11 按用户指令移出每日表与看板。"
-            "逐行标注见明细首行。★ 是历史年化跑赢躺平的标记，与盘中价无关。")
-        _mark_v17(entries["tech_indicators"])
-        _mark_v22(entries["tech_indicators"])
-        _mark_v20(entries["tech_indicators"])
-        _mark_top5(entries["tech_indicators"])
+            "\n\n> **本卡盘中口径（2026-12-21 起 V20 波动层 + 最优策略仓位前五）**："
+            "`data/digest/board5/_tech_board5_positions.json`（V20 每日产物 + "
+            "`rule_full/daily/_daily_ops.md`）由收盘后生成，预演版**不重算**，"
+            "沿用上一收盘仓位；其余策略（V2/V3/V6/V7/V11/V17/V22）与旧 daily_top5 已按"
+            "用户要求移出板块5。")
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
     for key in ("permanent", "vol_legs", "dividend", "dividend_v9", "bond_cash",

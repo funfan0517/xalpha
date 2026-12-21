@@ -128,6 +128,25 @@ def run():
                     **info,
                 }
 
+        # 用户指定组合（2026-12-21）：SW_v10v12 = MA200 上方用开层 v10、下方用开层 v12。
+        # 口径与 strategies/vol_legs/research/combo_v10_v12/_combo_v10_v12.py 的 SW 底仓一致：
+        # 两成分取开层 target_full（step 前目标），MA200 闸门滞后一期，融合后再过 step + 7 日锁仓。
+        # 仅 ndx/spx 进入该组合研究，其余腿不列。
+        if leg in ("ndx", "spx"):
+            full = ctx_on["full"]
+            a_s = ctx_on["target_full"]["v10"]
+            b_s = ctx_on["target_full"]["v12"]
+            gate = (full > full.rolling(200, min_periods=200).mean()).astype(float).shift(1).fillna(1.0)
+            sw = (a_s * gate + b_s * (1.0 - gate)).reindex(full.index).fillna(0.0).clip(0.0, 1.0)
+            h_sw = C.lock(C.step(sw), full).reindex(px_on.index)
+            info = {**brief_pos(h_sw, px_on), **metrics_of(h_sw, ctx_on)}
+            if info.get("cutoff"):
+                cutoffs.add(info["cutoff"])
+            d["SW_v10v12"] = {
+                "label": "SW_v10v12（MA200 上方 v10、下方 v12）", "layer": "开层", "kind": "combo",
+                **info,
+            }
+
         # 波动层 + 采纳组合：取两份报告官方行（组合无需重跑阶段二）
         for lg2, tag in ((lg, "开层"), (off_by.get(leg) or {}, "关层")):
             for c in lg2.get("compare", []):

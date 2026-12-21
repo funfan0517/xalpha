@@ -69,6 +69,8 @@ def _rows_from_sample(s: dict) -> tuple:
             bh_hold_sharpe=(hold["bench_sharpe"] if hold else np.nan),
             cur=dict(ann=sel["cagr"], vol=sel["vol"], mdd=sel["mdd"], sharpe=sel["sharpe"],
                      calmar=sel["calmar"], expo=sel["exposure"], tpy=sel["tpy"]),
+            bh_full=dict(ann=s["bench"]["cagr"], mdd=s["bench"]["mdd"],
+                         sharpe=s["bench"]["sharpe"]),
             gross=dict(ann=np.nan, vol=np.nan, sharpe=np.nan),  # 完整版基线不单独出毛夏普
             hold=dict(ann=hold["cagr"] if hold else np.nan, mdd=hold["mdd"] if hold else np.nan,
                       sharpe=hold["sharpe"] if hold else np.nan,
@@ -131,11 +133,17 @@ def build_md(raw, samples, infos) -> str:
         ["三级定级", "配置 / 观察 / 不参与；样本不足归不参与", "记账", "cash 1.40%/年、月频、10pp 阈值、成本 0"],
     ]))
     L += ["", "## 1. 样本与切段", ""]
-    L.append(E._md_table(["样本", "共同月", "选择段三段", "留出段", "弱势", "top_m/bottom"],
+    L.append(E._md_table(["样本", "共同月", "选择段三段", "留出段", "弱势", "top_m/bottom",
+                          "恒持年化(全样本)", "恒持回撤(全样本)", "恒持夏普(全样本)"],
         [[s["name"], f"{s['start']:%Y-%m}~{s['end']:%Y-%m}({s['n']})",
           "、".join(f"{b['start']}~{b['end']}({b['n']})" for b in s["sel_bounds"]),
           f"{s['hold_bound']['start']}~{s['hold_bound']['end']}({s['hold_bound']['n']})",
-          "是" if s["weak_leg"] else "否", f"{s['top_m']}/{s['bottom']}"] for s in samples]))
+          "是" if s["weak_leg"] else "否", f"{s['top_m']}/{s['bottom']}",
+          f"{s['bench']['cagr']:.2f}%", f"{s['bench']['mdd']:.2f}%",
+          f"{s['bench']['sharpe']:.2f}"] for s in samples]))
+    L.append("")
+    L.append("> 恒持基准 = 满仓等权买入持有（规则 §4 单一基准）；年化/回撤/夏普为样本全区间口径，"
+             "现金 1.40%/年、成本 0；回撤为负值，越接近 0 越浅。")
     L += ["", "## 2. 阶段一 · 三闸 + 留出验收", ""]
     L.append(f"- 定级：**配置 {n_config}** / 观察 {n_obs}；样本不足 "
              f"{sum(1 for s in samples if not s['sufficient'])} 个样本。")
@@ -144,11 +152,17 @@ def build_md(raw, samples, infos) -> str:
         for c in LABELS:
             p = s["per"][c]
             segs = [E.num(x["d_sharpe"], 2) for x in p["segs"]] if p["segs"] else ["—"] * 3
-            rows1.append([s["name"], c, *segs, E.num(p["sel"]["d_sharpe"], 2),
+            cur = p["sel"]
+            rows1.append([s["name"], c, *segs, E.num(cur["d_sharpe"], 2),
+                          f"{cur['cagr']:.2f}%", f"{cur['mdd']:.2f}%", f"{cur['sharpe']:.2f}",
                           "√" if p["g1"]["ok"] else "×", "√" if (p["g2"] and p["g2"]["ok"]) else "×",
                           "√" if p["g3"]["ok"] else "×",
                           "√" if (p.get("hold_val") or {}).get("ok") else "×", p["grade"]])
-    L += ["", E._md_table(["样本", "候选", "段1Δ", "段2Δ", "段3Δ", "整体Δ", "闸1", "闸2", "闸3", "留出", "级别"], rows1)]
+    L += ["", E._md_table(["样本", "候选", "段1Δ", "段2Δ", "段3Δ", "整体Δ",
+                           "年化(选择段)", "回撤(选择段)", "夏普(选择段)",
+                           "闸1", "闸2", "闸3", "留出", "级别"], rows1)]
+    L.append("")
+    L.append("> 候选年化/回撤/夏普为选择段(70%)口径，与整体Δ同段；回撤为负值，越接近 0 越浅。")
     L += ["", "## 3. 阶段二 · 组合优化", ""]
     L.append(f"- 采纳 **{n_adopt}** 项（其余沿用阶段一定级或阶段一单策略）。")
     rows2 = []
@@ -162,7 +176,7 @@ def build_md(raw, samples, infos) -> str:
     L += ["", E._md_table(["样本", "组合候选", "成分", "选择Δ", "留出Δ", "增量", "定级"], rows2)]
     L += ["", "## 4. 口径与维护", ""]
     L.append("1. 判定逻辑全部来自 `research/v13_select/select.py`，本文件只切输出路径与报告抬头，避免口径漂移。")
-    L.append("2. 判定字段逐项落盘 `_rule_full.jsonl`：`tier`/`passed`/`gate1/2/3`/`holdout`（阶段一）、"
+    L.append("2. 判定字段逐项落盘 `_rule_full.jsonl`：`tier`/`passed`/`gate1/2/3`/`holdout`/`cur`（选择段年化/回撤/夏普）/`bh_full`（全样本恒持基准年化/回撤/夏普）（阶段一）、"
              "`gates`/`inc`/`adopted`/`components`（阶段二）。引用结论请读字段，不硬写策略名。")
     L.append("3. 重跑：`python strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py`。")
     L.append("")

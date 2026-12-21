@@ -167,6 +167,28 @@ def _v22_sig(close, r, code, dates):
     return sig
 
 
+def _v20_sig_on_px(close, code):
+    """v20 自适应波动层目标仓位，**按传入价格序列现场计算**（与 sig_set 同尺同日历）。
+
+    与 `v20_vol()` 的区别：后者读 v20_vol_layer 自己的 ETF 库 `_long_klines.json` 并按
+    其日历 reindex，适合 ETF 口径；本函数直接用调用方给的 close（rule_full 为指数口径），
+    避免"ETF 信号 + 指数价格"错配。参数取 v20 的权威源 `V20_VL.params()`：逐标的
+    `TV_BY_LEG` + ER(20) 0.40/0.30 滞回 + vol20 + 10pp/5 日死区，下限 0。
+
+    返回 T 日收盘决策的原始目标仓位（调用方统一 shift(1) 得 h[t]=sig[t-1]，不重复错时）。
+    """
+    px = pd.Series(np.asarray(close, dtype=float))
+    p = V20_VL.params()
+    hi, lo = V20_VL.tv_pair(code, p)
+    er = V20_VL.efficiency_ratio(px, p["ER_N"])
+    st = V20_VL.er_state(er, p["ER_HI"], p["ER_LO"])
+    v = px.pct_change().rolling(int(p["VOL_WIN"]), min_periods=int(p["VOL_WIN"])).std() * np.sqrt(252.0)
+    tv = pd.Series(np.where(st.to_numpy(), hi, lo), index=px.index, dtype="float64")
+    raw = (tv / v).replace([np.inf, -np.inf], np.nan).clip(lower=float(p["FLOOR"]), upper=1.0).fillna(1.0)
+    tgt = V20_VL.deadzone(raw, float(p["DEAD"]), int(p["DEAD_DAYS"]))
+    return np.clip(tgt.to_numpy(dtype=float), 0.0, 1.0)
+
+
 def sig_set(close, r, code, dates):
     """9 条候选的逐日目标仓位 + 买入持有基准（与 combo_per_leg 同口径）。"""
     out = {
@@ -182,6 +204,13 @@ def sig_set(close, r, code, dates):
     }
     out = {k: np.asarray(v, dtype=float) for k, v in out.items()}
     out[BH] = np.ones(len(close), dtype=float)
+    return out
+
+
+def sig_set_v20(close, r, code, dates):
+    """rule_full 用：9 条基础策略 + v20 自适应波动层（按传入价格现场算）。"""
+    out = sig_set(close, r, code, dates)
+    out["v20 自适应波动层"] = _v20_sig_on_px(close, code)
     return out
 
 

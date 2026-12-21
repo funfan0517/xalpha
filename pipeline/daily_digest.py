@@ -550,118 +550,24 @@ def parse_gd_v5(_cfg):
     )
 
 
-# V17 八态里「允许持有」的态（各自许可上限）：急涨 100% / 慢涨 50% / 弱回调 100% / 强反弹 50%。
-# 规则源 `strategies/tech_indicators/v17_octo_trend/rule.py::CAP`（基线 8 态映射）；
-# 强反弹在向下 regime 里但给 50% 许可（放量反弹有效），所以算「可以拿」而不是「要减」。
-_V17_HOLD_STATES = ("急涨", "慢涨", "弱回调", "强反弹")
-
-
-def _v17_row():
-    """V17 八态趋势的一行摘要（**不单独出卡**，挂在板块5 技术指标卡的 6 策略表下面）。
-
-    明细**分四行**（2026-11-24 用户要求，`td.d` 用 `white-space:pre-line` 渲染）：
-    加仓 / 减仓 / 允许持有（急涨/慢涨/弱回调/强反弹）/ 八态统计（含平均仓位）。
-    全池逐只状态在 ``v17_octo_trend/daily/_v17_octo_daily.md``，不搬进汇总看板。
-    产物缺失时返回 ``None``（卡片照常出，不因 V17 缺数而失败）。
-    """
-    meta = ((_DOC.get("strategies") or {}).get("v17_octo_trend") or {})
-    rel = ((meta.get("daily") or {}).get("signal_json")
-           or "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.json")
-    path = os.path.join(_ROOT, rel.replace("/", os.sep))
-    if not os.path.exists(path):
-        return None
-    try:
-        d = json.loads(_read(path))
-    except json.JSONDecodeError:
-        return None
-    legs = d.get("legs") or []
-    if not legs:
-        return None
-    buys = [x for x in legs if x.get("action") == "加仓" and float(x.get("act") or 0) > 0]
-    sells = [x for x in legs if x.get("action") == "减仓" and float(x.get("act") or 0) < 0]
-    ups = [x for x in legs if x.get("state") == "急涨"]
-    # 「允许持有」的四个态：急涨 100% / 慢涨 50% / 弱回调 100% / 强反弹 50%
-    # （2026-11-24 用户要求把 强反弹 也纳入）。直接由 legs 反推，不再只吃产物里的
-    # `hold_ok` —— 那只含前三个态，读取它会让 强反弹 永远缺席。
-    hold = [dict(code=x.get("code"), name=x.get("name"), state=x.get("state"),
-                 cap=float(x.get("cap") or 0), pos=float(x.get("pos") or 0))
-            for x in legs if x.get("state") in _V17_HOLD_STATES]
-    hold = sorted(hold, key=lambda y: (-float(y.get("pos") or 0), str(y.get("name"))))
-    avg = sum(float(x.get("pos") or 0) for x in legs) / len(legs)
-    cnt = {}
-    for x in legs:
-        cnt[str(x.get("state"))] = cnt.get(str(x.get("state")), 0) + 1
-    dist = " / ".join(f"{k} {v}" for k, v in
-                      sorted(((k, v) for k, v in cnt.items() if k != "暖机"),
-                             key=lambda kv: -kv[1]))
-
-    def _tag(x):
-        t = (f"{x.get('name')}(`{x.get('code')}`) "
-             f"{float(x.get('pos_prev') or 0):.0%}→{float(x.get('pos') or 0):.0%}")
-        _st = float(x.get("stuck") or 0)      # 场外锁仓（2026-12-08，`strategies/_exec_gate.py`）
-        if _st > 1e-9:
-            t += f"（场外锁 {_st * 100:.0f}pp，可执行 {float(x.get('pos_exec') or 0):.0%}）"
-        return t
-
-    # 明细固定四行（顺序 = 加仓 / 减仓 / 允许持有 / 八态统计），空的时候写「无」，
-    # 保证同一张表逐行对齐、不会因为哪天没有加仓就少一行。
-    parts = []
-    parts.append("**加仓：**" + ("、".join(_tag(x) for x in buys) if buys else "无"))
-    parts.append("**减仓：**" + ("、".join(_tag(x) for x in sells) if sells else "无"))
-    if hold:
-        items = "、".join(f"{h.get('name')}(`{h.get('code')}`) {h.get('state')}" for h in hold[:12])
-        parts.append("**允许持有（急涨/慢涨/弱回调/强反弹）：**" + items
-                     + (f" 等 {len(hold)} 只" if len(hold) > 12 else ""))
-    else:
-        parts.append("**允许持有（急涨/慢涨/弱回调/强反弹）：**无")
-    _n_lock = sum(1 for x in legs if float(x.get("stuck") or 0) > 1e-9)
-    parts.append("**八态统计：**" + (dist or "—") + f" · 平均仓位 {avg:.0%}"
-                 + (f" · 场外锁仓 {_n_lock} 只（卖单顺延）" if _n_lock else ""))
-    if buys:
-        act, label = "buy", f"加 {len(buys)}"
-    elif sells:
-        act, label = "sell", f"减 {len(sells)}"
-    else:
-        act, label = "hold", "无动作"
-    return (_row("V17 八态", f"加 {len(buys)} · 减 {len(sells)} · 满仓 {len(ups)}", act, label,
-                 "\n".join(parts)),
-            len(buys), len(sells), avg, d.get("as_of"), len(hold))
-
-
-# V20 波动层（v20_vol_layer）的「仓位前五」：只读其每日产物，不单独出卡，
-# 挂在板块5 技术指标卡 7 策略表下面（2026-12-16 用户要求）。
+# 板块5「技术指标」卡（2026-12-21 用户要求：只保留 V20 波动层，其余策略全部删掉；
+# 另列 rule_full/daily/_daily_ops.md 的最优策略仓位前五，旧 research/daily_top5/ 已删除）。
+# 人类维护表 = data/digest/board5/_tech_board5_picks.md；今日仓位目录 = `_TECH_BOARD5_POS`
+# （由 strategies/tech_indicators/research/_board5_positions.py 从 V20 每日产物与
+# rule_full 每日操作表生成），渲染期只读目录、不重算策略（与板块1/2 的 boardN 目录分工一致）。
+_TECH_BOARD5_POS = "data/digest/board5/_tech_board5_positions.json"
+_TECH_BOARD5_PICKS = "data/digest/board5/_tech_board5_picks.md"
 _V20_ROW_KEY = "V20 波动层 仓位前五"
-_V20_TOP_MARKS = "①②③④⑤"
+_RULE_OPS_ROW_KEY = "最优策略 仓位前五"
+_TOP_MARKS = "①②③④⑤"
 
 
-def _v20_top5_row():
-    """V20 ER 自适应波动层的仓位前五（31 只 ETF 逐标的，连续仓位）。
-
-    读 ``v20_vol_layer/daily/_v20_vol_layer_daily.json`` 的 ``summary.top5``；
-    旧产物没有该字段时按 ``legs[].state`` 降序取前五。产物缺失返回 ``None``。
-    返回 ``(row, as_of, avg_state, n_top, n_legs)`` —— 不产生买卖动作，不计入买卖统计。
-    """
-    meta = ((_DOC.get("strategies") or {}).get("v20_vol_layer") or {})
-    rel = ((meta.get("daily") or {}).get("signal_json")
-           or "strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.json")
-    path = os.path.join(_ROOT, rel.replace("/", os.sep))
-    if not os.path.exists(path):
-        return None
-    try:
-        d = json.loads(_read(path))
-    except json.JSONDecodeError:
-        return None
-    legs = d.get("legs") or []
-    if not legs:
-        return None
-    top = (d.get("summary") or {}).get("top5") or []
-    if not top:
-        top = sorted(legs, key=lambda x: (-float(x.get("state") or 0),
-                                          -float(x.get("target") or 0),
-                                          str(x.get("leg") or "")))[:5]
+def _v20_row_from_item(it):
+    """由 board5 目录的 V20 条目拼一行「仓位前五」（与旧版 _v20_top5_row 同格式）。"""
+    top = it.get("top5") or []
     items = []
     for i, x in enumerate(top[:5]):
-        mark = _V20_TOP_MARKS[i] if i < len(_V20_TOP_MARKS) else f"{i + 1}."
+        mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
         nm = x.get("name") or x.get("leg") or "—"
         code = x.get("leg") or x.get("code") or ""
         st = float(x.get("state") or 0)
@@ -670,220 +576,124 @@ def _v20_top5_row():
         if tgt is not None and abs(float(tgt) - st) > 1e-9:
             txt += f"→{float(tgt):.0%}"
         items.append(txt)
-    avg = sum(float(x.get("state") or 0) for x in legs) / len(legs)
-    detail = "、".join(items) + f"\n{len(legs)} 只平均仓位 {avg:.0%}（按现仓从高到低）"
-    row = _row(_V20_ROW_KEY, f"{len(legs)} 只 · 平均仓位 {avg:.0%}",
-               "hold", "仓位前五", detail)
-    return row, d.get("as_of"), avg, len(top[:5]), len(legs)
+    avg = float(it.get("avg_state") or 0)
+    n = int(it.get("n_legs") or len(it.get("legs") or []))
+    detail = "、".join(items) + f"\n{n} 只平均仓位 {avg:.0%}（按现仓从高到低）"
+    return _row(_V20_ROW_KEY, f"{n} 只 · 平均仓位 {avg:.0%}", "hold", "仓位前五", detail)
 
 
-# 技术指标「最终目标仓位」研究清单（daily_top5）：只读其每日 jsonl，不单独出卡，
-# 挂在板块5 技术指标卡 V20 行下面（2026-12-16 用户要求）。
-_TOP5_ROW_KEY = "最终目标仓位 前五"
-_TOP5_JSONL = "strategies/tech_indicators/research/daily_top5/_daily_top5.jsonl"
-
-
-def _top5_final_row():
-    """daily_top5 研究清单的最终目标仓位前五（27 只 ETF，取最后一行最新产物）。
-
-    读 ``strategies/tech_indicators/research/daily_top5/_daily_top5.jsonl`` 的
-    ``rows[].final_pos`` 降序前五；产物缺失或损坏返回 ``None``。
-    返回 ``(row, asof, n_mark, pool_n)`` —— 只是研究仓位清单，不计入买卖统计。
-    """
-    path = os.path.join(_ROOT, _TOP5_JSONL.replace("/", os.sep))
-    if not os.path.exists(path):
-        return None
-    d = None
-    try:
-        for line in _read(path).splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            obj = json.loads(line)
-            if isinstance(obj, dict) and obj.get("rows"):
-                d = obj
-    except (json.JSONDecodeError, OSError):
-        return None
-    if not d:
-        return None
-    rows = sorted(d.get("rows") or [],
-                  key=lambda x: (-float(x.get("final_pos") or 0),
-                                 str(x.get("code") or "")))
-    top = rows[:5]
-    if not top:
-        return None
-    pool_n = int(d.get("pool_n") or len(rows))
-    th = float(d.get("threshold") or 0.2)
-    n_mark = sum(1 for x in rows if float(x.get("final_pos") or 0) > th)
+def _rule_full_row_from_item(it):
+    """由 board5 目录的 rule_full 条目拼一行「最优策略 仓位前五」。"""
+    top = it.get("top5") or []
     items = []
-    for i, x in enumerate(top):
-        mark = _V20_TOP_MARKS[i] if i < len(_V20_TOP_MARKS) else f"{i + 1}."
+    for i, x in enumerate(top[:5]):
+        mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
         nm = x.get("name") or "—"
-        code = x.get("code") or ""
-        fp = float(x.get("final_pos") or 0)
-        combo = x.get("combo_best") or "—"
-        items.append(f"{mark} {nm}(`{code}`) **{fp:.1%}**（{combo}）")
-    detail = ("、".join(items) + f"\n{pool_n} 只标的 · 最终目标仓位 >{th:g} 共 {n_mark} 只"
-              "（按最终目标仓位从高到低）")
-    row = _row(_TOP5_ROW_KEY, f"{pool_n} 只 · >{th:g} 共 {n_mark} 只",
-               "hold", "仓位前五", detail)
-    return row, d.get("asof"), n_mark, pool_n
+        code = x.get("leg") or ""
+        strat = x.get("strategy") or ""
+        total = float(x.get("total") or 0)
+        txt = f"{mark} {nm}" + (f"(`{code}`)" if code else "")
+        if strat:
+            txt += f" {strat}"
+        txt += f" **{total:.1%}**"
+        items.append(txt)
+    avg = float(it.get("top5_avg_total") or 0)
+    n = int(it.get("n_kept") or len(it.get("legs") or []))
+    sharp = float(it.get("sharpe_min") or 0.6)
+    dropped = int(it.get("n_dropped") or 0)
+    detail = ("、".join(items)
+              + f"\n{n} 只（最优策略夏普≥{sharp:.2f}，剔除 {dropped} 只）按总仓位降序；"
+              + f"前五平均总仓位 {avg:.1%}")
+    return _row(_RULE_OPS_ROW_KEY, f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
+                "hold", "仓位前五", detail)
 
 
 def parse_tech_indicators(_cfg):
-    path = os.path.join(_ROOT, "strategies", "tech_indicators", "daily", "_daily_recommend.md")
-    lines = _read(path).splitlines()
-    as_of = _first_date(next((l for l in lines if "全池最新交易日" in l), ""))
-    detail = _table(_section(lines, "全标的明细"))
-    if not detail:
-        raise ValueError("markdown 明细表解析为空")
+    """板块5（技术指标）：2026-12-21 用户要求只保留 V20 波动层，其余策略全部删掉；
+    另列 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位（旧 daily_top5 已删）。
 
-    # 按「策略」聚合：每个指标策略一行，行内列出它自己的买入/卖出标的
-    # ★ 策略清单与列宽都从 strategies.json 的 daily.strategies 取（增删策略只改那里，
-    #   这里不再硬编码列数 —— 早先写死 cells[6:10] 会静默丢掉第 5 个及以后的策略列）。
-    names = [str(x) for x in ((_cfg.get("daily") or {}).get("strategies") or [])]
-    if not names:
-        raise ValueError("strategies.json 的 daily.strategies 为空")
-    ncol = len(names)
-    # 池内代码先取出来：下面的循环会用 `detail` 承接每行的明细文本（覆盖上表的 list），
-    # 之后再从 `detail` 里反推池代码会拿到单个字符。
-    pool_codes = {cells[0] for cells in detail if len(cells) >= 6 + ncol}
-    group = {n: {"buy": [], "sell": [], "hold": [], "none": [], "watch": [], "avoid": []}
-             for n in names}
-    amap = {"买入": "buy", "加仓": "buy", "卖出": "sell", "减仓": "sell",
-            "持有": "hold", "观察": "watch", "否决": "avoid", "空仓": "none"}
-    pool = 0
-    for cells in detail:
-        if len(cells) < 6 + ncol:
-            continue
-        pool += 1
-        code, name = cells[0], cells[1]
-        for strat, a in zip(names, cells[6:6 + ncol]):
-            group[strat][amap.get(a, "none")].append(f"{code} {name}")
-
-    # 行标签：MACD/V3/V6/V7 保持原样，两个状态机变种补上人话后缀（解析仍用原名匹配表头）
-    # ⚠ V6/V7 的样本外检验不通过（见各变种报告），标签带 ⚠ 防止与 MACD 等权误读
-    disp = {"V2": "V2 MACD+KDJ", "V3": "V3 MACD+BOLL",
-            "V6": "V6 打分制 ⚠", "V7": "V7 风格路由 ⚠",
-            "V11": "V11 MA", "V17": "V17 八态", "V22": "V22 超跌"}
-    # 样本外证据：只写「过不过」，具体数字留在策略报告里，避免看板变成论文
-    risk = {"V6": "样本外夏普 0.14，低于 MACD 0.54",
-            "V7": "真实样本外 0.41，低于 MACD 0.53"}
-    rows = []
-    for strat in names:
-        g = group[strat]
-        if g["buy"]:
-            act, label = "buy", f"买入 {len(g['buy'])}"
-        elif g["sell"]:
-            act, label = "sell", f"卖出 {len(g['sell'])}"
+    读 `data/digest/board5/_tech_board5_positions.json`（由
+    `strategies/tech_indicators/research/_board5_positions.py` 生成）。
+    """
+    cat = json.loads(_read(os.path.join(_ROOT, _TECH_BOARD5_POS)))
+    items = cat.get("items") or []
+    if not items:
+        raise ValueError(f"板块5 仓位目录为空：{_TECH_BOARD5_POS}")
+    rows, dates, by_key = [], [], {}
+    for it in items:
+        key = it.get("key")
+        by_key[key] = it
+        if key == "v20_vol_layer":
+            rows.append(_v20_row_from_item(it))
+        elif key == "rule_full_ops":
+            rows.append(_rule_full_row_from_item(it))
         else:
-            act, label = "hold", "无动作"
-        parts = []
-        if g["buy"]:
-            parts.append("买入：" + "、".join(g["buy"]))
-        if g["sell"]:
-            parts.append("卖出：" + "、".join(g["sell"]))
-        if g["watch"]:
-            parts.append("观察（差一票）：" + "、".join(g["watch"]))
-        if g["avoid"]:
-            parts.append("否决：" + "、".join(g["avoid"]))
-        if g["hold"] and len(g["hold"]) <= 10:
-            parts.append("持有：" + "、".join(g["hold"]))
-        if not parts:
-            parts.append(f"无买卖信号（持有 {len(g['hold'])} / 空仓 {len(g['none'])}）")
-        detail = "；".join(parts)
-        if strat in risk:
-            detail += f"｜⚠ {risk[strat]}"
-        rows.append(_row(disp.get(strat, strat), f"买 {len(g['buy'])} · 卖 {len(g['sell'])} · "
-                                f"持 {len(g['hold'])} · 空 {len(g['none'])}", act, label,
-                         detail))
+            raise KeyError(f"板块5 目录出现未知策略：{key}")
+        if it.get("as_of"):
+            dates.append(str(it["as_of"]))
+    v20 = by_key.get("v20_vol_layer") or {}
+    ops = by_key.get("rule_full_ops") or {}
+    as_of = max(dates) if dates else None
+    summ, stats, data_labels = [], [], []
 
-    n_buy = sum(len(group[n]["buy"]) for n in names)
-    n_sell = sum(len(group[n]["sell"]) for n in names)
-    # V17 只有在它**不在** daily.strategies 里时才挂成附加行（2026-12-11 起用户要求
-    # 把 V17 并进每日汇总，主表已有 V17 行，再追加就重复了）。
-    v17 = None if "V17" in names else _v17_row()
-    v20 = _v20_top5_row()
-    top5 = _top5_final_row()
-    active = [r for r in rows if r["act"] in ("buy", "sell")]
-    if v17:
-        rows.append(v17[0])
     if v20:
-        rows.append(v20[0])
-    if top5:
-        rows.append(top5[0])
-    if active:
-        badge = f"买 {n_buy} / 卖 {n_sell}"
-        tone = "buy" if n_buy else "sell"
-        summary = "；".join(f"{r['c']}：{r['a']}" for r in active)
+        v_avg = float(v20.get("avg_state") or 0)
+        v_avg_t = float(v20.get("avg_target") or 0)
+        v_n = int(v20.get("n_legs") or len(v20.get("legs") or []))
+        v_top = v20.get("top5") or []
+        v_up, v_down = v20.get("up") or [], v20.get("down") or []
+        v_top_txt = "、".join(
+            f"{x.get('name')} {float(x.get('state') or 0):.0%}" for x in v_top[:5])
+        summ.append(
+            f"V20 波动层：全池 {v_n} 只 ETF · 平均仓位 {v_avg:.0%}（目标 {v_avg_t:.0%}）· "
+            f"今日动作 上调 {len(v_up)} / 下调 {len(v_down)} · 前五 {v_top_txt}")
+        stats += [["全池", str(v_n)],
+                  ["V20 平均仓位", f"{v_avg:.0%}"],
+                  ["V20 平均目标", f"{v_avg_t:.0%}"],
+                  ["V20 今日动作", f"上调 {len(v_up)} / 下调 {len(v_down)}"]]
+        if v20.get("as_of"):
+            data_labels.append(f"V20 行情 {v20['as_of']}")
     else:
-        badge, tone = "无动作", "none"
-        summary = f"{ncol} 策略对全池 {pool} 只均无买入/卖出信号"
-    if v17:
-        summary += f" · V17 八态 加 {v17[1]} · 减 {v17[2]}"
-    # 各列数据日并不相同：V2/V3/V6/V7/V11 用当日行情，V17/V22 是状态机型、各自 scan 的落盘日
-    head_txt = "\n".join(lines[:8])
-    m9 = re.search(r"v9\s*数据日\D*(\d{4}-\d{2}-\d{2})", head_txt, re.I)
-    m10 = re.search(r"v10\s*数据日\D*(\d{4}-\d{2}-\d{2})", head_txt, re.I)
-    v9d, v10d = (m9.group(1) if m9 else None), (m10.group(1) if m10 else None)
-    data = f"ETF 行情 {as_of}"
-    if v9d or v10d:
-        data += f" · V9 {v9d or '—'} / V10 {v10d or as_of}"
-    if v17 and v17[4]:
-        data += f" · V17 {v17[4]}"
-    if v20 and v20[1]:
-        data += f" · V20 {v20[1]}"
-    if top5 and top5[1]:
-        data += f" · 最终仓位 {top5[1]}"
-    mis_note = _proxy_mismatch_note(pool_codes)
-    stats = [["全池", str(pool)], ["买入", str(n_buy)], ["卖出", str(n_sell)],
-             ["策略", str(ncol)]]
-    if v20:
-        stats.append(["V20 平均仓位", f"{v20[2]:.0%}"])
-    if top5:
-        stats.append(["最终仓位 >20%", f"{top5[2]} 只"])
-    v17_note = ""
-    if v17:
-        stats += [["V17 八态 加/减", f"{v17[1]} / {v17[2]}"],
-                  ["V17 持有许可", f"{v17[5]} 只"],
-                  ["V17 平均仓位", f"{v17[3]:.0%}"]]
-        v17_note = (f"最后一行「V17 八态」是 vol_legs v12 八态趋势的扩池版（{pool} 只场内 ETF，"
-                    "**ETF 自身量能**口径）：八态 → 仓位比例（非 0/1 择时）。"
-                    "明细分四行：加仓 / 减仓 / 允许持有（急涨 100% / 慢涨 50% / 弱回调 100% / "
-                    "强反弹 50%）/ 八态统计。「允许持有」只表示**可以拿**，"
-                    "不是买入指令，实际仓位还要过波动层与升格确认。"
-                    "与上面 7 个策略口径不同，读数不可直接互比；逐只状态见 "
-                    "strategies/tech_indicators/v17_octo_trend/daily/_v17_octo_daily.md。")
-    v20_note = ""
-    if v20:
-        v20_note = (
-            "\n\n最后一行「V20 波动层 仓位前五」是 ER 自适应波动层对全池 "
-            f"{v20[4]} 只 ETF 的逐标的仓位"
-            "（`仓位 = min(1, TV(ER)/vol20)`，不判涨跌方向、无买卖动作）：按现仓从高到低"
-            f"取前五并标 ①~⑤；数据日 {v20[1] or '—'}，与 7 策略口径不同、不计入买卖统计。"
-            "逐只见 strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.md。")
-    top5_note = ""
-    if top5:
-        top5_note = (
-            "\n\nV20 下方一行「最终目标仓位 前五」来自研究产物 daily_top5"
-            f"（`{_TOP5_JSONL}`）：每只标的用专属最优组合仓位 × v20 波动层后的"
-            "最终目标仓位，按最终目标仓位从高到低取前五并标 ①~⑤；"
-            f"数据日 {top5[1] or '—'}，是研究清单、非每日调度策略，也不计入买卖统计。"
-            "逐只见 strategies/tech_indicators/research/daily_top5/_daily_top5_report.md。")
+        v_avg = 0.0
+
+    if ops:
+        o_top = ops.get("top5") or []
+        o_avg = float(ops.get("top5_avg_total") or 0)
+        o_n = int(ops.get("n_kept") or len(ops.get("legs") or []))
+        o_sharp = float(ops.get("sharpe_min") or 0.6)
+        o_top_txt = "、".join(
+            f"{x.get('name')} {float(x.get('total') or 0):.1%}" for x in o_top[:5])
+        summ.append(
+            f"最优策略：夏普≥{o_sharp:.2f} 保留 {o_n} 只 · 前五平均总仓位 {o_avg:.0%} · "
+            f"前五 {o_top_txt}")
+        stats += [["最优策略保留", f"{o_n} 只"],
+                  ["最优前五平均", f"{o_avg:.0%}"]]
+        if ops.get("as_of"):
+            data_labels.append(f"最优策略指数冻结 {ops['as_of']}")
+    else:
+        o_avg = 0.0
+
+    badge = (f"V20 {v_avg:.0%} · 最优前五 {o_avg:.0%}" if v20 and ops
+             else (f"平均仓位 {v_avg:.0%}" if v20 else f"前五平均 {o_avg:.0%}"))
+    summary = "；".join(summ)
+    note = (
+        "**板块5 保留 V20 波动层 + 最优策略仓位前五**（2026-12-21 用户要求："
+        "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 全部删掉；"
+        "改为列入 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md` 的前五及仓位）。"
+        "V20 = ER 自适应波动层对全池 31 只 ETF 的逐标的仓位"
+        "（`仓位 = min(1, TV(ER)/vol20)`，不判涨跌方向、无买卖动作）：按现仓从高到低取前五并标 ①~⑤。"
+        "最优策略仓位前五 = 最优策略全历史夏普 ≥ 0.60 的标的按总仓位降序取前五"
+        "（总仓位 = 今日仓位 × 波动层仓位，最优策略已自带波动层时不重复叠乘）。"
+        "数据源：`strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.json`、"
+        "`strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`；"
+        "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
-        "tech_indicators", f"技术指标（{ncol} 策略）", as_of, badge, tone, summary, rows,
-        stats,
-        note="解析自 _daily_recommend.md（该策略只落 markdown）；2026-12-11 起每行只列"
-             "该策略的 ★ 有效标的（全历史策略年化 > 买入持有年化，附 Δpp），★ 不是今日买卖信号。"
-             "⚠ V6 不宜当独立 alpha；V17 是仓位分档、V22 是超跌回归且未稳定，"
-             "与其余 0/1 策略不可等权/直接互比。"
-            + v17_note
-            + v20_note
-            + top5_note
-            + mis_note,
-        src=_rel(path),
-        data=data,
+        "tech_indicators", "技术指标 · V20 波动层 / 最优策略仓位前五", as_of, badge,
+        "hold", summary, rows, stats, note=note,
+        src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
+        data=" · ".join(data_labels),
         cols=["策略", "动作统计", "动作", "该策略的操作明细"],
+        all_rows=True,
     )
 
 
@@ -1077,7 +887,12 @@ def _vol_v2_legs():
     _VOL_V2_CACHE[root] = ret
     return ret
 
-# 板块1：每项标的的「基准 × 最优策略」映射 —— README §9.1 在看板侧的唯一实现处。
+# 板块1「总策略」卡仓位目录（strategies/permanent/research/_board1_positions.py 生成）：
+# 六条波动腿的策略名/仓位跟随板块2主策略，其余腿保持 V7/V4/现金原来源。
+# 换某条腿的执行策略时改 data/digest/board1/_core_board1_picks.md 并重跑生成器。
+_PERM1_POS = "data/digest/board1/_core_board1_positions.json"
+
+# 板块1：每项标的的展示映射（名称 + 下单代码）—— README §9.1 在看板侧的唯一实现处。
 # 换某条腿的执行策略时，这里、README §9.1、strategies.json 的 note 三处一起改。
 # (key, 标的, 场外代码, 最优策略短名, 该策略的 daily 产物仓库相对路径)
 _PERM_BEST = {
@@ -1221,21 +1036,26 @@ def parse_permanent(_cfg):
     2026-11-23 起本卡也不再显示 §2 的 ±50% 倾斜权重（仍由 `_signal.py` 算，
     写在 `_permanent_report.md`）。
 
-    基准取 `_permanent_signal.json::base`（`rule.RAW` 的快照），策略仓位取各策略
-    自己的 `daily/_*_daily.json`；两者相乘即该项占总资产的比例。
+    基准取 `data/digest/board1/_core_board1_positions.json`（`rule.RAW` 快照，由
+    `strategies/permanent/research/_board1_positions.py` 生成）：六条波动腿的策略名与仓位
+    跟随板块2主策略，债/红利/现金腿仍按 V7/V4/现金原始产物解析；两者相乘即该项占总资产的比例。
     """
-    sig = json.loads(_read(os.path.join(
-        _ROOT, "strategies", "permanent", "daily", "_permanent_signal.json")))
-    base = sig.get("base") or {}
-    # 各腿 detail 里只有「动作词」时是冗余的（百分比已说明一切），只留有信息量的备注
-    # （债腿「整体满仓」、红利「减半（50%）· 008163/515080」、现金「恒 100%」）。
+    # 板块1 仓位目录：六条波动腿的策略名/仓位在生成阶段已按 board2 主策略解析好，
+    # 渲染期只读目录、不重算策略（与板块2 `_board2_positions.py` 的分工一致）。
+    cat = json.loads(_read(os.path.join(_ROOT, _PERM1_POS)))
+    items = {str(x.get("key")): x for x in (cat.get("items") or [])}
+    # 各腿 detail 里只有「动作词」时是冗余的（百分比已说明一切），只留有信息量的备注。
     trivial = {"", "none", "空仓", "持有", "买入", "卖出", "加仓", "减仓", "无动作"}
     rows, cur_tot, tgt_tot, n_empty, dates = [], 0.0, 0.0, 0, []
-    for key, (name, code, strat, rel) in _PERM_BEST.items():
-        b = float(base.get(key) or 0)
+    for key, (name, code, _strat, _relpath) in _PERM_BEST.items():
+        it = items.get(key)
+        if it is None:
+            raise KeyError(f"板块1 仓位目录缺腿 {key}：{_PERM1_POS}，请重跑 _board1_positions.py")
+        b = float(it.get("base") or 0)
         if b <= 0:
             continue
-        cur, tgt, as_of, detail = _perm_leg_pos(key, rel)
+        cur, tgt = float(it.get("cur") or 0), float(it.get("tgt") or 0)
+        as_of = it.get("as_of")
         if as_of:
             dates.append(str(as_of))
         cpp, tpp = b * cur, b * tgt
@@ -1244,22 +1064,28 @@ def parse_permanent(_cfg):
         if key != "cash" and tgt <= 0:
             n_empty += 1
         act = "buy" if tpp - cpp >= 0.05 else ("sell" if cpp - tpp >= 0.05 else "hold")
-        tip = str(detail or "").strip()
-        strat_txt = strat if tip in trivial else f"{strat}（{tip}）"
+        # 策略列：波动腿用目录里的「board2主策略 XXX」，其余腿沿用「来源（细节）」格式。
+        src = str(it.get("source") or "")
+        detail = str(it.get("strat") or "").strip()
+        if src == "板块2主策略":
+            strat_txt = detail
+        else:
+            strat_txt = _strat if detail in trivial else f"{_strat}（{detail}）"
         # 「基准*占比=总占比」列：主值一律是「当前」，目标只在确实要动时才跟在后面
         chg = abs(tgt - cur) >= 0.005
         mix_txt = f"{_pct(b)}*{_pct(cur * 100)}={_pct(b * cur)}"
         if chg:
             mix_txt += f" → **{_pct(b)}*{_pct(tgt * 100)}={_pct(b * tgt)}**"
         label = f"{name}（{code}）" if code else name
-        money_txt = _perm_money_txt(_perm_units(key, rel), b, cur, tgt)
+        units = [(str(u[0]), str(u[1]), float(u[2])) for u in (it.get("units") or []) if u]
+        money_txt = _perm_money_txt(units, b, cur, tgt)
         rows.append(_row(
             label, mix_txt, act, strat_txt, money_txt,
             cells=[label, {"v": strat_txt, "cls": "opt"},
                    {"v": mix_txt, "cls": f"num {act}"},
                    {"v": money_txt, "cls": "mny"}],
         ))
-    cash_pct = float(base.get("cash") or 0)
+    cash_pct = float((items.get("cash") or {}).get("base") or 0)
     data = ""
     if dates:
         lo, hi = min(dates), max(dates)
@@ -1281,8 +1107,9 @@ def parse_permanent(_cfg):
              "一行一个下单标的。债腿与货基行按 **V7 当日真实持仓**拆（`_v7_daily.json::leg_held` "
              "与现金腿 `rows`，与板块6 逐元对账；基准设定的 `012265/001512/003377` 三等分已不执行），"
              "红利低波按 V4 当日持仓权重（现为 `561060` + `018388` 各半），其余腿单标的。"
-             "债腿四只合计 29.99pp（V7 按 0.01pp 记账），与 30% 额度差 10 元属取整。策略映射与实测见 "
-             "`strategies/permanent/README.md` §9.1；"
+             "债腿四只合计 29.99pp（V7 按 0.01pp 记账），与 30% 额度差 10 元属取整。"
+             "六条波动腿策略名与仓位跟随板块2主策略（见 `data/digest/board1/_core_board1_picks.md`）；"
+             "策略映射与实测见 `strategies/permanent/README.md` §9.1；"
              "§2 的 ±50% 倾斜权重不在此卡显示（见 `strategies/permanent/daily/_permanent_report.md`）。"
              "各腿信号日不同（QDII 净值滞后 1-2 日、红利与 V7 是月度信号）。",
         src=_rel(os.path.join(_ROOT, "strategies", "permanent", "README.md")),

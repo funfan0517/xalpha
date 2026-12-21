@@ -45,7 +45,7 @@ Write-Host "      逐策略: strategies\tech_indicators\v2_macd_kdj/daily, v3_ma
 Write-Host "      V22: strategies\tech_indicators\v22_boll_rsi_reversion\daily\_v22_daily.md"
 Write-Host "      V17: strategies\tech_indicators\v17_octo_trend\daily\_v17_octo_daily.md"
 Write-Host "      V20: strategies\tech_indicators\v20_vol_layer\daily\_v20_vol_layer_daily.md"
-Write-Host "      看板: data\_daily_digest.html 板块5（v9/v10 的 dashboard html 需手动跑 _scan_report.py）"
+Write-Host "      看板: data\digest\_daily_digest.html 板块5（v9/v10 的 dashboard html 需手动跑 _scan_report.py）"
 Write-Host "[i] 7 策略: V2/V3/V6/V7/V11/V17/V22; 全池 = _universe.md 第三类(31 只, 见 _pool.py)."
 Write-Host "[i] ★ = 该策略在该标的上全历史年化跑赢买入持有（附 Δpp）, 只是历史优势, 不是今日买卖信号."
 Write-Host "[i] V17/V22 是状态机型, 由各自 scan/daily 先落盘, 汇总脚本只读产物; 盘中不重算."

@@ -76,7 +76,7 @@ R-18 的意图是「小变化不动手」，按原数值照抄反而违背规格
 
 | 数据 | 来源 | 缓存 |
 |---|---|---|
-| 10Y 国债收益率 | `data/_bt_caches/bond10y_d.csv`（仓库既有，2013 起） | 只读 |
+| 10Y 国债收益率 | `data/caches/bt/bond10y_d.csv`（仓库既有，2013 起） | 只读 |
 | 国债 1Y/3Y/10Y + AAA 中短票 3Y | akshare `bond_china_yield`（每次 ≤300 天分段抓） | `data/_curve.csv` |
 | SHIBOR-1W | akshare `macro_china_shibor_all` | `data/_shibor_1w.csv` |
 | `511260` + 四条腿净值 | xalpha `fundinfo`（货基走 `mfundinfo`） | `data/_nav_cache.json` |

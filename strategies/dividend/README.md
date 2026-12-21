@@ -23,7 +23,7 @@ strategies/dividend/
   pool.py              ① 跨版本共享数据层（池 / 净值 / 估值），被 9 个脚本 import
   _single_signal.py    ③ V3–V7 共用的贵度 / 横截面 / 回测引擎
   _compare_all.py      ③ 全版本总对比 → backtest/_compare_all_report.md
-  yield_hist.py        ② 数据生产：股息率月度历史 → data/_div_yield_m.csv
+  yield_hist.py        ② 数据生产：股息率月度历史 → data/valuation/_div_yield_m.csv
   pool_rule_v1.py      ③ 备选规则：利差读数卡 v1.0（并行，未替换 V0）
   v0_rank/             ★ V0 原打分策略
     rank.py · backtest_rank.py
@@ -49,7 +49,7 @@ strategies/dividend/
 | 类别 | 文件 |
 |---|---|
 | ① 跨版本共享 | `pool.py`（基金池 + 净值/估值数据层 + `_percentile` / `mom6` / `rsi14`）· `_single_signal.py`（V3–V7 引擎） |
-| ② 数据生产 | `yield_hist.py` → `data/_div_yield_m.csv` · `data/_bt_caches/ust10y_m.csv` |
+| ② 数据生产 | `yield_hist.py` → `data/valuation/_div_yield_m.csv` · `data/caches/bt/ust10y_m.csv` |
 | ② 策略数据 | `data/_dividend_pool.json` · `_fund_nav.json` · `_csindex_value.json` · `_index_peg.json` · `_mx_valuation.json` · `_valuation_snapshot.json` · `data/_csi_hist/` |
 | ③ **V0 回测** | `v0_rank/backtest_rank.py`（打分 / 窗权 walk-forward）→ `v0_rank/backtest/_rank_bt.{jsonl,json}` · `_rank_report.md` |
 | ④ V0 五指标边际 | `v0_rank/research/backtest_dims/backtest_dims.py` → `v0_rank/research/backtest_dims/_dims_bt.{jsonl,json}` · `_dims_report.md`（V0 专项分析，2026-12-15 从 `research/` 归拢至 v0_rank） |
@@ -148,7 +148,7 @@ strategies/dividend/
 > **2026-10-26 目录改名**：`spread_v1` → `v1_spread`、`temp_v2` → `v2_temp`，
 > 与 `v0_rank`/`v3_yield`…`v7_combo` 同构（`vN_<信号>`），产物文件名（`_v1_*` / `_v2_*`）不变。
 
-共享原始数据（属**数据类**，留在 `data/_bt_caches/`）：
+共享原始数据（属**数据类**，留在 `data/caches/bt/`）：
 `bond10y_m.csv`（10Y 中债**月频**，本策略读它算股债收益比）·
 `bond10y_d.csv`（10Y 中债**日频**，2026-10-28 由 `v9_temp5/data.py` 首次生产，供需要日频的场合复用）。
 
@@ -244,7 +244,7 @@ V0 打分的口径与已知边界（PE 分位 / RSI14 / 业绩分 / 月度再平
 
 `pool_rule_v1.py` 按外部规则《红利池操作规则 v1.0》实现「利差读数」，**不自动下单、不替换 V0（`v0_rank/rank.py`）**：
 
-- 核心：`利差 = 税后股息率 − 锚国债`；A 股锚 10Y 中债（`data/_bt_caches/bond10y_m.csv`），
+- 核心：`利差 = 税后股息率 − 锚国债`；A 股锚 10Y 中债（`data/caches/bt/bond10y_m.csv`），
   港股/QDII 锚 10Y 美债（**无源 → 该标的挂起、不给信号**）
 - 决策：分位 ≥70% 买入区 / 30–70% 持有 / <20% 或税后股息率 <3% 卖出；
   保险丝 = 红利(000922) − 全A(000300 近似) 40 日超额 >+10% → 仓位减半
@@ -256,8 +256,8 @@ V0 打分的口径与已知边界（PE 分位 / RSI14 / 业绩分 / 月度再平
 
 - 股息率月度历史：`yield_hist.py` 用**全收益指数 − 价格指数**的 250 日滚动差反推（真实实现股息率，
   无需派息率假设）。`000922` / `H30269` 有全收益版本；其余 4 只无 → 用中证红利的变化率**代理**（标 †）；
-  港股分红节奏不同，不做代理。产物 `data/_div_yield_m.csv`（数据类）。
-- 10Y 美债：FRED `DGS10` 月末（`data/_bt_caches/ust10y_m.csv`），美国财政部 CSV 为备用源。
+  港股分红节奏不同，不做代理。产物 `data/valuation/_div_yield_m.csv`（数据类）。
+- 10Y 美债：FRED `DGS10` 月末（`data/caches/bt/ust10y_m.csv`），美国财政部 CSV 为备用源。
   港股按美元锚给出**当前利差**，但缺港股股息率历史 → 分位仍不可用。
 
 **已知近似（报告逐项标 ⚠）**：可持续系数因缺派息率/FCF 统一取 1.0；

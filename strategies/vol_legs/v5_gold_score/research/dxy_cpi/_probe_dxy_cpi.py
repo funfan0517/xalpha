@@ -44,8 +44,8 @@ import factors as F  # noqa: E402
 import score as S    # noqa: E402
 
 OUT = os.path.join(_HERE, "_probe_dxy_cpi.md")
-DXY_CSV = os.path.join(F._DATA, "_dxy.csv")
-CPI_CSV = os.path.join(F._DATA, "_cpi.csv")
+DXY_CSV = os.path.join(F._DATA, "macro", "_dxy.csv")
+CPI_CSV = os.path.join(F._DATA, "macro", "_cpi.csv")
 CPI_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL"
 REFRESH = "--refresh" in sys.argv
 
@@ -130,7 +130,7 @@ def recs_monthly(gold, dxy, yoy):
     """月末观测 -> DataFrame(p, dxy, cpi, fwd1, fwd3)。与每日报告同源（`F.macro_monthly`）。"""
     t = F.macro_monthly(gold=gold, dxy=dxy, yoy=yoy)
     if t is None or not len(t):
-        raise RuntimeError("月频格子底表为空：检查 data/_gold_xau.csv / _dxy.csv / _cpi.csv")
+        raise RuntimeError("月频格子底表为空：检查 data/market/_gold_xau.csv / _dxy.csv / _cpi.csv")
     return t
 
 
@@ -331,9 +331,9 @@ def render(gold, dxy, recs):
     A("")
     A("> 由 `_probe_dxy_cpi.py` 生成。**检验对象**：外部研究《美元指数与通胀对黄金的影响研究》"
       "（2026-11-19）给出的 DXY × CPI 格子胜率，以及它草案里的 R-03d-1/2/3。")
-    A(f"> 数据：`data/_gold_xau.csv`（伦敦金现 {gold.index[0].date()} 起）、"
-      f"`data/_dxy.csv`（ICE 美元指数 {dxy.index[0].date()} 起，东财 100.UDI）、"
-      f"`data/_cpi.csv`（FRED CPIAUCSL，本月新增缓存）。")
+    A(f"> 数据：`data/market/_gold_xau.csv`（伦敦金现 {gold.index[0].date()} 起）、"
+      f"`data/macro/_dxy.csv`（ICE 美元指数 {dxy.index[0].date()} 起，东财 100.UDI）、"
+      f"`data/macro/_cpi.csv`（FRED CPIAUCSL，本月新增缓存）。")
     A(f"> 月频样本 **{recs['p'].iloc[0]} ~ {recs['p'].iloc[-1]}，{len(recs)} 个月**"
       "（外部文档只有 118 个月，本探针样本接近两倍）。无前视：DXY 日频 `shift(1)` 后取月末、"
       "CPI 用 **m−1 月**同比（m 月数据 m+1 月中才发布）。")

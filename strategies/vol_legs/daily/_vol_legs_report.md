@@ -106,8 +106,8 @@
 
 | 输入 | 当前值 | 来源 | 状态 |
 |---|---|---|---|
-| A500 ERP 分位 | null | data/_a500_pe_hist.csv + bond10y_m.csv | **不执行**(月度样本仅 25 个月 < 36 个月(3 年门槛) → 分位 null) |
-| 沪深300 ERP 分位 | 63% | data/_bt_caches/csi_000300.csv + bond10y_m.csv | 生效(136 个月度样本) |
+| A500 ERP 分位 | null | data/valuation/_a500_pe_hist.csv + bond10y_m.csv | **不执行**(月度样本仅 25 个月 < 36 个月(3 年门槛) → 分位 null) |
+| 沪深300 ERP 分位 | 63% | data/caches/bt/csi_000300.csv + bond10y_m.csv | 生效(136 个月度样本) |
 | 科创50 PB 分位 | null | data/_val_inputs.json | **不执行**(未维护) |
 | 恒生科技 ERP 分位 | null | data/_val_inputs.json | **不执行**(未维护) |
 | 纳指100 ERP 分位 | 5% | data/_val_inputs.json | 生效 |

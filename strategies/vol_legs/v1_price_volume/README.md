@@ -44,7 +44,7 @@ V1-2（`v1_2_ma_trend_pv/`，2026-11-07 新建）用 20/60/250 三条均线 + �
 删除的影响面（已同步处理）：
 
 1. `pipeline/strategies.json` 的 `v1_2_ma_trend_pv` 条目已移除（策略数 19 → 18）；
-2. `data/_ohlcv.json`（仓库级，判据「别的策略也会用」）**写入方只剩
+2. `data/market/_ohlcv.json`（仓库级，判据「别的策略也会用」）**写入方只剩
    `strategies/tech_indicators/v18_volume_notes/ohlcv.py`**；`v13_quad_9grid/data.py` 只读，
    其注释已改为指向 v18；
 3. 原 v5 的 `research/quad_pv/`（已随 v5 变种删除）原来 import 本目录的 `ma_trend_vol.prepare()`，

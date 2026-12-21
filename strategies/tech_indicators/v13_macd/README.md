@@ -9,7 +9,7 @@
 - **入场**：DIF 上穿 DEA（金叉）
 - **离场**：DIF 下穿 DEA（死叉）
 - **不看零轴**：`DIF>0` 过滤留给 v2 / v3，本变种保持原始口径
-- 参数 MACD(12,26,9)，指标由 `data/_indicators_hist.json` 预计算
+- 参数 MACD(12,26,9)，指标由 `data/market/_indicators_hist.json` 预计算
 
 ## 文件
 

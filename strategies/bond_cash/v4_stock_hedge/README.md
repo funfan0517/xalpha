@@ -103,5 +103,5 @@ python strategies/bond_cash/v4_stock_hedge/backtest.py
 python strategies/bond_cash/v4_stock_hedge/daily/_daily_scan.py
 ```
 
-依赖：`../v1_four_factor/data/_curve.csv`（v1 维护的中债曲线）+ `data/_bt_caches/csi_000300.csv`（仓库既有沪深300 日线）。
+依赖：`../v1_four_factor/data/_curve.csv`（v1 维护的中债曲线）+ `data/caches/bt/csi_000300.csv`（仓库既有沪深300 日线）。
 两者都**只读**，V4 不写任何共享缓存。

@@ -117,14 +117,15 @@ VOL_LEGS = [
     ("gold", "黄金", "gold"),
     ("kc50", "科创50", "kc50"),
 ]
-_RANK_DIR = os.path.join(_VOL, "research", "leg_rank")
-_RANK_BRIDGE = os.path.join(_VOL, "research", "leg_rank", "_holds.py")
+# 2026-12-20：旧 `research/leg_rank/` 目录删除，Holds 桥与采用清单迁入 `leg_rank_v2/`。
+_RANK_DIR = os.path.join(_VOL, "research", "leg_rank_v2")
+_RANK_BRIDGE = os.path.join(_VOL, "research", "leg_rank_v2", "_holds.py")
 _RANK_ADOPTED = os.path.join(_RANK_DIR, "_leg_rank_adopted.jsonl")
 _RANK_CACHE = {}
 
 
 def _rank_ctx():
-    """加载 `leg_rank/_combo.py` 的 Holds 桥与全历史采用清单（惰性、只加载一次）。"""
+    """加载 `leg_rank_v2/_combo.py` 的 Holds 桥与全历史采用清单（惰性、只加载一次）。"""
     if not _RANK_CACHE:
         spec = importlib.util.spec_from_file_location("combo_rank_holds", _RANK_BRIDGE)
         m = importlib.util.module_from_spec(spec)

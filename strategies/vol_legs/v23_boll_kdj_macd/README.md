@@ -1,7 +1,7 @@
 # V23 · BOLL + KDJ + MACD「黄金三角」（2026-12-11 从 tech_indicators/v4 复制）
 
 按用户要求把 `strategies/tech_indicators/v4_boll_kdj_macd/` 复制到本家族成为 **v23**，并把标的池从
-「`data/_universe.md` 前四类 54 只场内 ETF」换成 **vol_legs 七腿真实指数**（标的表见上级
+「`data/reference/_universe.md` 前四类 54 只场内 ETF」换成 **vol_legs 七腿真实指数**（标的表见上级
 [`README.md`](../README.md) §2.1，池 = `rule.LEG_ORDER`）。**规则本体与参数一字未改**；
 只改数据层与家族口径。
 
@@ -25,8 +25,8 @@
 | | 源 `tech_indicators/v4_boll_kdj_macd` | 本副本 v23 |
 |---|---|---|
 | 标的池 | 54 只场内 ETF | 七腿真实指数（黄金 = 场内 `518880`） |
-| 指标来源 | `data/_indicators_hist.json`（预计算） | `_gen_indicators.py` 现算（同源同函数，口径一致） |
-| 行情层 | `data/_long_klines.json` | `strategies/vol_legs/_idxcache.py`（OHLCV 全字段） |
+| 指标来源 | `data/market/_indicators_hist.json`（预计算） | `_gen_indicators.py` 现算（同源同函数，口径一致） |
+| 行情层 | `data/market/_long_klines.json` | `strategies/vol_legs/_idxcache.py`（OHLCV 全字段） |
 | 成本 / 计息 | 单边 5bp / 空仓 1.40% / 365 日历日 | 单边 10bp / 空仓 1.40% / 252 交易日（家族研究同尺） |
 | 预热 / 成交 | `WARMUP=60` / T+1 收盘成交 | 预热 300 根 / `state = target.shift(1)`（等价 T+1） |
 | 组合层 | 全池汇总 + 代表标的图 | **只做分腿**，无「一个组合仓位」 |

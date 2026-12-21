@@ -9,8 +9,8 @@
 价格 = 该市场**真实指数**收盘，量能 = 同源指数成交量；黄金无指数，用场内 `518880`。
 旧的场内 ETF 前复权对照口径已删除。
 
-指数库：A股 3 腿 + 美股 2 腿 + 恒生科技在 `data/_global_index_klines.json`
-（`SH000510` / `.NDX` / `.INX` / `HKHSTECH`）与 `data/_cn_index_klines.json`
+指数库：A股 3 腿 + 美股 2 腿 + 恒生科技在 `data/market/_global_index_klines.json`
+（`SH000510` / `.NDX` / `.INX` / `HKHSTECH`）与 `data/market/_cn_index_klines.json`
 （`SH000300` / `SH000688`）；黄金没有指数（现货 OTC 无量），退回 `518880`。
 本变种只用收盘价（九宫格不看量）；`open/high/low` 现在由 `_idxcache` 给出**真实值**
 （2026-11-13 起落库），只是本变种不读它们 —— schema 与 v12 保持一致。
@@ -45,9 +45,9 @@ def _load_idxcache():
 
 _idxcache = _load_idxcache()
 
-LIB = os.path.join(rule._ROOT, "data", "_ohlcv.json")
-GIDX_LIB = os.path.join(rule._ROOT, "data", "_global_index_klines.json")
-CN_IDX_LIB = os.path.join(rule._ROOT, "data", "_cn_index_klines.json")
+LIB = os.path.join(rule._ROOT, "data", "market", "_ohlcv.json")
+GIDX_LIB = os.path.join(rule._ROOT, "data", "market", "_global_index_klines.json")
+CN_IDX_LIB = os.path.join(rule._ROOT, "data", "market", "_cn_index_klines.json")
 
 # 腿 -> (库, 指数代码)。**权威表在 `_idxcache.LEGS`**，这里派生（黄金不在，退回 ETF）。
 IDX_MAP = {leg: (kind, code)

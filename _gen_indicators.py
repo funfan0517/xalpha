@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""由 data/_long_klines.json 为全部基金批量计算五大指标历史值，合并为单一文件。
+"""由 data/market/_long_klines.json 为全部基金批量计算五大指标历史值，合并为单一文件。
 
-输出: data/_indicators_hist.json
+输出: data/market/_indicators_hist.json
   结构: { _meta:{...}, <code>: { dates:[...],
            MA5, MA10, MA20, MA60,
            DIF, DEA, HIST,
@@ -22,8 +22,8 @@ import xalpha as xa
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
-SRC = os.path.join(DATA, "_long_klines.json")
-OUT = os.path.join(DATA, "_indicators_hist.json")
+SRC = os.path.join(DATA, "market", "_long_klines.json")
+OUT = os.path.join(DATA, "market", "_indicators_hist.json")
 
 META = {
     "source": "_long_klines.json (市价收盘价) + xa.get_daily xueqiu (volume)",

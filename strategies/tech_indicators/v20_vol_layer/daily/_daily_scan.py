@@ -3,10 +3,10 @@
 
 **来源**：`strategies/vol_legs/v10_vol_layer/daily/_daily_scan.py` 的副本
 （2026-12-16 复制进家族）。池 = `../_pool.py` 第三类 A 股行业主题 31 只 ETF，
-价格 = 家族共享 `data/_long_klines.json` 前复权收盘。
+价格 = 家族共享 `data/market/_long_klines.json` 前复权收盘。
 
 流程：
-1. **先刷新数据**：走家族 `data/_refresh_data.py::ensure_fresh()`（只写已收盘 bar）；
+1. **先刷新数据**：走家族 `data/tools/_refresh_data.py::ensure_fresh()`（只写已收盘 bar）；
    `--no-refresh` 用本地缓存，报告会标「未刷新」；
 2. 对每只标的各算：ER(20) 状态（逐标的覆盖档，未列者用全局两档）、`vol20`、目标仓位 `min(1, TV(ER)/vol20)`、
    与现仓的差、**下一次会动的阈值**、数据新鲜度；

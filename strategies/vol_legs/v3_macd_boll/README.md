@@ -49,7 +49,7 @@
 
 **与源变种的两处必然差异**（换池后绕不开）：
 
-1. MACD(12,26,9) / BOLL / ER **本地自算**。源变种读 `data/_indicators_hist.json`，那是场内 ETF 的
+1. MACD(12,26,9) / BOLL / ER **本地自算**。源变种读 `data/market/_indicators_hist.json`，那是场内 ETF 的
    预计算指标库，场外基金代码（`023299` 等）不在其中。算式与 `_gen_indicators.py` 一致
    （`ewm(span=...).mean()` + `rolling(w).mean()/std()`），实测在 `510300` 上与库值逐值吻合
    （最大差 5e-7，来自库的 4 位小数截断）。

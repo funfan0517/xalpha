@@ -6,7 +6,7 @@
   factors.py   因子库（唯一实现）: 均线 / ADX / MACD / 周线多头 / 量能 / 换手分位 /
                主力强度代理 / 分化度
   engine.py    统一状态机: 调仓窗口 + 目标仓位 + 回撤止损 + 持仓上限 + 逐日成本
-  data.py      标的池与行情面板（唯一池 data/_universe.md，本地缓存）
+  data.py      标的池与行情面板（唯一池 data/reference/_universe.md，本地缓存）
   backtest.py  回测入口      _reportbt.py    回测报告
   scan.py      每日信号扫描  _scan_report.py 每日操作报告
   

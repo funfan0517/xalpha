@@ -6,10 +6,10 @@
 
 口径（生产用单一路径 `etfrun`；`csindex` 仅 backtest 对照复现 v1.0 恒等式）：
 
-1. **股债收益差 = 股息率 − 10Y**（`SPREAD_KIND = "dy"`）：股息率取 `data/_div_yield_m.csv`
+1. **股债收益差 = 股息率 − 10Y**（`SPREAD_KIND = "dy"`）：股息率取 `data/valuation/_div_yield_m.csv`
    月度序列（000922 / H30269 真实，其余 4 只按 000922 变化率代理）；10Y 取中债日频。
 2. **PE / PB = etf.run 等权日频真实值**（`equalWeightedPeTtm` / `equalWeightedPbTtm`），
-   全池 6 只覆盖，落 `data/_etfrun_eva.csv`。**不是**「中证加权 PE + `PE × ROE` 合成 PB」。
+   全池 6 只覆盖，落 `data/valuation/_etfrun_eva.csv`。**不是**「中证加权 PE + `PE × ROE` 合成 PB」。
    ⚠ 等权 ≠ 加权：同一天 000922 等权 PE 12.04 vs 中证加权 9.23（差 30%），
    不要与外部「按加权 PE 分位」的说法直接对照。
 3. **权重原样保留** 35/20/16/15/14（外部规则 R0-1，禁改）。
@@ -146,21 +146,21 @@ SINA_DIR = os.path.join(DATA_DIR, "_sina")          # 标普系 ETF/LOF 价格�
 BT_DIR = os.path.join(_DIR, "backtest")
 DAILY_DIR = os.path.join(_DIR, "daily")
 
-BOND_CN = os.path.join(ROOT, "data", "_bt_caches", "bond10y_d.csv")      # 日频（本策略生产）
-BOND_CN_M = os.path.join(ROOT, "data", "_bt_caches", "bond10y_m.csv")    # 月频（历史兜底）
-BOND_US_M = os.path.join(ROOT, "data", "_bt_caches", "ust10y_m.csv")     # 月频
-DY_CSV = os.path.join(ROOT, "data", "_div_yield_m.csv")                  # 指数股息率月度历史（跨策略数据类）
+BOND_CN = os.path.join(ROOT, "data", "caches", "bt", "bond10y_d.csv")      # 日频（本策略生产）
+BOND_CN_M = os.path.join(ROOT, "data", "caches", "bt", "bond10y_m.csv")    # 月频（历史兜底）
+BOND_US_M = os.path.join(ROOT, "data", "caches", "bt", "ust10y_m.csv")     # 月频
+DY_CSV = os.path.join(ROOT, "data", "valuation", "_div_yield_m.csv")                  # 指数股息率月度历史（跨策略数据类）
 
 # 蛋卷 index_eva：指数 PE/PB 周频历史（免 token，跨策略数据类）。**只覆盖 3 只**：
 #   000922 -> SH000922 · H30269 -> CSIH30269 · 931157 -> CSI931157
 # 其中 931157 已于 2026-10-29 移出 V9 池，仅保留给 `research/_pb_real_check.py` 做口径对照。
-DJ_CSV = os.path.join(ROOT, "data", "_danjuan_eva.csv")
+DJ_CSV = os.path.join(ROOT, "data", "valuation", "_danjuan_eva.csv")
 DJ_CODE = {"000922": "SH000922", "H30269": "CSIH30269", "931157": "CSI931157"}
 
 # etf.run：指数 **日频** PE/PB（**等权**口径）历史，免 token，跨策略数据类。
 # 这是 V9 **唯一**的估值来源，全池 6 只全部覆盖：
 #   000922(2005→) · H30269(2005→) · 000824(2015→) · 000825(2015→) · 930955(2020→) · 931468(2021→)
-ETF_RUN_CSV = os.path.join(ROOT, "data", "_etfrun_eva.csv")
+ETF_RUN_CSV = os.path.join(ROOT, "data", "valuation", "_etfrun_eva.csv")
 ETF_RUN_CODE = {
     "000922": "CSI/000922", "H30269": "CSI/H30269", "930955": "CSI/930955",
     "931468": "CSI/931468", "000824": "CSI/000824", "000825": "CSI/000825",

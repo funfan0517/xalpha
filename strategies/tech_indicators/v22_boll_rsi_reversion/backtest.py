@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v22 回测入口 · 家族全池 ETF（优化版为主口径，视频原版做对照）。
 
-标的池 = 家族统一池 `../_pool.py`（`data/_universe.md` 第三类 A 股行业主题，2026-12-11 起 31 只）。
+标的池 = 家族统一池 `../_pool.py`（`data/reference/_universe.md` 第三类 A 股行业主题，2026-12-11 起 31 只）。
 默认口径 = `engine.PARAMS`（RSI20 + 无止损，见 `research/_optimize.md`）；
 对照 = `engine.PARAMS_BASE`（视频原版 RSI14 + 10% 止损）。
 

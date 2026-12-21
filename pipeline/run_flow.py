@@ -185,7 +185,7 @@ def cmd_scaffold(args):
     cfg = {
         "name": f"{name} (待规则化)",
         "source_methodology": "待填写: 方法论文档路径",
-        "universe": {"offshore_pool": "data/_universe.md",
+        "universe": {"offshore_pool": "data/reference/_universe.md",
                      "inner_mapping": f"strategies/{name}/rule.py (标的池)",
                      "note": "待按文档确定标的池范围"},
         "rules": [],
@@ -236,9 +236,9 @@ def cmd_scaffold(args):
 
 
 def _ensure_market_fresh():
-    """策略执行前：确保本地公用行情库(data/_long_klines.json)为最新。"""
+    """策略执行前：确保本地公用行情库(data/market/_long_klines.json)为最新。"""
     try:
-        data_dir = os.path.join(ROOT, "data")
+        data_dir = os.path.join(ROOT, "data", "tools")
         if data_dir not in sys.path:
             sys.path.insert(0, data_dir)
         import _refresh_data

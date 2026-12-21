@@ -38,7 +38,7 @@ OUT = os.path.join(_HERE, "_rate_mom_trend.md")
 
 NAV_CACHE = os.path.join(_PKG, "data", "_nav_cache.json")
 NAV_CACHE_V1 = os.path.join(_PKG, "v1_four_factor", "data", "_nav_cache.json")
-Y10 = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_d.csv")
+Y10 = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_d.csv")
 
 RF = 0.014          # 仓库统一无风险利率（货基）
 FEE = 0.0010        # 单边 10bp，与 v0 同口径
@@ -168,7 +168,7 @@ def main():
     A("")
     A("> 由 `strategies/bond_cash/research/rate_mom_trend/_rate_mom_trend.py` 生成，"
       "**研究试算，不进每日操作报告**。")
-    A("> 数据：`data/_bt_caches/bond10y_d.csv`（10Y 国债收益率）+ "
+    A("> 数据：`data/caches/bt/bond10y_d.csv`（10Y 国债收益率）+ "
       "`bond_cash/data/_nav_cache.json` / `v1_four_factor/data/_nav_cache.json`（场外累计净值）；"
       f"单边 {FEE * 1e4:.0f}bp、夏普 rf {RF:.2%}（另列 rf=0）。")
     A("")

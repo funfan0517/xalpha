@@ -4,7 +4,7 @@
 > 当前口径唯一：**六腿真实指数收盘 + 黄金场内 `518880`**，当前读数以本目录 `backtest/*.md` 与每日产物为准。
 
 > 规则源文件：`E:\qianwen\jijin\趋势许可九宫格规则_v1.3.md`（2026-11-10 定稿）。
-> 本策略把它实现成**可回测的许可层**，标的池是**场内 7 腿**（`data/_ohlcv.json`）。
+> 本策略把它实现成**可回测的许可层**，标的池是**场内 7 腿**（`data/market/_ohlcv.json`）。
 > 结构沿用原 v5 变种（现其状态机已下沉为共享模块 `../_trend_gate.py`）：`rule.py` 是参数权威源、
 > `engine.py` 是状态机、`backtest.py` 出报告。
 >
@@ -209,7 +209,7 @@ print(r["perf"], r["sm"]["diag"].iloc[-1])   # 年化/回撤/夏普 + 今日格�
 | `rule.py` | 参数权威源：7 腿诊断池 + `CORE_LEGS` 执行范围、S/P 阈值、九宫格 CAP 表、兜底、迟滞、费率 |
 | `research/_plot_grid.py` | 执行范围单腿图 + 许可热力图 → `research/_v13_grid_{a500,hs300}.png` |
 | `engine.py` | 指标 → 打分 → 格 → 许可解析 → 迟滞 → 兜底 → 仓位；`run()` 净值；`perf()` 指标 |
-| `data.py` | 只读 `data/_ohlcv.json`（不写、不刷新） |
+| `data.py` | 只读 `data/market/_ohlcv.json`（不写、不刷新） |
 | `backtest.py` | 逐腿回测 + 等权/等波动组合 + 当前格子 + 失效诊断 → `backtest/` |
 | `research/_sweep.py` | 参数敏感性（迟滞 / 兜底 / 不对称方向）→ `research/_v13_sweep.md` |
 | `research/_optimize.py` | P0/P1 落地验证、双向自适应迟滞、分段、与 v5 同口径 → `_v13_optimize.md` |
@@ -218,6 +218,6 @@ print(r["perf"], r["sm"]["diag"].iloc[-1])   # 年化/回撤/夏普 + 今日格�
 
 > 尚未接入 `pipeline/strategies.json` 与每日流程（用户未要求）。若要接，入口是 `backtest.py`，
 > 但每日扫描需要先确认场内 OHLCV 的刷新链路（现由
-> `tech_indicators/v18_volume_notes/ohlcv.py` 维护 `data/_ohlcv.json`，
+> `tech_indicators/v18_volume_notes/ohlcv.py` 维护 `data/market/_ohlcv.json`，
 > v1-2 已于 2026-11-10 删除）。
 > 机械规则输出，非投资建议。

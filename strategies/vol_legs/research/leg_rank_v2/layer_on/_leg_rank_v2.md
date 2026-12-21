@@ -1,7 +1,7 @@
 # 波动资产 · 选规则重研（统一开自适应波动层）
 
-> 生成 2026-12-18 · 脚本 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` · 判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank/_combo.py`。
-> 与原报告 `leg_rank/_leg_rank_pick_body.md` 的差异：**所有候选统一叠加 V10 自适应波动层后再排名**；原报告是关层口径（V10 退化为买入持有）。模拟结果，非投资建议。
+> 生成 2026-12-18 · 脚本 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` · 判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank_v2/_combo.py`。
+> 与原报告（旧 `leg_rank/_leg_rank_pick_body.md`，目录已删除）的差异：**所有候选统一叠加 V10 自适应波动层后再排名**；原报告是关层口径（V10 退化为买入持有）。模拟结果，非投资建议。
 
 ## 0. 冻结超参（看结果前定好）
 

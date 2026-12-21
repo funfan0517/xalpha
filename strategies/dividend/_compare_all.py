@@ -61,7 +61,7 @@ V2_PANEL = os.path.join(_DIR, "v2_temp", "backtest", "_v2_panel.jsonl")
 RANK_BT = os.path.join(_DIR, "v0_rank", "backtest", "_rank_bt.jsonl")
 V9_SUM = os.path.join(_DIR, "v9_temp5", "backtest", "_v9_bt_summary.json")
 V10_SUM = os.path.join(_DIR, "v10_resonance", "backtest", "_v10_bt_summary.json")
-CACHE = os.path.join(ROOT, "data", "_bt_caches")
+CACHE = os.path.join(ROOT, "data", "caches", "bt")
 
 BASE = "基准：7 只等权"
 VARIANTS = ("时间：板块贵度择时", "横截面：最便宜 2 只", "横截面 top2 + 时间择时")

@@ -6,10 +6,10 @@
 
 ## 1. 输入数据
 - 沪深300：中证官网 `index-perf` 的日频收盘 + `peg`（= 市盈率，滚动口径）
-  → 缓存 `data/_bt_caches/csi_000300.csv`（`date,close,peg`，跨策略数据类）
+  → 缓存 `data/caches/bt/csi_000300.csv`（`date,close,peg`，跨策略数据类）
 - 10Y 国债到期收益率（%）：东财 `RPTA_WEB_TREASURYYIELD` 日频
   → 本变种自用 `v4_erp_band/data/bond10y_long.csv`（25 年）。**不写**共享的
-  `data/_bt_caches/bond10y_d.csv`：那份由股息策略生产，按 12 年窗口整体覆盖，
+  `data/caches/bt/bond10y_d.csv`：那份由股息策略生产，按 12 年窗口整体覆盖，
   会把本变种需要的历史截短（见 `load_bond10y` 的说明）
 - 日期对齐：以**沪深300 交易日**为基准；国债在非交易日缺值时**前向填充**（`ffill_limit` 天），
   超过上限即剔除该日；PE 同法处理。两者取交集后不 drop 任何一腿 —— 「数据不足 → 不做信号」。
@@ -54,7 +54,7 @@
 - `bond_synthetic()`：**用 10Y 收益率合成**一只国债指数 —— 日收益 = 票息 `y/252` − 久期
   `D×Δy`（默认 D = 8）。好处：与信号**同一个 instrument**、且历史覆盖到 2002 年；
   坏处：忽略凸性与骑乘，是近似。
-- `bond_real()`：真实债券基金 `003377` 的累计净值（`data/_bt_caches/nav_003377.csv`，
+- `bond_real()`：真实债券基金 `003377` 的累计净值（`data/caches/bt/nav_003377.csv`，
   2016-09 起）—— 真金白银能拿到的收益，但样本短、且是信用债为主的久期（约 3~4）。
 
 回测主口径 = `bond_synthetic`（长样本），稳健性表里给 `bond_real`。
@@ -89,11 +89,11 @@ import rule    # noqa: E402
 LABEL = "V4 股债利差通道"
 
 # ---------------------------------------------------------------- 数据文件（跨策略数据类）
-_HS300_CSV = os.path.join(_ROOT, "data", "_bt_caches", "csi_000300.csv")
-_HS300_TR_CSV = os.path.join(_ROOT, "data", "_bt_caches", "csi_H00300.csv")
-_BOND_SHARED = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_d.csv")
+_HS300_CSV = os.path.join(_ROOT, "data", "caches", "bt", "csi_000300.csv")
+_HS300_TR_CSV = os.path.join(_ROOT, "data", "caches", "bt", "csi_H00300.csv")
+_BOND_SHARED = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_d.csv")
 _BOND_LONG = os.path.join(_HERE, "data", "bond10y_long.csv")     # 本变种自用（25 年）
-_BOND_FUND = os.path.join(_ROOT, "data", "_bt_caches", "nav_003377.csv")
+_BOND_FUND = os.path.join(_ROOT, "data", "caches", "bt", "nav_003377.csv")
 
 _CSI_URL = "https://www.csindex.com.cn/csindex-home/perf/index-perf"
 _BOND_URL = "https://datacenter.eastmoney.com/api/data/get"
@@ -201,7 +201,7 @@ def _cache_fresh(path, days=CACHE_DAYS):
 def _merge_write(path, new, cols):
     """把新抓到的序列并进缓存（**并集，新值覆盖旧值**）后写回，绝不截断历史。
 
-    共享缓存（`data/_bt_caches/`）里可能已有别的策略写到更晚/更早的日期，
+    共享缓存（`data/caches/bt/`）里可能已有别的策略写到更晚/更早的日期，
     所以这里只做「单调增厚」，不整体替换。
     """
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -338,7 +338,7 @@ def _read_yield_csv(path):
 def load_bond10y(refresh=False, days=CACHE_DAYS):
     """10Y 中债日频（%）Series(index=日期)。
 
-    ⚠ **不写共享缓存** `data/_bt_caches/bond10y_d.csv`。
+    ⚠ **不写共享缓存** `data/caches/bt/bond10y_d.csv`。
     那个文件由股息策略生产（`dividend/v9_temp5/data.py::load_bond_cn`），它按 **12 年窗口
     整体覆盖**写入 —— 2026-10-30 实测：本变种把历史补到 2002 年，股息流程跑一次就被截回
     2013-09，于是本变种的样本起点和债券腿年化**静默变化**（4.88% → 4.88% 但债券 4.18% → 4.77%）。

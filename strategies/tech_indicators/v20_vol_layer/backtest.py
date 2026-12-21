@@ -4,7 +4,7 @@
 **来源**：`strategies/vol_legs/v10_vol_layer/backtest.py` 的副本（2026-12-16 复制进家族）。
 规则本体与硬断言照搬 V10，**唯一改动是标的池与数据来源**：
 池 = `../_pool.py` 的第三类「A股行业主题」31 只 ETF，价格 = 家族共享
-`data/_long_klines.json` 的前复权收盘（不含成交量）。
+`data/market/_long_klines.json` 的前复权收盘（不含成交量）。
 
 口径（沿用 V10，与家族其余变种不同，见 README §6）：
 - 信号与回测 = 该 ETF 前复权收盘；场内成交，T+1 收盘；
@@ -194,7 +194,7 @@ def main():
     L = [
         "# 技术指标家族 · V20：ER 自适应波动层（日频 · 无涨跌方向 · 连续仓位）",
         f"> 池 = **家族第三类 A 股行业主题 {len(vl.POOL)} 只 ETF**"
-        "（`../_pool.py` = `data/_universe.md` 第三类）。",
+        "（`../_pool.py` = `data/reference/_universe.md` 第三类）。",
         f"> {vl.vdata.us_signal_exec_desc()}；"
         f"空仓按货基 {vl.CASH_ANNUAL:.2%} 计息 · 单边成本 {p0['COST']:.1%}。",
         "> 规则权威源 `v20_vol_layer/vol_layer.py` 顶部常量；本变种为 V10 副本（池与数据已换为 31 只 ETF）。",

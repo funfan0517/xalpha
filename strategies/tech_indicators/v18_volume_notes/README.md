@@ -10,7 +10,7 @@
 > ① 腿表/成本/现金利率**冻结**成本目录的 `legs.py`（不再 import `vol_legs.rule`）；
 > ② 绩效函数**冻结**成 `metrics.py`（不再 import `vol_legs.engine`）——
 > v18 因此可以脱离 vol_legs 独立跑，代价是那两张表要手动同步（见 `legs.py` 顶部注释）。
-> 同时 OHLCV 行情库从 `strategies/vol_legs/data/` 上移到仓库 `data/_ohlcv.json`
+> 同时 OHLCV 行情库从 `strategies/vol_legs/data/` 上移到仓库 `data/market/_ohlcv.json`
 > （两个家族共用，AGENTS.md §8.1；原另一个写入方 v1-2 已于 2026-11-10 删除）。
 
 ## 一句话
@@ -23,11 +23,11 @@
 全部判据建立在**成交量与影线**上（D1 高量 / D3 实体上影下影 / D8 观察窗），而场外复权净值
 只有一条收盘净值 —— 没有量、没有开高低，规则一条也算不出来。
 
-→ 只能走**场内 ETF 前复权日线 OHLCV**（仓库级 `data/_ohlcv.json`）。
+→ 只能走**场内 ETF 前复权日线 OHLCV**（仓库级 `data/market/_ohlcv.json`）。
 代价有两条，都写在报告里：① 美股两腿只能用人民币 ETF 代理（多一层汇率）；
 ② 停牌/一字板会挡住成交（已实现「顺延并单独计数」）。
 
-行情库：**`data/_ohlcv.json`**（仓库级；2026-11-07 从 `v1_2_ma_trend_pv/data/` 上移到
+行情库：**`data/market/_ohlcv.json`**（仓库级；2026-11-07 从 `v1_2_ma_trend_pv/data/` 上移到
 vol_legs 家族级，2026-11-09 再上移到仓库 `data/` —— 判据是「别的策略家族也会用」，
 AGENTS.md §8.1）。原来由本变种与 v1-2 两个写入方共同维护，
 **2026-11-10 v1-2 删除后只剩本目录的 `ohlcv.py` 写它**（`vol_legs/v13_quad_9grid/data.py` 只读）。
@@ -41,7 +41,7 @@ v18_volume_notes/
 ├── vol_notes.py              # 规则权威源：CFG(规格 §9 镜像) + 定义层 + 信号层 + 状态机 + 记账
 ├── legs.py                   # 七腿目标带 / 现金利率 / 额度（冻结自 vol_legs/rule.py，需手动同步）
 ├── metrics.py                # 绩效函数 年化/回撤/夏普/Calmar（冻结自 vol_legs/engine.py）
-├── ohlcv.py                  # 数据层：`data/_ohlcv.json` + 规格 §8 适用边界 + 量能失真检验
+├── ohlcv.py                  # 数据层：`data/market/_ohlcv.json` + 规格 §8 适用边界 + 量能失真检验
 ├── backtest.py               # 判据三档 → 信号层分布 → 逐腿/组合层 → 分段 → 消融（规格 §9 的顺序）
 ├── daily/_daily_scan.py      # 每日操作清单（**手跑**，不进流程）
 ├── research/_plot_v18.py     # 三张图：单腿三格 / 判据三档 / 组合层
@@ -112,7 +112,7 @@ v18_volume_notes/
 
 ## 全池 54 只横截面（2026-12-11 扩库）
 
-`data/_ohlcv.json` 已从 7 腿扩到家族全池 54 只；`backtest_pool.py` 把同一套规则逐票套到 54 只
+`data/market/_ohlcv.json` 已从 7 腿扩到家族全池 54 只；`backtest_pool.py` 把同一套规则逐票套到 54 只
 （单票满仓、T+1 开盘、5bp + 货基 + 365），产物 `backtest/_v18_pool_bt.{jsonl,md}`，
 逐票行供 `_comparison_all.md` 的 A 表。
 
@@ -148,7 +148,7 @@ python strategies/tech_indicators/v18_volume_notes/research/_plot_v18.py
 ## 与其它变种的关系
 
 - 数据同源：场内 ETF OHLCV 口径（原来的另一用户 `vol_legs/v1_2_ma_trend_pv` 已于 2026-11-10 删除，
-  现由本变种与只读的 `vol_legs/v13_quad_9grid` 共用 `data/_ohlcv.json`）。
+  现由本变种与只读的 `vol_legs/v13_quad_9grid` 共用 `data/market/_ohlcv.json`）。
 - 结论同向：`v12_support_gate`（「跌破支撑就走」在 ETF 上既亏收益也不减回撤）
   与本变种的 S1/S10「破位清仓」是同一个现象的两个独立证据。
 - **不上线**：不注册 `pipeline/strategies.json`、不进 `run_daily_*.ps1`、不出每日看板卡。

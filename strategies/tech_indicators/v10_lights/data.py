@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 r"""标的池与行情面板（三个策略共用）。
 
-标的池唯一入口是 data/_universe.md（由 pipeline/universe.py 派生），**禁止在此硬编码**。
+标的池唯一入口是 data/reference/_universe.md（由 pipeline/universe.py 派生），**禁止在此硬编码**。
 
 两条数据路径, 保持与原实现一致（无损合并阶段不改变任何取数口径）:
   * load_bars(code)  —— 逐标的 `xa.get_daily` 原始日线。
   * load_panels()    —— 全池宽表面板, 本地缓存（命中缓存时不联网）。
 
 **收盘口径（2026-12-02 起）**：`load_panels` 默认只返回**已收盘**的 bar
-（判据 `data/_market_clock.py`：A 股 15:05）。上游在盘中给的当天半根
+（判据 `data/tools/_market_clock.py`：A 股 15:05）。上游在盘中给的当天半根
 （成交量只有全天的 5~6 成）会让「量比 / 资金衰竭 / 放量上涨」一类门槛与灯失真，
 而扫描结果是要进每日操作报告的，报告必须按收盘价出。盘中口径只在
 `pipeline/intraday_preview.py` 里用 `intraday=True` 显式打开（写临时缓存）。
@@ -38,7 +38,7 @@ CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "_light
 
 _FIELDS = ("open", "high", "low", "close", "volume")
 
-# 唯一池: data/_universe.md 中「有场内对应」且属于**前四类**的行（唯一实现见 ../_pool.py）
+# 唯一池: data/reference/_universe.md 中「有场内对应」且属于**前四类**的行（唯一实现见 ../_pool.py）
 ALL_POOL = _pool.rows()
 
 # ---- 标的池口径 ----
@@ -50,8 +50,8 @@ ALL_POOL = _pool.rows()
 #   宽基/另类 563360/588000/510300/515810 + 策略商品 515080(红利)/159201(自由现金流)
 #   /161226(白银)/518880(黄金)。其余无场内代码的行(008163/007760 等) 本就不在内池。
 #   故调整 KEEP_CATS 为以下三类, 池子 23 -> 31 只; 下游一切按 POOL 驱动, 无需改别处。
-# 2026-10-28 并入 tech_indicators 家族成为变种 v10: **标的池与家族统一**（data/_indicators_hist.json
-#   ∩ data/_long_klines.json 的全池场内 ETF），故 KEEP_CATS 置 None 恢复全池。
+# 2026-10-28 并入 tech_indicators 家族成为变种 v10: **标的池与家族统一**（data/market/_indicators_hist.json
+#   ∩ data/market/_long_klines.json 的全池场内 ETF），故 KEEP_CATS 置 None 恢复全池。
 # 2026-10-28 池口径再收窄: 全家族统一为 _universe.md **前四类**（54 只, 见 ../_pool.py）。
 #   往下游一切仍按 POOL 驱动, 无需改别处。
 KEEP_CATS = None
@@ -69,7 +69,7 @@ def sh(code):
 
 
 def _clock():
-    """按**路径**加载 `data/_market_clock.py`（半成品 bar 的唯一判据）。
+    """按**路径**加载 `data/tools/_market_clock.py`（半成品 bar 的唯一判据）。
 
     不写成 `import _market_clock`：那需要把 `data/` 挂到 sys.path，而那里有
     `_refresh_data.py` 等模块，与本家族按脚本目录解析的 `import data` 容易串味。
@@ -79,7 +79,7 @@ def _clock():
     if mod is not None:
         return mod
     import importlib.util
-    path = os.path.join(_ROOT, "data", "_market_clock.py")
+    path = os.path.join(_ROOT, "data", "tools", "_market_clock.py")
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -124,7 +124,7 @@ def load_panels(refresh=False, cache=CACHE, ffill=False, intraday=False):
     """OHLCV 宽表: {field: DataFrame(index=日期, columns=code)}。
 
     `intraday=False`（**默认 = 收盘口径**）: 丢掉每个标的尾部**尚未收盘**的 bar
-    （判据 `data/_market_clock.py`，A 股 15:05）。盘中跑到 14:xx 时上游给的当天半根
+    （判据 `data/tools/_market_clock.py`，A 股 15:05）。盘中跑到 14:xx 时上游给的当天半根
     成交量只有全天 5~6 成，会让「量比 / 资金衰竭 / 放量上涨」类门槛与灯失真 ——
     正式看板必须按收盘价出。旧缓存里残留的半根也会在这里被挡掉。
     `intraday=True`: 原样返回（供 `pipeline/intraday_preview.py` 的盘中预演；

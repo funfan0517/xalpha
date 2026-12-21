@@ -3,10 +3,10 @@
 
 从 `vol_legs/v12_octo_trend/backtest.py` 复制（2026-11-21，用户要求把 v12 搬进本家族）：
 **八态判定与分析口径不变**，改的有三处 ——
-- 标的：七腿 → `../_pool.py` 的家族场内 ETF（`data/_universe.md` 第三类，
+- 标的：七腿 → `../_pool.py` 的家族场内 ETF（`data/reference/_universe.md` 第三类，
   2026-12-11 起 31 只；此前是前四类 54 只）；
 - 数据：真实指数收盘 + 同源指数量能 → 场内 ETF 前复权收盘 + **ETF 自身成交量**
-  （`data/_etf_cv_klines.json`；家族没有这些标的的指数量能库）；
+  （`data/market/_etf_cv_klines.json`；家族没有这些标的的指数量能库）；
 - **净值时序（2026-12-10）**：`engine.run` 由 v12 的 `w.shift(1)`（T 日收盘成交）改为
   `w.shift(2)`（**T+1 日收盘成交**），与 tech_indicators 全家族统一。因此这里的年化/夏普
   与 v12 的报告**不同口径，不可直接横比**（同一策略下新口径普遍低一个隔夜跳空）。
@@ -123,13 +123,13 @@ def main():
     L = [
         "# V17 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）",
         "",
-        "> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护）；参考实现快照 "
+        "> 规则：`data/reference/_octo_trend_spec.md` **v1.2**（仓库内维护）；参考实现快照 "
         "`../vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify`。"
         "文字 → 参数的映射见 `rule.py`，"
         "六步判定链见 `engine.py::classify`；本文件复制自 " + _SRC + "，**判定一行未改**。",
         f"> 口径：{_PX_DESC} —— 八态里的回调/反弹强度**必须用量能**，"
-        "家族 `data/_long_klines.json` 只有收盘价，故本变种自带 "
-        "`data/_etf_cv_klines.json`（收盘 + 成交量）。"
+        "家族 `data/market/_long_klines.json` 只有收盘价，故本变种自带 "
+        "`data/market/_etf_cv_klines.json`（收盘 + 成交量）。"
         f"T 日收盘判态、**T+1 日收盘成交**（`w.shift(2)`）· 仓位比例 0%~100% · "
         f"空仓计货基 {rule.CASH_ANNUAL:.2%} · 摩擦单边 {rule.FEE_SIDE * 1e4:.1f}bp · "
         f"年化按 365 日历日 · 预热 {rule.WARMUP} 根。",

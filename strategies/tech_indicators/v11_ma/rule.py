@@ -25,8 +25,8 @@ def _arr(x):
 def signal(close, r):
     """按 MA 规则生成目标仓位序列（0/1，逐日因果）。
 
-    close: np.ndarray 收盘价；r: 指标字典（需 MA20 / MA60，来自 data/_indicators_hist.json）。
-    周期写死为 20/60：指标库只提供这两个均线序列，改周期需先在 data/_refresh_data.py 里补列。
+    close: np.ndarray 收盘价；r: 指标字典（需 MA20 / MA60，来自 data/market/_indicators_hist.json）。
+    周期写死为 20/60：指标库只提供这两个均线序列，改周期需先在 data/tools/_refresh_data.py 里补列。
     """
     n = len(close)
     fast, slow = _arr(r["MA20"]), _arr(r["MA60"])

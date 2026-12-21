@@ -474,7 +474,7 @@ def _report(dist, crit, sigrows, base, leg_infos, m_pool, m_bh, m_same, m_all,
         "# 技术指标 · V18 变种：成交量操盘笔记（阿牛智投笔记 2.0 第一章）",
         "",
         "> 规格：`E:/qianwen/jijin/成交量操盘笔记-回测规格.md`；参数权威源：`vol_notes.py::CFG`。",
-        "> **口径：场内 ETF 前复权日线 OHLCV**（`data/_ohlcv.json`）—— "
+        "> **口径：场内 ETF 前复权日线 OHLCV**（`data/market/_ohlcv.json`）—— "
         "本变种的全部判据都建立在成交量与影线上，场外净值没有量，规则一条也算不出来。",
         f"> 成交：**T 日收盘信号 → T+1 开盘成交**；一字板顺延并单独计数；仓位比例 0%~100%；"
         f"场内成本单边 {vn.FEE_ETF * 1e4:.0f}bp（免印花税）；空仓按货基 {vn.CASH_ANNUAL:.2%} 计息；"

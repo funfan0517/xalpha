@@ -78,7 +78,7 @@ def macro_note(m):
     年化/回撤/夏普均无改善，全样本作弊上界也只有 +0.05pp 年化。
     """
     if not m:
-        return "缺 `data/_dxy.csv` / `_cpi.csv` 缓存（不影响仓位）"
+        return "缺 `data/macro/_dxy.csv` / `_cpi.csv` 缓存（不影响仓位）"
     stat = (f"历史 n={m['n']}、1 月胜率 {m['win']:.0%}、均值 {m['mean']:+.2%}"
             if m["n"] else "该格历史无样本")
     return (f"DXY {m['dxy']:.1f} × CPI {m['cpi']:+.2f}%（{m['asof']}）→ 格子 "

@@ -2,7 +2,7 @@
 """波动资产 · V10 变种（全七腿 ER 自适应波动层）· 每日操作。
 
 流程：
-1. **先刷新数据**：真实指数长库 `data/_global_index_klines.json` / `_cn_index_klines.json`；
+1. **先刷新数据**：真实指数长库 `data/market/_global_index_klines.json` / `_cn_index_klines.json`；
    信号与回测价格同源；加 `--no-refresh` 用本地缓存，报告会标「未刷新」；
 2. 对每条腿各算：ER(20) 状态（逐腿趋势档/震荡档 TV）、`vol20`、
    目标仓位 `min(1, TV(ER)/vol20)`、与现仓的差、**下一次会动的阈值**、数据新鲜度；

@@ -41,7 +41,7 @@ except Exception:  # noqa
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _V16 = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_V16)))
-for _p in (_ROOT, os.path.join(_ROOT, "data"), os.path.dirname(_V16), _V16, _HERE):
+for _p in (_ROOT, os.path.join(_ROOT, "data", "tools"), os.path.dirname(_V16), _V16, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

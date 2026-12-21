@@ -4,7 +4,7 @@
 每个态对应一个**仓位许可上限**（100% / 50% / 20% / 0），再乘一层只压不加的波动层。
 
 **来源**：`strategies/vol_legs/v12_octo_trend/` 的**整套复制**（2026-11-21，用户要求）。
-规则本体是 [`data/_octo_trend_spec.md`](../../../data/_octo_trend_spec.md) **v1.2**（仓库内维护），
+规则本体是 [`data/reference/_octo_trend_spec.md`](../../../data/reference/_octo_trend_spec.md) **v1.2**（仓库内维护），
 参考实现快照在 `../vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py`
 （本目录 `engine.py::classify` 是逐句移植）。
 
@@ -12,7 +12,7 @@
 
 | 项 | v12（vol_legs） | 本变种（tech_indicators） |
 |---|---|---|
-| 标的 | 七腿（A500/沪深300/纳指/标普/科创50/恒科/黄金） | **家族全池 54 只场内标的**（`../_pool.py` = `data/_universe.md` 前四类；含 3 只 LOF — `501025` 香港银行、`161725` 白酒基金、`161226` 国投白银，按同一口径处理） |
+| 标的 | 七腿（A500/沪深300/纳指/标普/科创50/恒科/黄金） | **家族全池 54 只场内标的**（`../_pool.py` = `data/reference/_universe.md` 前四类；含 3 只 LOF — `501025` 香港银行、`161725` 白酒基金、`161226` 国投白银，按同一口径处理） |
 | 价格 | 六腿真实指数收盘 + 黄金 `518880` | 全部**场内 ETF 前复权收盘** |
 | 量能 | 同源**指数量能**（A股三腿共享 `SH000300`） | **ETF 自身成交量**（家族没有 54 只标的的指数量能库） |
 | 时序 | `w.shift(1)` = T 日收盘成交 | **`w.shift(2)` = T+1 日收盘成交**（2026-12-10 与家族统一） |
@@ -55,16 +55,16 @@
 strategies/tech_indicators/v17_octo_trend/
 ├── rule.py                  # 参数权威源：结构/态参数、CAP/CAP_OPT、波动层、成本、标的池
 ├── engine.py                # 指标 → classify(六步) → positions → run/perf（判定逐句移植 v12）
-├── data.py                  # 54 只 ETF 收盘+成交量（data/_etf_cv_klines.json，策略自有库）
+├── data.py                  # 54 只 ETF 收盘+成交量（data/market/_etf_cv_klines.json，策略自有库）
 ├── backtest.py              # 逐标的 + 组合 + 八态后验 + Δ夏普排序
 ├── daily/_daily_scan.py     # 每日八态与仓位（54 只）
 ├── backtest/_v17_octo_bt.md / .jsonl
 └── daily/_v17_octo_daily.md / .json
 ```
 
-**为什么自带一份行情库**：八态必须用成交量；家族 `data/_long_klines.json` 只有收盘价，
-`data/_ohlcv.json` 只有七只且扩到 54 只会让共享库从 0.9MB 涨到 ~13MB。故本策略维护精简库
-`data/_etf_cv_klines.json`（`dates/close/volume`，约 3.3MB，前复权）。
+**为什么自带一份行情库**：八态必须用成交量；家族 `data/market/_long_klines.json` 只有收盘价，
+`data/market/_ohlcv.json` 只有七只且扩到 54 只会让共享库从 0.9MB 涨到 ~13MB。故本策略维护精简库
+`data/market/_etf_cv_klines.json`（`dates/close/volume`，约 3.3MB，前复权）。
 
 ## 回测结论（`python .../backtest.py`，样本到 2026-11-20）
 

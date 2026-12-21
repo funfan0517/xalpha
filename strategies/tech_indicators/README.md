@@ -1,10 +1,10 @@
 # tech_indicators · 技术指标五大策略回测
 
-对 `data/_universe.md` **第三类「A 股行业主题」**中有场内对应、且 `data/_indicators_hist.json`
+对 `data/reference/_universe.md` **第三类「A 股行业主题」**中有场内对应、且 `data/market/_indicators_hist.json`
 有数据的**场内 ETF（2026-12-11 起 31 只）**，分别按 **MA / VOL / MACD / KDJ / BOLL** 五个指标策略做全历史回测。
 （2026-12-11 之前是前四类 54 只；当日按用户要求收窄到第三类，纯行业主题上做同名策略横比。）
 
-## 标的池（v1~v15 统一，唯一来源 `data/_universe.md`）
+## 标的池（v1~v15 统一，唯一来源 `data/reference/_universe.md`）
 
 | 类 | 名称 | 场内只数 | 是否入池 |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 
 - **不纳入**第五类「主动/量化」（无场内代理）与第六类「债券」（`511260 十年国债ETF`，风险属性与权益择时不同源）。
 - 池的唯一实现是 `_pool.py`（引擎 `backtest.py::load()` 与 v9/v10 的 `data.py` 都走它）；
-  **改池子只改 `data/_universe.md`**，代码里不放硬编码代码。
+  **改池子只改 `data/reference/_universe.md`**，代码里不放硬编码代码。
 - 2026-10-28 之前是内池全部 55 只（含债券那 1 只），当日改为前四类。
 - **2026-12-11 按用户要求收窄到第三类「A 股行业主题」（31 只）** —— 只在纯行业主题上做同名策略横比；
   前四类 54 只口径仅作历史对照（v22 当日曾短暂扩回前四类，同日已收回、跟随家族）。
@@ -70,10 +70,10 @@
 | **v13** | `v13_macd/` | DIF 金叉买入 · 死叉卖出（单指标基线 **MACD**，每日表 `MACD` 列） |
 | **v14** | `v14_kdj/` | K 上穿 D 且 K<20 买入 · K 下穿 D 且 K>80 卖出（单指标基线 **KDJ**） |
 | **v15** | `v15_boll/` | 触及/跌破下轨买入 · 触及/升破上轨卖出（单指标基线 **BOLL**） |
-| **v16** | `v16_trin/` | **TRIN（阿姆氏指标）市场广度择时**：全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日收盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%（状态机型，自带广度库 `data/_breadth_daily.json`） |
-| **v17** | `v17_octo_trend/` | **八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）**：三票多数决 + 5 日确认定结构 regime，态由 z20/rvol/关键位判定 → 八态映射成许可上限 → 波动层只压上限；套全池场内 ETF（2026-12-11 起第三类 31 只），输出**仓位比例**（非 0/1）。规则整套复制自 `vol_legs/v12_octo_trend`（2026-11-21），价格/量能改用 ETF 日线 `data/_etf_cv_klines.json`（收盘 + 成交量） |
+| **v16** | `v16_trin/` | **TRIN（阿姆氏指标）市场广度择时**：全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日收盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%（状态机型，自带广度库 `data/valuation/_breadth_daily.json`） |
+| **v17** | `v17_octo_trend/` | **八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）**：三票多数决 + 5 日确认定结构 regime，态由 z20/rvol/关键位判定 → 八态映射成许可上限 → 波动层只压上限；套全池场内 ETF（2026-12-11 起第三类 31 只），输出**仓位比例**（非 0/1）。规则整套复制自 `vol_legs/v12_octo_trend`（2026-11-21），价格/量能改用 ETF 日线 `data/market/_etf_cv_klines.json`（收盘 + 成交量） |
 | **v18** | `v18_volume_notes/` | **成交量操盘笔记（高量锚点 + 3 日观察窗）**：高量日 D0 → 定 S（实体低点）/ R（近 3 个锚点实体高点）→ 窗内按价/量/形态给 观/减/清/上车，输出**带内仓位** {0/0.5/1.0}；只套 7 只量价腿（`588000`/`513180`/`518880` 为上线池），OHLCV 口径、T+1 开盘成交（原 `vol_legs/v13_volume_notes`，2026-11-09 迁入改名 V18） |
-| **v20** | `v20_vol_layer/` | **ER 自适应波动层**（2026-12-16 整套复制自 `vol_legs/v10_vol_layer`）：`仓位 = min(1, TV(ER)/vol20)`，ER(20) 0.40/0.30 滞回切全局两档 TV 20%/10%、死区暂定 10pp/5日，无涨跌方向；标的改家族第三类 31 只 ETF（前复权收盘 `data/_long_klines.json`），`TV_BY_LEG` 空未标定。沿用 V10 口径（252 日年化 / 单边 0.1% / 夏普扣 1.40%，非家族 5bp/365），**不与家族其它变种横比**；`daily.enabled=false`，不进每日 6 策略表 / 看板 |
+| **v20** | `v20_vol_layer/` | **ER 自适应波动层**（2026-12-16 整套复制自 `vol_legs/v10_vol_layer`）：`仓位 = min(1, TV(ER)/vol20)`，ER(20) 0.40/0.30 滞回切全局两档 TV 20%/10%、死区暂定 10pp/5日，无涨跌方向；标的改家族第三类 31 只 ETF（前复权收盘 `data/market/_long_klines.json`），`TV_BY_LEG` 空未标定。沿用 V10 口径（252 日年化 / 单边 0.1% / 夏普扣 1.40%，非家族 5bp/365），**不与家族其它变种横比**；`daily.enabled=false`，不进每日 6 策略表 / 看板 |
 | **v22** | `v22_boll_rsi_reversion/` | **BOLL20/2 + RSI20 超跌均值回归**：`%b<0.1` 且 `RSI20<30` → T+1 收盘买，`%b>0.9` 或 `RSI20>70` 或 90 日超时 → T+1 收盘卖；全池逐票独立分仓，组合最多 15 只等权（2026-12-11 起跟随家族池 = 第三类 31 只） |
 
 > 本家族的每日操作是固定 **6 策略（MACD / V3 / V6 / V7 / V9 / V10）**；v1~v6 为手动入口。
@@ -115,7 +115,7 @@
 > （原 7bp 作废）、仓位比例 0%~100%（原 `heavy=1.5` 截断到 1.0）、空仓货基 1.40%、
 > 年化按 365 日历日；腿表/成本冻结在 `v18_volume_notes/legs.py`、
 > 绩效函数冻结在 `metrics.py`（不反向 import vol_legs）。
-> 行情库是**仓库级 `data/_ohlcv.json`**。原来的另一个写入方
+> 行情库是**仓库级 `data/market/_ohlcv.json`**。原来的另一个写入方
 > `vol_legs/v1_2_ma_trend_pv/ohlcv.py` 已随 V1-2 于 2026-11-10 删除，
 > **现在唯一的写入方是本目录的 `v18_volume_notes/ohlcv.py`**（`vol_legs/v13_quad_9grid` 只读）；
 > 写入方都在 15:05 前裁掉当日半成品 bar。
@@ -132,9 +132,9 @@
 python strategies/tech_indicators/backtest.py        # 五大基线并排对照（根报告）
 python strategies/tech_indicators/v11_ma/backtest.py # 任一单指标变种单独跑（v11~v15 同构）
 python strategies/tech_indicators/research/strategy_compare/compare.py         # 9 策略横截面（v2/3/4/6/7/11/13/17/22 统一重算）
-python strategies/tech_indicators/v16_trin/backtest.py   # TRIN 市场广度择时（需先建 data/_breadth_daily.json）
-python data/_refresh_breadth.py --full                   # 上一条的前置：回补全市场广度库
-python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓家族池 ETF 的收盘 + 成交量（data/_etf_cv_klines.json）
+python strategies/tech_indicators/v16_trin/backtest.py   # TRIN 市场广度择时（需先建 data/valuation/_breadth_daily.json）
+python data/tools/_refresh_breadth.py --full                   # 上一条的前置：回补全市场广度库
+python strategies/tech_indicators/v17_octo_trend/data.py --refresh   # V17 前置：抓家族池 ETF 的收盘 + 成交量（data/market/_etf_cv_klines.json）
 python strategies/tech_indicators/v17_octo_trend/backtest.py         # V17 八态趋势全池回测（逐标的 + 组合 + 八态后验）
 python strategies/tech_indicators/v17_octo_trend/daily/_daily_scan.py   # V17 每日仓位（家族池八态 · 产出 md/json）
 python strategies/tech_indicators/daily/_target_weights.py              # 组合目标权重（v22 超跌 + V3 趋势两 sleeve 合成）
@@ -165,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 
 拆开看则是 5 步：`v9_right_side/scan.py` → `v9_right_side/_scan_report.py` → `v10_lights/scan.py` → `v10_lights/_scan_report.py` → `daily/_daily_recommend.py`。
 
-- **先刷新行情**：`data/_refresh_data.py` 拉最新日线并重算指标；刷新失败的标的会被标 `❌`，陈旧数据标 `⚠️ 陈旧(日期)`，不作为最新信号。
+- **先刷新行情**：`data/tools/_refresh_data.py` 拉最新日线并重算指标；刷新失败的标的会被标 `❌`，陈旧数据标 `⚠️ 陈旧(日期)`，不作为最新信号。
 - 基于最新一根 K 线，对家族池场内 ETF（2026-12-11 起第三类 31 只）输出六个策略的当日动作（买入 0→1 / 卖出 1→0 / 持有 / 空仓；v9 的「观察/否决」与 v10 的「建仓」另计「其他」列），并给出 6 策略共振名单。
 - 六个策略的增删只改 `_daily_recommend.py` 顶部的 `STRATS` 一处（**并同步 `pipeline/strategies.json` 的 `daily.strategies`**，看板解析器按它动态取列）；MACD/V3/V6/V7 复用各变种自己的实现，v9/v10 读各自 `daily/*_scan_out.jsonl`，不重复维护。
 - 产物：`daily/_daily_recommend.md`。
@@ -204,7 +204,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 ## v16 TRIN（市场广度择时 · 不进每日 6 策略表）
 
 `v16_trin/` 的口径与其他变种不同：它的输入是**全市场**涨跌家数与涨跌成交额
-（`data/_breadth_daily.json`，由 `data/_refresh_breadth.py` 维护），输出是**一条**市场级信号，
+（`data/valuation/_breadth_daily.json`，由 `data/tools/_refresh_breadth.py` 维护），输出是**一条**市场级信号，
 执行标的是 510300。规则：TRIN 5 日均 > 1.4 连续 2 日 → 次日收盘买入 · 持有 20 个交易日收盘卖出 · 止损 -8%。
 
 - 回测（2015-01 ~ 2026-10，T+1 收盘口径）：年化 **+1.49%**、回撤 **-23.70%**、持仓 15.8%、28 笔、

@@ -6,10 +6,10 @@
 
 | 库 | 内容 | 为什么不够 |
 |---|---|---|
-| `data/_long_klines.json` | 池内代码的**只有收盘** | 没有成交量，八态里的四个态判不出来 |
-| `data/_ohlcv.json` | **七只**场内 ETF 的完整 OHLCV | 只有七只；扩到全池会让这份共享库从 0.9MB 涨到十几 MB |
+| `data/market/_long_klines.json` | 池内代码的**只有收盘** | 没有成交量，八态里的四个态判不出来 |
+| `data/market/_ohlcv.json` | **七只**场内 ETF 的完整 OHLCV | 只有七只；扩到全池会让这份共享库从 0.9MB 涨到十几 MB |
 
-所以本模块维护一份**策略自有的精简库** `data/_etf_cv_klines.json`
+所以本模块维护一份**策略自有的精简库** `data/market/_etf_cv_klines.json`
 （`{code: {dates, close, volume}}`，按 AGENTS.md §8.4② 「策略自有行情缓存」），
 约 5MB —— 开高低对八态没有用，不存。
 
@@ -18,7 +18,7 @@
   但这里保留前复权口径，跨除权日的 z20 才不会被假的跳空污染）；
 - 量能：**ETF 自身成交量**。这是本变种相对 v12 的已知折扣（v12 用同源指数量能，
   宽基 ETF 自身量由做市与申赎套利主导），见 `rule.py` 模块 docstring 的 ⚠；
-- 只读消费者：**其它策略不写**这份库；池子仍只由 `data/_universe.md` 决定（经 `../_pool.py`）。
+- 只读消费者：**其它策略不写**这份库；池子仍只由 `data/reference/_universe.md` 决定（经 `../_pool.py`）。
 
 ## 维护
 ```powershell
@@ -44,13 +44,14 @@ _HERE = os.path.dirname(os.path.abspath(__file__))                 # v17_octo_tr
 _PARENT = os.path.dirname(_HERE)                                   # strategies/tech_indicators
 _ROOT = os.path.dirname(os.path.dirname(_PARENT))                  # 仓库根
 _DATA = os.path.join(_ROOT, "data")
-for _p in (_ROOT, _DATA, _PARENT, _HERE):
+_TOOLS = os.path.join(_DATA, "tools")
+for _p in (_ROOT, _TOOLS, _PARENT, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _pool  # noqa: E402  家族唯一池定义（data/_universe.md 前四类）
+import _pool  # noqa: E402  家族唯一池定义（data/reference/_universe.md 前四类）
 
-LIB = os.path.join(_DATA, "_etf_cv_klines.json")
+LIB = os.path.join(_DATA, "market", "_etf_cv_klines.json")
 START = "20130101"       # 抓取起点（与 v18 同：再早的这批 ETF 也大多没上市）
 WIN = 40                 # 增量比对窗口（日历日）
 TOL = 1e-4               # 重叠收盘价的相对容差（判「前复权基准是否变了」）

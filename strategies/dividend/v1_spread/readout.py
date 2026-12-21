@@ -52,7 +52,7 @@ sys.path.insert(0, _DIR)
 import pool  # noqa: E402  pylint: disable=wrong-import-position
 import yielddata  # noqa: E402  pylint: disable=wrong-import-position
 
-HIST_DIR = os.path.join(_ROOT, "data", "_bt_caches")          # 与 yielddata 共用
+HIST_DIR = os.path.join(_ROOT, "data", "caches", "bt")          # 与 yielddata 共用
 OUT_MD = os.path.join(_DIR, "daily", "_v1_read.md")
 OUT_JSON = os.path.join(_DIR, "daily", "_v1_read.json")
 
@@ -358,7 +358,7 @@ def render(d):
          "> 股息率历史：`000922`/`H30269` 用**全收益指数 − 价格指数**的 250 日滚动差反推"
          "（真实实现股息率）；其余 4 只无全收益版本，用中证红利(000922)的变化率**代理**（标 †）；"
          "港股不做代理。窗口 <7 年者标 ⚠。",
-         "> 10Y 美债：FRED `DGS10` 月末值（`data/_bt_caches/ust10y_m.csv`）。", ""]
+         "> 10Y 美债：FRED `DGS10` 月末值（`data/caches/bt/ust10y_m.csv`）。", ""]
 
     fuse = d["fuse"]
     L += ["## 一、板块保险丝", ""]

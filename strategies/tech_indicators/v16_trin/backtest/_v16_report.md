@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-11 09:59 · 参数标签 `trin5v20` · 脚本 `strategies/tech_indicators/v16_trin/backtest.py`
 > 信号：全市场 **TRIN 5 日均 > 1.4 连续 2 日** → 次日收盘买入，持有 20 个交易日后收盘卖出，收盘跌破 -8% 止损，其余时间空仓
-> 数据：`data/_breadth_daily.json`（沪深 A 股聚合，TRIN 分母口径 `amt`） + `v16_trin/data/_v16_vehicle.json`（510300 前复权 OHLC）
+> 数据：`data/valuation/_breadth_daily.json`（沪深 A 股聚合，TRIN 分母口径 `amt`） + `v16_trin/data/_v16_vehicle.json`（510300 前复权 OHLC）
 > 样本：2015-01-09 ~ 2026-10-30（按标的最长可用历史）· 单边 0.05% + 空仓货基 1.40% · 年化/波动/夏普按 365 日历日 · 仓位 0%~100% · 不计滑点
 
 ## 一、主口径（视频参数 · 510300 沪深300ETF）

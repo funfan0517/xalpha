@@ -16,7 +16,7 @@ ER 自适应窗口）一条没改：
 
 与源变种的两处**必然**差异（都是换池后绕不开的）：
 
-1. MACD(12,26,9) / BOLL / ER 改为**本地自算**。源变种读 `data/_indicators_hist.json`——那是
+1. MACD(12,26,9) / BOLL / ER 改为**本地自算**。源变种读 `data/market/_indicators_hist.json`——那是
    场内 ETF 的预计算指标库，场外基金代码（`023299` 等）不在其中。EMA 取
    `ewm(span=...)` 默认参数、BOLL 取 `rolling(w).mean()/std()`，与 `_gen_indicators.py`
    同一算式，故同一序列上两者结果逐值一致。

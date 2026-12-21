@@ -16,7 +16,7 @@ import numpy as np
 VARIANT = "MACD"
 FAMILY_KEY = "MACD"
 DESC = "DIF 上穿 DEA（金叉）买入；DIF 下穿 DEA（死叉）卖出"
-PARAMS = {"FAST": 12, "SLOW": 26, "SIGNAL": 9}     # 指标由 data/_indicators_hist.json 预计算
+PARAMS = {"FAST": 12, "SLOW": 26, "SIGNAL": 9}     # 指标由 data/market/_indicators_hist.json 预计算
 
 
 def _arr(x):

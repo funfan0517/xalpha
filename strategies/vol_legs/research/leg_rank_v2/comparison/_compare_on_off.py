@@ -30,8 +30,8 @@ for _p in (_ROOT, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _leg_rank_v2 as M  # noqa: E402  (导入时会补好 leg_rank / vol_legs 的 sys.path)
-import _combo as C  # noqa: E402
+import _leg_rank_v2 as M  # noqa: E402  (导入时会补好 leg_rank_v2 / vol_legs 的 sys.path)
+import _combo as C  # noqa: E402  (同尺引擎已从 leg_rank/ 迁入 leg_rank_v2/)
 
 # 开/关层同策略用不同颜色；基准两口径共用一条灰线
 COLORS = {

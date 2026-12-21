@@ -51,7 +51,7 @@ V2 = _load(os.path.join(_PARENT, "v2_macd_kdj", "backtest.py"), "ti_v2")
 V3 = _load(os.path.join(_PARENT, "v3_macd_boll", "backtest.py"), "ti_v3")
 V6 = _load(os.path.join(_PARENT, "v6_score_wf", "backtest.py"), "ti_v6")
 
-sys.path.insert(0, os.path.join(_ROOT, "data"))
+sys.path.insert(0, os.path.join(_ROOT, "data", "tools"))
 import _refresh_data  # noqa: E402
 
 DATA = base.DATA
@@ -105,9 +105,9 @@ _ACT_MAP = {"加仓": "买入", "减仓": "卖出"}
 
 
 def load_meta():
-    """代码 -> (场内名称, 风格)，源自 data/_universe.md（风格取末列）。"""
+    """代码 -> (场内名称, 风格)，源自 data/reference/_universe.md（风格取末列）。"""
     m = {}
-    for line in open(os.path.join(DATA, "_universe.md"), encoding="utf-8"):
+    for line in open(os.path.join(DATA, "reference", "_universe.md"), encoding="utf-8"):
         if not line.startswith("|"):
             continue
         f = [x.strip() for x in line.strip().strip("|").split("|")]

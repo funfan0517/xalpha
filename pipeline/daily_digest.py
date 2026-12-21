@@ -3,14 +3,14 @@
 """每日操作汇总看板 · 跨策略归档 + 单文件 HTML
 
 把 ``pipeline/strategies.json`` 里注册的每个策略的「每日产物」归一化成同一结构
-（代码 / 名称 / 动作 / 说明），按运行日归档到 ``data/_daily_digest.json``，
-并渲染 ``data/_daily_digest.html``（单文件、无外链，双击可看）。
+（代码 / 名称 / 动作 / 说明），按运行日归档到 ``data/digest/_daily_digest.json``，
+并渲染 ``data/digest/_daily_digest.html``（单文件、无外链，双击可看）。
 
 卡片可选带图：策略在 ``daily.chart`` 里声明产物图（仓库相对路径），卡片就在表格下方
 内嵌显示。一张卡要多图时用 ``_entry(imgs=[{"path": .., "cap": ..}])``（板块2 的八张
 变种单腿图就走这条路），渲染成表下方的图墙，每张图下面一行小字标注是哪个标的。
 历史库（``_daily_digest.json``）**只记路径**，图随策略脚本每日重画；
-HTML 渲染时按路径读一次、base64 内嵌（按路径去重），这样 ``data/_daily_digest.html``
+HTML 渲染时按路径读一次、base64 内嵌（按路径去重），这样 ``data/digest/_daily_digest.html``
 是真正自包含的单文件 —— IDE 预览 / 内嵌浏览器的 base 路径不是仓库根时，相对路径
 会 404 显示破图，内嵌可避免。
 
@@ -50,13 +50,13 @@ _ROOT = os.path.dirname(_DIR)
 # 指到临时树，但研究产物 / 未被重算的 daily 仍只存在于仓库里，需要能退回来读。
 _REPO_ROOT = _ROOT
 CFG = os.path.join(_DIR, "strategies.json")
-DB = os.path.join(_ROOT, "data", "_daily_digest.json")
-HTML = os.path.join(_ROOT, "data", "_daily_digest.html")
+DB = os.path.join(_ROOT, "data", "digest", "_daily_digest.json")
+HTML = os.path.join(_ROOT, "data", "digest", "_daily_digest.html")
 # strategies.json 原文（collect() 时载入）：个别卡片要跨策略读产物路径，
-# 例如板块2 的全期口径卡按 `_VOL_FULL_JSON` 取 `leg_rank/_daily_positions.json`。
+# 例如板块2 的全期口径卡按 `_VOL_V2_ON` / `_VOL_V2_OFF` 取 leg_rank_v2 的开/关层报告。
 _DOC = {}
 # 看板卡片图的同目录副本（部分预览器只 serve 与 HTML 同目录的文件）
-_IMG_DIR = os.path.join(_ROOT, "data", "_daily_digest_assets")
+_IMG_DIR = os.path.join(_ROOT, "data", "digest", "assets")
 
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 CODE_RE = re.compile(r"`([0-9A-Za-z]{5,6})`")
@@ -105,7 +105,7 @@ def _rel(path):
 def _proxy_mismatch_note(codes):
     """场内信号代理与场外执行标的**跟踪指数不同源**的腿（基差风险）—— 只列本卡池内命中的。
 
-    清单由 ``pipeline/universe.py::proxy_mismatch`` 从 `data/_universe.md` 的「指数代码」列派生
+    清单由 ``pipeline/universe.py::proxy_mismatch`` 从 `data/reference/_universe.md` 的「指数代码」列派生
     （场内外不同源时该列写成 ``A(场外) / B(场内)``），新增标的一入库就自动带进脚注，
     不用再靠人工比对 74 行。``codes`` = 本卡出现的场内代码；无命中时返回空串。
     """
@@ -1007,12 +1007,75 @@ def parse_v3_macd_boll(_cfg):
     )
 
 
-# 波动类全期口径卡（板块2 第一张卡）的唯一产物：`_daily_positions.py` 每日从
-# `leg_rank/_leg_rank_adopted.jsonl` 重算七条腿的「当前生效 / 今日目标」。
-_VOL_FULL_JSON = "strategies/vol_legs/research/leg_rank/_daily_positions.json"
+# 波动类全期口径卡（板块2 第一张卡）：2026-12-20 起直接读 leg_rank_v2 的开层/关层
+# 每日报告（研究快照，不再每日重算 `_daily_positions.py`）。旧 `research/leg_rank/`
+# 目录已删除；`_combo.py` / `_holds.py` / `_leg_rank_adopted.jsonl` 迁入 leg_rank_v2/。
+_VOL_V2_ON = "strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json"
+_VOL_V2_OFF = "strategies/vol_legs/research/leg_rank_v2/layer_off/_daily_report_off.json"
+_VOL_V2_REPORT = "strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md"
+# 板块2 人工指定最终策略：MD 为人类维护源，JSON 为 `_board2_positions.py` 生成的今日仓位目录
+_VOL_PICKS_MD = "data/digest/board2/_vol_board2_picks.md"
+_VOL_PICKS_POS = "data/digest/board2/_vol_board2_positions.json"
 # 全期卡里的 leg key -> 板块1 `_PERM_BEST` 的 key（科创50 在板块1 简写为 kc）。
 _PERM_VOL_LEGS = {"ndx": "ndx", "spx": "spx", "gold": "gold",
                   "a500": "a500", "kc": "kc50", "hs300": "hs300"}
+# v2 报告无执行代码字段，这里给出七腿下单代码（与 `_PERM_FUNDS` / 旧 daily json 同源）。
+_VOL_V2_CODES = {"a500": "023299", "hs300": "000051", "ndx": "270042",
+                 "spx": "017641", "kc50": "011609", "hkt": "012805", "gold": "518880"}
+_VOL_V2_CACHE = {}
+
+
+def _vol_v2_legs():
+    """读 leg_rank_v2 开/关层报告 -> (as_of, generated, {leg: node})。
+
+    每个 leg 的 `strats` = 5 个非基准策略（波动层两口径共用 + 开层单体/组合 + 关层单体/组合），
+    `best` = 全期最优策略（5 个非基准里夏普最高；并列时 采纳组合 > 单体 > 波动层，开层优先）。
+    板块1（永久组合）与板块2（全期卡）共用这一份口径，避免两边漂移。
+    """
+    root = _ROOT
+    if root in _VOL_V2_CACHE:
+        return _VOL_V2_CACHE[root]
+    on = json.loads(_read(os.path.join(root, _VOL_V2_ON)))
+    off = json.loads(_read(os.path.join(root, _VOL_V2_OFF)))
+    off_by = {x["leg"]: x for x in off.get("legs", [])}
+    out = {}
+    for lg in on.get("legs", []):
+        leg = lg["leg"]
+        onmap = {c["role"]: c for c in lg.get("compare", [])}
+        offmap = {c["role"]: c for c in (off_by.get(leg) or {}).get("compare", [])}
+        strats = []
+        vol = onmap.get("波动层策略")
+        if vol:
+            strats.append({**vol, "tag": "波动层", "label": "自适应波动层",
+                           "layer": "两口径共用", "role": "波动层策略"})
+        for layer, m in (("开层", onmap), ("关层", offmap)):
+            for role, tag in (("最优单体策略", "最优单体"), ("最优组合策略", "最优组合")):
+                c = m.get(role)
+                if not c:
+                    continue
+                short = c.get("short") or "—"
+                if role == "最优组合策略" and c.get("inherited"):
+                    short = "沿用单体"
+                strats.append({**c, "tag": f"{layer}{tag}",
+                               "label": f"{layer}{tag}（{short}）",
+                               "layer": layer, "role": role, "short": short})
+
+        def rank(s):
+            role, sh = s.get("role"), s.get("sharpe")
+            if role == "最优组合策略":
+                rr = 1 if s.get("inherited") else 2
+            elif role == "最优单体策略":
+                rr = 1
+            else:
+                rr = 0
+            return (float(sh) if sh is not None else -9.9,
+                    rr, 1 if s.get("layer") == "开层" else 0)
+
+        best = max(strats, key=rank) if strats else None
+        out[leg] = {"name": lg.get("name") or leg, "strats": strats, "best": best}
+    ret = (on.get("as_of"), on.get("generated"), out)
+    _VOL_V2_CACHE[root] = ret
+    return ret
 
 # 板块1：每项标的的「基准 × 最优策略」映射 —— README §9.1 在看板侧的唯一实现处。
 # 换某条腿的执行策略时，这里、README §9.1、strategies.json 的 note 三处一起改。
@@ -1024,15 +1087,15 @@ _PERM_BEST = {
               "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json"),
     "divlv": ("红利低波", "", "v4_rsi",
               "strategies/dividend/v4_rsi/daily/_v4_signal.json"),
-    # 六条波动腿：2026-12-16 起读 leg_rank 全期每日目标仓位（原 v14~v20 落地封装已删除）。
-    "ndx":   ("纳指100", "270042", "全期最优组合", _VOL_FULL_JSON),
-    "spx":   ("标普500", "017641", "全期最优组合", _VOL_FULL_JSON),
-    "gold":  ("黄金", "000216", "全期最优组合", _VOL_FULL_JSON),
+    # 六条波动腿：2026-12-20 起读 leg_rank_v2 全期最优策略（原 leg_rank 目录已删除）。
+    "ndx":   ("纳指100", "270042", "全期最优策略", _VOL_V2_ON),
+    "spx":   ("标普500", "017641", "全期最优策略", _VOL_V2_ON),
+    "gold":  ("黄金", "000216", "全期最优策略", _VOL_V2_ON),
     # 货基同样按 V7 现金腿的两只（余额宝 + 存单AAA）显示，2026-12-04 用户要求
     "cash":  ("货币基金", "000198/014437", "现金腿", ""),
-    "a500":  ("中证A500", "023299", "全期最优组合", _VOL_FULL_JSON),
-    "kc":    ("科创50", "011609", "全期最优组合", _VOL_FULL_JSON),
-    "hs300": ("沪深300", "006131", "全期最优组合", _VOL_FULL_JSON),
+    "a500":  ("中证A500", "023299", "全期最优策略", _VOL_V2_ON),
+    "kc":    ("科创50", "011609", "全期最优策略", _VOL_V2_ON),
+    "hs300": ("沪深300", "006131", "全期最优策略", _VOL_V2_ON),
 }
 
 # 「投入资金」列的示例本金（2026-12-04 用户要求：以 10 万为例，逐标的给出下单元额）。
@@ -1131,13 +1194,13 @@ def _perm_leg_pos(key, rel):
         return m, m, as_of, f"{d.get('tier', '—')} · {codes}"
     if key in _PERM_VOL_LEGS:
         leg = _PERM_VOL_LEGS[key]
-        item = next((x for x in (d.get("legs") or []) if x.get("leg") == leg), None)
-        if item is None:
-            raise KeyError(f"全期仓位产物缺腿 {leg}：{rel}")
-        cur = float(item.get("now") or 0)
-        tgt = item.get("target")
-        tgt = cur if tgt is None else float(tgt)
-        return cur, tgt, item.get("last_date") or as_of, str(item.get("adopted") or "")
+        as_of_v2, _gen, vmap = _vol_v2_legs()
+        node = vmap.get(leg)
+        if not node or not node.get("best"):
+            raise KeyError(f"全期最优策略产物缺腿 {leg}：{_VOL_V2_ON}")
+        best = node["best"]
+        cur = float(best.get("today") or 0)
+        return cur, cur, as_of_v2 or as_of, str(best.get("label") or "")
     cur = float(d.get("current_position") or 0)
     tgt = d.get("next_target")
     tgt = cur if tgt is None else float(tgt)
@@ -1317,88 +1380,141 @@ def parse_vol_legs(_cfg):
 
 
 # ---------------------------------------------------------------- 波动类 · 全期口径
-# 2026-12-16：原板块2「变种操作一览 · v14~v20 单标的策略」卡由本卡替代 —— 对应
-# `leg_rank` 全历史研究（每腿前三 + 组合/叠加候选）的落地，不再单独维护 v14~v20 七个策略目录。
-# 数据来自 `research/leg_rank/_daily_positions.json`（由 `_daily_positions.py` 每日重算），
-# 看板**不解析 md**（列宽/文案一改就断），产物结构变更要同步 `_daily_positions.py` 的字段名。
-def parse_vol_full(_cfg):
-    """板块2 · 全期口径：每标的最优组合 + 今日目标仓位（对应原 v14~v20 落地封装）。
+# 2026-12-20：按用户要求简化本卡 —— 每标的先选「全期最优策略」（对比报告 5 个非基准
+# 策略里夏普最高者）为主，【仓位与依据】列列出该标的除基准外 5 个策略的今日仓位。
+# 数据直接读 leg_rank_v2 开/关层每日报告（研究快照），看板**不解析 md**（列宽一改就断）。
+def _vol_picks():
+    """读 data/digest/board2/_vol_board2_picks.md（人工指定表）-> {leg: {main, aux, vol_star}}。
 
-    本卡 = **全历史窗口**（各腿全样本）的采用项，是板块2 的落地口径。
+    表体为 Markdown 管道表：标的 / leg / 主策略 / 辅策略 / 自适应波动层重点。
+    辅策略列 `—` 表示无；多个用「、」分隔。主策略即第一个、执行；其余仅参考。
     """
-    full = os.path.join(_ROOT, _VOL_FULL_JSON)
-    if not os.path.exists(full):
+    path = os.path.join(_ROOT, _VOL_PICKS_MD)
+    out = {}
+    in_tbl = False
+    for line in _read(path).splitlines():
+        s = line.strip()
+        if s.startswith("<!-- AUTO-DATA:BEGIN"):
+            break
+        if not s.startswith("|"):
+            in_tbl = False
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) >= 5 and cells[1] == "leg" and "主策略" in cells[2]:
+            in_tbl = True
+            continue
+        if not in_tbl or len(cells) < 5 or cells[1].startswith("-"):
+            continue
+        name, leg, main, aux, vol_star = cells[:5]
+        aux_list = [] if aux in ("—", "-", "", "无") else [x.strip() for x in re.split(r"[、,，]", aux) if x.strip()]
+        out[leg] = dict(name=name, main=main, aux=aux_list,
+                        vol_star=("是" in vol_star or "★" in vol_star))
+    return out
+
+
+def parse_vol_full(_cfg):
+    """板块2 · 全期口径：按人工指定表（data/digest/board2/_vol_board2_picks.md）列每标的主策略 + 辅策略。
+
+    主策略（每标的第一个，★重点）给动作与仓位；辅策略仅参考、不执行。
+    所有标的统一把「自适应波动层」列为辅策略；标普/纳指的波动层额外★标记（仍不执行）。
+    仓位取自 `_board2_positions.py` 生成的目录（同尺快照，渲染期不导入研究引擎）。
+    """
+    need = (_VOL_PICKS_MD, _VOL_PICKS_POS)
+    miss = [p for p in need if not os.path.exists(os.path.join(_ROOT, p))]
+    if miss:
         return _entry(
-            "vol_full", "波动类 · 全期口径（每条腿的最优组合与仓位）", None, "待刷新", "none",
-            "未找到全期口径产物", [],
-            note="需跑 `python strategies/vol_legs/research/leg_rank/_daily_positions.py` "
-                 "生成 json 后在看板显示",
-            error=f"missing {_VOL_FULL_JSON}")
-    d = json.loads(_read(full))
-    legs = d.get("legs") or []
-    rows, n_buy, n_sell, held, held_now = [], 0, 0, [], []
-    for item in legs:
-        tgt = float(item.get("target") or 0.0)
-        now = float(item.get("now") or 0.0)
-        diff = float(item.get("diff") or 0.0)
+            "vol_full", "波动类 · 人工指定策略", None, "待刷新", "none",
+            "未找到人工指定表或仓位目录", [],
+            note="需先维护 `data/digest/board2/_vol_board2_picks.md`，再跑 "
+                 "`python strategies/vol_legs/research/leg_rank_v2/comparison/_board2_positions.py` "
+                 "生成 `data/digest/board2/_vol_board2_positions.json` 后在看板显示",
+            error="missing " + ", ".join(miss))
+    picks = _vol_picks()
+    catalog = json.loads(_read(os.path.join(_ROOT, _VOL_PICKS_POS)))
+    pos = catalog.get("legs") or {}
+    as_of = catalog.get("as_of")
+    rows, n_buy, n_sell, held = [], 0, 0, []
+    missing_specs = []
+
+    def lookup(leg, spec):
+        d = (pos.get(leg) or {}).get(spec)
+        if d is None:
+            missing_specs.append(f"{leg}:{spec}")
+        return d
+
+    for leg, pk in picks.items():
+        if leg not in pos:
+            missing_specs.append(f"{leg}:全腿缺失")
+            continue
+        main_spec = pk["main"]
+        md = lookup(leg, main_spec)
+        if md is None:
+            continue
+        diff = float(md.get("diff") or 0)
         if diff > 0.005:
             act, alab, n_buy = "buy", f"加 {diff:.0%}", n_buy + 1
         elif diff < -0.005:
             act, alab, n_sell = "sell", f"减 {-diff:.0%}", n_sell + 1
         else:
             act, alab = "hold", "维持"
-        if tgt > 0.005:
-            held.append(f"{item.get('name')} {tgt:.0%}")
-        if now > 0.005:
-            held_now.append(f"{item.get('name')} {now:.0%}")
-        ret5 = item.get("ret5")
-        code = item.get("code")
-        asof = item.get("last_date")
-        pre = f"`{asof}` 收盘 · " if asof else ""
-        rows.append(_row(
-            f"{item.get('name')} `{code}`" if code else str(item.get("name") or "—"),
-            item.get("adopted") or "—", act, alab,
-            pre + f"当前 {now:.0%} → 目标 **{tgt:.0%}**"
-            + (f"；近 5 日 {ret5:+.1%}" if isinstance(ret5, (int, float)) else "")
-            + f"；{item.get('why') or ''}"))
+        today = float(md.get("today") or 0)
+        if today > 0.005:
+            held.append(f"{pk['name']} {today:.0%}")
+        code = _VOL_V2_CODES.get(leg, "")
+        label = f"{pk['name']} `{code}`" if code else str(pk["name"])
+
+        # 主策略：★重点、执行（粗体）；辅策略：仅参考不执行；自适应波动层统一列辅
+        main_pos = f"**★ {main_spec} {today:.0%}**（执行）"
+        aux_bits = []
+        for sp in pk["aux"]:
+            ad = lookup(leg, sp)
+            if ad is None:
+                continue
+            aux_bits.append(f"{sp} {float(ad.get('today') or 0):.0%}（参考）")
+        vol = lookup(leg, "自适应波动层")
+        if vol is not None:
+            vtxt = f"自适应波动层 {float(vol.get('today') or 0):.0%}（参考）"
+            if pk.get("vol_star"):
+                vtxt = f"**★ {vtxt}**"
+            aux_bits.append(vtxt)
+        detail = f"`{as_of}` 收盘 · 主 {main_pos}" + (" · 辅 " + " · ".join(aux_bits) if aux_bits else "")
+        rows.append(_row(label, f"★ {main_spec}", act, alab, detail))
+
     tone = "buy" if n_buy else ("sell" if n_sell else "none")
-    total = float(d.get("total_target") or 0)
-    if held:
-        brief = "全期口径：目标仍有仓位 " + "、".join(held)
-    else:
-        brief = "全期口径：目标七腿全空"
-        if held_now:
-            brief += ("（当前仍持 " + "、".join(held_now)
-                      + "，按最新收盘决策清掉）")
-    brief += f"；合计 {total:.0%}"
+    brief = ("人工指定：主策略有仓 " + "、".join(held) if held
+             else "人工指定：七腿主策略均空仓")
     badge = f"加 {n_buy} / 减 {n_sell}"
     try:
         gap = (datetime.now().date()
-               - datetime.strptime(str(d.get("as_of")), "%Y-%m-%d").date()).days
+               - datetime.strptime(str(as_of), "%Y-%m-%d").date()).days
         if gap > 4:
             badge = f"⚠ 过期 {gap} 天 · {badge}"
     except (TypeError, ValueError):
         pass
+    if missing_specs:
+        badge = "⚠ 缺仓位 " + str(len(missing_specs)) + " · " + badge
+    note = ("**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**"
+            "（★重点标记、执行，决定动作与仓位），其余为**辅策略**（仅参考观看、不执行）；"
+            "所有标的统一把「自适应波动层」列为辅策略，**标普500 / 纳指100 的波动层额外★标记**（仍不执行）。"
+            "维护表在 `data/digest/board2/_vol_board2_picks.md`（人类可读源）；今日仓位由 "
+            "`_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json` 提供，"
+            "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。"
+            "数据来自 `research/leg_rank_v2` 开/关层报告（研究快照，不与每日操作同步重算；"
+            "七腿含 A股/港股/美股，无统一盘中源），详见 "
+            "`research/leg_rank_v2/comparison/_comparison_report.md`。"
+            "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；非投资建议。")
+    if missing_specs:
+        note += "\n\n> ⚠ 以下指定策略在仓位目录中缺失，未显示：" + "、".join(missing_specs[:20])
     return _entry(
-        "vol_full", "波动类 · 全期口径（每条腿的最优组合与仓位）", d.get("as_of"),
+        "vol_full", "波动类 · 人工指定策略", as_of,
         badge, tone, brief,
         rows,
-        [["腿", str(len(rows))], ["合计目标", f"{total:.0%}"],
-         ["加仓", str(n_buy)], ["减仓", str(n_sell)]],
-        note="**落地口径卡**（2026-12-16 起替代原 v14~v20 单标的策略卡）：全历史窗口的 ★1 前三 + "
-             "组合/叠加候选（E2/E3/MIN2/MAX2/ROT/SW/E2×TV10-20，以及 2026-12-16 新增的 "
-             "`S1×V10波动层` 与 `S1×V7金叉`），采用项取 `research/leg_rank/_leg_rank_adopted.jsonl`。"
-             "研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），"
-             "两条叠加候选显式重开波动层/金叉。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + "
-             "空仓货基 1.40%。**本卡含 10pp 执行阈值**（`_daily_positions.py` 调 "
-             "`leg_rank/_combo.py::step`），所以「当前 → 目标」只在偏离 ≥10pp 时才变动。"
-             "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重。"
-             "各腿窗口起点不同（表中「收盘」日与每组依据里的分项可作为读数）；"
-             "数据由 `run_daily_vol_legs.ps1` 第 2 步每日跑 "
-             "`_daily_positions.py` 刷新；仍请看「数据」行的生成时间，过期就是旧仓位。",
-        src=_rel(full),
-        data=f"研究产物 {d.get('generated')}（行情 {d.get('as_of')}）",
-        cols=["标的", "全期最优策略", "动作", "仓位与依据"],
+        [["标的", str(len(rows))], ["加仓", str(n_buy)], ["减仓", str(n_sell)],
+         ["行情截止", str(as_of or "—")]],
+        note=note,
+        src=_rel(os.path.join(_ROOT, _VOL_PICKS_MD)),
+        data=f"研究快照 {catalog.get('generated') or '—'}（行情 {as_of or '—'}）",
+        cols=["标的", "主策略（★执行）", "动作", "仓位与依据（含辅策略参考）"],
         all_rows=True,
     )
 
@@ -2019,7 +2135,7 @@ def archive(entries, day):
 def _img_assets(runs):
     """把卡片声明的产物图内嵌成 data URI（只进 HTML，历史库仍只记路径）。
 
-    IDE 预览 / 内嵌浏览器打开 ``data/_daily_digest.html`` 时，页面的 base 路径常常不是
+    IDE 预览 / 内嵌浏览器打开 ``data/digest/_daily_digest.html`` 时，页面的 base 路径常常不是
     仓库根，``../strategies/...`` 会 404，页面显示破图；内嵌后单文件自包含。
     按路径去重，同一张图只嵌一次，历史多天不会把 HTML 撑成多份大小。
     """
@@ -2342,13 +2458,13 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
     var bust = location.protocol === 'file:' ? '' : ('?d=' + encodeURIComponent(cur));
     // 图三级来源，任一可用即显示：
     //  ① data URI（内嵌，单文件自包含）
-    //  ② data/_daily_digest_assets/<key>__<文件名>（与看板同目录，预览器把 data/ 当根时也取得到）
+    //  ② data/digest/assets/<key>__<文件名>（相对看板 data/digest/_daily_digest.html 的 assets/）
     //  ③ 原产物路径 ../strategies/...
     // 不用 loading="lazy"：滚动容器 / 内嵌预览器里 IntersectionObserver 常不触发，
     // 图会停在占位破图。图数量少，直接加载。
     function imgTag(key, path, alt){
       var bn = String(path || '').split('/').pop();
-      var local = '_daily_digest_assets/' + key + '__' + bn;
+      var local = 'assets/' + key + '__' + bn;
       var isrc = (D.assets && D.assets[path]) || local;
       return '<img alt="' + esc(alt) + '" title="点击放大" src="' + esc(isrc) +
         '" data-fb1="' + esc(local) + '" data-fb2="' + esc((D.root || '.') + '/' + path) +

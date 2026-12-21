@@ -11,7 +11,7 @@
 贵度 q          = 1 − 分位(spread)                 # 扩张窗口 ≥36 月、≤120 月
 ```
 
-**数据源**：股息率 `data/_div_yield_m.csv`、国债 `data/_bt_caches/bond10y_m.csv`（跨策略共享）。
+**数据源**：股息率 `data/valuation/_div_yield_m.csv`、国债 `data/caches/bt/bond10y_m.csv`（跨策略共享）。
 当月国债未更新时沿用上月末（`ffill`），否则 2026-10 这类月份会整列缺失。
 
 ---

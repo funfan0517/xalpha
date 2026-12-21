@@ -12,8 +12,8 @@
   量比类因子把它读成「缩量」，全池合计混入 64 天假数据。
 
 **数据来源**（数据类，留在 `data/`，跨策略共享）：
-  - `data/_long_klines.json`    收盘价（2015-01 起，前复权）
-  - `data/_indicators_hist.json` 成交量
+  - `data/market/_long_klines.json`    收盘价（2015-01 起，前复权）
+  - `data/market/_indicators_hist.json` 成交量
 
 对外：
   - `load_pair(codes, ...)`   -> {"close", "volume"} 两个宽表
@@ -32,13 +32,14 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))                    # strategies/
 _ROOT = os.path.dirname(_HERE)                                        # 仓库根
 _DATA = os.path.join(_ROOT, "data")
+_TOOLS = os.path.join(_DATA, "tools")
 _TI = os.path.join(_HERE, "tech_indicators")                          # 家族目录（_pool.py 所在）
-for _p in (_ROOT, _DATA, _TI, _HERE):
+for _p in (_ROOT, _TOOLS, _DATA, _TI, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-LK = os.path.join(_DATA, "_long_klines.json")
-IND = os.path.join(_DATA, "_indicators_hist.json")
+LK = os.path.join(_DATA, "market", "_long_klines.json")
+IND = os.path.join(_DATA, "market", "_indicators_hist.json")
 
 
 def ensure_fresh(verbose=True):

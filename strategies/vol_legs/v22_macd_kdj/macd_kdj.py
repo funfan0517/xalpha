@@ -3,8 +3,8 @@
 
 来源：`strategies/tech_indicators/v2_macd_kdj/`（2026-12-10 按用户要求复制到本家族成为 v22），
 **规则本体一字未改**，只把标的从「54 只场内 ETF」换成 vol_legs 的七腿（`rule.LEG_ORDER`），
-指标改成在真实指数序列上现算（v2 读的是 `data/_indicators_hist.json` 的预计算列，
-两者同为 `data/_gen_indicators.py` 的 `macd_series` / `kdj_series`，口径一致）。
+指标改成在真实指数序列上现算（v2 读的是 `data/market/_indicators_hist.json` 的预计算列，
+两者同为 `_gen_indicators.py` 的 `macd_series` / `kdj_series`，口径一致）。
 
 ## 规则（v2 的 `dif|0|1|-`，量能过滤按本池证据关闭）
 
@@ -28,7 +28,7 @@
   指标在**收盘序列**上算（KDJ 的 RSV 也用收盘的 9 日高低，与 v2 同）；
 - 量能 = 同源成交量（A股/美股/港股为指数成交量，黄金为 ETF 自身量 —— 代理口径）；
 - `t` 日收盘决策 → `t+1` 起承担收益（`state = target.shift(1)`）；
-- 单边成本 10bp、空仓按货基 1.40% 计息；预热 300 根（与 `leg_rank/_combo.WARMUP` 同）；
+- 单边成本 10bp、空仓按货基 1.40% 计息；预热 300 根（与 `leg_rank_v2/_combo.WARMUP` 同）；
 - 七腿各算各的，组合层不存在「一个仓位」。
 
 模拟结果，非投资建议。

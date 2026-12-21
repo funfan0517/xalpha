@@ -76,7 +76,7 @@ def vmarks(r):
 # ---------------------------------------------------------------- Markdown
 def build_md(good, bad, ready, watch, veto, ref, d):
     L = [f"# 右侧买入 · 每日扫描（数据日 {d}）", "",
-         f"> 生成 {datetime.now():%Y-%m-%d %H:%M} · 标的池 `data/_universe.md` 场内 "
+         f"> 生成 {datetime.now():%Y-%m-%d %H:%M} · 标的池 `data/reference/_universe.md` 场内 "
          f"{len(good)} 只 · 参数 `{rule.LABEL}` · **机械规则输出，非投资建议**",
          f"> 五票确认：{' / '.join(rule.VOTE_NAMES[k] for k in rule.VOTE_NAMES)}",
          f"> {rule.VOTE_ENTER} 票 = 右侧买点 · {rule.VOTE_WATCH} 票 = 差一票（等确认）· "
@@ -391,7 +391,7 @@ def build_html(good, bad, ready, watch, veto, ref, d):
 <div class="wrap">
   <div class="top">
     <div><h1>右侧买入 · 每日扫描</h1>
-      <div class="sub">数据日 <b>{d}</b> · 标的池 <code>data/_universe.md</code> 场内 {len(good)} 只 ·
+      <div class="sub">数据日 <b>{d}</b> · 标的池 <code>data/reference/_universe.md</code> 场内 {len(good)} 只 ·
       参数 <b>{rule.LABEL}</b> · 生成 {payload['generated']}</div></div>
     <span class="chip"><span class="dotlive"></span>{rule.VOTE_ENTER} 票买入 · {rule.VOTE_WATCH} 票观察</span>
   </div>

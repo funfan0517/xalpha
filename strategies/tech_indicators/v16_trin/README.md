@@ -39,11 +39,11 @@ TRIN = (上涨家数 ÷ 下跌家数) ÷ (上涨成交额 ÷ 下跌成交额)
 TRIN 需要的是**全市场每天的横截面**（涨跌家数 + 涨跌成交额），仓库原来的 `_long_klines.json`
 只有 54 只 ETF，凑不出这个数。因此新增了一个**跨策略共享的数据类产物**：
 
-- `data/_breadth_daily.json` —— 沪深 A 股每日：`adv / dec / flat`（家数）、
+- `data/valuation/_breadth_daily.json` —— 沪深 A 股每日：`adv / dec / flat`（家数）、
   `adv_vol / dec_vol`（成交量，手）、`adv_amt / dec_amt`（成交额，元）。
-- `data/_refresh_breadth.py` —— 生产者：
+- `data/tools/_refresh_breadth.py` —— 生产者：
   - `--full`：并发逐只拉东财**前复权**日线（5,562 只、约 2.5 分钟），聚合后**不落个股明细**，
-    只存每日合计；断点续跑（进度在 `data/_bt_caches/breadth_build_state.json`）。
+    只存每日合计；断点续跑（进度在 `data/caches/bt/breadth_build_state.json`）。
   - `--update`：收盘后一次全市场快照（翻 56 页）追加当日，日常维护用这个。
   - `--status`：看覆盖区间与进度。
 
@@ -137,7 +137,7 @@ TRIN 需要的是**全市场每天的横截面**（涨跌家数 + 涨跌成交�
 ```
 strategies/tech_indicators/v16_trin/
   rule.py        # 参数权威源 + TRIN 计算 + 信号 + 单标的/池子两个引擎
-  data.py        # 广度库（data/_breadth_daily.json）+ 执行标的 OHLC + 池子面板（面板装载委托 strategies/_panel.py，与 v9 共用）
+  data.py        # 广度库（data/valuation/_breadth_daily.json）+ 执行标的 OHLC + 池子面板（面板装载委托 strategies/_panel.py，与 v9 共用）
   backtest.py    # 三组口径回测 + 参数网格 + 止损/触发/仓位敏感性（入口，留根）
   _reportbt.py   # 回测报告 + 净值/回撤图
   scan.py        # 每日读数与操作建议（入口，留根）
@@ -151,14 +151,14 @@ strategies/tech_indicators/v16_trin/
 
 ```powershell
 # 0) 首次：回补全市场广度库（约 2.5 分钟；中断可重跑续跑）
-python data/_refresh_breadth.py --full
+python data/tools/_refresh_breadth.py --full
 
 # 1) 回测 + 报告（--no-grid 跳过 108 格参数网格，快很多）
 python strategies/tech_indicators/v16_trin/backtest.py
 python strategies/tech_indicators/v16_trin/_reportbt.py
 
 # 2) 每日读数（收盘后跑；--cache 只用本地库）
-python data/_refresh_breadth.py --update
+python data/tools/_refresh_breadth.py --update
 python strategies/tech_indicators/v16_trin/scan.py
 
 # 3) 专项分析：同一信号在三大宽基上的表现（沪深300 / 中证A500 / 科创50）

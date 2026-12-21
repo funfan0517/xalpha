@@ -5,7 +5,7 @@
 ① 弱回调是 `close > MA60` **且** `rvol ≤ 0.85`（不是或）；② 强回调/强反弹的翻转是
 「连续 N 日**之后**」才生效、且当日状态仍按旧 regime 给。写错了不会报错，只会静默换一套状态。
 
-做法：拿**同一份沪深300 指数 OHLCV**（仓库内快照 `data/_hs300_trend_sample_ohlcv.csv`，
+做法：拿**同一份沪深300 指数 OHLCV**（仓库内快照 `data/market/_hs300_trend_sample_ohlcv.csv`，
 原属规格目录，2026-12-09 拷入）分别跑
 两套实现，逐日比对 `state`：
 - 一致率 ≈ 100% → 移植成立，后面所有回测数字都可以归因到规则；
@@ -17,7 +17,7 @@
 用法：
     python strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_probe_spec_port.py
     python .../_probe_spec_port.py --csv <csv 路径> --spec-dir <含 state8_final.py 的目录>
-    （两个参数都有仓库内默认值：`data/_hs300_trend_sample_ohlcv.csv` 与 本目录 `_ref/`）
+    （两个参数都有仓库内默认值：`data/market/_hs300_trend_sample_ohlcv.csv` 与 本目录 `_ref/`）
 """
 import argparse
 import io
@@ -51,7 +51,7 @@ def _root():
 
 
 DEF_SPEC = os.path.join(_HERE, "_ref")
-DEF_CSV = os.path.join(_root(), "data", "_hs300_trend_sample_ohlcv.csv")
+DEF_CSV = os.path.join(_root(), "data", "market", "_hs300_trend_sample_ohlcv.csv")
 
 # 规格 §3 原文两张表（占比 / fwd20），逐样本分开 —— 拿 2010 的数字去对 2006 样本会给出错误结论
 SPEC = {
@@ -113,7 +113,7 @@ def main():
         "",
         "> 由 `research/probe_spec_port/_probe_spec_port.py` 生成。",
         f"> 样本：`{args.csv}` · {px.index[0].date()} ~ {px.index[-1].date()} · {len(df)} 根"
-        "（**仓库内快照 `data/_hs300_trend_sample_ohlcv.csv`**，原属规格目录）",
+        "（**仓库内快照 `data/market/_hs300_trend_sample_ohlcv.csv`**，原属规格目录）",
         "",
     ]
 

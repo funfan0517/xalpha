@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """技术指标五大策略（MA / VOL / MACD / KDJ / BOLL）· 全池回测。
 
-标的池：data/_universe.md 前四类的 54 只场内 ETF（见 _pool.py）。
-行情源：data/_indicators_hist.json（MA/MACD/KDJ/BOLL/VOL） + data/_long_klines.json（市价收盘价）。
+标的池：data/reference/_universe.md 前四类的 54 只场内 ETF（见 _pool.py）。
+行情源：data/market/_indicators_hist.json（MA/MACD/KDJ/BOLL/VOL） + data/market/_long_klines.json（市价收盘价）。
 
 **策略本体不在本文件**：五条单指标规则分别落在 `v11_ma/` / `v12_vol/` / `v13_macd/` /
 `v14_kdj/` / `v15_boll/` 的 `rule.py`（各变种的 `backtest.py` 可单独跑并出各自报告）。
@@ -40,14 +40,14 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
-if os.path.join(_ROOT, "data") not in sys.path:
-    sys.path.insert(0, os.path.join(_ROOT, "data"))
+if os.path.join(_ROOT, "data", "tools") not in sys.path:
+    sys.path.insert(0, os.path.join(_ROOT, "data", "tools"))
 if _HERE not in sys.path:                       # 供 _pool 同目录导入
     sys.path.insert(0, _HERE)
 
 from pipeline.bt_stats import trade_stats, section_lines, pct  # noqa: E402
-import _refresh_data  # noqa: E402  公用行情刷新器(data/)
-import _pool  # noqa: E402  家族标的池（data/_universe.md 前四类）
+import _refresh_data  # noqa: E402  公用行情刷新器(data/tools/)
+import _pool  # noqa: E402  家族标的池（data/reference/_universe.md 前四类）
 import _cost  # noqa: E402  家族统一口径（成本/货基/365 日历日/仓位 0~100%）
 
 DATA = os.path.join(_ROOT, "data")
@@ -81,16 +81,16 @@ def _arr(x):
 def load():
     """读取指标库与行情库；执行前先确保本地行情为最新（公用刷新器）。
 
-    标的池按 `_pool.py` 过滤 —— 只保留 `data/_universe.md` **前四类**的场内标的
+    标的池按 `_pool.py` 过滤 —— 只保留 `data/reference/_universe.md` **前四类**的场内标的
     （2026-10-28 起；此前是内池全部 55 只，多出来的 `511260 十年国债ETF` 属第六类·债券）。
     """
     try:
         _refresh_data.ensure_fresh()
     except Exception as e:  # noqa
         print(f"[行情] 刷新检查失败，沿用本地数据：{type(e).__name__}: {e}")
-    ind = json.load(open(os.path.join(DATA, "_indicators_hist.json"), encoding="utf-8"))
+    ind = json.load(open(os.path.join(DATA, "market", "_indicators_hist.json"), encoding="utf-8"))
     ind.pop("_meta", None)
-    lk = json.load(open(os.path.join(DATA, "_long_klines.json"), encoding="utf-8"))
+    lk = json.load(open(os.path.join(DATA, "market", "_long_klines.json"), encoding="utf-8"))
     allow = _pool.allowed_codes()
     dropped = sorted(set(ind) - allow)
     ind = {k: v for k, v in ind.items() if k in allow}

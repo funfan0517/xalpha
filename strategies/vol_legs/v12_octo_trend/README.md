@@ -11,7 +11,7 @@
 > 回测右端「信号口径」列）。两种费率口径都保留：**场内单边 5bp**（信号口径）/ **场外 5bp + 1.5%
 > 破锁惩罚费**（执行口径）。`rule.MIN_HOLD_DAYS=0` 退回场内口径。
 
-规则源：[`data/_octo_trend_spec.md`](../../../data/_octo_trend_spec.md) **v1.2**（仓库内维护的唯一现行规格）：
+规则源：[`data/reference/_octo_trend_spec.md`](../../../data/reference/_octo_trend_spec.md) **v1.2**（仓库内维护的唯一现行规格）：
 §2 六步判定链在 `engine.py::classify`，§3 许可数值在 `rule.py::CAP_SPEC`。
 参考实现：`state8_final.py::classify`（快照在 `research/probe_spec_port/_ref/`；本目录 `engine.py::classify` 是它的逐句移植，
 在沪深300 指数全样本上**逐日一致率 99.96%**、规格 §3 的八态占比与四组配对分离度全部同号，
@@ -22,7 +22,7 @@
 
 > **每日操作（正式版）的数据源与时点**（2026-11-24 定，全文见 `rule.py` 模块说明第 1、4 条）：
 > 价格 = 各市场真实指数 + 黄金场内 `518880`，量能 = 同源指数量能；数据层**只写只读已收盘 bar**
-> （A 股 15:05 / 港股 16:05 / 美股收盘于北京次日 05:05，判据 `data/_market_clock.py`）。所以
+> （A 股 15:05 / 港股 16:05 / 美股收盘于北京次日 05:05，判据 `data/tools/_market_clock.py`）。所以
 > **14:35 跑**时 A 股/港股是 **T-1 收盘**、美股是**今天凌晨收盘**；报告头的「数据日」是数据日
 > 不是运行日（美股那根标 `11-23` 即北京时间 `11-24` 凌晨）。执行恒为 T+1 收盘前。
 > 平台侧规则见 `pipeline/README.md` §3「正式版的数据源与信号时点」。
@@ -73,7 +73,7 @@
 | 中证300 指数 | `SH000001` 上证量 | +2.95pp | **+2.02pp** | **−0.08pp** | +1.75pp |
 
 → **`rule.VOL_MODE = "market"`**：六条指数腿都用**自己的**指数量能（A股 3 腿共享 `SH000300`，
-`data/_cn_index_klines.json` + `data/_global_index_klines.json`，由 `_idxcache.py` 维护）；
+`data/market/_cn_index_klines.json` + `data/market/_global_index_klines.json`，由 `_idxcache.py` 维护）；
 只有黄金没有指数（现货 OTC 无量），退回 `518880` 自身量，日报里标「ETF 自身量」。
 完整表格与逐态 fwd20 见 [`research/probe_volume/_probe_volume.md`](research/probe_volume/_probe_volume.md)。
 
@@ -680,7 +680,7 @@ T+1 起承担仓位 · 空仓计货基 1.40% · 预热 270 根。**主口径 = �
    （hs300 0.70/0.73/0.73）、`UP_CONFIRM=3` 砍一半换手但夏普 0.73→0.67（省下 0.13pp 买不回夏普）。
    碎片来自 σ 覆盖而非 CAP 换档（kc50 调仓 161 → 271 次全是 σ 微调），这是唯一剩下的执行层工作。
 
-**数据侧修正（已落地）**：新增 `data/_global_index_klines.json`（`SH000510`/`.NDX`/`.INX`/
+**数据侧修正（已落地）**：新增 `data/market/_global_index_klines.json`（`SH000510`/`.NDX`/`.INX`/
 `HKHSTECH` 的收盘 + 成交量，`strategies/vol_legs/data.py::refresh_global_index`）。
 事实核对：`xalpha.get_daily` 对这些代码**本来就返回 volume**，`_us_index_klines.json` 只存 close
 是「没存」而不是「取不到」—— 所以 v12 的美股腿**不必**用 ETF 量。唯一仍无指数量能的是黄金
@@ -935,7 +935,7 @@ python strategies/vol_legs/v12_octo_trend/research/excess10_tiers/_er_robust.py 
 ```
 strategies/vol_legs/v12_octo_trend/
 ├── rule.py          # 参数权威源：规格 §1 镜像 + 八态→许可映射（`OPT`/`CAP_OPT`）+ 按腿波动层 `VOL_LAYER` + 量能口径
-├── data.py          # 数据适配：指数 OHLCV 走 _idxcache（共享），ETF 口径走 data/_ohlcv.json
+├── data.py          # 数据适配：指数 OHLCV 走 _idxcache（共享），ETF 口径走 data/market/_ohlcv.json
 ├── engine.py        # 六步判定（indicators → classify）+ 许可/仓位 + 净值/绩效 + 后验统计
 ├── backtest.py      # 七腿 + 组合（等权/等波动）+ 八态后验 + 当前状态
 ├── daily/_daily_scan.py   # 每日操作 → _v12_daily.md / _v12_daily.json
@@ -966,7 +966,7 @@ strategies/vol_legs/v12_octo_trend/
     └── portfolio_ops/_portfolio_ops.py # _portfolio_ops.md（组合 σ / 回撤闸门 / deadband / 执行时点 / 现金 / 共振 / 腿集）
 ```
 
-新增的**仓库级数据**：`data/_cn_index_klines.json`（`SH000300` / `SH000001` 的收盘 + 成交量，
+新增的**仓库级数据**：`data/market/_cn_index_klines.json`（`SH000300` / `SH000001` 的收盘 + 成交量，
 2004 起；本变种 `data.py` 维护 —— 判据是「别的策略将来也可能要用指数量能」，AGENTS.md §8.1）。
 
 ## 8. 与其他变种的边界

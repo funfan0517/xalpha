@@ -43,7 +43,7 @@
 **1. 接入数据**（唯一的硬性代码改动）
 - `strategies/vol_legs/rule.py` 的 `LEGS` 新增条目（`name/band/idx/exec/...`），`LEG_ORDER` 追加；`band` 会改变 `SLEEVE_PP`，属策略层决策需确认。
 - `strategies/vol_legs/data/_idxcache.py` 同步新增信号源 —— `data.py` 有 `assert IDX == _idxcache.LEGS`，漏改则 import 失败。
-- 行情落入 `data/_global_index_klines.json`（或对应库），跑 `python strategies/vol_legs/data.py --refresh-idx` 确认样本够长（≥300 根预热 + 三段评估）。
+- 行情落入 `data/market/_global_index_klines.json`（或对应库），跑 `python strategies/vol_legs/data.py --refresh-idx` 确认样本够长（≥300 根预热 + 三段评估）。
 - 核心代码无需改：`POOL = rule.LEG_ORDER` 自动纳入回测与日报。自检 `python strategies/vol_legs/v10_vol_layer/vol_layer.py`。
 
 **2. 标定两档 TV**（唯一的研究工作）

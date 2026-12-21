@@ -39,7 +39,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))           # research/daily_to
 _RES = os.path.dirname(_HERE)                                # research
 _TI = os.path.dirname(_RES)                                  # strategies/tech_indicators
 _ROOT = os.path.dirname(os.path.dirname(_TI))                # 仓库根
-for _p in (_ROOT, _TI, os.path.join(_RES, "strategy_compare")):
+for _p in (_ROOT, _TI, _RES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

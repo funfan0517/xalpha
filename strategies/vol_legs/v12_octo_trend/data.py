@@ -6,7 +6,7 @@
 | 值 | 价格 | 量能 | 用途 |
 |---|---|---|---|
 | `"index"` | 该市场**真实指数**收盘（`_cn_index_klines.json` / `_global_index_klines.json`） | 同源指数成交量 | 回测 + 每日信号 |
-| `"etf"` | 场内 ETF 前复权 OHLCV（`data/_ohlcv.json`） | ETF 自身量 / 市场量（`VOL_MODE`） | 历史对照 |
+| `"etf"` | 场内 ETF 前复权 OHLCV（`data/market/_ohlcv.json`） | ETF 自身量 / 市场量（`VOL_MODE`） | 历史对照 |
 
 `index` 口径的 OHLCV 由 `strategies/vol_legs/_idxcache.py` **统一提供**（唯一数据层）：
 真实日内高低从 2026-11-13 起落库（`xa.get_daily` 一直返回，早先被落库丢了）；八态只用
@@ -16,8 +16,8 @@ close 与 volume，所以这次补字段不改变任何回测数字。
 
 | 库 | 内容 | 谁维护 |
 |---|---|---|
-| `data/_ohlcv.json` | 七腿场内 ETF 前复权 OHLCV | `tech_indicators/v18_volume_notes/ohlcv.py`（主写入方）；本模块只在 `--refresh` 时增量补最后几天，schema 与它逐字一致 |
-| `data/_cn_index_klines.json` | `SH000300` / `SH000001` 的收盘 + 成交量 | **本模块维护**（`refresh_cn_index()`），因为 [[V12]] 是第一个需要「指数量能」的变种 |
+| `data/market/_ohlcv.json` | 七腿场内 ETF 前复权 OHLCV | `tech_indicators/v18_volume_notes/ohlcv.py`（主写入方）；本模块只在 `--refresh` 时增量补最后几天，schema 与它逐字一致 |
+| `data/market/_cn_index_klines.json` | `SH000300` / `SH000001` 的收盘 + 成交量 | **本模块维护**（`refresh_cn_index()`），因为 [[V12]] 是第一个需要「指数量能」的变种 |
 
 ## 为什么「量能」不能用 ETF 自己的成交量（这是本变种最关键的一处口径）
 
@@ -74,8 +74,8 @@ def _load_idxcache():
 
 _idxcache = _load_idxcache()
 
-ETF_LIB = os.path.join(rule._ROOT, "data", "_ohlcv.json")
-CN_IDX_LIB = os.path.join(rule._ROOT, "data", "_cn_index_klines.json")
+ETF_LIB = os.path.join(rule._ROOT, "data", "market", "_ohlcv.json")
+CN_IDX_LIB = os.path.join(rule._ROOT, "data", "market", "_cn_index_klines.json")
 
 START = "20130101"       # ETF 抓取起点（与 v18 同，再早的 ETF 也没上市）
 START_IDX = "20040101"   # 指数量能起点：沪深300 指数 2005-01 就有，多取一年做预热
@@ -106,7 +106,7 @@ def _write(path, lib):
 def _trim_partial(lib):
     """丢掉每个代码末尾「尚未收盘」的 bar（盘中刷新会写入半成品量能）。
 
-    判据统一在 `data/_market_clock.py`（逐市场收盘时刻）—— 本库全是**A 股场内 ETF**
+    判据统一在 `data/tools/_market_clock.py`（逐市场收盘时刻）—— 本库全是**A 股场内 ETF**
     （含 QDII `513100`/`513500` 与黄金 `518880`，都随 A 股 15:00 收盘），所以走的是 `CN` 分支
     15:05；保留本函数只是为了让 `refresh_etf` 的调用点不改，判据不要再抄第二份。
     """
@@ -213,7 +213,7 @@ def market_volume(leg):
         return None, f"ETF 自身量（指数量能缺失: {exc.args[0][:24]}… -> **代理量能**）"
 
 
-GIDX_LIB = os.path.join(rule._ROOT, "data", "_global_index_klines.json")
+GIDX_LIB = os.path.join(rule._ROOT, "data", "market", "_global_index_klines.json")
 
 # 腿 -> (库, 指数代码)。**权威表在 `_idxcache.LEGS`**，这里派生，别手写第二份。
 # 黄金没有「指数」：现货是 OTC 且没有成交量，退回 518880（实物黄金 ETF，无分红）。

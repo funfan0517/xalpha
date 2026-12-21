@@ -48,7 +48,7 @@ for _p in (_DIR, _STRAT):
 
 import pool  # noqa: E402  pylint: disable=wrong-import-position
 
-DATA_DIR = os.path.join(_ROOT, "data", "_bt_caches")
+DATA_DIR = os.path.join(_ROOT, "data", "caches", "bt")
 OUT_MD = os.path.join(_DIR, "backtest", "_mood_report.md")
 
 ANCHOR = {"start": "2026-07-22", "end": "2026-10-23",

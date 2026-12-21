@@ -4,6 +4,7 @@
 按 doc/_strategy_rule.md §14.3：四策略同尺净值（起点归 1）——基准策略(灰虚线) /
 波动层策略(蓝) / 最优单体策略(橙) / 最优组合策略(紫，沿用单体时虚线)；每样本一张
 单图 + 一张三样本总览网格（末格放「Δ夏普排序：最优组合 vs 基准，选择段」）。
+图例每条曲线两行：第 1 行策略名，第 2 行「选择段(70%) 夏普 / 年化 / 最大回撤 / 今日收益」。
 
 「标的」在 v13 语境下是三样本（A股4指数 / 含港股5指数 / 7只基金），每个样本是多标的
 等权组合；故曲线用权重矩阵逐月记账（_v13_rule_common.simulate），与阶段一/二完全同尺。
@@ -71,7 +72,10 @@ def _all_full_w(R: pd.DataFrame, idx) -> pd.DataFrame:
 
 
 def build_curves(ctx: dict, s1: list, s2: list) -> dict:
-    """返回 dict(roles={role: dict(nav, today, metrics)}, dsel, cutoff, name)。"""
+    """返回 dict(roles={role: dict(nav, today, sharpe, ann, mdd)}, dsel, cutoff, name)。
+
+    图例指标与 dsel 同口径：均取选择段（前 70%），避免图例夏普与 Δ夏普两套口径。
+    """
     common = ctx["common"]
     R = ctx["R"].loc[common]
     n = len(common)
@@ -120,8 +124,12 @@ def build_curves(ctx: dict, s1: list, s2: list) -> dict:
             vol = float(rs.std(ddof=1) * np.sqrt(12.0))
             sharpe = (ann - E.CASH_ANNUAL) / vol if vol > 0 else np.nan
         else:
-            sharpe = np.nan
-        roles[role] = dict(nav=nav0, today=float(nav0.iloc[-1]) - 1.0, sharpe=sharpe)
+            ann = sharpe = np.nan
+        nav_sel = nav0.reindex(sel_idx)
+        mdd = (float((nav_sel / nav_sel.cummax() - 1.0).min())
+               if nav_sel.notna().sum() > 1 else np.nan)
+        roles[role] = dict(nav=nav0, today=float(nav0.iloc[-1]) - 1.0,
+                           sharpe=sharpe, ann=ann, mdd=mdd)
     roles["最优组合策略"]["inherited"] = inherited
     roles["最优组合策略"]["short"] = combo_short
     roles["最优单体策略"]["short"] = single_label
@@ -135,13 +143,15 @@ def _curve_series(b: dict, role: str):
     color, lw, ls = CURVE_STYLES[role]
     if role == "最优组合策略" and rd.get("inherited"):
         ls = ":"
-    lab = role
+    head = role
     if role in ("最优单体策略", "最优组合策略"):
-        lab += f"（{rd.get('short', '')}）"
+        head += f"（{rd.get('short', '')}）"
     if role == "最优组合策略" and rd.get("inherited"):
-        lab += "·沿用单体"
-    lab += f" · 今日 {_pct_pos(rd.get('today'))}"
-    return rd["nav"], color, lw, ls, lab
+        head += "·沿用单体"
+    # 第 2 行：选择段(70%) 夏普 / 年化 / 最大回撤 / 今日收益（今日为全样本末值）
+    stat = (f"夏普 {_sgn(rd.get('sharpe'))} · 年化 {_pct_pos(rd.get('ann'))} · "
+            f"最大回撤 {_pct_pos(rd.get('mdd'))} · 今日 {_pct_pos(rd.get('today'))}")
+    return rd["nav"], color, lw, ls, f"{head}\n{stat}"
 
 
 def plot_single(name, b, out_png):
@@ -156,11 +166,11 @@ def plot_single(name, b, out_png):
                  fontsize=12)
     ax.set_xlabel("日期")
     ax.set_ylabel("净值（起点=1）")
-    ax.legend(loc="best", fontsize=9)
+    ax.legend(loc="best", fontsize=9, labelspacing=0.6, framealpha=0.92)
     ax.grid(alpha=0.25)
     fig.text(0.01, 0.01,
              "7 日锁仓（破锁才收 1.5%，月频持有>7日故成本 0）· 10pp 幅度阈值 · 空仓货基 1.40% · "
-             "T 日收盘决策→次日起收益 · 灰线=同窗口基准 · 模拟结果非投资建议",
+             "T 日收盘决策→次日起收益 · 灰线=同窗口基准 · 图例指标为选择段(70%) · 模拟结果非投资建议",
              fontsize=8, color="#666666")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(out_png, dpi=130)
@@ -175,10 +185,11 @@ def plot_grid(blocks, out_png):
     axes = axes.ravel()
     for ax, b in zip(axes[:n], blocks):
         for role in CURVE_ROLES:
-            nav, color, lw, ls, _lab = _curve_series(b, role)
-            ax.plot(nav.index, nav.values, color=color, lw=lw, ls=ls)
+            nav, color, lw, ls, lab = _curve_series(b, role)
+            ax.plot(nav.index, nav.values, color=color, lw=lw, ls=ls, label=lab)
         ax.axhline(1.0, color="#bbbbbb", lw=0.8, ls=":")
         ax.set_title(f"{b['name']} · 截至 {b['cutoff']} · Δ夏普 {_sgn(b['dsel'])}", fontsize=10)
+        ax.legend(loc="best", fontsize=7.5, labelspacing=0.5, framealpha=0.92)
         ax.grid(alpha=0.25)
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
     if n < 4:
@@ -193,7 +204,8 @@ def plot_grid(blocks, out_png):
                 transform=ax.transAxes)
     fig.suptitle("V13 三样本 · 四策略同尺总览 · doc/_strategy_rule.md（开层）", fontsize=14)
     fig.text(0.01, 0.01,
-             "起点归 1 · 月度温度折扣 · 7 日锁仓 · 10pp 阈值 · 空仓货基 1.40% · 模拟结果非投资建议",
+             "起点归 1 · 月度温度折扣 · 7 日锁仓 · 10pp 阈值 · 空仓货基 1.40% · "
+             "图例指标为选择段(70%) · 模拟结果非投资建议",
              fontsize=8, color="#666666")
     fig.tight_layout(rect=(0, 0.03, 1, 0.97))
     fig.savefig(out_png, dpi=130)
@@ -227,7 +239,9 @@ def plot_stage3(s1, s2, raw, res, append_md=True):
             txt = fh.read()
         note = ["", "## 阶段三 · 四策略同尺图", ""]
         note.append("四曲线（基准策略灰虚线 / 波动层策略蓝 / 最优单体策略橙 / 最优组合策略紫）"
-                    "起点归 1、同尺记账；每样本一图 + 三样本总览网格，开层口径。文件（相对 `research/`）：")
+                    "起点归 1、同尺记账；每样本一图 + 三样本总览网格，开层口径。"
+                    "图例两行：第 1 行策略名，第 2 行为选择段(70%)夏普 / 年化 / 最大回撤 / "
+                    "今日收益（今日为全样本末值）。文件（相对 `research/`）：")
         for p in made:
             note.append(f"- `{p}`")
         note.append("")

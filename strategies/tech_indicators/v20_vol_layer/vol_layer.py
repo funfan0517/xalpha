@@ -4,7 +4,7 @@
 **来源**：`strategies/vol_legs/v10_vol_layer/vol_layer.py` 的副本（2026-12-16 按用户要求
 复制进本家族，编号 V20）。规则本体逐字照搬 V10，**唯一改动是标的池与数据来源**：
 池 = `../_pool.py` 的第三类「A股行业主题」31 只场内 ETF，价格 = 家族共享
-`data/_long_klines.json` 的前复权收盘。2026-12-16 用户授权后按 README §0.2 步骤 2
+`data/market/_long_klines.json` 的前复权收盘。2026-12-16 用户授权后按 README §0.2 步骤 2
 扫档，22 只通过档已写入 `TV_BY_LEG`，其余 9 只用全局 20%/10%。
 
 **回测只做逐标的，不做组合层**（`backtest.py` 无组合净值、无跨标的等权对照）。
@@ -16,7 +16,7 @@
 
 | 环节 | 规则 |
 |---|---|
-| 信号价 | 该标的**场内 ETF 前复权收盘**（家族共享 `data/_long_klines.json`） |
+| 信号价 | 该标的**场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
 | 波动率 | `vol20` = 20 日收益标准差 × √252（**每只标的各算各的**） |
 | 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；逐标的覆盖当前为空 |
 | 状态门判据 | 默认门 = ER(20)：≥0.40 进、≤0.30 出、中间维持（滞回） |
@@ -173,7 +173,7 @@ def load_nav(leg, mode=None):
 def load_signal(leg, as_of=None):
     """信号口径：**场内 ETF 前复权收盘**，与 `load_nav()` 同源、同起点。
 
-    ⚠ 必须走 `vdata.series_for_leg()`（家族 `data/_long_klines.json`，15:05 前不写当日半成品 bar）。
+    ⚠ 必须走 `vdata.series_for_leg()`（家族 `data/market/_long_klines.json`，15:05 前不写当日半成品 bar）。
     缺库就报错，不降级到别的口径（AGENTS.md §7 fail-fast）。
 
     `as_of` 只保留 `<= as_of` 的观测 —— 前视检验靠它把「当时能看到的数据」真的截断掉。

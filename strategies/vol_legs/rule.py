@@ -68,7 +68,7 @@ ERP 闸门 / 回撤阶梯 / 52 周高点, 互不占用对方的档位。它们�
 - **信号源恒为美元指数** `.NDX` / `.INX`: 人民币产品净值 = 指数 × 汇率 ×(1+溢价), 用净值算
   MA250 / 回撤等于把汇率波动当成趋势信号 —— 文档 §6 因此明令信号用美元指数。执行仍是
   场外 QDII A 类(`270042` / `017641`), 与信号是两回事。
-- **ERP 闸门**需 PE(TTM) 月度历史 + 10Y 美债(本地有 `data/_bt_caches/ust10y_m.csv`,
+- **ERP 闸门**需 PE(TTM) 月度历史 + 10Y 美债(本地有 `data/caches/bt/ust10y_m.csv`,
   但**没有 NDX/SPX 的 TTM PE 月度库**) → 分位取自 `data/_val_inputs.json` 人工月度复核
   (`ndx_erp_pct` / `spx_erp_pct`)。文档 §6「当前状态读数」= erp 为负 → 分位 <30% → 暂停新增,
   已按该读数预填, 即**美股腿当前只减不加**。
@@ -99,7 +99,7 @@ CFG = {
              "ladder_units": [1, 1.5, 2], "max_tranche_per_month": 1},
     # v1.4: 沪深300 与 A500 同层同构(宽基核心), 阶梯与闸门参数逐字相同 —— 唯一的差别是
     # **闸门数据源真的存在**: A500 的 PE 历史 2024-09 才起(分位恒 null, 见 ③), 沪深300 的
-    # PE 自 2005 年就有(data/_bt_caches/csi_000300.csv), 所以这条腿的 ERP 分位是真分位。
+    # PE 自 2005 年就有(data/caches/bt/csi_000300.csv), 所以这条腿的 ERP 分位是真分位。
     "hs300": {"erp_gate_on": 70, "erp_gate_off": 30, "ladder_dd": [8, 16, 24],
               "ladder_units": [1, 1.5, 2], "max_tranche_per_month": 1},
     "kc50": {"ma_gate": 250, "half_in_days": 5, "clear_after_days": 20,
@@ -216,13 +216,13 @@ def rebalance_pp(leg):
 # 同时满足文档 §3「清至观察仓 ≤1%」。旧权重(5pp 带)时是 1.0pp, 同比例。
 OBSERVE_PP = 0.5
 
-# 硬过滤(§8): 当前池内标的的实测值(来源 data/_universe.md, 2026-09 维护)
+# 硬过滤(§8): 当前池内标的的实测值(来源 data/reference/_universe.md, 2026-09 维护)
 HARD_FILTER_CHECK = {
     "a500": dict(size_yi=16.3, turnover_wan=None, premium_pct=None, track_err_pct=None),
-    # 000051 的规模未在 data/_universe.md 维护 -> 记 None(报告里显示「—」并计入待核对),
+    # 000051 的规模未在 data/reference/_universe.md 维护 -> 记 None(报告里显示「—」并计入待核对),
     # 不拿同类基金的规模顶替(AGENTS.md §7「不用估算值补位」)。
     "hs300": dict(size_yi=None, turnover_wan=None, premium_pct=None, track_err_pct=None),
-    # 美股两条腿的规模取自 data/_universe.md 的场外基金规模(270042=122.2亿 / 017641=53.0亿);
+    # 美股两条腿的规模取自 data/reference/_universe.md 的场外基金规模(270042=122.2亿 / 017641=53.0亿);
     # QDII 另有「额度」风险, 不是规模问题, 见 §6 通道纪律。
     "ndx": dict(size_yi=122.2, turnover_wan=None, premium_pct=None, track_err_pct=None),
     "spx": dict(size_yi=53.0, turnover_wan=None, premium_pct=None, track_err_pct=None),

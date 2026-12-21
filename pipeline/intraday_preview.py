@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """盘中预演看板 · 把「最新盘中快照」当作收盘价重算 today 的操作，**不写任何数据文件**。
 
-与收盘口径的 `data/_daily_digest.html` 并存（用户 2026-11-06 要求每天出两份）：
+与收盘口径的 `data/digest/_daily_digest.html` 并存（用户 2026-11-06 要求每天出两份）：
 
     python pipeline/daily_digest.py        # 正式版（收盘口径，产物落盘）
-    python pipeline/intraday_preview.py    # 预演版 -> data/_daily_digest_intraday.html
+    python pipeline/intraday_preview.py    # 预演版 -> data/digest/_daily_digest_intraday.html
 
 三条铁律：
-1. **只读仓库数据**。唯一写出的文件 = `data/_daily_digest_intraday.html`（看板本身）；
+1. **只读仓库数据**。唯一写出的文件 = `data/digest/_daily_digest_intraday.html`（看板本身）；
    各策略产物一律写进系统临时目录（跑完即删），绝不覆盖 `daily/` 下的 md / json / png。
 2. **不碰网络库以外的状态**：所有 `refresh_*` / `ensure_fresh` / `append_latest` 都被替换成
    空操作；进程内另设 `XALPHA_PREVIEW=1`，让会自更新缓存的模块（v5 的 FRED `_dfii10.csv`）也停手。
@@ -27,7 +27,7 @@
 > 2026-12-16 起板块2 只有一张「每日目标仓位」卡（全期），由收盘后研究产物直接算出，
 > 预演不重算它，也不再有 v14~v20 变种卡（目录已删除）、v2/v3 临时产物不再进看板。
 >
-> ⚠ 2026-11-24 起行情库只存**已收盘**的 bar（`data/_market_clock.py`），所以盘中序列末根是
+> ⚠ 2026-11-24 起行情库只存**已收盘**的 bar（`data/tools/_market_clock.py`），所以盘中序列末根是
 > **T-1**。板块3 的宽表仍用 `_intraday_wide` 把实时涨幅**追加**成一根日期为今天的合成 bar，
 > 不能沿用旧的 `px.iloc[-1] = 实时价` —— 那会把今天的价写到昨天的日期上，让整条信号安静地错一天。
 
@@ -55,7 +55,7 @@ if _HERE not in sys.path:
 import daily_digest as dd  # noqa: E402
 
 CFG = dd.CFG
-OUT_HTML = os.path.join(_ROOT, "data", "_daily_digest_intraday.html")
+OUT_HTML = os.path.join(_ROOT, "data", "digest", "_daily_digest_intraday.html")
 _TMP = None            # 临时树根（镜像仓库布局，供各 parse_* 用 _ROOT 拼接）
 _LOG = []
 
@@ -215,7 +215,7 @@ def session_progress(market, now=None):
 
 
 # ---------------------------------------------------------------- 盘中 bar 的接法
-# ⚠ 2026-11-24 起行情库**只存已收盘的 bar**（`data/_market_clock.py`：A 股 15:05 / 港股 16:05 /
+# ⚠ 2026-11-24 起行情库**只存已收盘的 bar**（`data/tools/_market_clock.py`：A 股 15:05 / 港股 16:05 /
 # 美股北京次日 05:05），所以 14:35 跑时序列末根是**上一交易日**。
 # 旧的预演写法是 `px.iloc[-1] = 实时价`，它假设末根是「今天的半根」——在只写收盘的库里，
 # 这样等于把今天的价写到昨天的日期上，**整条信号系统性错一天**（而且不会报错）。
@@ -612,7 +612,7 @@ def main():
 
     # 先取全部要用的实时价（一次抓完，失败只影响对应卡片）
     tech_codes = []
-    lk_path = os.path.join(_ROOT, "data", "_long_klines.json")
+    lk_path = os.path.join(_ROOT, "data", "market", "_long_klines.json")
     if os.path.exists(lk_path):
         tech_codes = list(json.load(open(lk_path, encoding="utf-8")))
     # 板块5 家族池 ETF + 板块3 的三个指数同批取
@@ -700,15 +700,15 @@ def main():
 
 
     # 板块2 的「全期口径」卡：**不重算**。
-    # 它的落地清单 `_leg_rank_adopted.jsonl` 是收盘后跑的研究产物
-    # （会改写研究产物），预演只沿用上一收盘的 `_daily_positions.json`；
-    # 且七条腿口径混杂（A股 15:00 / 港股 16:00 / 美股次日凌晨），本来就不存在统一的盘中快照。
+    # 它直接读 leg_rank_v2 的开/关层每日报告（研究快照，重跑会改写研究产物），
+    # 预演只沿用该快照；且七条腿口径混杂（A股 15:00 / 港股 16:00 / 美股次日凌晨），
+    # 本来就不存在统一的盘中快照。
     if "vol_full" in entries:
         _mark(entries["vol_full"], "🟡",
-              "无盘中源（全期组合来自收盘后研究产物，七腿含 A股/港股/美股），沿用上一收盘")
+              "无盘中源（全期最优策略来自收盘后研究产物，七腿含 A股/港股/美股），沿用上一收盘")
         entries["vol_full"]["note"] += (
             "\n\n> 本卡是**全历史窗口**的全期口径，预演版不重算研究产物"
-            "（`_leg_rank.py` 会改写研究产物），只沿用上一收盘的仓位快照。")
+            "（`_leg_rank_v2.py` 会改写研究产物），只沿用上一收盘的仓位快照。")
 
     # 与正式版逐行比对（用户要求：某个操作不一致时必须额外提醒）
     attach_diff(entries, base)
@@ -720,7 +720,7 @@ def main():
 
 
 def _assets(entries):
-    """只读内嵌：把卡片引用的图编码成 data URI（**不**往 data/_daily_digest_assets 写副本）。"""
+    """只读内嵌：把卡片引用的图编码成 data URI（**不**往 data/digest/assets 写副本）。"""
     import base64
     import mimetypes
     out = {}
@@ -742,7 +742,7 @@ _BANNER = (
     '<div style="position:sticky;top:0;z-index:99;background:#fff4e5;border-bottom:1px solid #f0c48a;'
     'padding:8px 16px;font:13px/1.6 -apple-system,Segoe UI,Microsoft YaHei,sans-serif;color:#8a4b00">'
     '<b>盘中预演</b> · 用最新盘中快照当作收盘价重算，<b>不写任何数据文件</b>；'
-    '收盘价一翻结论可能整条变，<b>不作为成交依据</b>。正式版见 <code>data/_daily_digest.html</code>。'
+    '收盘价一翻结论可能整条变，<b>不作为成交依据</b>。正式版见 <code>data/digest/_daily_digest.html</code>。'
     '<br>🟢=盘中价入信号 · 🟠=盘中价 + 量能按交易进度折算（强弱档可能翻转）'
     ' · 🟡=无盘中源（沿用上一收盘）'
     ' · <span style="color:#c62828;font-weight:800">红色提示条 = 该卡有操作与正式版不一致</span></div>'

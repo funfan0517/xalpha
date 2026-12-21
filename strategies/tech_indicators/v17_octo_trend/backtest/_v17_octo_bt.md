@@ -1,7 +1,7 @@
 # V17 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）
 
-> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护）；参考实现快照 `../vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify`。文字 → 参数的映射见 `rule.py`，六步判定链见 `engine.py::classify`；本文件复制自 `vol_legs/v12_octo_trend/backtest.py`（2026-11-21 复制并扩池），**判定一行未改**。
-> 口径：**场内 ETF 前复权收盘** + **ETF 自身成交量**（无指数量能；宽基/QDII 的量含做市噪声） —— 八态里的回调/反弹强度**必须用量能**，家族 `data/_long_klines.json` 只有收盘价，故本变种自带 `data/_etf_cv_klines.json`（收盘 + 成交量）。T 日收盘判态、**T+1 日收盘成交**（`w.shift(2)`）· 仓位比例 0%~100% · 空仓计货基 1.40% · 摩擦单边 5.0bp · 年化按 365 日历日 · 预热 270 根。
+> 规则：`data/reference/_octo_trend_spec.md` **v1.2**（仓库内维护）；参考实现快照 `../vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify`。文字 → 参数的映射见 `rule.py`，六步判定链见 `engine.py::classify`；本文件复制自 `vol_legs/v12_octo_trend/backtest.py`（2026-11-21 复制并扩池），**判定一行未改**。
+> 口径：**场内 ETF 前复权收盘** + **ETF 自身成交量**（无指数量能；宽基/QDII 的量含做市噪声） —— 八态里的回调/反弹强度**必须用量能**，家族 `data/market/_long_klines.json` 只有收盘价，故本变种自带 `data/market/_etf_cv_klines.json`（收盘 + 成交量）。T 日收盘判态、**T+1 日收盘成交**（`w.shift(2)`）· 仓位比例 0%~100% · 空仓计货基 1.40% · 摩擦单边 5.0bp · 年化按 365 日历日 · 预热 270 根。
 > 许可映射（**生效基线 = 规格 v1.2 原表**）：急涨 100% · 慢涨 50% · 弱回调 100% · 强回调 50% · 急跌 50% · 慢跌 0% · 弱反弹 20% · 强反弹 50% · 升格确认 2 日（降格立即）。规格原值见 §3 的「许可·规格」列（`rule.CAP_SPEC`），两表逐格一致。
 > **生效口径 = v12.1 的按标的层**（`rule.OPT=True`）：**当前池 31 只里没有一只带 v12.1 配置**（那些配置只挂在原来的七只宽基/QDII ETF 上，2026-12-11 收窄池后全部落在池外）。⚠ 这些配置**只在原来那七只 ETF 上有证据，且证据来自 v12 的指数口径**；本变种是 ETF 量能口径、参数未重标 → 只能当「结构保留」。其余标的走基线 `CAP`、不加波动层。
 > **波动层（按标的，`rule.VOL_LAYER`，0/31 只有配置）**：当前池内无配置 → **波动层实际不生效**（`min(八态许可, 1.0)`）。形态恒为 `min(八态许可, 波动层系数)`，**只压上限**；死区只作用于系数本身。依据 strategies/vol_legs/v12_octo_trend/research/er_vol_layer/_er_vol_layer.md（指数口径）。

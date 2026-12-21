@@ -41,7 +41,7 @@
 
 | 变量 | 口径 | 备注 |
 |---|---|---|
-| 标的池 | `data/_universe.md` 前四类的 54 只场内 ETF | `inner_rows_cats((1,2,3,4))`，改池只改 `_universe.md` |
+| 标的池 | `data/reference/_universe.md` 前四类的 54 只场内 ETF | `inner_rows_cats((1,2,3,4))`，改池只改 `_universe.md` |
 | BOLL | 20 日中轨 ± 2σ（总体标准差） | `%b = (C − 下轨)/(上轨 − 下轨)` |
 | RSI | **20 日** Wilder；全涨 100 / 全跌 0 / 无波动 50 | 原版 14，优化后 20 |
 | 买入 | `%b < 0.1` 且 `RSI20 < 30` | T 日收盘判定 → T+1 收盘成交 |

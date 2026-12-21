@@ -7,9 +7,9 @@
 
 | 项 | v10_vol_layer（源） | v20_vol_layer（本变种） |
 |---|---|---|
-| 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/_universe.md` 第三类「A股行业主题」**31 只场内 ETF** |
-| 价格 | 各腿真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/_long_klines.json`） |
-| 刷新 | `refresh_global_index()` 走 `_idxcache` | 走家族 `data/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
+| 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/reference/_universe.md` 第三类「A股行业主题」**31 只场内 ETF** |
+| 价格 | 各腿真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
+| 刷新 | `refresh_global_index()` 走 `_idxcache` | 走家族 `data/tools/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
 | 逐腿两档 | 七腿已标定（`TV_BY_LEG`） | **清空**：31 只新标的未标定，全部用全局 `TV`/`TV_LOW`；按 §0.2 步骤 2 扫档后才写覆盖 |
 
 ⚠ 本变种是**未标定**副本：全局 20%/10% 是 V10 的默认起点，不是 31 只 ETF 的最优档。
@@ -29,7 +29,7 @@ for _p in (_STRAT, _ROOT, _PARENT, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _pool  # noqa: E402  家族唯一池定义（data/_universe.md 第三类）
+import _pool  # noqa: E402  家族唯一池定义（data/reference/_universe.md 第三类）
 
 # ---------------------------------------------------------------- 标的（家族池，31 只 ETF）
 ROWS = _pool.rows()
@@ -42,13 +42,13 @@ LEGS = {c: dict(name=NAMES[c], idx=c, band=0.0, exec=c,
 
 # ---------------------------------------------------------------- 冻结参数（照搬 V10）
 CASH_ANNUAL = 0.014         # 空仓计息（货基 1.40%，与 vol_legs / 家族同口径）
-PRICE_SOURCE = "etf_close"  # 场内 ETF 前复权收盘（data/_long_klines.json）
+PRICE_SOURCE = "etf_close"  # 场内 ETF 前复权收盘（data/market/_long_klines.json）
 VOL_METRIC_PERIODS = 252    # V10 的 vol20 年化系数（√252），本变种沿用 V10 规则口径
 
 
 def _self_check():
     assert len(LEG_ORDER) == len(set(LEG_ORDER)), "池内有重复代码"
-    print(f"V20 池 = 家族第三类 A 股行业主题 {len(LEG_ORDER)} 只 ETF（来源 ../_pool.py / data/_universe.md）")
+    print(f"V20 池 = 家族第三类 A 股行业主题 {len(LEG_ORDER)} 只 ETF（来源 ../_pool.py / data/reference/_universe.md）")
     for c in LEG_ORDER:
         print(f"  {c}  {NAMES[c]}")
     print(f"空仓 {CASH_ANNUAL:.2%} · 价格 {PRICE_SOURCE} · vol 年化 √{VOL_METRIC_PERIODS}")

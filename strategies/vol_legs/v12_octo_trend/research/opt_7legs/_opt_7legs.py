@@ -31,7 +31,7 @@ v12.1 只对 **hs300**（强回调 20%）与 **kc50**（三条 + σ覆盖）做�
 | hkt | 指数 `HKHSTECH` | **同指数成交量** | 2020-07 起（6.0y） |
 | gold | 场内 ETF `518880` 前复权 | ETF 自身量（**现货无量**） | 2014-01 起 |
 
-指数库在 `data/_global_index_klines.json`（`strategies/vol_legs/data.py::refresh_global_index`；
+指数库在 `data/market/_global_index_klines.json`（`strategies/vol_legs/data.py::refresh_global_index`；
 xueqiu/sina 的 `get_daily` 本来就返回 volume，此前只是**没存**）。黄金是唯一例外：现货黄金是
 OTC、**没有成交量**这个数据，能取的只有 ETF 量或 COMEX 期货量（东财 `101.GC00Y`）。
 
@@ -83,7 +83,7 @@ VERDICT = {
 
 # ---------------------------------------------------------------- 1. 逐腿行情
 def _idx_df(code):
-    lib = json.load(io.open(os.path.join(rule._ROOT, "data", "_cn_index_klines.json"),
+    lib = json.load(io.open(os.path.join(rule._ROOT, "data", "market", "_cn_index_klines.json"),
                             encoding="utf-8"))
     node = lib[code]
     idx = pd.to_datetime(node["dates"])
@@ -91,7 +91,7 @@ def _idx_df(code):
                          "volume": np.array(node["volume"], dtype=float)}, index=idx).sort_index()
 
 
-# 带成交量的指数库（`data/_global_index_klines.json`，维护方 `strategies/vol_legs/data.py::GIDX`）。
+# 带成交量的指数库（`data/market/_global_index_klines.json`，维护方 `strategies/vol_legs/data.py::GIDX`）。
 # 这里只放代码映射、直接读 JSON —— 不 import vol_legs/data.py，否则它的模块级 `import rule`
 # 会被 v12 的 `rule` 抢走（两个 rule.py 同名）。
 _GIDX = {"a500": ("SH000510", "中证A500 指数"),
@@ -101,7 +101,7 @@ _GIDX = {"a500": ("SH000510", "中证A500 指数"),
 
 
 def _gidx_df(leg):
-    with io.open(os.path.join(rule._ROOT, "data", "_global_index_klines.json"),
+    with io.open(os.path.join(rule._ROOT, "data", "market", "_global_index_klines.json"),
                  encoding="utf-8") as f:
         node = json.load(f)[_GIDX[leg][0]]
     return pd.DataFrame({"close": np.array(node["close"], dtype=float),
@@ -293,7 +293,7 @@ def main():
                  f"{max(bars, 0)} 根 | {enough} |")
     L += ["",
           "> **价格与量能都用真指数，不用代理**（2026-11-13 修订）。六条腿是「该市场指数收盘 +"
-          "该指数自己的成交量」；数据来自 `data/_global_index_klines.json`"
+          "该指数自己的成交量」；数据来自 `data/market/_global_index_klines.json`"
           "（`strategies/vol_legs/data.py::refresh_global_index`，xueqiu/sina 日线自带 volume）。",
           "",
           "> 只剩一处**数据本身就不存在**的：**③ 黄金没有成交量**。现货黄金（伦敦金 / XAU）是 OTC，"
@@ -586,7 +586,7 @@ def main():
           "",
           "## 数据侧改动（已落地）",
           "",
-          "- 新增 `data/_global_index_klines.json`：`SH000510` / `.NDX` / `.INX` / `HKHSTECH` 的"
+          "- 新增 `data/market/_global_index_klines.json`：`SH000510` / `.NDX` / `.INX` / `HKHSTECH` 的"
           "**收盘 + 成交量**，2005 起（`HKHSTECH` 2020-07 起），维护函数 "
           "`strategies/vol_legs/data.py::refresh_global_index`。",
           "- 事实核对：`xalpha.get_daily` 对上述代码**本来就返回 volume** —— "

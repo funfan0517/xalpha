@@ -112,10 +112,10 @@ US10Y_CSV = os.path.join(DATA_DIR, "_us10y_d.csv")            # FRED DGS10 日�
 BT_DIR = os.path.join(_DIR, "backtest")
 DAILY_DIR = os.path.join(_DIR, "daily")
 
-DIV_YIELD_CSV = os.path.join(ROOT, "data", "_div_yield_m.csv")                # A 股指数股息率月度历史
-BOND_CN_D = os.path.join(ROOT, "data", "_bt_caches", "bond10y_d.csv")         # 中债 10Y 日频
-BOND_US_M = os.path.join(ROOT, "data", "_bt_caches", "ust10y_m.csv")          # 美债 10Y 月频（兜底）
-ETF_RUN_CSV = os.path.join(ROOT, "data", "_etfrun_eva.csv")                   # A 股指数日频等权 PE/PB
+DIV_YIELD_CSV = os.path.join(ROOT, "data", "valuation", "_div_yield_m.csv")                # A 股指数股息率月度历史
+BOND_CN_D = os.path.join(ROOT, "data", "caches", "bt", "bond10y_d.csv")         # 中债 10Y 日频
+BOND_US_M = os.path.join(ROOT, "data", "caches", "bt", "ust10y_m.csv")          # 美债 10Y 月频（兜底）
+ETF_RUN_CSV = os.path.join(ROOT, "data", "valuation", "_etfrun_eva.csv")                   # A 股指数日频等权 PE/PB
 
 OUT_REPORT = os.path.join(BT_DIR, "_v13_report.md")
 OUT_MD = os.path.join(DAILY_DIR, "_v13_signal.md")

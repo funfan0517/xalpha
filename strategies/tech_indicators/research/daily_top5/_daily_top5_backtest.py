@@ -46,7 +46,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))           # research/daily_to
 _RES = os.path.dirname(_HERE)                                # research
 _TI = os.path.dirname(_RES)                                  # strategies/tech_indicators
 _ROOT = os.path.dirname(os.path.dirname(_TI))                # 仓库根
-for _p in (_ROOT, _TI, os.path.join(_RES, "strategy_compare")):
+for _p in (_ROOT, _TI, _RES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -89,7 +89,7 @@ def _report_picks():
 def load_panels():
     """-> items, codes, idx(日期索引), C(收盘), R(逐日收益), F(最终仓位), SP(策略仓位), V(有效掩码)."""
     items = D.prepare()
-    lk = json.load(open(os.path.join(base.DATA, "_long_klines.json"), encoding="utf-8"))
+    lk = json.load(open(os.path.join(base.DATA, "market", "_long_klines.json"), encoding="utf-8"))
     asof = _asof() or min(it["dates"][-1] for it in items)
     codes = sorted(it["code"] for it in items)
     cal = sorted(set().union(*[set(it["dates"]) for it in items]))

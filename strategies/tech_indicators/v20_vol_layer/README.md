@@ -6,15 +6,15 @@
 >
 > | 项 | v10_vol_layer（源） | v20_vol_layer（本变种） |
 > |---|---|---|
-> | 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/_universe.md` **第三类「A股行业主题」31 只场内 ETF** |
-> | 价格 | 真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/_long_klines.json`） |
-> | 刷新 | `_idxcache` / `refresh_global_index` | 家族 `data/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
+> | 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/reference/_universe.md` **第三类「A股行业主题」31 只场内 ETF** |
+> | 价格 | 真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
+> | 刷新 | `_idxcache` / `refresh_global_index` | 家族 `data/tools/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
 > | 逐标的 TV 覆盖 | 七腿已标定 | 2026-12-16 用户授权落地 22 只通过档（见 `vol_layer.TV_BY_LEG` 与 §0.1），其余 9 只用全局 20%/10% |
 >
 > **本变种只做逐标的回测，不做组合层**（无组合净值、无跨标的等权对照）。读数以
 > `backtest/_v20_vol_layer_bt.md` 的逐标的表为准。按 §9 本变种 `daily.enabled=false`，
 > **不单独出卡**；2026-12-16 用户要求：每日操作按仓位从高到低排序、前五重点标注，且
-> **仓位前五（连带仓位）挂进 `data/_daily_digest.html` / `_daily_digest_intraday.html`
+> **仓位前五（连带仓位）挂进 `data/digest/_daily_digest.html` / `_daily_digest_intraday.html`
 > 板块5 技术指标卡片**（由 `pipeline/daily_digest.py::parse_tech_indicators` 读产物内嵌一行），
 > 每日扫描并入 `run_daily_tech_indicators.ps1`。本目录 `research/` 只保留两档 TV 标定链及绘图脚本，
 > 脚本与 `.md` 结论均已在 31 ETF 池上重跑（2026-12-16），不再是 V10 七腿口径。
@@ -69,9 +69,9 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 ### 0.2 应用到新标的的步骤
 
 **1. 接入数据**（唯一的硬性代码改动）
-- 池来自 `../_pool.py`（`data/_universe.md` 第三类），改池只改 `_universe.md`，代码不放硬编码。
+- 池来自 `../_pool.py`（`data/reference/_universe.md` 第三类），改池只改 `_universe.md`，代码不放硬编码。
 - 价格走 `data.py::series_for_leg()` 读家族 `_long_klines.json`；新标的须在该库有前复权收盘
-  （跑 `python data/_refresh_data.py --full` 或本目录 `data.py --refresh`）。
+  （跑 `python data/tools/_refresh_data.py --full` 或本目录 `data.py --refresh`）。
 - 核心 `vol_layer.py` 无需改：`POOL = rule.LEG_ORDER` 自动纳入回测与日报。自检 `python vol_layer.py`。
 
 **2. 标定两档 TV**（唯一的研究工作）

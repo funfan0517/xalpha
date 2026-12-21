@@ -68,11 +68,11 @@
 
 ## 3. 数据
 
-只读，不写共享缓存（`--refresh` 例外，会刷 `data/_bt_caches/` 里的沪深300 系列）：
+只读，不写共享缓存（`--refresh` 例外，会刷 `data/caches/bt/` 里的沪深300 系列）：
 
-- `data/_bt_caches/csi_000300.csv`（收盘 + 滚动 PE）、`data/_bt_caches/csi_H00300.csv`（全收益，回测股票腿）
+- `data/caches/bt/csi_000300.csv`（收盘 + 滚动 PE）、`data/caches/bt/csi_H00300.csv`（全收益，回测股票腿）
 - `v4_erp_band/data/bond10y_long.csv`（10Y 中债，25 年，**本包自带**）
-- `data/_bt_caches/nav_003377.csv`（真实债基对照）
+- `data/caches/bt/nav_003377.csv`（真实债基对照）
 
 ## 4. 回测结论（2012-08-22 ~ 2026-11-05，14.2 年）
 

@@ -460,12 +460,12 @@ def render(ctx):
     A("|---|---|---|---|")
     erp_txt = "null" if erp["erp_pct"] is None else f"{erp['erp_pct'] * 100:.0f}%"
     erp_state = f"**不执行**({erp['why']})" if erp["erp_pct"] is None else "生效"
-    A(f"| A500 ERP 分位 | {erp_txt} | data/_a500_pe_hist.csv + bond10y_m.csv | {erp_state} |")
+    A(f"| A500 ERP 分位 | {erp_txt} | data/valuation/_a500_pe_hist.csv + bond10y_m.csv | {erp_state} |")
     e3_pct = erp3.get("erp_pct")
     e3_txt = "null" if e3_pct is None else f"{e3_pct * 100:.0f}%"
     e3_state = (f"**不执行**({erp3.get('why') or '数据不足'})" if e3_pct is None
                 else f"生效({erp3.get('n_months')} 个月度样本)")
-    A(f"| 沪深300 ERP 分位 | {e3_txt} | data/_bt_caches/csi_000300.csv + bond10y_m.csv | "
+    A(f"| 沪深300 ERP 分位 | {e3_txt} | data/caches/bt/csi_000300.csv + bond10y_m.csv | "
       f"{e3_state} |")
     for label, val in (("科创50 PB 分位", vi["kc50_pb_pct"]),
                        ("恒生科技 ERP 分位", vi["hkt_erp_pct"]),
@@ -557,7 +557,7 @@ def active_md():
           f"{rule.LEGS['hkt']['band']:g}; 黄金 {rule.LEGS['gold']['band']:g}); "
           "其余 60pp(红利 20 / 国债 30 / 货币基金 10)"
           "由《红利池操作规则》与静态配置管理, 不在本策略内。",
-          "> 场外代码来自 `data/_universe.md`; A 类/C 类与费率请在申购前于销售平台核对。",
+          "> 场外代码来自 `data/reference/_universe.md`; A 类/C 类与费率请在申购前于销售平台核对。",
           "> 对应 JSON: `strategies/vol_legs/daily/_universe_vol_legs_active.json`"]
     return "\n".join(L)
 
@@ -578,7 +578,7 @@ def main():
 
     if args.force:
         try:
-            sys.path.insert(0, os.path.join(_ROOT, "data"))
+            sys.path.insert(0, os.path.join(_ROOT, "data", "tools"))
             import _refresh_data  # noqa: E402
             _refresh_data.ensure_fresh()
         except Exception as exc:  # noqa: BLE001

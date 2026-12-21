@@ -326,7 +326,7 @@ strategies/tech_indicators/v10_lights/
 │   ├── rule.py          ★ 参数权威源（ACTIVE=C7）+ 灯/门槛/事件注册表 + 三份预设
 │   ├── factors.py       因子库（唯一实现，Series 与面板通用）
 │   ├── engine.py        统一状态机（rebal / 目标仓位 / 回撤止损 / 持仓上限 / 逐日成本）
-│   └── data.py          标的池 + 行情面板（唯一池 data/_universe.md，禁止硬编码）
+│   └── data.py          标的池 + 行情面板（唯一池 data/reference/_universe.md，禁止硬编码）
 ├── ③⑤ 入口（包根）
 │   ├── backtest.py      回测入口（--preset / --set / --out）
 │   ├── _reportbt.py     回测报告生成（md + png + html）

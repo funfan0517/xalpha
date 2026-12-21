@@ -8,11 +8,11 @@
   与主策略（场外净值）**不可混算**。
 
 为什么美股两腿用人民币 ETF 代理（513100 / 513500）：
-  美元指数库（`data/_us_index_klines.json`）只有收盘价，没有成交量。这是「要量」的第二笔代价：
+  美元指数库（`data/market/_us_index_klines.json`）只有收盘价，没有成交量。这是「要量」的第二笔代价：
   美股腿的信号里掺了汇率。文档 §8 明确「QDII 不接」，所以这两条腿只作**对照**，不进上线池。
 
 ## 共享库
-`data/_ohlcv.json`（结构 `{code: {dates, open, high, low, close, volume}}`）。
+`data/market/_ohlcv.json`（结构 `{code: {dates, open, high, low, close, volume}}`）。
 2026-11-07 从 `v1_price_volume/v1_2_ma_trend_pv/data/` 上移到家族级 `data/` ——
 判据是「别的变种也会用」（AGENTS.md §8.1）。2026-11-10 V1-2 删除后，
 **本模块是这份库唯一的写入方**（`vol_legs/v13_quad_9grid/data.py` 只读）。
@@ -52,7 +52,7 @@ for _p in (_HERE, _TP, _ROOT):
 import legs as LG  # noqa: E402  本变种腿表 / 现金利率
 import _pool  # noqa: E402  家族唯一标的池（前四类 54 只）
 
-LIB = os.path.join(_ROOT, "data", "_ohlcv.json")     # 仓库级行情库（V1-2 删除后唯一的写入方）
+LIB = os.path.join(_ROOT, "data", "market", "_ohlcv.json")     # 仓库级行情库（V1-2 删除后唯一的写入方）
 START = "20130101"       # 抓取起点（D1c 的 60 日分位 + ATR20 预热之后仍有 ~12 年样本）
 WIN = 40                 # 增量比对窗口（日历日）
 TOL = 1e-4               # 重叠收盘价的相对容差

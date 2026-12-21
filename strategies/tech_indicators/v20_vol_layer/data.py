@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""V20 · 数据层：家族池 31 只 ETF 的**前复权收盘**（`data/_long_klines.json`）。
+"""V20 · 数据层：家族池 31 只 ETF 的**前复权收盘**（`data/market/_long_klines.json`）。
 
 自适应波动层只需要收盘价（算 `vol20` 与 ER），不需要成交量，因此直接复用家族共享的
 `_long_klines.json`（与 v17 的 `_etf_cv_klines.json` 不同 —— 那份多存了成交量、给八态用）。
-池的权威源仍是 `../_pool.py`（`data/_universe.md` 第三类），本模块不写死代码表。
+池的权威源仍是 `../_pool.py`（`data/reference/_universe.md` 第三类），本模块不写死代码表。
 
-刷新走家族公用刷新器 `data/_refresh_data.py::ensure_fresh(codes=...)`：
+刷新走家族公用刷新器 `data/tools/_refresh_data.py::ensure_fresh(codes=...)`：
 它只写「已收盘」的 bar（15:05 前不写当日半成品），与本策略「每日收盘决策」的口径一致。
 失败时保留旧缓存并在日报标注，**不降级到别的口径**（AGENTS.md §7 fail-fast）。
 
@@ -33,13 +33,14 @@ _PARENT = os.path.dirname(_HERE)                             # strategies/tech_i
 _STRAT = os.path.dirname(_PARENT)                            # strategies/
 _ROOT = os.path.dirname(_STRAT)                              # 仓库根
 _DATA = os.path.join(_ROOT, "data")
-for _p in (_HERE, _PARENT, _STRAT, _ROOT, _DATA):
+_TOOLS = os.path.join(_DATA, "tools")
+for _p in (_HERE, _PARENT, _STRAT, _ROOT, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 import rule  # noqa: E402  本目录规则（池 + 冻结参数）
 
-LIB = os.path.join(_DATA, "_long_klines.json")
+LIB = os.path.join(_DATA, "market", "_long_klines.json")
 POOL = list(rule.LEG_ORDER)
 CODES = list(POOL)
 NAMES = dict(rule.NAMES)
@@ -69,7 +70,7 @@ def series_for_leg(leg, as_of=None):
     node = _read_lib().get(code)
     if not node or not node.get("dates"):
         raise KeyError(f"{code} 不在 {os.path.relpath(LIB, _ROOT)}"
-                       f"（先跑 python data/_refresh_data.py --full 或本模块 --refresh）")
+                       f"（先跑 python data/tools/_refresh_data.py --full 或本模块 --refresh）")
     s = pd.Series(node["close"], index=pd.to_datetime(node["dates"]), dtype="float64").sort_index()
     if as_of is not None:
         s = s.loc[s.index <= pd.Timestamp(as_of)]
@@ -94,7 +95,7 @@ def available():
 
 def us_signal_exec_desc():
     """报告头的「信号 / 执行」说明（函数名沿用 V10 兼容调用）。"""
-    return ("信号 = **场内 ETF 前复权收盘**（`data/_long_klines.json`，第三类行业主题 31 只）；"
+    return ("信号 = **场内 ETF 前复权收盘**（`data/market/_long_klines.json`，第三类行业主题 31 只）；"
             "执行同为场内 ETF，T+1 收盘成交；**价格指数口径不含分红再投**，"
             "成本与 V10 一致（单边 0.1%）、空仓按货基 1.40% 计息")
 
@@ -106,7 +107,7 @@ def refresh_global_index(legs=None):
     函数名沿用 V10（daily 扫描调用 `refresh_global_index(legs=list(POOL))`）。
     """
     global _LIB_CACHE
-    import _refresh_data  # noqa: E402  家族公用刷新器（data/ 目录已在 sys.path）
+    import _refresh_data  # noqa: E402  家族公用刷新器（data/tools 已在 sys.path）
     codes = list(legs) if legs else list(CODES)
     latest, fails = _refresh_data.ensure_fresh(codes=codes, verbose=False)
     _LIB_CACHE = None                    # 库可能已更新，作废缓存

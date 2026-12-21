@@ -49,7 +49,7 @@ import _single_signal as S  # noqa: E402  pylint: disable=wrong-import-position
 import pool  # noqa: E402  pylint: disable=wrong-import-position
 import rule as V4  # noqa: E402  pylint: disable=wrong-import-position
 
-CACHE = os.path.join(S.ROOT, "data", "_bt_caches")
+CACHE = os.path.join(S.ROOT, "data", "caches", "bt")
 OUT_DIR = os.path.join(_DIR, "daily")
 WINDOW_DAYS = 250          # 近一年（约 250 个交易日）
 

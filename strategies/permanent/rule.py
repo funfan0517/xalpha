@@ -109,7 +109,7 @@ LEGS = {
     "cash": dict(code=None, name="货币基金", group="cash", px=False),
     "a500": dict(code="023299", name="中证A500", group="equity", px=True),
     "kc": dict(code="011609", name="科创50", group="equity", px=True),
-    # 沪深300 走 data/_universe.md #101 的场外代码(华泰柏瑞沪深300ETF联接C, 2018-07 起)
+    # 沪深300 走 data/reference/_universe.md #101 的场外代码(华泰柏瑞沪深300ETF联接C, 2018-07 起)
     "hs300": dict(code="006131", name="沪深300联接", group="equity", px=True),
 }
 LEG_ORDER = ["bond_s", "bond_m", "bond_l", "divlv", "ndx", "spx", "gold", "a500", "kc",

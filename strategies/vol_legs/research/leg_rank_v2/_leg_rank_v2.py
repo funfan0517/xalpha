@@ -45,7 +45,9 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _RES = os.path.dirname(_HERE)
 _VL = os.path.dirname(_RES)
-_LR = os.path.join(_RES, "leg_rank")
+# 同尺引擎 `_combo.py` / Holds 桥 `_holds.py` 已随旧 `leg_rank/` 目录删除迁入本目录
+# （2026-12-20 用户要求），故与 `_HERE` 同路径；`rule` 仍在 vol_legs 根。
+_LR = _HERE
 for _p in (_LR, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -1104,9 +1106,9 @@ def build_md(rows, layer_on=True, combo_rows=None, ledgers=None):
     L.append(f"# 波动资产 · 选规则重研（{tag}）")
     L.append("")
     L.append(f"> 生成 {date.today()} · 脚本 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` · "
-             "判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank/_combo.py`。")
+             "判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank_v2/_combo.py`。")
     if layer_on:
-        L.append("> 与原报告 `leg_rank/_leg_rank_pick_body.md` 的差异：**所有候选统一叠加 V10 自适应波动层后再排名**；"
+        L.append("> 与原报告（旧 `leg_rank/_leg_rank_pick_body.md`，目录已删除）的差异：**所有候选统一叠加 V10 自适应波动层后再排名**；"
                  "原报告是关层口径（V10 退化为买入持有）。模拟结果，非投资建议。")
     else:
         L.append("> 本次为**关层口径**（`XALPHA_VOL_LAYER_OFF=1`，不叠加波动层、用引擎原始信号）＋同一套选规则；"
@@ -1548,7 +1550,7 @@ def plot_leg_curves(leg, fc_rows, curves, px, out_png, layer_on=True):
 
 
 def plot_grid_curves(grid_items, out_png, layer_on=True, head=None, ncol=4):
-    """阶段三总图：七腿四策略同尺净值网格（版式参考 research/leg_rank/_leg_rank_grid.png）。
+    """阶段三总图：七腿四策略同尺净值网格（版式参考 leg_rank_v2/layer_on/charts/_curves_grid.png）。
 
     grid_items: [(leg, fc_rows, curves, px), ...]，每腿四策略与单腿图完全同源同尺；
     末格留白放 Δ夏普排序（最优组合 vs 基准，选择段），与参考总图一致。
@@ -1663,7 +1665,7 @@ def build_daily_report(ledgers, layer_on=True, grid_chart=None):
     L.append(f"![七腿四策略同尺净值总图]({grid_chart})")
     L.append("")
     L.append("> 七腿同尺对比总览（每格四条净值曲线 + 末格 Δ夏普排序），版式参考 "
-             "`research/leg_rank/_leg_rank_grid.png`；各策略口径、今日持仓见下图与下表。")
+             "同目录 `charts/_curves_grid.png`；各策略口径、今日持仓见下图与下表。")
     L.append("")
     L.append("## 1. 今日持仓一览（每标的 × 三条推荐策略）")
     L.append("")

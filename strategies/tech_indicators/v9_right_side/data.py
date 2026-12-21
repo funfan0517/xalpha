@@ -2,11 +2,11 @@
 """右侧买入策略 · 行情装载（只读公用十年库，策略自身不联网）。
 
 数据来源（**数据类**，留在 `data/`，跨策略共享）：
-  - `data/_long_klines.json`    收盘价（2015-01 起，前复权）
-  - `data/_indicators_hist.json` 成交量（本策略只取 volume，指标一律自算，避免两套口径打架）
-刷新：`data/_refresh_data.py::ensure_fresh()` —— 增量 + 复权一致性校验，已最新时只做日期比较。
+  - `data/market/_long_klines.json`    收盘价（2015-01 起，前复权）
+  - `data/market/_indicators_hist.json` 成交量（本策略只取 volume，指标一律自算，避免两套口径打架）
+刷新：`data/tools/_refresh_data.py::ensure_fresh()` —— 增量 + 复权一致性校验，已最新时只做日期比较。
 
-标的池唯一入口：`data/_universe.md` 的「场内对应」列（由 `pipeline/universe.py` 派生），**禁止硬编码**。
+标的池唯一入口：`data/reference/_universe.md` 的「场内对应」列（由 `pipeline/universe.py` 派生），**禁止硬编码**。
 """
 import os
 import sys
@@ -16,8 +16,8 @@ import pandas as pd
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
-if os.path.join(_ROOT, "data") not in sys.path:
-    sys.path.insert(0, os.path.join(_ROOT, "data"))
+if os.path.join(_ROOT, "data", "tools") not in sys.path:
+    sys.path.insert(0, os.path.join(_ROOT, "data", "tools"))
 
 _PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # strategies/tech_indicators
 if _PARENT not in sys.path:
@@ -28,8 +28,8 @@ if _STRAT not in sys.path:
 import _pool  # noqa: E402  家族唯一池定义（_universe.md 前四类）
 import _panel  # noqa: E402  面板口径唯一实现（与 v16_trin 共用）
 
-LK = os.path.join(_ROOT, "data", "_long_klines.json")
-IND = os.path.join(_ROOT, "data", "_indicators_hist.json")
+LK = os.path.join(_ROOT, "data", "market", "_long_klines.json")
+IND = os.path.join(_ROOT, "data", "market", "_indicators_hist.json")
 
 # 2026-10-28：与家族统一 —— 池只取 _universe.md 前四类的场内标的（唯一实现在 ../_pool.py）
 POOL = _pool.rows()                                # [{idx, code, cat, theme, off_name, inner_name}]
@@ -76,7 +76,7 @@ def complete_end(idx, close_hour=15):
 
 def _main():
     p = load_panels(refresh=False)
-    print(f"标的池: {len(CODES)} 只（{os.path.join(_ROOT, 'data', '_universe.md')}）")
+    print(f"标的池: {len(CODES)} 只（{os.path.join(_ROOT, 'data', 'reference', '_universe.md')}）")
     print(f"收盘面板: {p['close'].shape} · {p['close'].index[0].date()} ~ {p['close'].index[-1].date()}")
     print(f"成交面板: {p['volume'].shape} · 缺失列 {[c for c in CODES if c not in p['volume']]}")
 

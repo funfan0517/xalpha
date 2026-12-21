@@ -1,7 +1,7 @@
 # V12 · 移植验伪（本仓库 classify vs 规格参考实现）
 
 > 由 `research/probe_spec_port/_probe_spec_port.py` 生成。
-> 样本：`G:\xalpha\data\_hs300_trend_sample_ohlcv.csv` · 2002-01-04 ~ 2026-11-09 · 6026 根（**仓库内快照 `data/_hs300_trend_sample_ohlcv.csv`**，原属规格目录）
+> 样本：`G:\xalpha\data\market\_hs300_trend_sample_ohlcv.csv` · 2002-01-04 ~ 2026-11-09 · 6026 根（**仓库内快照 `data/market/_hs300_trend_sample_ohlcv.csv`**，原属规格目录）
 
 ## 1. 逐日状态一致率
 

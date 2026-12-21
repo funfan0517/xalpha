@@ -8,7 +8,7 @@
 （14:36 的收盘价 = 当时点位，成交量只有全天 5~6 成），而 `append_latest` 只补增量
 （`date > 缓存末根`）——半根一旦写进库，第二天重抓也不会覆盖它，库里就永久留一个
 盘中"收盘价"，v5 的 R 值/MA200 全程错一天且不报错。判据统一走
-`data/_market_clock.py`（A 股 15:05，含 5 分钟缓冲）。
+`data/tools/_market_clock.py`（A 股 15:05，含 5 分钟缓冲）。
 
 用法: python strategies/growth_div_rotation/v0/data.py [--refresh]
 """
@@ -33,7 +33,7 @@ CACHE = os.path.join(_DIR, "data", "_gd_index_klines.json")
 
 
 def _clock():
-    """按**路径**加载 `data/_market_clock.py`（「这根 bar 收盘了吗」的唯一判据）。
+    """按**路径**加载 `data/tools/_market_clock.py`（「这根 bar 收盘了吗」的唯一判据）。
 
     不写成 `import _market_clock`：那要把 `data/` 挂到 sys.path，而本脚本的
     `import rule` / `import data` 依赖 `sys.path[0]` 是本策略目录（仓库里有 5 个 `data.py`）。
@@ -43,7 +43,7 @@ def _clock():
     if mod is not None:
         return mod
     import importlib.util
-    path = os.path.join(_ROOT, "data", "_market_clock.py")
+    path = os.path.join(_ROOT, "data", "tools", "_market_clock.py")
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

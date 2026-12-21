@@ -3,16 +3,16 @@
 
 两类数据，来源与落位不同：
 
-1. **全市场广度库**（跨策略数据类）→ `data/_breadth_daily.json`
-   涨跌家数 / 涨跌成交额，由 `data/_refresh_breadth.py` 回补与每日维护（本策略只读 + 触发增量）。
+1. **全市场广度库**（跨策略数据类）→ `data/valuation/_breadth_daily.json`
+   涨跌家数 / 涨跌成交额，由 `data/tools/_refresh_breadth.py` 回补与每日维护（本策略只读 + 触发增量）。
    这是 TRIN 的唯一输入；缺了它任何信号都算不出来，所以缺失时直接报错而不是静默降级。
 
 2. **执行标的 OHLC**（本策略自己的行情缓存）→ `v16_trin/data/_v16_vehicle.json`
    默认 510300（沪深300ETF）。视频要求「次日开盘买入」，共享十年库只有收盘价，
    故本策略自取东财**前复权**日线（open/close/volume/amount 一次取全，单次请求即可）。
 
-池子口径（可选）复用家族十年库：`data/_long_klines.json`（收盘）+ `data/_indicators_hist.json`（成交量），
-标的池唯一入口是 `../_pool.py`（`data/_universe.md` 前四类），与 v9/v10 同池。
+池子口径（可选）复用家族十年库：`data/market/_long_klines.json`（收盘）+ `data/market/_indicators_hist.json`（成交量），
+标的池唯一入口是 `../_pool.py`（`data/reference/_universe.md` 前四类），与 v9/v10 同池。
 """
 import datetime as dt
 import json
@@ -25,9 +25,10 @@ import requests
 _HERE = os.path.dirname(os.path.abspath(__file__))                    # v16_trin/
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))      # 仓库根
 _DATA = os.path.join(_ROOT, "data")
+_TOOLS = os.path.join(_DATA, "tools")
 _PARENT = os.path.dirname(_HERE)                                      # strategies/tech_indicators
 _STRAT = os.path.dirname(_PARENT)                                     # strategies/
-for _p in (_ROOT, _DATA, _PARENT, _HERE, _STRAT):
+for _p in (_ROOT, _TOOLS, _PARENT, _HERE, _STRAT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -35,9 +36,9 @@ import _pool  # noqa: E402  家族唯一池定义
 import _panel  # noqa: E402  面板口径唯一实现（与 v9_right_side 共用）
 import rule  # noqa: E402
 
-BREADTH = os.path.join(_DATA, "_breadth_daily.json")
-LK = os.path.join(_DATA, "_long_klines.json")
-IND = os.path.join(_DATA, "_indicators_hist.json")
+BREADTH = os.path.join(_DATA, "valuation", "_breadth_daily.json")
+LK = os.path.join(_DATA, "market", "_long_klines.json")
+IND = os.path.join(_DATA, "market", "_indicators_hist.json")
 VEH_CACHE = os.path.join(_HERE, "data", "_v16_vehicle.json")
 
 API_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
@@ -80,11 +81,11 @@ def load_breadth(refresh=True):
             print(f"[广度] 增量更新失败，沿用本地库：{type(e).__name__}: {e}")
     if not os.path.exists(BREADTH):
         raise FileNotFoundError(
-            f"缺全市场广度库 {BREADTH} —— 先跑 python data/_refresh_breadth.py --full")
+            f"缺全市场广度库 {BREADTH} —— 先跑 python data/tools/_refresh_breadth.py --full")
     import _refresh_breadth as rb
     df = rb.load()
     if df.empty:
-        raise RuntimeError("广度库为空，先跑 python data/_refresh_breadth.py --full")
+        raise RuntimeError("广度库为空，先跑 python data/tools/_refresh_breadth.py --full")
     return df
 
 

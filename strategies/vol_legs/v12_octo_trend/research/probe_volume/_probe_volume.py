@@ -44,7 +44,7 @@ import data as vdata  # noqa: E402
 import engine         # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_probe_volume.md")
-CSI = os.path.join(rule._ROOT, "data", "_bt_caches", "csi_000300.csv")
+CSI = os.path.join(rule._ROOT, "data", "caches", "bt", "csi_000300.csv")
 
 
 def _idx(code):
@@ -54,7 +54,7 @@ def _idx(code):
 
 
 def csi_close():
-    """中证300 指数收盘（`data/_bt_caches/csi_000300.csv`，2005 起，无成交量）。"""
+    """中证300 指数收盘（`data/caches/bt/csi_000300.csv`，2005 起，无成交量）。"""
     d = pd.read_csv(CSI)
     d["date"] = pd.to_datetime(d["date"])
     return d.set_index("date")["close"].astype(float).sort_index()

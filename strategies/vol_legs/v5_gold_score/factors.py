@@ -35,11 +35,11 @@ if _VL not in sys.path:
 
 import _adaptive_vol as av  # noqa: E402
 _DATA = os.path.join(_ROOT, "data")
-RATE_CSV = os.path.join(_DATA, "_dfii10.csv")             # FRED DFII10（数据类，全仓共用）
-FLOW_CSV = os.path.join(_DATA, "_flow_518880.csv")        # 东财主力净流入（只有 120 天，仅提示）
-SHARE_CSV = os.path.join(_DATA, "_etf_shares_518880.csv")  # 上交所每日份额（2013-07 起，全史，仅提示）
-FOMC_CSV = os.path.join(_DATA, "_fomc_meetings.csv")
-XAU_CSV = os.path.join(_DATA, "_gold_xau.csv")            # 伦敦金现（只当「跌幅尺子」）
+RATE_CSV = os.path.join(_DATA, "macro", "_dfii10.csv")             # FRED DFII10（数据类，全仓共用）
+FLOW_CSV = os.path.join(_DATA, "market", "_flow_518880.csv")        # 东财主力净流入（只有 120 天，仅提示）
+SHARE_CSV = os.path.join(_DATA, "market", "_etf_shares_518880.csv")  # 上交所每日份额（2013-07 起，全史，仅提示）
+FOMC_CSV = os.path.join(_DATA, "macro", "_fomc_meetings.csv")
+XAU_CSV = os.path.join(_DATA, "market", "_gold_xau.csv")            # 伦敦金现（只当「跌幅尺子」）
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10"
 SIGNAL_SHARE_CODE = "518880"
 
@@ -420,8 +420,8 @@ def table(px, rate=None, flow=None, p=None, shares=None):
 # **永不进仓位**：只给每日报告一行「当前在哪一格」，与 read_flow / read_shares 同一级别。
 # 为什么只做读数：`research/dxy_cpi/_probe_dxy_cpi.md` —— 接进 scale × gate 后年化/回撤/夏普
 # 均无改善，连全样本作弊上界也只有 +0.05pp。
-DXY_CSV = os.path.join(_DATA, "_dxy.csv")                 # ICE 美元指数（东财 100.UDI）
-CPI_CSV = os.path.join(_DATA, "_cpi.csv")                 # FRED CPIAUCSL（月度）
+DXY_CSV = os.path.join(_DATA, "macro", "_dxy.csv")                 # ICE 美元指数（东财 100.UDI）
+CPI_CSV = os.path.join(_DATA, "macro", "_cpi.csv")                 # FRED CPIAUCSL（月度）
 DX_BUCKETS = (("<95", 0, 95), ("95~97.5", 95, 97.5), ("97.5~100", 97.5, 100),
               ("100~102.5", 100, 102.5), ("102.5~105", 102.5, 105), (">105", 105, 1e9))
 CPI_BUCKETS = (("<2", 0, 2), ("2~3", 2, 3), ("3~4", 3, 4), ("4~5", 4, 5), (">5", 5, 1e9))
@@ -465,7 +465,7 @@ def macro_monthly(gold=None, dxy=None, yoy=None):
     """月频格子底表：period / dxy / cpi / fwd1 / fwd3（**无前视**）。
 
     DXY 先 `shift(1)` 再取月末（北京收盘早于美市收盘）；CPI 用 m−1 月同比
-    （m 月数据 m+1 月中才发布）。`gold` 缺省用 `data/_gold_xau.csv`；缺数据返回 None。
+    （m 月数据 m+1 月中才发布）。`gold` 缺省用 `data/market/_gold_xau.csv`；缺数据返回 None。
     """
     if dxy is None:
         dxy = read_dxy()

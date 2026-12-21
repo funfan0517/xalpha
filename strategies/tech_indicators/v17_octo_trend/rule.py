@@ -2,7 +2,7 @@
 """V17 · 八态趋势（参数权威源）。
 
 **来源**：`strategies/vol_legs/v12_octo_trend/rule.py` 的副本（2026-11-21 按用户要求
-整套复制进技术指标家族，编号 V17）。规则本体 = `data/_octo_trend_spec.md` **v1.2**（仓库内维护；
+整套复制进技术指标家族，编号 V17）。规则本体 = `data/reference/_octo_trend_spec.md` **v1.2**（仓库内维护；
 参考实现快照 `strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py`，
 本目录 `engine.py::classify` 是它的逐句移植）。
 
@@ -10,8 +10,8 @@
 
 | 项 | v12_octo_trend | 本变种（v17_octo_trend） |
 |---|---|---|
-| 标的 | 七腿（A500/沪深300/纳指/标普/科创50/恒科/黄金） | **家族场内标的**（`../_pool.py` = `data/_universe.md` **第三类**，2026-12-11 起 31 只；此前为前四类 54 只） |
-| 价格 | 六腿真实指数收盘 + 黄金 `518880` | 全部为**场内 ETF 前复权收盘**（`data/_etf_cv_klines.json`） |
+| 标的 | 七腿（A500/沪深300/纳指/标普/科创50/恒科/黄金） | **家族场内标的**（`../_pool.py` = `data/reference/_universe.md` **第三类**，2026-12-11 起 31 只；此前为前四类 54 只） |
+| 价格 | 六腿真实指数收盘 + 黄金 `518880` | 全部为**场内 ETF 前复权收盘**（`data/market/_etf_cv_klines.json`） |
 | 量能 | 同源**指数量能**（A股三腿共享 `SH000300`） | **ETF 自身成交量**（家族没有这些标的的指数量能库） |
 | 成本 | 单边 5bp、空仓计货基 1.40% | 同家族统一口径（5bp + 货基 1.40% + 365 日历日；v12 报告仍是旧口径，勿直接横比） |
 
@@ -60,7 +60,7 @@ _ROOT = os.path.dirname(_STRAT)                                    # 仓库根
 _DATA = os.path.join(_ROOT, "data")
 # 最后插入的 `_HERE` 排最前 —— 仓库里有 5 个同名 `data.py`，且 `data/` 目录也能被
 # 当成 namespace package，导入顺序错了会静默换一套标的池。
-for _p in (_STRAT, _ROOT, _DATA, _PARENT, _HERE):
+for _p in (_STRAT, _ROOT, os.path.join(_DATA, "tools"), _PARENT, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -73,7 +73,7 @@ if os.path.dirname(os.path.abspath(vdata.__file__)) != _HERE:
         f"把本目录插到 sys.path[0]（或先清 sys.modules 里的 'data'）再跑。")
 
 # ---------------------------------------------------------------- 标的（家族全池，当前 31 只）
-# 池的权威源是 `data/_universe.md` 第三类（经 `../_pool.py` 读取），这里不写死任何代码。
+# 池的权威源是 `data/reference/_universe.md` 第三类（经 `../_pool.py` 读取），这里不写死任何代码。
 # `LEGS` 保持 v12 的形状 `leg -> (代码, 名称)`，只是 key 现在就是代码本身（一行一个标的）。
 CODES = list(vdata.CODES)
 NAMES = vdata.names()
@@ -112,7 +112,7 @@ STATE_ORDER = ["急涨", "慢涨", "弱回调", "强回调", "急跌", "慢跌",
 
 # 规格 §3 的映射（v1.2，2026-12-09 起），每个数字后面是它依据的那一行 fwd20（2010-2026 / 2006-2026）。
 # **只用于对账与报告**（回测 §3 的「许可·规格」列、`daily/_v17_octo_daily.json` 的 `cap_spec`），
-# 不参与执行 —— 执行一律走下面的 `CAP`。**不要改这张表**，它是 `data/_octo_trend_spec.md` v1.2 的数值部分。
+# 不参与执行 —— 执行一律走下面的 `CAP`。**不要改这张表**，它是 `data/reference/_octo_trend_spec.md` v1.2 的数值部分。
 CAP_SPEC = {
     "急涨": 1.0,      # +1.72% / +3.69%（钱在「急」里，规格 §4①）
     "慢涨": 0.5,      # +0.04% / +0.87%（和随机没区别 -> 不给满仓）
@@ -181,13 +181,13 @@ UP_CONFIRM = 2
 # 日报会把这些行印在「读法与边界」里。最近一次在前。
 CHANGELOG = [
     ("2026-12-11",
-     "**标的池收窄到第三类 31 只**（用户要求）：`../_pool.py` 由 `data/_universe.md` 前四类 54 只"
+     "**标的池收窄到第三类 31 只**（用户要求）：`../_pool.py` 由 `data/reference/_universe.md` 前四类 54 只"
      "改为第三类「A股行业主题」31 只，只在纯行业主题上做综合对比；宽基/QDII 的量能污染随之移出池子，"
      "但 ETF 自身量口径未变。八态参数与许可映射一字未改。`CALIB_LEG`（510300）已不在池内，"
      "回测 §3 的标定腿按约定回退到池内第一只。"),
     ("2026-11-21",
      "**新 V17（八态趋势）落地**（用户要求）：整套复制 `vol_legs/v12_octo_trend`，标的由七腿扩到"
-     "家族 54 只场内 ETF，价格/量能改用 ETF 日线（`data/_etf_cv_klines.json`）。"
+     "家族 54 只场内 ETF，价格/量能改用 ETF 日线（`data/market/_etf_cv_klines.json`）。"
      "原 V17（趋势四象限闸门）同日删除。**量能口径从「同源指数」降为「ETF 自身量」** —— "
      "宽基/QDII 的强弱分档会偏噪声，回测 §3 的分离度会如实体现。成本仍按 v12（单边 5bp、货基 1.40%）。"),
 ]

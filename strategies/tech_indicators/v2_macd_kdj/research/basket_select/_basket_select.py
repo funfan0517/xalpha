@@ -44,7 +44,7 @@ BASE_KW = dict(env="dif", use_pullback=False, use_ma_support=True)
 
 def load_names():
     m = {}
-    p = os.path.join(_ROOT, "data", "_universe.md")
+    p = os.path.join(_ROOT, "data", "reference", "_universe.md")
     if not os.path.exists(p):
         return m
     for line in open(p, encoding="utf-8"):

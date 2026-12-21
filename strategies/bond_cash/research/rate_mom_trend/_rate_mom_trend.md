@@ -1,7 +1,7 @@
 # 图片方案 B / C · 债腿复现测试
 
 > 由 `strategies/bond_cash/research/rate_mom_trend/_rate_mom_trend.py` 生成，**研究试算，不进每日操作报告**。
-> 数据：`data/_bt_caches/bond10y_d.csv`（10Y 国债收益率）+ `bond_cash/data/_nav_cache.json` / `v1_four_factor/data/_nav_cache.json`（场外累计净值）；单边 10bp、夏普 rf 1.40%（另列 rf=0）。
+> 数据：`data/caches/bt/bond10y_d.csv`（10Y 国债收益率）+ `bond_cash/data/_nav_cache.json` / `v1_four_factor/data/_nav_cache.json`（场外累计净值）；单边 10bp、夏普 rf 1.40%（另列 rf=0）。
 
 ## 0. 策略定义（按图片复述）
 

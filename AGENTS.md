@@ -49,11 +49,11 @@ When generating HTML reports or dashboards (e.g., QDII prediction pages):
 
 | 文件性质 | 落位 | 判据 | 现存例子 |
 |---|---|---|---|
-| **数据类** | `data/` | 原始/参考数据、外部注入的快照、人工维护的输入、行情库、外部数据缓存。**判据是「别的策略将来可能也会用」** | `_universe.md`（主标的池）、`_long_klines.json`（十年行情库）、`_a500_pe_hist.csv`、`_ndx_fwd_pe_hist.csv`、`_mx_valuation_latest.json`（外部 agent 回填）、`_core_valuation.json`（人工每周维护）、`_bt_caches/` |
+| **数据类** | `data/<分类>/`（根只留说明书与外部维护文件） | 原始/参考数据、外部注入的快照、人工维护的输入、行情库、外部数据缓存。**判据是「别的策略将来可能也会用」**，按用途分子目录（详见 `data/_DATA_SOURCES.md`「目录结构」） | 行情库 `data/market/`（`_long_klines.json` 十年行情库等）、宏观 `data/macro/`、估值/广度 `data/valuation/`（`_a500_pe_hist.csv`、`_ndx_fwd_pe_hist.csv` 等）、规则/标的池 `data/reference/`（`_universe.md` 主标的池、`_octo_trend_spec.md`）、板块2 `data/digest/board2/`、看板产物 `data/digest/`、共享脚本 `data/tools/`、回测缓存 `data/caches/bt/`；**留在 `data/` 根**：`_DATA_SOURCES.md`、`_mx_valuation_latest.json`（外部 agent 回填）、`_core_valuation.json`（人工每周维护） |
 | **策略类** | `strategies/<策略名>/` | ①**策略本体**：`rule.py`（参数权威源）、`factors.py`、`engine.py`、`data.py`、`backtest.py`、`scan.py`；②该策略的**产物**：回测产物 `_*_bt.jsonl`、分级名单 `_*_active.{md,json}`、扫描产物 `_*_scan_out.jsonl`、行情缓存 `_*_klines.json`、报告与图 `_*_report.md` / `.png` / `.html`；③该策略的**专项分析**：脚本 + 同名报告 | `strategies/tech_indicators/v10_lights/`、`strategies/vol_legs/`、`strategies/dividend/` |
 | **跨策略共享工具** | `strategies/` 根目录 | 被多个策略或分析脚本复用的工具 | `_tune.py`（参数搜索）、`_walkforward.py`（分段验证）、`_merge_verify.py`（产物逐字段比对）、`_probe_data.py`（数据源探针）、`_panel.py`（面板口径唯一实现 + 停牌污染自检，`python strategies/_panel.py` 可直接跑） |
 
-> **反直觉但重要**：外部写入或人工维护的文件（如 `_mx_valuation_latest.json`、`_core_valuation.json`）属于**数据类**，留在 `data/`。移动它们会**静默打断仓库外的自动化流程 / 人的使用习惯**，而且失败时没有明显报错（只是读到旧文件）。
+> **反直觉但重要**：外部写入或人工维护的文件（如 `_mx_valuation_latest.json`、`_core_valuation.json`）属于**数据类**，留在 `data/` 根目录（2026-12-21 整理后其余数据按用途分了子目录，这两个文件特意未动）。移动它们会**静默打断仓库外的自动化流程 / 人的使用习惯**，而且失败时没有明显报错（只是读到旧文件）。
 
 ### 8.2 策略产物的路径写法（强制）
 
@@ -100,7 +100,7 @@ Set-Location g:\xalpha          # 禁止
 | **① 规则** | 策略包**根** | `rule.py`（参数权威源）、`factors.py`、`engine.py`、`data.py` | **不能** —— 它们是包的可导入核心，被大量文件 `import`（lights 有 21 处会失败），挪进子目录会让所有引用方的 `sys.path` 失效 |
 | **② 数据** | `<策略>/data/` | 该策略自己的行情缓存等 | 能（改路径常量） |
 | **③ 回测** | `<策略>/backtest/` | 回测产物 `_*_bt.jsonl` + 报告 `_*_report.md` / `.png` / `.html` | 能 |
-| **④ 测试调优** | `<策略>/research/` | 专项分析脚本 + 同名报告；**内部再按课题分子目录**（脚本与该课题的 `.md`/`.png`/`.jsonl` 同放一处，如 `vol_legs/research/leg_rank/`） | 能（每个改 1 行 `sys.path`；下移一层后 `_RES=dirname(_HERE)`、`_VL=dirname(_RES)` 要同步补） |
+| **④ 测试调优** | `<策略>/research/` | 专项分析脚本 + 同名报告；**内部再按课题分子目录**（脚本与该课题的 `.md`/`.png`/`.jsonl` 同放一处，如 `vol_legs/research/leg_rank_v2/`） | 能（每个改 1 行 `sys.path`；下移一层后 `_RES=dirname(_HERE)`、`_VL=dirname(_RES)` 要同步补） |
 | **⑤ 每日推荐操作报告** | `<策略>/daily/` | 扫描产物、分级名单、信号报告与看板 | 能 |
 
 > **入口脚本留在根**：`backtest.py`、`scan.py`、`_reportbt.py`、`_scan_report.py`。它们被 `pipeline/strategies.json` 的 `engine` 字段按**路径**调用，或被其他模块 `import`（如 `research/_tune.py` 会 `import backtest`），移动它们的收益远小于代价。
@@ -156,7 +156,7 @@ python pipeline/check_daily_config.py          # E3 缺显式 enabled / E4 上�
 
 - `run_daily_all.ps1` 的调度名单 = 上板策略（`enabled=true` 且 `card != false`），其余一律不执行，只在头部打印一行清单。
 - 同一 `daily.runner` 被多张出卡卡共享时**去重执行一次**（家族脚本一次聚合多张卡的产物，不可能也不该按卡重复跑）。
-- 家族 runner 只跑**看板要读的产物**（2026-11-25 用户要求「和看板无关的策略不要执行」）：`run_daily_vol_legs.ps1` 跑 2 步 —— scan.py 刷新七腿指数库（v0 报告） + `leg_rank/_daily_positions.py`（全期卡）；bond_cash 只跑 V7；tech 跑 panel 自检 + v9/v10 scan + 每日汇总 + V17；dividend 只跑 V4/V9 的 signal json；gd 只跑 data.py + v5。**2026-12-18 用户要求**：`research/leg_rank_5y/` 对比目录删除，板块2 的近五年对照卡 `vol_5y` 移除。
+- 家族 runner 只跑**看板要读的产物**（2026-11-25 用户要求「和看板无关的策略不要执行」）：`run_daily_vol_legs.ps1` 自 2026-12-20 起只跑 1 步 —— scan.py 刷新七腿指数库（v0 报告）；板块2 全期卡改读 `leg_rank_v2` 研究快照（不再每日重算）；bond_cash 只跑 V7；tech 跑 panel 自检 + v9/v10 scan + 每日汇总 + V17；dividend 只跑 V4/V9 的 signal json；gd 只跑 data.py + v5。**2026-12-20 用户要求**：`research/strategy_compare/` 与 `research/leg_rank/` 目录删除（共享引擎 `_combo.py`/`_holds.py`/`_leg_rank_adopted.jsonl` 迁入 `leg_rank_v2/`），板块2 全期卡简化为「最优策略 + 5 策略仓位」。**2026-12-18 用户要求**：`research/leg_rank_5y/` 对比目录删除，板块2 的近五年对照卡 `vol_5y` 移除。
 - **2026-12-16 起板块2 改造**：原 v14~v20 七个单标的策略目录 + `_top3_bridge.py` 已删除；看板板块2 第 4 列「前三组合策略操作参考」与「变种操作一览」均撤掉，原九个基础引擎的每日产物刷新一并取消（需要时手动跑各目录 `daily/_daily_scan.py`）。`daily_digest.py::_vol_ref_txt` 兜底函数随之删除。
 - 其余产物全部退出每日流程，**不再有 `-Full` 开关**（2026-11-25 用户要求「-Full 与默认一样」）：v4 的 daily_scan、各引擎的图、`_3y.png`、bond_cash v0/v1~v6/v8、v9/v10 的 md/html/png、红利逐标的图/dashboard/独立 fit、gd 的 v0/v2。
 - 想刷新这些不出卡的产物：手动跑对应命令（都写在各 `run_daily_*.ps1` 的头注释里）；不要再给它们配 `daily.runner`。
@@ -165,7 +165,7 @@ python pipeline/check_daily_config.py          # E3 缺显式 enabled / E4 上�
 
 ## 10. 看板双版本必须同步
 
-**规则（2026-11-24 定）：改 `data/_daily_digest.html`（正式版）时，必须顺手同步 `data/_daily_digest_intraday.html`（盘中预演版）。两版除「数据源是盘中数据」外，结构、列名、文案、样式保持一致。**
+**规则（2026-11-24 定）：改 `data/digest/_daily_digest.html`（正式版）时，必须顺手同步 `data/digest/_daily_digest_intraday.html`（盘中预演版）。两版除「数据源是盘中数据」外，结构、列名、文案、样式保持一致。**
 
 改动落在哪、两版怎么同步：
 
@@ -177,14 +177,14 @@ python pipeline/check_daily_config.py          # E3 缺显式 enabled / E4 上�
 | `intraday_preview.py` 里硬编码的口径说明（`_BANNER` / `_mark*` 文案） | 否 | 手工同步 |
 
 ```powershell
-python pipeline/daily_digest.py         # 正式版：归档 + 重绘 data/_daily_digest.html
-python pipeline/intraday_preview.py     # 预演版：只写 data/_daily_digest_intraday.html
+python pipeline/daily_digest.py         # 正式版：归档 + 重绘 data/digest/_daily_digest.html
+python pipeline/intraday_preview.py     # 预演版：只写 data/digest/_daily_digest_intraday.html
 ```
 
 验收：两版都 grep 一遍新列名 / 新文案（例如 `基准*占比=总占比`、`col_cls`），并确认板块1 卡片的 `cols` 与 `col_cls` 一致。
 
 > 不要用 `--html-only` 假装同步 —— 它只重绘正式版，预演版还是旧的，`generated` 时间会露馅（预演版首行数据里带 `"intraday": true`，日期只有当天一天）。
-> 预演版**不写任何数据文件**：策略产物进 `G:\xalpha_preview_*` 临时树、跑完即删，不碰 `data/_daily_digest.json`、不归档历史、不复制 assets（见 §1 的既有约定）。
+> 预演版**不写任何数据文件**：策略产物进 `G:\xalpha_preview_*` 临时树、跑完即删，不碰 `data/digest/_daily_digest.json`、不归档历史、不复制 assets（见 §1 的既有约定）。
 
 ## 11. 策略改动有效性判定标准（2026-12-15 用户定；2026-12-16 补充路径 B）
 

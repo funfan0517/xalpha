@@ -104,7 +104,7 @@ CFG = {
         "yield_fallback": [
             os.path.join(_ROOT, "strategies", "bond_cash", "v9_yield_band",
                          "data", "_bond10y_long.csv"),
-            os.path.join(_ROOT, "data", "_bt_caches", "bond10y_d.csv"),
+            os.path.join(_ROOT, "data", "caches", "bt", "bond10y_d.csv"),
         ],
     },
     "vol_target": {

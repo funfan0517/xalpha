@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""唯一标的池来源：解析 data/_universe.md 的场外清单 + 场内映射。
+"""唯一标的池来源：解析 data/reference/_universe.md 的场外清单 + 场内映射。
 
 约定（2026-09 起）：
 - 标的的「增删改」只改 _universe.md；回测 / 每日扫描 / 推荐均由本模块派生，禁止再硬编码池。
@@ -17,7 +17,7 @@ import os
 import re
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-UNIVERSE = os.path.join(_ROOT, "data", "_universe.md")
+UNIVERSE = os.path.join(_ROOT, "data", "reference", "_universe.md")
 
 # 七类 -> 报告/扫描用的分类标签
 LABEL = [

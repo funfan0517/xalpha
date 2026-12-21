@@ -74,7 +74,7 @@ VAL_CACHE = os.path.join(DATA_DIR, "_valuation_snapshot.json")
 MX_CACHE = os.path.join(DATA_DIR, "_mx_valuation.json")
 POOL_JSON = os.path.join(DATA_DIR, "_dividend_pool.json")
 # 10Y 国债（中债月末）—— 跨策略**数据类**缓存，按 AGENTS §8 留在仓库 data/
-BOND_10Y_CACHE = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_m.csv")
+BOND_10Y_CACHE = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_m.csv")
 Y10_FALLBACK = 1.68           # 读不到缓存时的缺省值（2026-09 实测 ≈1.68%）
 
 _UA = {"User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

@@ -54,7 +54,7 @@
 
 - 10Y：东财 `RPTA_WEB_TREASURYYIELD`（`EMM00166466`）日频，单位 %。策略自有缓存
   `data/_bond10y_long.csv`（2002-01-04 起）；`--refresh` 抓近 25 年并合并，**不写共享的
-  `data/_bt_caches/bond10y_d.csv`**（那份只有 2013 起且会被别的策略整体覆盖）。
+  `data/caches/bt/bond10y_d.csv`**（那份只有 2013 起且会被别的策略整体覆盖）。
 - 基金：`data/_nav_cache.json` 当日缓存；首次缺时回退读家族 v0 的 `../data/_nav_cache.json`
   （同为 totvalue 口径），再缺才联网抓；抓取失败沿用旧缓存并告警。
 - 对照基准：仓库无中债综合财富/中债国债及政策性银行债指数的可复现净值，回测用代表基金**合成代理**

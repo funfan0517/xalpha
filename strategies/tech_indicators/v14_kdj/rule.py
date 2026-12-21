@@ -15,7 +15,7 @@ import numpy as np
 VARIANT = "KDJ"
 FAMILY_KEY = "KDJ"
 DESC = "K 上穿 D 且 K < 20（超卖）买入；K 下穿 D 且 K > 80（超买）卖出"
-PARAMS = {"N": 9, "K_LOW": 20, "K_HIGH": 80}       # 指标由 data/_indicators_hist.json 预计算
+PARAMS = {"N": 9, "K_LOW": 20, "K_HIGH": 80}       # 指标由 data/market/_indicators_hist.json 预计算
 
 
 def _arr(x):

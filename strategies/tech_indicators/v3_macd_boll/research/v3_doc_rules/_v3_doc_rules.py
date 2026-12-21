@@ -3,12 +3,12 @@
 
 背景：`G:/tradingagents/macd_boll_strategy/策略文档_v1.0.md` 归纳了一套 MACD+BOLL 框架，
 但零代码、零回测。本脚本把其中**可量化的条款**一条一条加到现有 v3 上（单条增量），
-在 `data/_universe.md` 前四类的 54 只场内 ETF 上做配对比较（同池 / 同窗口 / 同成交口径），
+在 `data/reference/_universe.md` 前四类的 54 只场内 ETF 上做配对比较（同池 / 同窗口 / 同成交口径），
 回答「哪条值得吸收、哪条是纯加过滤器」。
 
 对照口径
 --------
-- 价格：`data/_long_klines.json` 收盘价，第 61 个交易日（`base.WARMUP`）起算；
+- 价格：`data/market/_long_klines.json` 收盘价，第 61 个交易日（`base.WARMUP`）起算；
 - 成交：`base.backtest` = T 日收盘算信号、T+1 净值成交（与生产口径一致）；
 - 基准：v3 **自适应窗口**（生产口径，`v3_macd_boll/backtest.py::build_variant`）；
   另有固定 w20 一套，用于检验「增量效果是否依赖基础配置」。

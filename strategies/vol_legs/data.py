@@ -2,16 +2,16 @@
 """波动资产操作规则 · 数据层。
 
 设计原则: **A 股行情只读本地库; 美股指数按需增量刷新(带本地缓存)**。
-  - A 股/港股 ETF 行情: `data/_long_klines.json`(跨策略共享十年库, `data/_refresh_data.py` 每日刷新)
-  - **A 股指数**: `data/_cn_index_klines.json`(`SH000300` 2005 起 / `SH000688` 2019-12 起 / `SH000001`)
-  - **美股指数(美元口径)**: 信号唯一走 `data/_global_index_klines.json`(2005 起);
-    `data/_us_index_klines.json`(2010 起) 只是历史遗留缓存, 由 `refresh_us()` 维护,
+  - A 股/港股 ETF 行情: `data/market/_long_klines.json`(跨策略共享十年库, `data/tools/_refresh_data.py` 每日刷新)
+  - **A 股指数**: `data/market/_cn_index_klines.json`(`SH000300` 2005 起 / `SH000688` 2019-12 起 / `SH000001`)
+  - **美股指数(美元口径)**: 信号唯一走 `data/market/_global_index_klines.json`(2005 起);
+    `data/market/_us_index_klines.json`(2010 起) 只是历史遗留缓存, 由 `refresh_us()` 维护,
     **不再是任何策略的信号源**(2026-11-16 起 v7/v8/v9/v10 全部改用长库)。
-  - **带成交量的指数**: `data/_global_index_klines.json`(`SH000510` / `.NDX` / `.INX` /
+  - **带成交量的指数**: `data/market/_global_index_klines.json`(`SH000510` / `.NDX` / `.INX` /
     `HKHSTECH` 的收盘 + 成交量, `refresh_global_index()` 维护)。给 v12 的 `rvol` 用:
     `xalpha.get_daily` 本来就返回 volume, 上面那份短库只是**没存**。
-  - A500 估值: `data/_a500_pe_hist.csv`(中证官网 PE, 2024-09 起)
-  - 10Y 中债: `data/_bt_caches/bond10y_m.csv`; 10Y 美债: `data/_bt_caches/ust10y_m.csv`
+  - A500 估值: `data/valuation/_a500_pe_hist.csv`(中证官网 PE, 2024-09 起)
+  - 10Y 中债: `data/caches/bt/bond10y_m.csv`; 10Y 美债: `data/caches/bt/ust10y_m.csv`
   - 人工/外部回填: `strategies/vol_legs/data/_val_inputs.json`(FOMC 日历、PB/ERP 分位、
     TIPS/WGRC 保险丝、QDII 额度状态)
 
@@ -52,12 +52,12 @@ if _DIR not in sys.path:
     sys.path.insert(0, _DIR)
 import _idxcache  # noqa: E402  七腿信号价格的唯一数据层（指数 OHLCV + 黄金 ETF）
 
-_LK = os.path.join(_ROOT, "data", "_long_klines.json")
-_US_LK = os.path.join(_ROOT, "data", "_us_index_klines.json")
-_A500_PE = os.path.join(_ROOT, "data", "_a500_pe_hist.csv")
-_HS300_CSV = os.path.join(_ROOT, "data", "_bt_caches", "csi_000300.csv")
-_BOND10Y = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_m.csv")
-_UST10Y = os.path.join(_ROOT, "data", "_bt_caches", "ust10y_m.csv")
+_LK = os.path.join(_ROOT, "data", "market", "_long_klines.json")
+_US_LK = os.path.join(_ROOT, "data", "market", "_us_index_klines.json")
+_A500_PE = os.path.join(_ROOT, "data", "valuation", "_a500_pe_hist.csv")
+_HS300_CSV = os.path.join(_ROOT, "data", "caches", "bt", "csi_000300.csv")
+_BOND10Y = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_m.csv")
+_UST10Y = os.path.join(_ROOT, "data", "caches", "bt", "ust10y_m.csv")
 _VAL_INPUTS = os.path.join(_DATA_DIR, "_val_inputs.json")
 
 PCT_MIN_MONTHS = 36      # 文档 §1: 不足 3 年 -> 分位 = null
@@ -69,11 +69,11 @@ SOURCE_NOTE = {}         # {leg: 信号源说明}, 供每日报告标注
 
 # ---------------------------------------------------------------- 行情
 def load_klines(code):
-    """`data/_long_klines.json` 取单码收盘 -> Series(index=DatetimeIndex)。"""
+    """`data/market/_long_klines.json` 取单码收盘 -> Series(index=DatetimeIndex)。"""
     with open(_LK, encoding="utf-8") as f:
         lib = json.load(f)
     if code not in lib:
-        raise KeyError(f"{code} 不在 data/_long_klines.json(先跑 data/_refresh_data.py)")
+        raise KeyError(f"{code} 不在 data/market/_long_klines.json(先跑 data/tools/_refresh_data.py)")
     node = lib[code]
     s = pd.Series(node["close"], index=pd.to_datetime(node["dates"]), dtype="float64")
     return s.sort_index()
@@ -164,7 +164,7 @@ def us_series(code, refresh=True):
     lib = _read_us_lib()
     node = lib.get(code)
     if not node:
-        raise KeyError(f"{code} 不在 data/_us_index_klines.json 且刷新失败")
+        raise KeyError(f"{code} 不在 data/market/_us_index_klines.json 且刷新失败")
     if not node["dates"]:
         raise KeyError(f"{code} 数据为空")
     return _to_series(node)
@@ -393,7 +393,7 @@ def _erp_from_pe(csv_path, asof=None):
             out["bond10y"] = float(bond.iloc[-1])
             out["bond_asof"] = str(bond.index[-1].date())
     if bond is None:
-        out["why"] = "缺 data/_bt_caches/bond10y_m.csv"
+        out["why"] = "缺 data/caches/bt/bond10y_m.csv"
         return out
 
     df = pd.DataFrame({"pe": pe_m, "y10": bond}).dropna()
@@ -415,7 +415,7 @@ def _erp_from_pe(csv_path, asof=None):
 def a500_erp(asof=None):
     """中证A500 的 ERP 分位(月度, 近 5 年) —— 数据不足时 pct 为 None。
 
-    数据源 `data/_a500_pe_hist.csv`(中证官网 PE, 2024-09 起) → 月度样本不到 36 个, 分位恒 null。
+    数据源 `data/valuation/_a500_pe_hist.csv`(中证官网 PE, 2024-09 起) → 月度样本不到 36 个, 分位恒 null。
     """
     return _erp_from_pe(_A500_PE, asof=asof)
 
@@ -423,7 +423,7 @@ def a500_erp(asof=None):
 def hs300_erp(asof=None):
     """沪深300 的 ERP 分位 —— 与 A500 同一算法, 但数据是**长历史真分位**。
 
-    数据源 `data/_bt_caches/csi_000300.csv`(中证官网 `index-perf`, `peg` = 滚动PE, 2005 起)。
+    数据源 `data/caches/bt/csi_000300.csv`(中证官网 `index-perf`, `peg` = 滚动PE, 2005 起)。
     这条腿的闸门因此会真的生效(不像 A500 恒 null): 分位 ≥70 → on、<30 → off、中间 → 不设限。
     """
     return _erp_from_pe(_HS300_CSV, asof=asof)
@@ -484,7 +484,7 @@ def us_erp(asof=None):
         if not b.empty:
             out["ust10y"] = float(b["close"].iloc[-1])
             out["ust10y_asof"] = str(b["date"].iloc[-1].date())
-    pe_csv = os.path.join(_ROOT, "data", "_ndx_fwd_pe_hist.csv")
+    pe_csv = os.path.join(_ROOT, "data", "valuation", "_ndx_fwd_pe_hist.csv")
     if os.path.exists(pe_csv):
         pe = pd.read_csv(pe_csv)
         pe["date"] = pd.to_datetime(pe["date"])
@@ -584,7 +584,7 @@ def asof_note(ind):
 
 
 # ---------------------------------------------------------------- 全球指数(收盘 + 成交量)
-_GIDX_LK = os.path.join(_ROOT, "data", "_global_index_klines.json")
+_GIDX_LK = os.path.join(_ROOT, "data", "market", "_global_index_klines.json")
 
 # leg -> (xueqiu/sina 代码, 名称)。v12 的 rvol 需要「指数成交量」，而
 # `_us_index_klines.json` 只存了收盘价 —— 这不是数据取不到，是当时没存。

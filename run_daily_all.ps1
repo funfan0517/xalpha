@@ -5,8 +5,8 @@
 # 它们需要的产物由「出卡的家族卡」持有的 runner 生成，同一个 .ps1 在本脚本内按名字去重只执行一次。
 # 单个策略失败不中断后续（与本仓库其它 runner 的 fail-fast 行为不同：这里是「全量跑一遍再汇总」）。
 # 收尾出两份看板（用户 2026-11-06 要求）：
-#   data\_daily_digest.html           收盘口径（各策略产物落盘，正式版）
-#   data\_daily_digest_intraday.html  盘中预演（最新盘中快照当收盘重算，不写任何数据文件）
+#   data\digest\_daily_digest.html           收盘口径（各策略产物落盘，正式版）
+#   data\digest\_daily_digest_intraday.html  盘中预演（最新盘中快照当收盘重算，不写任何数据文件）
 # 用法: powershell -ExecutionPolicy Bypass -File run_daily_all.ps1
 #       powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators,vol_variants   # 只跑指定上板策略
 # 想刷新某个不出卡的变种/研究产物: 手动跑它自己的脚本（命令写在各 run_daily_*.ps1 头注释里）。
@@ -122,14 +122,14 @@ if ($skip.Count) { Write-Host "  SKIP: $($skip -join ', ')" }
 # 跨策略汇总: 各策略 daily 产物 -> 历史库 + 单文件 HTML 看板（失败不影响上面的策略结果）
 Remove-Item Env:\XA_DAILY_BATCH -ErrorAction SilentlyContinue
 Write-Host ("=" * 70)
-Write-Host "[digest] 汇总每日操作 -> data\_daily_digest.html"
+Write-Host "[digest] 汇总每日操作 -> data\digest\_daily_digest.html"
 python -W ignore (Join-Path $PSScriptRoot "pipeline\daily_digest.py")
 if ($LASTEXITCODE -ne 0) { Write-Host "  [!] 汇总失败, 各策略产物已生成但看板未更新" }
 
 # 第二份: 盘中预演（把最新盘中快照当收盘重算, 不写任何数据文件, 只多出一个 HTML）
 # 用户 2026-11-06 要求每天两份: 收盘口径 _daily_digest.html + 预演 _daily_digest_intraday.html
 if ($Only.Count -eq 0) {
-    Write-Host "[preview] 盘中预演 -> data\_daily_digest_intraday.html"
+    Write-Host "[preview] 盘中预演 -> data\digest\_daily_digest_intraday.html"
     python -W ignore (Join-Path $PSScriptRoot "pipeline\intraday_preview.py")
     if ($LASTEXITCODE -ne 0) { Write-Host "  [!] 预演失败, 不影响收盘口径看板" }
 }

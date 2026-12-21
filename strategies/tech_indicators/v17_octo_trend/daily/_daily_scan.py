@@ -4,7 +4,7 @@
 流程：
 
 1. 刷新数据（默认联网增量；`--no-refresh` 复用缓存）：家族场内 ETF（`../_pool.py`，
-   2026-12-11 起第三类 31 只）的**收盘 + 成交量**（`data/_etf_cv_klines.json`，本策略自有库）。
+   2026-12-11 起第三类 31 只）的**收盘 + 成交量**（`data/market/_etf_cv_klines.json`，本策略自有库）。
 2. 逐标的跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可；
 3. 与昨日许可比较 → 今日动作（**T 日收盘出信号，T+1 日收盘成交**，与 `engine.run` 的 `w.shift(2)` 一致）；
 4. 输出 `_v17_octo_daily.md` / `_v17_octo_daily.json`。
@@ -114,10 +114,10 @@ def main():
     L = [
         f"# V17 · 八态趋势 · 每日操作（{date.date()}）",
         "",
-        "> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护；八态：急涨/慢涨/弱回调/强回调 ｜ "
+        "> 规则：`data/reference/_octo_trend_spec.md` **v1.2**（仓库内维护；八态：急涨/慢涨/弱回调/强回调 ｜ "
         "急跌/慢跌/弱反弹/强反弹）。状态机 `engine.py::classify`，参数 `rule.py`。"
         "整套规则复制自 `strategies/vol_legs/v12_octo_trend`（2026-11-21）。",
-        "> 口径：**场内 ETF 前复权收盘 + ETF 自身成交量**（`data/_etf_cv_klines.json`）。"
+        "> 口径：**场内 ETF 前复权收盘 + ETF 自身成交量**（`data/market/_etf_cv_klines.json`）。"
         "⚠ v12 用的是同源指数量能；本变种没有这些标的的指数量能，量能里含做市/套利噪声，"
         "「弱回调 − 强回调」分离度可能反号（回测 §3 如实体现）。**T 日收盘出信号，T+1 日收盘成交**。",
         f"> **信号口径 ≠ 执行口径（2026-12-08，同 v12）**：信号 = 场内 ETF 前复权 + 自身量；"

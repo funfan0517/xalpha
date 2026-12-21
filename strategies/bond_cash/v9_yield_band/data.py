@@ -184,5 +184,5 @@ def load_hs300_tr():
         print(f"[warn] 缺沪深300全收益缓存 {path}")
         return pd.Series(dtype="float64")
     s = _read_yield_csv(path)
-    SOURCE.setdefault("hs300_tr", f"共享缓存 `data/_bt_caches/csi_H00300.csv` · 至 {s.index[-1]:%Y-%m-%d}")
+    SOURCE.setdefault("hs300_tr", f"共享缓存 `data/caches/bt/csi_H00300.csv` · 至 {s.index[-1]:%Y-%m-%d}")
     return s

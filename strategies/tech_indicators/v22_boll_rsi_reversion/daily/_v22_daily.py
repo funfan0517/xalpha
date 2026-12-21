@@ -31,7 +31,7 @@ except Exception:  # noqa: BLE001
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _V22 = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_V22)))
-_DATA = os.path.join(_ROOT, "data")
+_DATA = os.path.join(_ROOT, "data", "tools")
 for _p in (_V22, _DATA):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -154,7 +154,7 @@ def main():
         "  没有 ★ 的标的说明历史上超跌反弹跑不赢直接持有，交易它主要是**降低回撤/踏空风险**的权衡。",
         "- 动作 买入/卖出 都是**今日收盘信号、次日收盘成交**；持有/空仓为当前状态。",
         "- 组合层最多 15 只等权；今日若买入超过 15 只，次日按入场 `%b` 取最强 15 只。",
-        "- 数据源 `data/_long_klines.json`（前复权收盘）；数据日见标题。", "",
+        "- 数据源 `data/market/_long_klines.json`（前复权收盘）；数据日见标题。", "",
         "> 机械规则输出，非投资建议。",
     ]
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:

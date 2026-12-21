@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """V12 · 八态趋势（参数权威源）。
 
-规则文本：**`data/_octo_trend_spec.md`（v1.2，本仓库唯一现行规格）**
+规则文本：**`data/reference/_octo_trend_spec.md`（v1.2，本仓库唯一现行规格）**
 —— §2 的六步判定链在 `engine.py::classify`，§3 的许可数值在本文件的 `CAP_SPEC`。
-标定样本 = 沪深300 2010-2026 / 2006-2026（快照 `data/_hs300_trend_sample_ohlcv.csv`）；
+标定样本 = 沪深300 2010-2026 / 2006-2026（快照 `data/market/_hs300_trend_sample_ohlcv.csv`）；
 参考实现快照 `research/probe_spec_port/_ref/state8_final.py::classify`。
 
 本文件只做三件事：把规格参数逐字搬过来、把「规格没写、本策略必须自己定」的地方写清楚、
@@ -16,13 +16,13 @@
 
    | 腿 | 价格 | 量能 | 库 |
    |---|---|---|---|
-   | 中证A500 | `SH000510` | `SH000300` | `data/_global_index_klines.json` / `data/_cn_index_klines.json` |
-   | 沪深300 | `SH000300` | `SH000300` | `data/_cn_index_klines.json` |
-   | 科创50 | `SH000688` | `SH000300` | `data/_cn_index_klines.json` |
-   | 纳指100 | `.NDX` | `.NDX` | `data/_global_index_klines.json` |
-   | 标普500 | `.INX` | `.INX` | `data/_global_index_klines.json` |
-   | 恒生科技 | `HKHSTECH` | `HKHSTECH` | `data/_global_index_klines.json` |
-   | 黄金 | `518880` | `518880` 自身量 | `data/_long_klines.json`（收盘）+ `data/_ohlcv.json`（量能） |
+   | 中证A500 | `SH000510` | `SH000300` | `data/market/_global_index_klines.json` / `data/market/_cn_index_klines.json` |
+   | 沪深300 | `SH000300` | `SH000300` | `data/market/_cn_index_klines.json` |
+   | 科创50 | `SH000688` | `SH000300` | `data/market/_cn_index_klines.json` |
+   | 纳指100 | `.NDX` | `.NDX` | `data/market/_global_index_klines.json` |
+   | 标普500 | `.INX` | `.INX` | `data/market/_global_index_klines.json` |
+   | 恒生科技 | `HKHSTECH` | `HKHSTECH` | `data/market/_global_index_klines.json` |
+   | 黄金 | `518880` | `518880` 自身量 | `data/market/_long_klines.json`（收盘）+ `data/market/_ohlcv.json`（量能） |
 
    指数库的唯一维护入口是 `strategies/vol_legs/_idxcache.py`；本策略**只读**，不自己抓数。
 
@@ -31,7 +31,7 @@
    而 ETF 自身量由做市与申赎套利主导，不能当分母（见下面 1'）。
 
    **时点口径（正式版报告，2026-11-24 定）**：数据层**只写、只读「已收盘」的 bar**，判据唯一在
-   `data/_market_clock.py`（A 股含场内 ETF / QDII / 黄金 15:05 · 港股 16:05 · 美股 bar 的日期是
+   `data/tools/_market_clock.py`（A 股含场内 ETF / QDII / 黄金 15:05 · 港股 16:05 · 美股 bar 的日期是
    **美东交易日**、收盘于**北京次日 05:05**）。所以 **14:35 跑正式版**时：
 
    | 腿 | 用到的 bar | 该 bar 的真实收盘 |
@@ -49,8 +49,8 @@
    自身量当分母时，沪深300 的「弱回调 − 强回调」分离度是 **−0.77pp（符号反了）**；
    换成沪深300 指数量能 **+1.20pp**、上证指数量能 **+2.02pp**。原因与 `v18_volume_notes/ohlcv.py`
    的 `EDGE` 表一致：宽基 ETF 的量由**做市与申赎套利**主导。
-   现状（2026-11-13 起）：六条指数腿都走**同源指数量能**（`data/_cn_index_klines.json` +
-   `data/_global_index_klines.json`，由 `strategies/vol_legs/_idxcache.py` 统一维护），
+   现状（2026-11-13 起）：六条指数腿都走**同源指数量能**（`data/market/_cn_index_klines.json` +
+   `data/market/_global_index_klines.json`，由 `strategies/vol_legs/_idxcache.py` 统一维护），
    只有黄金没有指数（现货 OTC 无量）→ 退回 `518880` 自身量。
    完整对照见 `research/probe_volume/_probe_volume.md`。
 
@@ -194,7 +194,7 @@ STATE_ORDER = ["急涨", "慢涨", "弱回调", "强回调", "急跌", "慢跌",
 # 规格 §3 的映射（v1.2，2026-12-09 起），每个数字后面是它依据的那一行 fwd20
 # （2010-2026 / 2006-2026）。**只用于对账与报告**（回测 §3 的「许可·规格」列、
 # `daily/_v12_daily.json` 的 `cap_spec`），不参与执行 —— 执行一律走下面的 `CAP`。
-# **不要改这张表**，它是 `data/_octo_trend_spec.md`（v1.2）§3 的数值部分，回测 §3 与
+# **不要改这张表**，它是 `data/reference/_octo_trend_spec.md`（v1.2）§3 的数值部分，回测 §3 与
 # `cap_spec` 都对它；改它 = 改规格，必须留 `CHANGELOG`。
 # ⚠ 2026-12-08 起 `CAP` 的判断基准已改为 **fwd10**（用户指定，见模块 docstring 第 2 条与
 #   `README` §3.4）；本表的 fwd20 仍是规格原文，只作对账，不再作为定档依据。

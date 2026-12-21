@@ -39,7 +39,7 @@ import rule  # noqa: E402  (本目录 rule.py；各策略各自独立进程运�
 
 _DIR = os.path.join(_HERE, "data")
 _CACHE = os.path.join(_DIR, "_nav_cache.json")
-UST10Y = os.path.join(_ROOT, "data", "_bt_caches", "ust10y_m.csv")
+UST10Y = os.path.join(_ROOT, "data", "caches", "bt", "ust10y_m.csv")
 
 
 # ---------------------------------------------------------------- 缓存读写
@@ -159,7 +159,7 @@ def ust_stats(win_years=10):
     """
     s = load_ust10y()
     if s.empty:
-        return {"ok": False, "note": "缺 data/_bt_caches/ust10y_m.csv"}
+        return {"ok": False, "note": "缺 data/caches/bt/ust10y_m.csv"}
     cut = s.index[-1] - pd.DateOffset(years=win_years)
     w = s[s.index >= cut]
     last = float(s.iloc[-1])

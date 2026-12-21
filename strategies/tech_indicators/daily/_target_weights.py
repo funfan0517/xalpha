@@ -96,12 +96,12 @@ ROUTE_TRAIN = {"防御": "BOLL", "进攻": "v6", "中枢": "MACD", "其他": "MA
 
 
 def styles():
-    """场内代码 -> 风格（`data/_universe.md` 表格**末列**，与 v7 路由同源）。
+    """场内代码 -> 风格（`data/reference/_universe.md` 表格**末列**，与 v7 路由同源）。
 
     ⚠ 不能写固定下标取风格列：表头列数会变（见 v7 里 2026-12-10 的 `f[9]` 事故）。
     """
     out = {}
-    p = os.path.join(_ROOT, "data", "_universe.md")
+    p = os.path.join(_ROOT, "data", "reference", "_universe.md")
     for line in io.open(p, encoding="utf-8"):
         if not line.startswith("|"):
             continue

@@ -68,8 +68,8 @@ T 日收盘算信号 → T+1 收盘成交
    并施加 10pp 幅度 + 5 日时间死区抑制抖动。开层把平均仓位从 58% 压到 37%、回撤从 −12.48%
    压到 −4.61%、夏普 1.03 → 1.12，代价是年化 −2.35pp（§3）。
 
-**不进仓位的提示数据**：资金流（`data/_flow_518880.csv` 东财主力，只有 120 天；
-`data/_etf_shares_518880.csv` 上交所每日份额，2013-07 起全史）与**宏观环境格**
+**不进仓位的提示数据**：资金流（`data/market/_flow_518880.csv` 东财主力，只有 120 天；
+`data/market/_etf_shares_518880.csv` 上交所每日份额，2013-07 起全史）与**宏观环境格**
 （DXY × CPI 分档）只出现在每日报告的「不计分项」栏，**不参与 `scale × gate` / 自适应层、
 不进任何档位计算**。数据源与负贡献结论保留在 `research/flow_source/_probe_flow.md`
 与 `research/dxy_cpi/_probe_dxy_cpi.md`。
@@ -195,8 +195,8 @@ python strategies/vol_legs/v5_gold_score/research/dxy_cpi/_probe_dxy_cpi.py --re
    `DXY 103.8 × CPI +4.08% → 102.5~105 × 4~5（历史 n=2、1 月胜率 50%）`。
    **永不改变仓位数字**。
 
-所需缓存（数据类，别的策略可复用）：`data/_dxy.csv`（ICE 美元指数，东财 100.UDI，
-1986 起）、`data/_cpi.csv`（FRED CPIAUCSL，本变种新增）。
+所需缓存（数据类，别的策略可复用）：`data/macro/_dxy.csv`（ICE 美元指数，东财 100.UDI，
+1986 起）、`data/macro/_cpi.csv`（FRED CPIAUCSL，本变种新增）。
 
 ## 7. 已知边界（用之前必须知道）
 

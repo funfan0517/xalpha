@@ -61,7 +61,7 @@ OUT_JSONL = os.path.join(BACKTEST_DIR, "_dims_bt.jsonl")
 OUT_JSON = os.path.join(BACKTEST_DIR, "_dims_bt.json")
 OUT_REPORT = os.path.join(BACKTEST_DIR, "_dims_report.md")
 
-Y10_CACHE = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_m.csv")
+Y10_CACHE = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_m.csv")
 WINDOWS = (3, 5, 10)
 TOPN_LIST = (1, 2)
 BACKTEST_YEARS = 5          # 回测窗 = 近 5 年

@@ -65,8 +65,8 @@ os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 import pool  # noqa: E402  pylint: disable=wrong-import-position
 
 ROOT = os.path.dirname(os.path.dirname(_DIR))
-YIELD_CSV = os.path.join(ROOT, "data", "_div_yield_m.csv")
-Y10_CSV = os.path.join(ROOT, "data", "_bt_caches", "bond10y_m.csv")
+YIELD_CSV = os.path.join(ROOT, "data", "valuation", "_div_yield_m.csv")
+Y10_CSV = os.path.join(ROOT, "data", "caches", "bt", "bond10y_m.csv")
 
 # (基金代码, 跟踪指数, 简称)
 POOL = [

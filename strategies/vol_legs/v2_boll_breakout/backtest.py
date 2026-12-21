@@ -2,7 +2,7 @@
 """波动资产 · V2 变种：BOLL 上轨突破 · 七腿回测（逐腿 + 组合层）。
 
 原 `strategies/tech_indicators/v16_boll_breakout/backtest.py`（2026-10-30 迁入 vol_legs，
-标的池从「`data/_universe.md` 前四类 54 只场内 ETF」改为主策略的**七腿真实指数收盘**）。
+标的池从「`data/reference/_universe.md` 前四类 54 只场内 ETF」改为主策略的**七腿真实指数收盘**）。
 
 池与口径完全跟随 `strategies/vol_legs`：
 - 七腿 = `rule.LEG_ORDER`（中证A500 / 沪深300 / 纳指100 / 标普500 / 科创50 / 恒生科技 / 黄金）；

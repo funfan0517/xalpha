@@ -314,7 +314,7 @@ def plot(key, spec, prefix, out_dir, years=None):
             "紫 = 该变种择时的组合净值；"
             f"成交日 = 信号次日（T+1），空仓按货基 {spec['cash']:.2%} 计息。"]
     if spec.get("step"):
-        note.append(f"决策层另有 {spec['step']:.0%} 幅度阈值（`leg_rank/_combo.py::step`）："
+        note.append(f"决策层另有 {spec['step']:.0%} 幅度阈值（`leg_rank_v2/_combo.py::step`）："
                     "与当前持仓偏离不足该值不改仓、无时间冷却，故仓位台阶比裸信号更粗。")
     note += [
             "▲/▼ 同时画在两处：空心 = 该笔在指数上的价位，实心 = 同一笔在策略净值上的位置，"

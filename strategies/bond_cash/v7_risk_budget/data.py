@@ -99,7 +99,7 @@ def load_yield():
     """日频 10Y 国债收益率（%）。**只读**：本策略缓存 → v9 自存缓存 → 共享缓存。
 
     档位层（``CFG["rate_band"]["on"]``）关闭时不需要调用，故缺文件也不影响默认口径。
-    不写共享 `data/_bt_caches/bond10y_d.csv`（那份只有 2013 起且会被别的策略整体覆盖，
+    不写共享 `data/caches/bt/bond10y_d.csv`（那份只有 2013 起且会被别的策略整体覆盖，
     参见 v9 data.py 的同一约定）；需要刷新时跑 v9 的 `backtest.py --refresh`。
     """
     cfg = rule.CFG["rate_band"]

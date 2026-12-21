@@ -195,7 +195,7 @@ def build():
         f"脚本 `strategies/tech_indicators/v16_trin/backtest.py`",
         f"> 信号：全市场 **TRIN 5 日均 > {rule.TRIN_TH} 连续 {rule.TRIN_CONFIRM} 日** → 次日收盘买入，"
         f"持有 {rule.HOLD_DAYS} 个交易日后收盘卖出，收盘跌破 -{rule.STOP:.0%} 止损，其余时间空仓",
-        f"> 数据：`data/_breadth_daily.json`（沪深 A 股聚合，TRIN 分母口径 `{rule.FIELD}`）"
+        f"> 数据：`data/valuation/_breadth_daily.json`（沪深 A 股聚合，TRIN 分母口径 `{rule.FIELD}`）"
         f" + `v16_trin/data/_v16_vehicle.json`（510300 前复权 OHLC）",
         f"> 样本：{win['start']} ~ {win['end']}（按标的最长可用历史）· 单边 {rule.FEE:.2%} + 空仓货基 1.40% · "
         f"年化/波动/夏普按 365 日历日 · 仓位 0%~100% · 不计滑点",

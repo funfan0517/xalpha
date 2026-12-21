@@ -6,8 +6,8 @@
 |---|---|---|
 | 指数日频 OHLC + PE(`peg`) | 中证官网 `index-perf` | `data/_idx/<code>.csv` |
 | 官方指数估值（近 20 日 pe1/pe2/dy1/dy2） | 中证官网《指数估值》（akshare） | `data/_csindex_value.json` |
-| A 股指数股息率月度历史 | 共享 `data/_div_yield_m.csv`（`yield_hist.py` 生产） | 只读 |
-| 中债 10Y 日频 | 共享 `data/_bt_caches/bond10y_d.csv` | 只读 |
+| A 股指数股息率月度历史 | 共享 `data/valuation/_div_yield_m.csv`（`yield_hist.py` 生产） | 只读 |
+| 中债 10Y 日频 | 共享 `data/caches/bt/bond10y_d.csv` | 只读 |
 | 美债 10Y 日频（港股锚） | FRED `DGS10` | `data/_us10y_d.csv`（失败兜底月频 `ust10y_m.csv`） |
 
 原则：单个源失败不炸整轮（沿用缓存 + 告警）；缓存没有就抛错，不编造。

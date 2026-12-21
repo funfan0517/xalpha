@@ -4,9 +4,9 @@
 流程：
 
 1. 刷新数据（默认联网增量；`--no-refresh` 复用缓存）：
-   - 七腿场内 ETF OHLCV（`data/_ohlcv.json`，与 v13/v18 共享；黄金信号用它）；
-   - 六条指数腿的**真实指数收盘 + 同源指数量能**（`data/_cn_index_klines.json` /
-     `data/_global_index_klines.json`，由 `_idxcache.py` 统一维护）。
+   - 七腿场内 ETF OHLCV（`data/market/_ohlcv.json`，与 v13/v18 共享；黄金信号用它）；
+   - 六条指数腿的**真实指数收盘 + 同源指数量能**（`data/market/_cn_index_klines.json` /
+     `data/market/_global_index_klines.json`，由 `_idxcache.py` 统一维护）。
 2. 逐腿跑六步判定 → 得到今日态 / regime / z20 / rvol / 许可 → 信号仓位
    （`min(许可, 波动层系数)`）；
 3. 信号仓位过执行层整形（`EXEC_STEP` 幅度阈值；`EXEC_CONFIRM` 2026-12-10 起为 0）= **实际仓位**，
@@ -154,7 +154,7 @@ def main():
     L = [
         f"# V12 · 八态趋势 · 每日操作（数据日 {data_date.date()}）",
         "",
-        "> 规则：`data/_octo_trend_spec.md` **v1.2**（仓库内维护）—— §2 六步判定链 `engine.py::classify`，"
+        "> 规则：`data/reference/_octo_trend_spec.md` **v1.2**（仓库内维护）—— §2 六步判定链 `engine.py::classify`，"
         "§3 许可数值 `rule.py::CAP_SPEC`。八态：急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹；"
         "v1.2 = 2026-12-09 把 `慢跌 0%` 写进规格表。",
         "> 口径：**真实指数收盘 + 同源指数量能**（黄金用场内 `518880`；宽基 ETF 自身量是做市噪声，"
@@ -196,7 +196,7 @@ def main():
         "",
         f"> **数据日（逐腿，末根都是已收盘的 bar）**：{' · '.join(dparts)}。"
         "括号里的北京时间 = 该 bar 在数据层**被视为已收盘**的起点（各市场收盘 + 5 分钟缓冲，"
-        "判据 `data/_market_clock.py`）。",
+        "判据 `data/tools/_market_clock.py`）。",
         "> **美股两腿的日期是「美东交易日」**，不是北京日期：`11-23` 这根就是**北京时间 11-24 凌晨**"
         "（美东 16:00 收盘）的那一根 —— 也就是「昨夜美股」，不是「前天的数据」。"
         "同理 A股/港股腿的 `11-23` 是它们各自的 11-23 收盘。",

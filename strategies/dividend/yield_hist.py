@@ -18,9 +18,9 @@
 
 产物（数据类，跨策略可用）
 --------------------------
-* ``data/_div_yield_m.csv``        date, index_code, dy, method(real/proxy), src_index
-* ``data/_bt_caches/ust10y_m.csv`` date, close
-* ``data/_bt_caches/csi_{code}.csv`` 指数日线缓存（date, close, peg）
+* ``data/valuation/_div_yield_m.csv``        date, index_code, dy, method(real/proxy), src_index
+* ``data/caches/bt/ust10y_m.csv`` date, close
+* ``data/caches/bt/csi_{code}.csv`` 指数日线缓存（date, close, peg）
 
 用法::
 
@@ -44,8 +44,8 @@ sys.path.insert(0, _DIR)
 import pool  # noqa: E402  pylint: disable=wrong-import-position
 
 _ROOT = os.path.dirname(os.path.dirname(_DIR))
-CACHE = os.path.join(_ROOT, "data", "_bt_caches")
-OUT_YIELD = os.path.join(_ROOT, "data", "_div_yield_m.csv")
+CACHE = os.path.join(_ROOT, "data", "caches", "bt")
+OUT_YIELD = os.path.join(_ROOT, "data", "valuation", "_div_yield_m.csv")
 OUT_UST = os.path.join(CACHE, "ust10y_m.csv")
 
 START = "2014-01-01"          # 多取两年，保证 250 日滚动后仍有 10 年

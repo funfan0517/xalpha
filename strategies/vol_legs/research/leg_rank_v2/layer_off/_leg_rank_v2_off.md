@@ -1,6 +1,6 @@
 # 波动资产 · 选规则重研（关自适应波动层（对照））
 
-> 生成 2026-12-18 · 脚本 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` · 判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank/_combo.py`。
+> 生成 2026-12-18 · 脚本 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` · 判定口径 `doc/_strategy_rule.md`（阶段一策略选取 + 阶段二组合优化）· 同尺引擎 `leg_rank_v2/_combo.py`。
 > 本次为**关层口径**（`XALPHA_VOL_LAYER_OFF=1`，不叠加波动层、用引擎原始信号）＋同一套选规则；与同目录 `_leg_rank_v2.md`（开层口径）并列对照。模拟结果，非投资建议。
 
 ## 0. 冻结超参（看结果前定好）

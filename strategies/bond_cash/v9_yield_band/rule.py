@@ -36,10 +36,10 @@
 ---------------------------------------------------------------------------
 - 10Y：东财 `RPTA_WEB_TREASURYYIELD`（EMM00166466）日频，优先本策略缓存
   `data/_bond10y_long.csv`（2002 起）；缺则只读 `vol_legs/v4_erp_band/data/bond10y_long.csv`
-  或共享 `data/_bt_caches/bond10y_d.csv`。不写共享缓存（那份只有 2013 起且会被别的策略覆盖）。
+  或共享 `data/caches/bt/bond10y_d.csv`。不写共享缓存（那份只有 2013 起且会被别的策略覆盖）。
 - 基金：场外累计净值（totvalue，分红再投资口径），`data/_nav_cache.json` 当日缓存；
   首次缺缓存时回退读家族 v0 的 `../data/_nav_cache.json`，再缺才联网抓。
-- 60/40 对照：沪深300 全收益 `data/_bt_caches/csi_H00300.csv` + 余额宝 `000198`。
+- 60/40 对照：沪深300 全收益 `data/caches/bt/csi_H00300.csv` + 余额宝 `000198`。
 
 边界（务必连同回测数字一起读）：10Y 只是大方向，不是保本信号；信用违约、流动性、
 基金杠杆/久期漂移都会影响结果。2.0%/3.0% 来自 317 组网格 + 邻域平台 + walk-forward 样本外
@@ -59,9 +59,9 @@ CFG = {
     "yield_csv": os.path.join(_HERE, "data", "_bond10y_long.csv"),
     "yield_fallback": [
         os.path.join(_ROOT, "strategies", "vol_legs", "v4_erp_band", "data", "bond10y_long.csv"),
-        os.path.join(_ROOT, "data", "_bt_caches", "bond10y_d.csv"),
+        os.path.join(_ROOT, "data", "caches", "bt", "bond10y_d.csv"),
     ],
-    "hs300_tr_csv": os.path.join(_ROOT, "data", "_bt_caches", "csi_H00300.csv"),
+    "hs300_tr_csv": os.path.join(_ROOT, "data", "caches", "bt", "csi_H00300.csv"),
     "family_nav_cache": os.path.join(os.path.dirname(_HERE), "data", "_nav_cache.json"),
 
     # ---- 标的（债腿 30pp 内部）

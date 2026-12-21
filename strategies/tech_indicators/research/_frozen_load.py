@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """研究对比用的「冻结快照」行情加载器（仅供 research 下的对比脚本使用）。
 
-背景：data/_long_klines.json 会被日常流程/本目录脚本的 ensure_fresh() 随时追加当天
+背景：data/market/_long_klines.json 会被日常流程/本目录脚本的 ensure_fresh() 随时追加当天
 bar；盘中或收盘后联网刷新会让部分标的带上 2026-12-18 半根、另一部分仍停在 12-17。
 rule_full 重跑必须锁定**已收盘**快照，否则结论会混入数据截止日差异的噪声。
 
@@ -20,9 +20,8 @@ import os
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))              # research
-_SC = os.path.join(_HERE, "strategy_compare")
 _PARENT = os.path.dirname(_HERE)                                # strategies/tech_indicators
-for _p in (_HERE, _SC, _PARENT, os.path.dirname(_PARENT)):
+for _p in (_HERE, _PARENT, os.path.dirname(_PARENT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

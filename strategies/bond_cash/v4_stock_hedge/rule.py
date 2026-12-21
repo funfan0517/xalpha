@@ -6,7 +6,7 @@
      Carry / Trend 两票之外，第三条腿是**股票动量极端分位反向映射债券** ——
      股票风险偏好过热（动量分位顶）压制久期，股票动量崩到分位底（避险）拉久期。
      v3 只实现了前两票，Hedge 票当时因「需要股票指数长序列」未做；本仓库
-     `data/_bt_caches/csi_000300.csv` 从 2005 起，足够覆盖 5 年分位窗。
+     `data/caches/bt/csi_000300.csv` 从 2005 起，足够覆盖 5 年分位窗。
   2) 国泰海通（2026-06）*从利率择时到久期轮动*：股债增强配置（久期轮动 + 权益风格择时）
      年化 11.00% / 夏普 1.70；说明「股债相对位置」对久期敞口有独立增量信息。
 
@@ -30,7 +30,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # 仓库根
 CFG = {
     # 数据源（v1 维护的曲线缓存 + 仓库既有沪深300 日线）
     "curve_csv": os.path.abspath(os.path.join(_HERE, "..", "v1_four_factor", "data", "_curve.csv")),
-    "stock_csv": os.path.join(_ROOT, "data", "_bt_caches", "csi_000300.csv"),
+    "stock_csv": os.path.join(_ROOT, "data", "caches", "bt", "csi_000300.csv"),
     "universe": ["003376", "011983"],
     "long_leg": "003376",       # 7-10 年国开 A（长端）
     "base_leg": "011983",       # 3-5 年政金 A（短端）

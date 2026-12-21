@@ -8,7 +8,7 @@
 |---|---|---|
 | 指数日频 OHLC + PE(`peg`) | 中证官网 `index-perf` | `v9_temp5/data/_idx/<code>.csv` |
 | 标普系价格代理（ETF/LOF） | 新浪 `getKLineData` | `v9_temp5/data/_sina/<symbol>.csv` |
-| 10Y 中债（日频） | 东财 `RPTA_WEB_TREASURYYIELD` | `data/_bt_caches/bond10y_d.csv`（跨策略数据类） |
+| 10Y 中债（日频） | 东财 `RPTA_WEB_TREASURYYIELD` | `data/caches/bt/bond10y_d.csv`（跨策略数据类） |
 | 10Y 美债（月频，港股锚） | 复用 `ust10y_m.csv` | 只读 |
 
 东财 `push2his` 日 K 在本机会 `ProxyError`（规则 §2 已记录），故指数价格一律走中证官网
@@ -19,7 +19,7 @@
 
 缓存策略：
 * 新鲜度 3 天（盘中 15:10 前当天的半根 K 由 `factors.align_asof` 剔除，不在这里处理）；
-* `--refresh` 按需重抓：缓存末根已到「已收盘最新交易日」（`data/_refresh_data.expected_closed`）
+* `--refresh` 按需重抓：缓存末根已到「已收盘最新交易日」（`data/tools/_refresh_data.py::expected_closed`）
   就直接用缓存，同一天重跑不重复请求；未到才抓，失败沿用旧缓存并提示；
 * 中证指数 / etf.run 的多标的抓取用线程池并发（各线程独立 requests.Session）。
 """
@@ -69,7 +69,7 @@ def _session():
     return s
 
 # 「缓存是否已到已收盘最新交易日」复用跨策略唯一判据，避免同一天重复抓 8 个中证指数。
-_DATA_PATH = os.path.join(rule.ROOT, "data")
+_DATA_PATH = os.path.join(rule.ROOT, "data", "tools")
 if _DATA_PATH not in sys.path:
     sys.path.insert(0, _DATA_PATH)
 from _refresh_data import expected_closed as _expected_closed  # noqa: E402
@@ -296,7 +296,7 @@ def fetch_bond10y(years: int = 12) -> pd.Series:
 
 
 def load_bond_cn(refresh: bool = False, days: int = 4) -> pd.Series:
-    """10Y 中债日频（%）—— 落到仓库 `data/_bt_caches/bond10y_d.csv`（数据类，跨策略可用）。"""
+    """10Y 中债日频（%）—— 落到仓库 `data/caches/bt/bond10y_d.csv`（数据类，跨策略可用）。"""
     path = rule.BOND_CN
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if not refresh and _cache_fresh(path, days):
@@ -335,7 +335,7 @@ def load_bond_us(days: int = 60) -> pd.Series | None:
 
 
 def load_div_yield() -> dict:
-    """指数月度股息率（`data/_div_yield_m.csv`，跨策略数据类）-> {index: {dy, method}}。
+    """指数月度股息率（`data/valuation/_div_yield_m.csv`，跨策略数据类）-> {index: {dy, method}}。
 
     * `real`  ：中证全收益指数 − 价格指数 的 250 日滚动差（000922/H30269 可用）；
     * `proxy` ：用 000922 的真实股息率变化率代理、水平用各自官网快照校准

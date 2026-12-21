@@ -156,7 +156,7 @@ def main():
     L = [
         "# V12 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）",
         "",
-        "> 规则：`data/_octo_trend_spec.md` **v1.2**（本仓库唯一现行规格）。"
+        "> 规则：`data/reference/_octo_trend_spec.md` **v1.2**（本仓库唯一现行规格）。"
         "§3 许可数值见 `rule.py::CAP_SPEC`，"
         "六步判定链见 `engine.py::classify`（参考实现快照 `research/probe_spec_port/_ref/`）。",
         f"> 口径：{_PX_DESC} —— 八态里的回调/反弹强度"

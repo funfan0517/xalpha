@@ -3,7 +3,7 @@
 
 流程（对齐 v5 的 `daily/_daily_scan.py`）：
 
-1. 读**场内 7 腿**最新 OHLCV（`data/_ohlcv.json`，由 `tech_indicators/v18_volume_notes/ohlcv.py` 增量刷新）；
+1. 读**场内 7 腿**最新 OHLCV（`data/market/_ohlcv.json`，由 `tech_indicators/v18_volume_notes/ohlcv.py` 增量刷新）；
 2. 逐腿算 S（0~3）/ 力度（站上·未定·跌破）/ 格 / 许可，并给出**相对昨日许可的动作**；
 3. 组合层：**只对 `rule.CORE_LEGS`（hs300 + gold）** 等波动配权（滚动 60 日）× 许可 = 目标暴露；
 4. 输出：今日需操作的腿 + 全腿状态表 + 近 120 日动作流水。

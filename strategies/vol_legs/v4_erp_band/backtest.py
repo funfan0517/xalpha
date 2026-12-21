@@ -49,7 +49,7 @@ def bond_series(kind="synth", duration=None):
     if kind == "real":
         s = erp.bond_real()
         if s is None:
-            raise RuntimeError("缺 data/_bt_caches/nav_003377.csv（真实债基）")
+            raise RuntimeError("缺 data/caches/bt/nav_003377.csv（真实债基）")
     else:
         s = erp.bond_synthetic(erp.load_bond10y(), duration=duration)
     return s

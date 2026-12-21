@@ -21,16 +21,16 @@
 
 | 库 | 内容 | 谁维护 |
 |---|---|---|
-| `data/_cn_index_klines.json` | `SH000300` / `SH000688` / `SH000001` | 本模块 |
-| `data/_global_index_klines.json` | `SH000510` / `.NDX` / `.INX` / `HKHSTECH` | 本模块 |
-| `data/_ohlcv.json` | 七腿场内 ETF 前复权 OHLCV（黄金 `518880` 的来源） | `tech_indicators/v18_volume_notes/ohlcv.py` |
+| `data/market/_cn_index_klines.json` | `SH000300` / `SH000688` / `SH000001` | 本模块 |
+| `data/market/_global_index_klines.json` | `SH000510` / `.NDX` / `.INX` / `HKHSTECH` | 本模块 |
+| `data/market/_ohlcv.json` | 七腿场内 ETF 前复权 OHLCV（黄金 `518880` 的来源） | `tech_indicators/v18_volume_notes/ohlcv.py` |
 
 schema：`{code: {dates, open, high, low, close, volume}}`。**旧库只有 `dates/close/volume`**，
 读侧用 `close` 回填 `open/high/low` 并在 `SOURCE[code]` 里标注「无日内高低」—— 所以本模块
 可以在「还没重取」的库上直接工作，不会因为字段缺失报错。
 
 **只写已收盘的 bar**：`refresh()` 落库前一律过 `trim_partial()`，判据统一在
-`data/_market_clock.py`（**逐代码按市场**：A 股 15:05 / 港股 16:05 / 美股 bar 收盘于北京次日 05:05）。
+`data/tools/_market_clock.py`（**逐代码按市场**：A 股 15:05 / 港股 16:05 / 美股 bar 收盘于北京次日 05:05）。
 本库 `gidx` 把三个市场装在一起，用「全局 15:05 + 北京时间今天」判会漏掉港股的 15:05–16:00 窗口
 和美股的 22:30–05:00 窗口，把半成品量能写进库（`rvol` 分母错 → 弱回调/强回调判反）。
 
@@ -53,9 +53,9 @@ _ROOT = os.path.dirname(os.path.dirname(_HERE))          # 仓库根（推导，
 _DATA = os.path.join(_ROOT, "data")
 
 LIB = {
-    "cn": os.path.join(_DATA, "_cn_index_klines.json"),
-    "gidx": os.path.join(_DATA, "_global_index_klines.json"),
-    "etf": os.path.join(_DATA, "_ohlcv.json"),
+    "cn": os.path.join(_DATA, "market", "_cn_index_klines.json"),
+    "gidx": os.path.join(_DATA, "market", "_global_index_klines.json"),
+    "etf": os.path.join(_DATA, "market", "_ohlcv.json"),
 }
 
 # 唯一的一份「腿 -> (库, 代码, 名称)」。黄金没有指数：518880 是实物黄金 ETF（无分红、
@@ -80,16 +80,16 @@ START = "20050101"
 
 
 def _load_clock():
-    """按**路径**加载 `data/_market_clock.py`（半成品 bar 的唯一判据）。
+    """按**路径**加载 `data/tools/_market_clock.py`（半成品 bar 的唯一判据）。
 
-    不写成 `import _market_clock`：那需要把 `data/` 插到 `sys.path`，而那里有 `_refresh_data.py`
+    不写成 `import _market_clock`：那需要把 `data/tools` 插到 `sys.path`，而那里有 `_refresh_data.py`
     等脚本，且各策略目录里还有 5 个同名 `data.py`，插路径换来过期模块被顶掉的风险。
     """
     mod = sys.modules.get("_xalpha_market_clock")
     if mod is not None:
         return mod
     spec = importlib.util.spec_from_file_location(
-        "_xalpha_market_clock", os.path.join(_DATA, "_market_clock.py"))
+        "_xalpha_market_clock", os.path.join(_DATA, "tools", "_market_clock.py"))
     mod = importlib.util.module_from_spec(spec)
     sys.modules["_xalpha_market_clock"] = mod
     spec.loader.exec_module(mod)
@@ -122,7 +122,7 @@ def _write(path, lib):
 def trim_partial(lib):
     """丢掉每个节点末尾「尚未收盘」的 bar，**逐代码按它自己的市场**判断。
 
-    判据在 `data/_market_clock.py`：A 股 15:05 / 港股 16:05 / 美股 bar 收盘于北京次日 05:05。
+    判据在 `data/tools/_market_clock.py`：A 股 15:05 / 港股 16:05 / 美股 bar 收盘于北京次日 05:05。
 
     旧实现是「现在早于 15:05 就把末根丢掉」—— 对 A 股成立，对这两个市场不成立，
     而本库 `gidx` 恰恰把三个市场装在了一起：
@@ -145,7 +145,7 @@ def _col(df, name):
 
 
 # 雪球 cookie 失效时（`xq_a_token` 缺失 / 反爬验证页）的回退源：腾讯 fqkline。
-# 与 `data/_refresh_data.py::_fetch_qq` 同一套接口；close/OHL 在重叠日期上与雪球逐值相同
+# 与 `data/tools/_refresh_data.py::_fetch_qq` 同一套接口；close/OHL 在重叠日期上与雪球逐值相同
 # （2026-12-18 实测六腿完全一致），只有 volume 口径不同，故在 refresh() 里按重叠段比例校准。
 QQ_CODE = {
     "SH000510": "sh000510", "SH000300": "sh000300", "SH000688": "sh000688",
@@ -338,7 +338,7 @@ def _frame_gold():
     两库重叠段实测逐值相同（518880 无分红，前复权 = 原始价），所以合并安全。
     """
     etf = _read(LIB["etf"]).get("518880") or {}
-    lk = _read(os.path.join(_DATA, "_long_klines.json")).get("518880") or {}
+    lk = _read(os.path.join(_DATA, "market", "_long_klines.json")).get("518880") or {}
     if not etf and not lk:
         raise KeyError("518880 不在 `_ohlcv.json` / `_long_klines.json`"
                        "（先跑 python strategies/tech_indicators/v18_volume_notes/ohlcv.py --bootstrap）")
@@ -385,7 +385,7 @@ def _frame_gold():
 # 追加一根合成 bar（价格 = 实时点位、量能 = 按交易进度折算的当日量），然后各策略照常算。
 #
 # 为什么用环境变量而不是模块全局：仓库里有多份 `_idxcache` 实例（v12 按路径加载一份、
-# `vol_legs/data.py` import 一份、`research/leg_rank/_combo.py` 又一份），模块全局只能打进其中一份，
+# `vol_legs/data.py` import 一份、`research/leg_rank_v2/_combo.py` 又一份），模块全局只能打进其中一份，
 # 环境变量在**同进程内对所有实例同时生效**，且不产生任何磁盘文件。
 INTRADAY_ENV = "XALPHA_INTRADAY_BARS"
 

@@ -15,7 +15,7 @@
 | 恒生科技 | 恒生科技指数（`HKHSTECH`）收盘 | 同库指数量能 | 2020-07-27 | 1281 根 | 够 |
 | 黄金 | 场内 ETF 518880 前复权 | ETF 自身量（**现货黄金无成交量**，见 §0 ③） | 2013-07-29 | 2962 根 | 够 |
 
-> **价格与量能都用真指数，不用代理**（2026-11-13 修订）。六条腿是「该市场指数收盘 +该指数自己的成交量」；数据来自 `data/_global_index_klines.json`（`strategies/vol_legs/data.py::refresh_global_index`，xueqiu/sina 日线自带 volume）。
+> **价格与量能都用真指数，不用代理**（2026-11-13 修订）。六条腿是「该市场指数收盘 +该指数自己的成交量」；数据来自 `data/market/_global_index_klines.json`（`strategies/vol_legs/data.py::refresh_global_index`，xueqiu/sina 日线自带 volume）。
 
 > 只剩一处**数据本身就不存在**的：**③ 黄金没有成交量**。现货黄金（伦敦金 / XAU）是 OTC，没有「成交量」这个字段；能拿到的只有 ① 场内 `518880` 的量（实物申赎 + 场内交易，v18 文档归「谨慎可试」而非宽基做市噪声）② COMEX 期货量（东财 `101.GC00Y` 有量，但那是期货、不是现货）。本表黄金腿仍用 518880 —— 它是**唯一可得**，不是「拿别的市场代理」。
 
@@ -532,7 +532,7 @@ CAP_OPT = {"hs300": ..., "kc50": ...}       # 保持现状，不动
 
 ## 数据侧改动（已落地）
 
-- 新增 `data/_global_index_klines.json`：`SH000510` / `.NDX` / `.INX` / `HKHSTECH` 的**收盘 + 成交量**，2005 起（`HKHSTECH` 2020-07 起），维护函数 `strategies/vol_legs/data.py::refresh_global_index`。
+- 新增 `data/market/_global_index_klines.json`：`SH000510` / `.NDX` / `.INX` / `HKHSTECH` 的**收盘 + 成交量**，2005 起（`HKHSTECH` 2020-07 起），维护函数 `strategies/vol_legs/data.py::refresh_global_index`。
 - 事实核对：`xalpha.get_daily` 对上述代码**本来就返回 volume** —— 此前 `_us_index_klines.json` 只存了 close，是「没存」而不是「取不到」。所以「美股没有量能」这个前提是错的，v12 的美股腿不必用 ETF 量。
 - 黄金仍是唯一拿不到指数量能的腿：现货黄金是 OTC、**没有成交量**。要彻底去掉 ETF 量，只能换 COMEX 期货量（东财 `101.GC00Y`，有量）—— 那是「用期货代理现货」，与「用 ETF 代理」是一个性质的取舍，未做。
 

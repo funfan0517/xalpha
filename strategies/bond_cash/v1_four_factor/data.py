@@ -3,7 +3,7 @@
 
 | 数据 | 源 | 缓存 |
 |---|---|---|
-| 10Y 国债收益率（日） | ``data/_bt_caches/bond10y_d.csv``（仓库既有，2013 起） | 只读 |
+| 10Y 国债收益率（日） | ``data/caches/bt/bond10y_d.csv``（仓库既有，2013 起） | 只读 |
 | AAA 中短票 3Y / 国债 1Y、3Y、10Y | akshare ``bond_china_yield``（分段抓，每次 ≤300 天） | ``data/_curve.csv`` |
 | SHIBOR-1W（日） | akshare ``macro_china_shibor_all`` | ``data/_shibor_1w.csv`` |
 | 基准 ETF ``511260`` 与四只腿的累计净值 | ``xalpha.fundinfo``（货基走 ``mfundinfo``） | ``data/_nav_cache.json`` |
@@ -36,7 +36,7 @@ _DIR = os.path.join(_HERE, "data")
 _NAV_CACHE = os.path.join(_DIR, "_nav_cache.json")
 _CURVE = os.path.join(_DIR, "_curve.csv")
 _SHIBOR = os.path.join(_DIR, "_shibor_1w.csv")
-Y10 = os.path.join(_ROOT, "data", "_bt_caches", "bond10y_d.csv")
+Y10 = os.path.join(_ROOT, "data", "caches", "bt", "bond10y_d.csv")
 
 CURVE_START = "2022-06-01"          # 分位窗口 3 年 + 缓冲
 _REFRESH_DAYS = 5                   # 缓存末端落在这个天数内就当新鲜

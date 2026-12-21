@@ -4,7 +4,7 @@
 口径: 第 t 日收盘算信号 -> **第 t+1 日收盘成交**（无前视）;
       仓位比例 0%~100%; 单边 cfg.fee = 5bp（家族统一）、空仓货基 1.40%、
       年化按 365 日历日; 期末按最新收盘估值。
-标的: 唯一池 data/_universe.md「有场内对应」的行; 每只标的用自己的交易日序列（不 ffill）。
+标的: 唯一池 data/reference/_universe.md「有场内对应」的行; 每只标的用自己的交易日序列（不 ffill）。
 样本: 各自最长可用历史、第 61 根起, 窗口内样本 >= cfg.min_bars(120) 交易日。
 
 输出: 每标的一行 JSON（schema 兼容 pipeline/flow_select.py 与 pipeline/bt_stats）。

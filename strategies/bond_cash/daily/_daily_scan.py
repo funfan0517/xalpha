@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """稳健资产（债腿 30pp + 现金腿 10pp）· 每日扫描。
 
-输入  ``data/_universe.md`` 第六类（债券 601–611）+ 第七类（现金 701–704）的场外累计净值
+输入  ``data/reference/_universe.md`` 第六类（债券 601–611）+ 第七类（现金 701–704）的场外累计净值
 处理  ``engine.evaluate`` —— 档位 / 各腿 pp / 卫星条件 / 连跌纪律
 输出
   ``strategies/bond_cash/daily/_bond_cash_daily.md``   人读报告
@@ -113,7 +113,7 @@ def render(ctx):
 
 def active_md(ctx):
     L = ["# 稳健资产 · 固定 15 只名单（6xx 债 + 7xx 现金）", "",
-         f"> 生成 {datetime.now():%Y-%m-%d} · 由《债券全谱系与操作规则》+ `data/_universe.md` "
+         f"> 生成 {datetime.now():%Y-%m-%d} · 由《债券全谱系与操作规则》+ `data/reference/_universe.md` "
          "第六/七类直接定档（非回测 select）。", "",
          "| # | 代码 | 名称 | 主题 | 角色 | 跟踪指数 / 基准 |", "|---|---|---|---|---|---|"]
     for code in rule.ORDER:
@@ -160,7 +160,7 @@ def main(argv=None):
         json.dump(dict(
             strategy="稳健资产 · 债 + 现金",
             as_of=ctx["as_of"],
-            source="data/_universe.md 第六类(6xx) + 第七类(7xx)",
+            source="data/reference/_universe.md 第六类(6xx) + 第七类(7xx)",
             items=[dict(num=rule.POOL[c]["num"], code=c, name=rule.POOL[c]["name"],
                         theme=rule.POOL[c]["theme"], role=rule.POOL[c]["role"],
                         index=rule.POOL[c]["index"]) for c in rule.ORDER],

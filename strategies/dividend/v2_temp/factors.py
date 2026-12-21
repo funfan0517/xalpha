@@ -4,7 +4,7 @@
 
 口径
 ----
-* **股债收益差** = 税后股息率 − 10Y 中债（`data/_div_yield_m.csv` + `bond10y_m.csv`）。
+* **股债收益差** = 税后股息率 − 10Y 中债（`data/valuation/_div_yield_m.csv` + `bond10y_m.csv`）。
   `000922`/`H30269` 为全收益反推的真实实现股息率；`930955` 为中证红利变化率代理；
   `931446` 无序列 → 同样用代理 + 官网快照(4.14%)校准，标 `proxy`。
 * **PE 分位**：中证官网 `peg` 日频历史（`strategies/dividend/data/_index_peg.json`）。

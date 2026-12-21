@@ -15,7 +15,7 @@ import numpy as np
 VARIANT = "BOLL"
 FAMILY_KEY = "BOLL"
 DESC = "收盘触及/跌破下轨买入；收盘触及/升破上轨卖出"
-PARAMS = {"N": 20, "K": 2.0}                       # 指标由 data/_indicators_hist.json 预计算
+PARAMS = {"N": 20, "K": 2.0}                       # 指标由 data/market/_indicators_hist.json 预计算
 
 
 def _arr(x):

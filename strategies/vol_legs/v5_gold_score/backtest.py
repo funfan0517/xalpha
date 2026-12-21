@@ -469,11 +469,11 @@ def render(d, rS, rOff, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
     A("| 项 | 取值 |")
     A("|---|---|")
     A(f"| 信号价 / 执行 | 场内 `{S.SIGNAL_CODE}` 黄金ETF华安（无分红，前复权价与原始价一致） |")
-    A(f"| 价格数据 | `data/_ohlcv.json` + `data/_long_klines.json`（`_idxcache.frame('gold')` 合并，"
+    A(f"| 价格数据 | `data/market/_ohlcv.json` + `data/market/_long_klines.json`（`_idxcache.frame('gold')` 合并，"
       f"{px.index[0].date()} 起，**有真实日内高低**） |")
     A(f"| 基础波动层 | `scale = clip({F.VOL_TARGET:.0%} / {F.VOL_WINDOW} 日实现波动, "
       f"{F.VOL_MIN:.0%}, 1)`，固定 TV {F.VOL_TARGET:.0%} |")
-    A(f"| 实际利率闸门 | `data/_dfii10.csv`（FRED DFII10，{d['rate'].index[0].date()} ~ "
+    A(f"| 实际利率闸门 | `data/macro/_dfii10.csv`（FRED DFII10，{d['rate'].index[0].date()} ~ "
       f"{d['rate'].index[-1].date()}）；T 日用 ≤T−1；`> {F.RATE_LEVEL_TH:+.2f}%` "
       f"±{F.RATE_LEVEL_BAND:.2f}pp 死区 → 1.0，否则 {F.RATE_LEVEL_LOW:g} |")
     A(f"| 基础目标档 | `量化(clip(scale × gate, 0, 1), {F.STEP:.0%})` → "
@@ -654,7 +654,7 @@ def render(d, rS, rOff, rBH, rHF, rCA, seg, yrs, yS, yBH, yHF, abl, gdf,
         A("- ⚠ XAU 是**伦敦金现美元计价**，与 518880（人民币、含汇率与溢价）不是同一条序列，"
           "这里只当长样本外推，不参与主表净值。")
     else:
-        A("- 缺 `data/_gold_xau.csv`，跳过尾部尺子。")
+        A("- 缺 `data/market/_gold_xau.csv`，跳过尾部尺子。")
     A("")
 
     A("## 9. 敏感性")

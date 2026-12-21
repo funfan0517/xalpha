@@ -30,7 +30,7 @@ except Exception:  # noqa
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_DIR)))
-for _p in (_ROOT, os.path.join(_ROOT, "data"), os.path.dirname(_DIR), _DIR):
+for _p in (_ROOT, os.path.join(_ROOT, "data", "tools"), os.path.dirname(_DIR), _DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -86,7 +86,7 @@ def main():
     end = _data.complete_end(br.index)
     br, veh = br.loc[:end], veh.loc[:end]
     if len(br) < 30:
-        sys.exit("广度库/行情样本不足 30 天，先跑 data/_refresh_breadth.py --full")
+        sys.exit("广度库/行情样本不足 30 天，先跑 data/tools/_refresh_breadth.py --full")
 
     sig = rule.compute_signals(br)
     last = sig.index[-1]

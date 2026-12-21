@@ -4,15 +4,16 @@
 按 doc/_strategy_rule.md §14.3：四策略同尺净值（起点归 1）——
 基准策略(灰虚线) / 波动层策略(蓝) / 最优单体策略(橙) / 最优组合策略(紫，沿用单体时点线)；
 每标的一张单图 + 一张多标的总览网格（末格放「Δ夏普排序：最优组合 vs 基准，选择段」）。
-样式与 strategies/vol_legs/research/leg_rank/_leg_rank.py 一致。
+样式与 strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py 一致。
 
 口径：只出**开波动层**口径（自适应波动层叠加基准）。
 
-数据来源：rule_full/_rule_full.jsonl（判定字段）+ _frozen_load 冻结快照（2026-12-17）。
-四条曲线的逐日仓位由同一批 _sig9 信号 + _rule_compare 的 step/7日FIFO 执行层重算，
+数据来源：rule_full/_rule_full.jsonl（判定字段）+ _frozen_load_index 指数口径冻结快照（2026-12-17）。
+行情与信号均为 31 只行业主题 ETF 对应的场内指数（价格指数，不含分红；成交量=成分股合计口径），
+非 ETF 实盘口径。四条曲线的逐日仓位由同一批 _sig9 信号 + _rule_compare 的 step/7日FIFO 执行层重算，
 与阶段一、二完全同尺；组合项按 JSONL 的 candidate + components 重建。
 
-产物（相对 rule_full 目录 charts/）：_curves_{code}.png、_curves_grid.png；
+产物（相对 rule_full 目录 charts/）：_curves_{code}_{行业}.png、_curves_grid.png；
 并在 rule_full/_rule_full.md 末尾追加「## 阶段三 · 四策略同尺图」一节。
 
 用法：由 rule_full/_rule_full.py 在 main() 末尾调用；也可单独 python _rule_plot.py。
@@ -24,6 +25,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import warnings
 
@@ -38,14 +40,14 @@ except Exception:  # noqa: BLE001
     pass
 
 _HERE = os.path.dirname(os.path.abspath(__file__))            # research
-_SC = os.path.join(_HERE, "strategy_compare")
-for _p in (_HERE, _SC, os.path.dirname(_HERE)):
+_RULE = os.path.join(_HERE, "rule_full")
+for _p in (_HERE, _RULE, os.path.dirname(_HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 import _sig9 as S  # noqa: E402
 import _rule_compare as RC  # noqa: E402
-from _frozen_load import frozen_load  # noqa: E402
+from _frozen_load_index import index_load  # noqa: E402
 
 BH = S.BH
 CURVE_ROLES = ("基准策略", "波动层策略", "最优单体策略", "最优组合策略")
@@ -56,7 +58,7 @@ CURVE_STYLES = {
     "最优组合策略": ("#7b52ab", 1.95, "-"),
 }
 CURVE_LABELS = {
-    "基准策略": "基准策略（买入持有）",
+    "基准策略": "基准策略（指数买入持有）",
     "波动层策略": "波动层策略（叠加基准）",
     "最优单体策略": "最优单体策略",
     "最优组合策略": "最优组合策略",
@@ -78,6 +80,11 @@ def _pct_pos(x):
 
 def _sgn(x, nd=2):
     return "—" if x is None or not np.isfinite(x) else f"{x:+.{nd}f}"
+
+
+def _safe_fn(s):
+    """行业名落到文件名：空白/斜杠等非法字符压成下划线，避免文件名歧义。"""
+    return re.sub(r'[\\/:*?"<>|\s]+', "_", str(s)).strip("_")
 
 
 # ---------------------------------------------------------------- 组合仓位重建
@@ -158,23 +165,23 @@ def build_curves(code, r, lk, s1, s2):
     # 基线（恒持）
     h_bh = RC.execute(pd.Series(1.0, index=idx), px)
 
-    # 波动层叠加基准：逐标冻结 TV（取 JSONL frozen_tv，否则缺省 20/10）
+    # 波动层叠加基准：逐标冻结 TV（只取本标的 s2 行的 frozen_tv，否则缺省 20/10）
     ft = None
     for row in s2:
-        if row.get("frozen_tv"):
+        if row.get("code") == code and row.get("frozen_tv"):
             ft = row["frozen_tv"]
             break
     hi, lo = (float(ft[0]), float(ft[1])) if ft else (0.20, 0.10)
     h_vol = RC.execute((pd.Series(1.0, index=idx) * RC.adaptive_scale(px, hi, lo)).clip(0, 1), px)
 
-    # 最优单体：完整版配置级按选择段 ΔSharpe 最高
-    conf = [x for x in s1 if x["tier"] == "配置"]
+    # 最优单体：本标的配置级按选择段 ΔSharpe 最高（无配置级则买入持有）
+    conf = [x for x in s1 if x.get("code") == code and x["tier"] == "配置"]
     srow = max(conf, key=lambda x: x["delta_full"]) if conf else None
     single_label = srow["label"] if srow else BH
     h_single = RC.execute(raw[single_label], px)
 
-    # 最优组合：阶段二采纳项；无则沿用最优单体（虚线）
-    arow = next((x for x in s2 if x["tier"] == "采纳"), None)
+    # 最优组合：本标的阶段二采纳项；无则沿用最优单体（虚线）
+    arow = next((x for x in s2 if x.get("code") == code and x["tier"] == "采纳"), None)
     inherited = arow is None
     if inherited:
         h_combo, combo_short = h_single, single_label
@@ -217,6 +224,11 @@ def _curve_nav(role, rd, px):
     if role == "最优组合策略" and rd.get("inherited"):
         lab += "·沿用最优单体"
     lab += f" · 今日 {_pct_pos(rd.get('today'))}"
+    m = rd.get("metrics") or {}
+    shp = m.get("sharpe")
+    shp_s = "—" if shp is None or not np.isfinite(shp) else f"{shp:.2f}"
+    lab += (f"\n夏普 {shp_s} / 年化 {_pct_pos(m.get('ann'))} / "
+            f"回撤 {_pct_pos(m.get('mdd'))}")
     return nav, color, lw, ls, lab
 
 
@@ -231,7 +243,7 @@ def plot_single(name, code, b, out_png):
             nav, color, lw, ls, lab = got
             ax.plot(nav.index, nav.to_numpy(), color=color, lw=lw, ls=ls, label=lab)
     ax.axhline(1.0, color="#cccccc", lw=0.8, ls=":")
-    ax.set_title(f"{name}（{code}）· 四策略同尺净值走势（开波动层口径）\n"
+    ax.set_title(f"{name}（{code}）· 四策略同尺净值走势（开波动层 · 指数口径）\n"
                  f"行情截止 {b['cutoff']} · 预热 300 根后的统计窗口 · 起点归 1 · 选择段70%/留出段30%",
                  fontsize=13, loc="left", color="#1b2b3a")
     ax.set_ylabel("净值（起点 = 1）", fontsize=9.5)
@@ -248,7 +260,8 @@ def plot_single(name, code, b, out_png):
     ax.legend(fontsize=8.2, frameon=False, loc="upper left")
     fig.text(0.012, 0.015,
              "同尺口径：7 日锁仓 + 10pp 幅度阈值；空仓按年化 1.40% 货基计息；"
-             "T 日收盘决策→次日收益；灰线=同窗口买入持有基准；模拟结果，非投资建议。",
+             "T 日收盘决策→次日收益；灰线=同窗口指数买入持有基准（价格指数，不含分红）；"
+             "模拟结果，非投资建议。",
              fontsize=8.0, color="#5b6b7a")
     fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
     os.makedirs(os.path.dirname(out_png), exist_ok=True)
@@ -308,18 +321,18 @@ def plot_grid(items, out_png, ncol=4):
         for a in spare[1:]:
             a.axis("off")
 
-    fig.suptitle("四策略同尺净值 · 总图（开波动层口径；完整版规则；"
+    fig.suptitle("四策略同尺净值 · 总图（开波动层 · 指数口径；完整版规则；"
                  "各标的预热 300 根后起点归 1；短样本标的从自身首根起）",
                  x=0.012, ha="left", y=0.985, fontsize=12.5, color="#1b2b3a", weight="bold")
     fig.text(0.012, 0.014,
-             "口径：基准 / 波动层叠加基准 / 最优单体 / 最优组合同尺对比；"
-             "7 日锁仓 + 10pp 阈值 + 空仓 1.40% 货基；起点归 1；T+1 信号；"
-             "模拟结果，非投资建议。",
+             "口径：基准=指数买入持有 / 波动层叠加基准 / 最优单体 / 最优组合同尺对比；"
+             "指数口径（价格指数，不含分红）；7 日锁仓 + 10pp 阈值 + 空仓 1.40% 货基；"
+             "起点归 1；T+1 信号；模拟结果，非投资建议。",
              fontsize=7.2, color="#5b6b7a", linespacing=1.5, va="bottom")
     fig.subplots_adjust(left=0.045, right=0.99, top=0.885, bottom=0.125,
                         hspace=0.52, wspace=0.24)
     handles, labels = [], []
-    grid_labels = {"基准策略": "基准（买入持有）", "波动层策略": "波动层（叠加基准）",
+    grid_labels = {"基准策略": "基准（指数买入持有）", "波动层策略": "波动层（叠加基准）",
                    "最优单体策略": "最优单体", "最优组合策略": "最优组合"}
     for role in CURVE_ROLES:
         color, lw, ls = CURVE_STYLES[role]
@@ -339,6 +352,7 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
     chart_dir = os.path.join(rule_dir, "charts")
     meta = {x["code"]: x for x in S._pool.rows()}
     name_of = names or S.names(meta)
+    theme_of = {c: meta.get(c, {}).get("theme", "") or name_of.get(c, c) for c in meta}
     built = {}
     for code in ind:
         try:
@@ -348,7 +362,9 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
             continue
         built[code] = b
         nm = name_of.get(code, code)
-        plot_single(nm, code, b, os.path.join(chart_dir, f"_curves_{code}.png"))
+        theme = theme_of.get(code, nm)
+        plot_single(nm, code, b,
+                    os.path.join(chart_dir, f"_curves_{code}_{_safe_fn(theme)}.png"))
 
     items = [(c, name_of.get(c, c), b) for c, b in built.items()]
     gname = "_curves_grid.png"
@@ -359,8 +375,9 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
         L = ["", "## 阶段三 · 四策略同尺图", ""]
         L.append(f"![四策略同尺净值总图](charts/{gname})")
         L.append("")
-        L.append(f"> 开波动层口径总图 `charts/{gname}`；每标的单图 `charts/_curves_<代码>.png`。"
-                 "四条曲线与阶段一、二同尺同源，起点归 1。")
+        L.append(f"> 开波动层口径总图 `charts/{gname}`；每标的单图 `charts/_curves_<代码>_<行业>.png`。"
+                 "四条曲线与阶段一、二同尺同源，起点归 1。"
+                 "**指数口径**：行情与信号取对应行业指数（价格指数，不含分红）；灰线=指数买入持有基准。")
         L.append("")
         L.append("| 标的 | 基准今日 | 波动层今日 | 最优单体今日 | 最优组合今日 | 组合Δ夏普(选择段) |")
         L.append("|---|---|---|---|---|---|")
@@ -372,7 +389,7 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
                       _sgn(b["dsel"])]) + " |")
         L.append("")
         L.append("图注：7 日锁仓（破锁才收 1.5%）+ 10pp 幅度阈值 + 空仓 1.40% 货基；"
-                 "灰线=同窗口买入持有基准；T 日收盘决策→次日收益；"
+                 "灰线=同窗口指数买入持有基准；T 日收盘决策→次日收益；"
                  "「最优组合」沿用最优单体时用点线标注；模拟结果，非投资建议。")
         L.append("")
         with io.open(md, "a", encoding="utf-8", newline="\n") as f:
@@ -383,7 +400,7 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
 
 
 def _cli():
-    ind, lk = frozen_load()
+    ind, lk, _meta = index_load()
     jl = os.path.join(_HERE, "rule_full", "_rule_full.jsonl")
     with io.open(jl, encoding="utf-8") as f:
         rows = [json.loads(l) for l in f if l.strip()]

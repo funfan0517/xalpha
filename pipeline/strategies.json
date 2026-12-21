@@ -11,8 +11,8 @@
       "no": 2,
       "key": "vol",
       "title": "波动类资产 · 全期口径",
-      "desc": "**全期口径**（2026-12-16 起替代原 v14~v20 单标的策略卡）按全历史 ★1 前三 + 组合/叠加候选给出每条腿的最优组合与今日目标仓位。",
-      "note": "**2026-12-16 改版（用户要求）**：原 v14~v20 七个单标的策略卡合并为 `research/leg_rank/_daily_positions.py` 全期卡（采用项、组合公式与研究报告同一份代码，v14~v20 目录已删除）；研究对比时各引擎自带自适应波动层统一关闭（`XALPHA_VOL_LAYER_OFF=1`），组合段新增 `S1×V10波动层` / `S1×V7金叉` 两项叠加候选。**2026-11-23 改版**：板块2 移除主策略「波动资产（仓位带）」卡（card=false，产物仍由 `run_daily_vol_legs.ps1` 刷新）；旧的 v2/v3/v4/v6/v9/v12 也早已撤出看板。"
+      "desc": "**人工指定策略**（2026-12-21 用户指定）按 `data/digest/board2/_vol_board2_picks.md`：每标的第一个策略为主策略（★重点标记、执行，决定动作/仓位），其余为辅策略（仅参考、不执行）；所有标的统一把自适应波动层列为辅策略，标普500/纳指100 的波动层额外★标记（仍不执行）。",
+      "note": "**2026-12-20 改版（用户要求）**：删除 `research/strategy_compare/` 与 `research/leg_rank/` 目录，只保留 `leg_rank_v2/` 新版对比产物；板块2 全期卡改读其开/关层每日报告，简化为「最优策略 + 5 策略仓位」。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%；研究快照不与每日操作同步重算。**2026-11-23 改版**：板块2 移除主策略「波动资产（仓位带）」卡（card=false，产物仍由 `run_daily_vol_legs.ps1` 刷新）；旧的 v2/v3/v4/v6/v9/v12 也早已撤出看板。 **2026-12-21 改版**：板块2 全期卡由自动「全期最优」改为读人工指定表 （用户指定，覆盖自动判定）；今日仓位读  生成的 ，改指定表后需重跑该脚本 +  + 。 **2026-12-21 改版**：板块2 全期卡由自动「全期最优」改为读人工指定表 `data/digest/board2/_vol_board2_picks.md`（用户指定，覆盖自动判定）；今日仓位读 `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`，改指定表后需重跑该脚本 + `daily_digest.py` + `intraday_preview.py`。"
     },
     {
       "no": 3,
@@ -32,7 +32,7 @@
       "no": 5,
       "key": "tech",
       "title": "技术指标 · 全池（7 策略并列；2026-12-11 起第三类 31 只）",
-      "desc": "对全池场内 ETF（`_pool.py` = `data/_universe.md` 第三类行业主题，2026-12-11 起 31 只）同时跑 V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌)，输出每只标的在各策略下的动作与共振名单。",
+      "desc": "对全池场内 ETF（`_pool.py` = `data/reference/_universe.md` 第三类行业主题，2026-12-11 起 31 只）同时跑 V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌)，输出每只标的在各策略下的动作与共振名单。",
       "note": "全池出信号、不做 A/B 分级；同一只标的被越多策略同时点名，信号越值得看。**执行口径（2026-12-10 全家族统一）：T 日收盘出信号、T+1 日收盘成交** —— 表里的动作是「下一个交易日收盘要下的单」，不是当日收盘价成交；此前 MACD/V3/V6/V7 的回测按「信号日收盘成交」（偏乐观）、V10 按「次日开盘」，现在七列同口径可比。2026-12-11 用户指令移除 V4/V5/V13/V15，每日汇总与看板只保留 7 策略（四个变体的回测/研究产物不动）。"
     },
     {
@@ -48,7 +48,7 @@
       "name": "永久投资组合(9 项基准 · 现金腿 10 · 每项 ±50% 浮动)",
       "source_methodology": "strategies/permanent/README.md",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "inner_mapping": "本策略不做场内信号, 全部走场外净值; 组合层无逐码名单",
         "note": "9 项(2026-11-23 第二版): 短中长期国债 30(012265/001512/003377 三等分) / 红利低波 20(008163) / 纳指100 10(270042) / 标普500 10(017641) / 黄金 10(000216) / 货币基金 10(自选货基; 独立现金腿, 1.40% 常数计息) / 中证A500 2.5(023299) / 科创50 5(011609) / 沪深300 2.5(006131)。合计 100"
       },
@@ -95,16 +95,16 @@
         "signal_report": "strategies/permanent/daily/_permanent_report.md",
         "automation": "(未创建)"
       },
-      "note": "2026-10-26 集成, 10-27 修正净值口径 + 补基准占比研究。**定位**: 组合层固定基准 + 受约束倾斜, 输出「当前每项的最佳百分比」。**关键取舍**: ①9 项基准合计 100(30/20/10/10/10/10/2.5/5/2.5), 无归一化歧义; 现金腿基准 10(独立现金腿, 1.40% 常数计息), CASH_OUTSIDE=False(9 项同池); ②倾斜幅度被 ±50% 硬边界锁死, 回测中 9 项无一触及边界(实际偏离多在 ±3pp), 说明规则不会做出激进择时; ③回测诚实结论(2026-11-23 第二版基准, 2021-05~2026-11, 66 个月): 倾斜 7.38% vs 静态 7.28%(+0.10pp/年), 夏普 1.09 vs 1.09, 回撤 -7.1% vs -7.0% —— 增益几乎为零且样本仅 66 个月; **静态基准夏普 1.09 已远超 9 项等权 0.54, 说明基准怎么定远比倾斜怎么算重要**(定法见 README §7 + research/_alloc_report.md); SCORE_GAIN 0.5->2.0 夏普仅 0.842->0.874, 按最优点调参即过拟合, 故保持 1.0。**已修的坑**: 场外净值必须用 totvalue(累计/复权)而非 netvalue —— 008163 红利低波累计 +78.3% 但单位净值仅 +7.2%, 用未复权净值会把每次分红当下跌, 持续误判跌破 MA200, 把真实年化 8.6% 压成 1.3% 并把倾斜方向由加翻成减。**数据边界**: A500(023299 成立 2025-03)与标普(017641 成立 2023-04)历史不足, 信号仍用场外真实净值(够 250 日), 回测用指数/ETF 代理。**2026-11-23 基准修订(用户决定, 第二版现行)**: 新增沪深300 2.5(006131, data/_universe.md #101)、中证A500 5→2.5; 货币基金还原 10、科创50 还原 5(rule.RAW = 30/20/10/10/10/10/2.5/5/2.5)。实质是「A股大盘 5pp 由 A500 独占 → A500/沪深300 各 2.5」, 组合层近似中性(research/combo_timed/ 近似归因 -0.00pp/年: A500 择时 +1.71% vs 沪深300 +1.62%, 月收益相关 0.73、成分重叠约八成), 目的是分散单一指数编制/成分漂移/单只联接基金风险, 既不增收益也不扩散风险总量(风险贡献红利 54.2% vs 原始 8 项 53.8%)。同日第一版(货基 0 / 科创50 10 / 沪深300 5)已撤回: 它把 §9 择时口径年化抬到 8.70%, 但夏普 1.96→1.83、波动 3.45%→3.99%, 且无独立现金腿时各腿同时满仓则缓冲归零, 属加风险换收益。",
+      "note": "2026-10-26 集成, 10-27 修正净值口径 + 补基准占比研究。**定位**: 组合层固定基准 + 受约束倾斜, 输出「当前每项的最佳百分比」。**关键取舍**: ①9 项基准合计 100(30/20/10/10/10/10/2.5/5/2.5), 无归一化歧义; 现金腿基准 10(独立现金腿, 1.40% 常数计息), CASH_OUTSIDE=False(9 项同池); ②倾斜幅度被 ±50% 硬边界锁死, 回测中 9 项无一触及边界(实际偏离多在 ±3pp), 说明规则不会做出激进择时; ③回测诚实结论(2026-11-23 第二版基准, 2021-05~2026-11, 66 个月): 倾斜 7.38% vs 静态 7.28%(+0.10pp/年), 夏普 1.09 vs 1.09, 回撤 -7.1% vs -7.0% —— 增益几乎为零且样本仅 66 个月; **静态基准夏普 1.09 已远超 9 项等权 0.54, 说明基准怎么定远比倾斜怎么算重要**(定法见 README §7 + research/_alloc_report.md); SCORE_GAIN 0.5->2.0 夏普仅 0.842->0.874, 按最优点调参即过拟合, 故保持 1.0。**已修的坑**: 场外净值必须用 totvalue(累计/复权)而非 netvalue —— 008163 红利低波累计 +78.3% 但单位净值仅 +7.2%, 用未复权净值会把每次分红当下跌, 持续误判跌破 MA200, 把真实年化 8.6% 压成 1.3% 并把倾斜方向由加翻成减。**数据边界**: A500(023299 成立 2025-03)与标普(017641 成立 2023-04)历史不足, 信号仍用场外真实净值(够 250 日), 回测用指数/ETF 代理。**2026-11-23 基准修订(用户决定, 第二版现行)**: 新增沪深300 2.5(006131, data/reference/_universe.md #101)、中证A500 5→2.5; 货币基金还原 10、科创50 还原 5(rule.RAW = 30/20/10/10/10/10/2.5/5/2.5)。实质是「A股大盘 5pp 由 A500 独占 → A500/沪深300 各 2.5」, 组合层近似中性(research/combo_timed/ 近似归因 -0.00pp/年: A500 择时 +1.71% vs 沪深300 +1.62%, 月收益相关 0.73、成分重叠约八成), 目的是分散单一指数编制/成分漂移/单只联接基金风险, 既不增收益也不扩散风险总量(风险贡献红利 54.2% vs 原始 8 项 53.8%)。同日第一版(货基 0 / 科创50 10 / 沪深300 5)已撤回: 它把 §9 择时口径年化抬到 8.70%, 但夏普 1.96→1.83、波动 3.45%→3.99%, 且无独立现金腿时各腿同时满仓则缓冲归零, 属加风险换收益。",
       "pipeline_mode": "rotation"
     },
     "vol_legs": {
       "name": "波动资产操作规则(中证A500/沪深300/纳指100/标普500/科创50/恒生科技/黄金 · 仓位带+回撤阶梯)",
       "source_methodology": "E:/jijin/波动资产操作规则.md v1.1(2026-10-28, 新增 §6 纳指100/标普500) · 实现 v1.4(目标带 中证A500 2.5/沪深300 2.5/纳指10/标普10/科创50 2.5/恒生科技 2.5/黄金 10 = 40pp; 信号/回测用该市场真实指数、执行仍走场外 A/C 类基金; 口径唯一(真实指数, 黄金 518880)) · 参数权威源 strategies/vol_legs/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
-        "data": "data/_cn_index_klines.json + data/_global_index_klines.json(信号口径: 七腿真实指数 SH000510/SH000300/.NDX/.INX/SH000688/KHSTECH/518880) + data/_long_klines.json(黄金 518880 收盘) + data/_us_index_klines.json(2010 起历史缓存, 非信号源) + data/_a500_pe_hist.csv + data/_bt_caches/csi_000300.csv + data/_bt_caches/bond10y_m.csv + data/_bt_caches/ust10y_m.csv",
-        "note": "固定 7 腿(§0 战略目标, v1.4 权重): 核心腿 25pp = 中证A500 2.5pp(SH000510) + 沪深300 2.5pp(SH000300) + 纳指100 10pp(.NDX) + 标普500 10pp(.INX); 进攻腿 5pp = 科创50 2.5pp(SH000688) + 恒生科技 2.5pp(HKHSTECH); 避险腿 10pp = 黄金 10pp(场内 518880)。管辖额度合计 40pp; 其余 60pp(红利 20 / 国债 30 / 货币基金 10)不在本策略内 —— 大类仍为 权益 50 / 债 30 / 金 10 / 现金 10。**信号 / 回测 / 记账只用真实指数**(黄金用 518880 实物 ETF), 没有桥接、没有第二套价格口径; 六条指数腿执行走场外 A 类基金, 黄金走场内 518880。沪深300 腿的 ERP 分位来自 data/_bt_caches/csi_000300.csv(滚动 PE 2005 起, 136 个月度样本), 是真分位, 不需人工维护。"
+        "offshore_pool": "data/reference/_universe.md",
+        "data": "data/market/_cn_index_klines.json + data/market/_global_index_klines.json(信号口径: 七腿真实指数 SH000510/SH000300/.NDX/.INX/SH000688/KHSTECH/518880) + data/market/_long_klines.json(黄金 518880 收盘) + data/market/_us_index_klines.json(2010 起历史缓存, 非信号源) + data/valuation/_a500_pe_hist.csv + data/caches/bt/csi_000300.csv + data/caches/bt/bond10y_m.csv + data/caches/bt/ust10y_m.csv",
+        "note": "固定 7 腿(§0 战略目标, v1.4 权重): 核心腿 25pp = 中证A500 2.5pp(SH000510) + 沪深300 2.5pp(SH000300) + 纳指100 10pp(.NDX) + 标普500 10pp(.INX); 进攻腿 5pp = 科创50 2.5pp(SH000688) + 恒生科技 2.5pp(HKHSTECH); 避险腿 10pp = 黄金 10pp(场内 518880)。管辖额度合计 40pp; 其余 60pp(红利 20 / 国债 30 / 货币基金 10)不在本策略内 —— 大类仍为 权益 50 / 债 30 / 金 10 / 现金 10。**信号 / 回测 / 记账只用真实指数**(黄金用 518880 实物 ETF), 没有桥接、没有第二套价格口径; 六条指数腿执行走场外 A 类基金, 黄金走场内 518880。沪深300 腿的 ERP 分位来自 data/caches/bt/csi_000300.csv(滚动 PE 2005 起, 136 个月度样本), 是真分位, 不需人工维护。"
       },
       "rules": [
         "§2 A500: 启动闸门(ERP 分位 ≥70 激活 / <30 暂停) → 回撤阶梯(dd ≥8/16/24% → 1/1.5/2 份, 1 份 = 0.5pp, 满梯 2.25pp ≈ 2.5pp 带) → RSI14<40 或从<40 回升的首日执行 → 同一自然月最多 1 档; close 创 52 周新高 → 阶梯计数归零",
@@ -193,7 +193,7 @@
             2
           ],
           "max_tranche_per_month": 1,
-          "erp_source": "data/_bt_caches/csi_000300.csv(滚动 PE 自 2005) + bond10y_m.csv → 真分位"
+          "erp_source": "data/caches/bt/csi_000300.csv(滚动 PE 自 2005) + bond10y_m.csv → 真分位"
         },
         "kc50": {
           "ma_gate": 250,
@@ -247,7 +247,7 @@
       },
       "backtest": {
         "engine": "strategies/vol_legs/backtest.py",
-        "data": "data/_global_index_klines.json + data/_cn_index_klines.json + data/_us_index_klines.json + data/_long_klines.json + data/_a500_pe_hist.csv + data/_bt_caches/bond10y_m.csv (月度 ERP 复核入口)",
+        "data": "data/market/_global_index_klines.json + data/market/_cn_index_klines.json + data/market/_us_index_klines.json + data/market/_long_klines.json + data/valuation/_a500_pe_hist.csv + data/caches/bt/bond10y_m.csv (月度 ERP 复核入口)",
         "note": "组合层六档对比(空仓起步 / 带内满仓起步 / 美股闸门不设限 / 静态带 / 买入持有 / 等权) × 真实指数单一口径 + 单腿全周期(中证A500·沪深300 2010-07 起、纳指100 2013-09 起、标普500 2013-08 起, 均含 250 日窗口预热) + A500 / 沪深300 双闸门敏感性; 全部走 engine.run() 与每日操作同一代码路径。--mode both/otc/exchange, --quick 跳过敏感性"
       },
       "select": {
@@ -268,7 +268,7 @@
         "signal_json": "strategies/vol_legs/daily/_vol_legs_signal.json",
         "automation": "(未创建)"
       },
-      "note": "2026-10-28 落地 v1.0(四腿), 同日按文档 v1.1 扩到六腿(新增 §6 纳指100/标普500); v1.4(2026-11-02) 把 A股核心 5pp 拆成中证A500 2.5 + 沪深300 2.5(七腿, 额度合计不变); v1.2 曾统一到真实指数收盘(2026-11-13 起全部改为真实指数); v1.3 按确认的目标带改为 A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10 = 40pp(其余 60pp = 红利 20 / 国债 30 / 货币基金 10), 份数按「满梯≈带」重标(A500 1pp、美股/黄金 2pp), v1.4 拆腿后 A股两腿各 0.5pp。**定位**: 组合层「仓位带是主锚, 信号只决定何时动多少」的七腿操作规则, 输出每日「该不该动手 + 动多少 pp」, 不是选基工具。**四处文档口径的取法**(详见 strategies/vol_legs/README.md §3.1): ①「1 份 = 带的 20%、满梯 4.5 份 ≈ 带的 90%」在 v1.4 下成立(权益账户 = 总资产 50%: A500 带 2.5pp → 1 份 = 0.5pp = 权益的 1%, 满梯 2.25pp); 美股/黄金带 10pp → 1 份 = 2pp(权益的 4%), 份数一律取「带的 20%」= CFG.unit_pp; ②空仓起步、由阶梯填满带(否则阶梯加仓会顶穿带); ③null 闸门 = 不生效而非否决; ④美股 ERP 分位人工月度复核(本地无 NDX/SPX 的 TTM PE 月度库), 当前按 §6「当前状态读数」填 0.05(erp 为负 → 暂停新增), 因此美股腿当前只减不加。**回测诚实结论**(真实指数收盘口径, 2022-08~2026-10, 4.0 年; 详见 strategies/vol_legs/backtest/_vol_legs_bt.md): 空仓起步 2.15%/年、回撤 -6.8%、夏普 0.14(平均只投入 10.5/40pp, 现金拖累 —— 美股 20pp 被 ERP 闸门锁死 + A股两腿合计仍只有 5pp); **带内满仓起步**(实盘用法) 14.01%/年、回撤 -9.5%、夏普 1.28 vs 静态带 14.06%/-9.5%/1.26 —— 与静态带基本打平(年化 -0.06pp), 规则买的是「回撤略小 + 超配自动兑现 + 下跌有加仓路径」, 不是超额收益(买入持有 14.50% 最高)。**美股闸门的机会成本**: 放开闸门 8.89%/年 vs 按当前读数 2.15%/年(v1.3 美股权重翻倍后, 该成本从 3.3pp 放大到 6.7pp)。**单腿全周期**(真实指数收盘): 中证A500 阶梯 5.60%/-30.9%/夏普 0.30 vs 一次性满仓 5.28%/-43.4%/0.19(双赢, 靠 1.25pp 再平衡阈值兜底); 沪深300 阶梯 4.77%/-30.9%/0.24 vs 满仓 4.16%/-43.4%/0.14(形状与 A500 一致 —— 2025-03 前两腿序列相同, 不是独立证据); 纳指100 阶梯 9.26%/-23.4%/0.66 vs 满仓 17.33%/-29.5%/0.79(让渡收益换回撤); 标普500 7.88%/-27.4%/0.59 vs 12.73%/-30.5%/0.70。**场外 vs 场内口径**: 除「美股闸门不设限」(-1.54pp, 该档美股腿真持仓 20pp)与「七腿等权」(-1.27pp)外, 场外年化普遍高 +0.4~1.1pp(分红再投 + 真实净值)。**已知风险**: 再平衡阈值 = min(5pp, 带×50%), 带宽改小时必须同看阈值(v1.4 起 A500/沪深300 带 2.5pp 全靠这 1.25pp 兜底, 改回绝对 5pp 则阶梯填满后退化成满仓、单腿回撤回到 -43%); 恒生科技的年线闸门是「跌破 5 日减半、收复即加满」的非对称设计, 样本内围绕 MA250 反复穿越产生多次往返(2025-12-30 卖、12-31 买), 累计手续费 0.18pp / 换手 17pp 每年; A500 ERP 与科创 PB / 恒生 ERP / TIPS / WGRC 仍为 null(沪深300 的 ERP 分位不是 null, 它是真分位, 只是当前读数落在 30~70 的中间地带)。数据边界: 组合层只能从 2022-08 起算(012805 恒生科技联接 2021-08 成立 + 250 日窗口); 真实指数收盘库 data/_otc_nav.json 由 data.py 增量刷新, 023299(2025-03)/017641(2023-04)成立晚, 前段用 000051/050025 桥接(OTC_USE_PROXY_HISTORY=false 则组合层从 2026-04 起算); 美股指数库 data/_us_index_klines.json 自 2010(每日增量刷新, 失败则降级到 513100/513500 人民币代理并在报告标注)。",
+      "note": "2026-10-28 落地 v1.0(四腿), 同日按文档 v1.1 扩到六腿(新增 §6 纳指100/标普500); v1.4(2026-11-02) 把 A股核心 5pp 拆成中证A500 2.5 + 沪深300 2.5(七腿, 额度合计不变); v1.2 曾统一到真实指数收盘(2026-11-13 起全部改为真实指数); v1.3 按确认的目标带改为 A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10 = 40pp(其余 60pp = 红利 20 / 国债 30 / 货币基金 10), 份数按「满梯≈带」重标(A500 1pp、美股/黄金 2pp), v1.4 拆腿后 A股两腿各 0.5pp。**定位**: 组合层「仓位带是主锚, 信号只决定何时动多少」的七腿操作规则, 输出每日「该不该动手 + 动多少 pp」, 不是选基工具。**四处文档口径的取法**(详见 strategies/vol_legs/README.md §3.1): ①「1 份 = 带的 20%、满梯 4.5 份 ≈ 带的 90%」在 v1.4 下成立(权益账户 = 总资产 50%: A500 带 2.5pp → 1 份 = 0.5pp = 权益的 1%, 满梯 2.25pp); 美股/黄金带 10pp → 1 份 = 2pp(权益的 4%), 份数一律取「带的 20%」= CFG.unit_pp; ②空仓起步、由阶梯填满带(否则阶梯加仓会顶穿带); ③null 闸门 = 不生效而非否决; ④美股 ERP 分位人工月度复核(本地无 NDX/SPX 的 TTM PE 月度库), 当前按 §6「当前状态读数」填 0.05(erp 为负 → 暂停新增), 因此美股腿当前只减不加。**回测诚实结论**(真实指数收盘口径, 2022-08~2026-10, 4.0 年; 详见 strategies/vol_legs/backtest/_vol_legs_bt.md): 空仓起步 2.15%/年、回撤 -6.8%、夏普 0.14(平均只投入 10.5/40pp, 现金拖累 —— 美股 20pp 被 ERP 闸门锁死 + A股两腿合计仍只有 5pp); **带内满仓起步**(实盘用法) 14.01%/年、回撤 -9.5%、夏普 1.28 vs 静态带 14.06%/-9.5%/1.26 —— 与静态带基本打平(年化 -0.06pp), 规则买的是「回撤略小 + 超配自动兑现 + 下跌有加仓路径」, 不是超额收益(买入持有 14.50% 最高)。**美股闸门的机会成本**: 放开闸门 8.89%/年 vs 按当前读数 2.15%/年(v1.3 美股权重翻倍后, 该成本从 3.3pp 放大到 6.7pp)。**单腿全周期**(真实指数收盘): 中证A500 阶梯 5.60%/-30.9%/夏普 0.30 vs 一次性满仓 5.28%/-43.4%/0.19(双赢, 靠 1.25pp 再平衡阈值兜底); 沪深300 阶梯 4.77%/-30.9%/0.24 vs 满仓 4.16%/-43.4%/0.14(形状与 A500 一致 —— 2025-03 前两腿序列相同, 不是独立证据); 纳指100 阶梯 9.26%/-23.4%/0.66 vs 满仓 17.33%/-29.5%/0.79(让渡收益换回撤); 标普500 7.88%/-27.4%/0.59 vs 12.73%/-30.5%/0.70。**场外 vs 场内口径**: 除「美股闸门不设限」(-1.54pp, 该档美股腿真持仓 20pp)与「七腿等权」(-1.27pp)外, 场外年化普遍高 +0.4~1.1pp(分红再投 + 真实净值)。**已知风险**: 再平衡阈值 = min(5pp, 带×50%), 带宽改小时必须同看阈值(v1.4 起 A500/沪深300 带 2.5pp 全靠这 1.25pp 兜底, 改回绝对 5pp 则阶梯填满后退化成满仓、单腿回撤回到 -43%); 恒生科技的年线闸门是「跌破 5 日减半、收复即加满」的非对称设计, 样本内围绕 MA250 反复穿越产生多次往返(2025-12-30 卖、12-31 买), 累计手续费 0.18pp / 换手 17pp 每年; A500 ERP 与科创 PB / 恒生 ERP / TIPS / WGRC 仍为 null(沪深300 的 ERP 分位不是 null, 它是真分位, 只是当前读数落在 30~70 的中间地带)。数据边界: 组合层只能从 2022-08 起算(012805 恒生科技联接 2021-08 成立 + 250 日窗口); 真实指数收盘库 data/market/_otc_nav.json 由 data.py 增量刷新, 023299(2025-03)/017641(2023-04)成立晚, 前段用 000051/050025 桥接(OTC_USE_PROXY_HISTORY=false 则组合层从 2026-04 起算); 美股指数库 data/market/_us_index_klines.json 自 2010(每日增量刷新, 失败则降级到 513100/513500 人民币代理并在报告标注)。",
       "pipeline_mode": "rotation"
     },
     "v1_1_ma20": {
@@ -276,9 +276,9 @@
       "family": "strategies/vol_legs/v1_price_volume/README.md（2026-11-07 由 v1_ma20 改组为「量价」家族; 2026-11-10 删除量价子策略 V1-2 后, 本子策略即 **V1 的默认（也是唯一）实现**）",
       "source_methodology": "strategies/vol_legs/v1_price_volume/v1_1_ma20/README.md（规则权威源 strategies/vol_legs/v1_price_volume/v1_1_ma20/ma20.py::MA_WIN; 标的池继承主策略 strategies/vol_legs/rule.py::LEGS）· 原 tech_indicators/v8_ma20 → 2026-10-28 迁入 vol_legs 成为 v1_ma20 → 2026-11-07 随家族改组下沉为 v1_1_ma20（规则本体未改）",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "signal": "七腿真实指数（口径唯一: SH000510/SH000300/.NDX/.INX/SH000688/KHSTECH/518880；执行走六腿场外 A 类 + 黄金场内 518880）",
-        "data": "data/_global_index_klines.json + data/_cn_index_klines.json + data/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
+        "data": "data/market/_global_index_klines.json + data/market/_cn_index_klines.json + data/market/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
         "note": "池 = 主策略七腿（中证A500 / 沪深300 / 纳指100 / 标普500 / 科创50 / 恒生科技 / 黄金），不另立池; 增删腿只改 rule.LEGS, 本子策略自动跟随; 全腿出信号, 不做 A/B 分级"
       },
       "rules": [
@@ -327,9 +327,9 @@
       "name": "波动资产 V2 变种 · 六腿 BOLL 上轨突破（逐腿进出时点）",
       "source_methodology": "strategies/vol_legs/v2_boll_breakout/README.md（规则权威源 strategies/vol_legs/v2_boll_breakout/boll.py::PARAMS; 标的池继承主策略 strategies/vol_legs/rule.py::LEGS）· 原 tech_indicators/v16_boll_breakout, 2026-10-30 迁入 vol_legs 并改为六腿口径",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "signal": "各腿真实指数（口径唯一: SH000510/.NDX/.INX/SH000688/KHSTECH/518880；执行走六腿场外 A 类 + 黄金场内 518880）",
-        "data": "data/_global_index_klines.json + data/_cn_index_klines.json + data/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
+        "data": "data/market/_global_index_klines.json + data/market/_cn_index_klines.json + data/market/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
         "note": "池 = 主策略六腿（A500 / 纳指100 / 标普500 / 科创50 / 恒生科技 / 黄金），不另立池; 增删腿只改 rule.LEGS, 本变种自动跟随; 全腿出信号, 不做 A/B 分级"
       },
       "rules": [
@@ -378,9 +378,9 @@
       "name": "波动资产 V3 变种 · MACD+BOLL 自适应窗口（逐腿进出时点）",
       "source_methodology": "strategies/vol_legs/v3_macd_boll/README.md（规则权威源 strategies/vol_legs/v3_macd_boll/macd_boll.py 顶部常量; 标的池继承主策略 strategies/vol_legs/rule.py::LEGS）· 2026-10-30 由 tech_indicators/v3_macd_boll 复制并按六腿口径落地",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "signal": "各腿真实指数（口径唯一: SH000510/.NDX/.INX/SH000688/KHSTECH/518880；执行走六腿场外 A 类 + 黄金场内 518880）",
-        "data": "data/_global_index_klines.json + data/_cn_index_klines.json + data/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
+        "data": "data/market/_global_index_klines.json + data/market/_cn_index_klines.json + data/market/_us_index_klines.json（由 strategies/vol_legs/data.py / _idxcache.py 增量刷新）",
         "note": "池 = 主策略六腿（A500 / 纳指100 / 标普500 / 科创50 / 恒生科技 / 黄金），不另立池; 增删腿只改 rule.LEGS, 本变种自动跟随; 全腿出信号, 不做 A/B 分级"
       },
       "rules": [
@@ -433,32 +433,32 @@
       "pipeline_mode": "full_pool"
     },
     "vol_full": {
-      "name": "波动类 · 全期口径（每条腿的最优组合与仓位）",
-      "source_methodology": "落地口径卡(2026-12-16 由原 v14~v20 单标的策略汇总卡合并而来): 读 strategies/vol_legs/research/leg_rank/_daily_positions.json（由 _daily_positions.py 每日从 _leg_rank_adopted.jsonl 重算）；基线 = `research/leg_rank` 全历史 §0 前三名，采用项 = §7 落地汇总（组合/叠加候选 + 用户指定项）；逐日权重来自各变种原生引擎，同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热；研究对比关闭自适应波动层，组合段另列 S1×V10波动层 / S1×V7金叉",
+      "name": "波动类 · 全期口径（最优策略与对比仓位）",
+      "source_methodology": "2026-12-20 简化卡: 直接读 strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json 与 layer_off/_daily_report_off.json（对比报告口径）。每标的先选 5 个非基准策略（自适应波动层/开层单体/开层组合/关层单体/关层组合）中全期夏普最高者为最优策略，仓位与依据列出这 5 个策略的执行仓位；同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。旧 research/leg_rank/ 目录已删除，_combo.py/_holds.py/_leg_rank_adopted.jsonl 迁入 leg_rank_v2/。研究快照，不与每日操作同步重算。",
       "daily": {
         "enabled": true,
-        "enabled_note": "2026-12-16 用户要求（按全期 leg_rank 每日仓位卡替换原 v14~v20 汇总卡，v14~v20 目录随之删除）",
+        "enabled_note": "2026-12-20 用户要求删除 leg_rank/ 与 strategy_compare/ 目录，板块2 全期卡改读 leg_rank_v2 研究产物并简化为「最优策略 + 5 策略仓位」",
         "block": "vol",
         "codes": [],
         "runner": "run_daily_vol_legs.ps1",
-        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 一次刷新 v0 七腿报告 + 全期每日目标仓位快照（_daily_positions.py）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
-        "signal_json": "strategies/vol_legs/research/leg_rank/_daily_positions.json",
-        "signal_report": "strategies/vol_legs/research/leg_rank/_daily_positions.md",
-        "automation": "(run_daily_vol_legs.ps1 第 2 步)"
+        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 只跑 scan.py 刷新 v0 七腿报告（全期卡改读 leg_rank_v2 研究快照，不再每日重算）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
+        "signal_json": "strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json",
+        "signal_report": "strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md",
+        "automation": "(重跑 leg_rank_v2 研究脚本时刷新；不随每日操作)"
       },
-      "note": "2026-12-16 起本卡替代原「变种操作一览 · v14~v20 单标的策略」：全历史窗口的 ★1 前三 + 组合/叠加候选（E2/E3/MIN2/MAX2/ROT/SW/E2×TV10-20，2026-12-16 新增 S1×V10波动层 与 S1×V7金叉），采用项取 `research/leg_rank/_leg_rank_adopted.jsonl`。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；研究对比时各引擎自带自适应波动层统一关闭（XALPHA_VOL_LAYER_OFF=1）。仓位是单腿目标，不是组合权重。",
+      "note": "2026-12-20 起本卡按用户要求简化：每标的先按对比报告选出「全期最优策略」（5 个非基准策略里夏普最高者，并列时 采纳组合 > 单体 > 波动层、开层优先），【仓位与依据】列列出该标的除基准外 5 个策略的今日仓位。数据直接读 research/leg_rank_v2 开/关层每日报告（研究快照，非每日重算），详见 comparison/_comparison_report.md。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；仓位是单腿目标，不是组合权重。",
       "pipeline_mode": "summary"
     },
     "v22_boll_rsi_reversion": {
       "name": "V22 家族全池 ETF · BOLL20/2 + RSI20 超跌均值回归（优化版 · 多票独立分仓 · 回测研究）",
-      "source_methodology": "用户视频口径（%b<0.1 且 RSI14<30 买入；%b>0.9 或 RSI14>70 卖出，10% 止损、90 日超时），2026-12-09 建策略；2026-12-10 从 vol_legs 迁入 tech_indicators；2026-12-11 按用户要求**跟随家族池**：`data.py::CATS=(3,)`（第三类 A 股行业主题 31 只，与其它变种同池横比；当日曾短暂按前四类 54 只跑过，已收回）；行情 `data/_long_klines.json`；同日按关键发现优化为 **RSI20 + 去掉止损**（`research/_optimize.md`，训练 2018-2022 选参、测试 2023-2026 同向）。视频原版保留为 `engine.PARAMS_BASE` 对照。逐票/组合/样本外/逐年见 backtest/_v22_bt.md，敏感度见 research/_sweep.md，效果诊断见 research/_diagnose.md。",
+      "source_methodology": "用户视频口径（%b<0.1 且 RSI14<30 买入；%b>0.9 或 RSI14>70 卖出，10% 止损、90 日超时），2026-12-09 建策略；2026-12-10 从 vol_legs 迁入 tech_indicators；2026-12-11 按用户要求**跟随家族池**：`data.py::CATS=(3,)`（第三类 A 股行业主题 31 只，与其它变种同池横比；当日曾短暂按前四类 54 只跑过，已收回）；行情 `data/market/_long_klines.json`；同日按关键发现优化为 **RSI20 + 去掉止损**（`research/_optimize.md`，训练 2018-2022 选参、测试 2023-2026 同向）。视频原版保留为 `engine.PARAMS_BASE` 对照。逐票/组合/样本外/逐年见 backtest/_v22_bt.md，敏感度见 research/_sweep.md，效果诊断见 research/_diagnose.md。",
       "universe": {
-        "signal": "家族统一池 `_pool.py`（`data/_universe.md` 第三类行业主题，2026-12-11 起 31 只；前复权收盘）",
+        "signal": "家族统一池 `_pool.py`（`data/reference/_universe.md` 第三类行业主题，2026-12-11 起 31 只；前复权收盘）",
         "exec": "场内 ETF（T+1 收盘成交近似，`_long_klines.json` 只有收盘价）",
-        "note": "**家族全池多票横截面**：第三类 31 只行业主题，与其它变种同池；改池只改 `data/_universe.md`，本策略不硬编码代码。"
+        "note": "**家族全池多票横截面**：第三类 31 只行业主题，与其它变种同池；改池只改 `data/reference/_universe.md`，本策略不硬编码代码。"
       },
       "rules": [
-        "标的池：家族统一池 `data.py::CATS=(3,)`（`data/_universe.md` 第三类，31 只）",
+        "标的池：家族统一池 `data.py::CATS=(3,)`（`data/reference/_universe.md` 第三类，31 只）",
         "买入：T 日 %b<0.1 且 RSI20<30 → T+1 收盘成交",
         "卖出：%b>0.9 或 RSI20>70，收盘判定 → T+1 收盘成交",
         "风控（优化版）：不设止损；持仓 ≥90 根无信号也平仓（原版为 −10% 止损）",
@@ -471,13 +471,13 @@
         "caliber": "optimized (RSI20 / no stop)；对照 PARAMS_BASE = video (RSI14 / stop 10%)",
         "boll_win": 20,
         "boll_k": 2.0,
-        "pctb_buy": 0.10,
-        "pctb_sell": 0.90,
+        "pctb_buy": 0.1,
+        "pctb_sell": 0.9,
         "rsi_win": 20,
         "rsi_buy": 30.0,
         "rsi_sell": 70.0,
         "stop_on": false,
-        "stop_pct_base": 0.10,
+        "stop_pct_base": 0.1,
         "timeout": 90,
         "bh_horizon": 60,
         "max_pos": 15,
@@ -517,7 +517,7 @@
       "universe": {
         "offshore_pool": "不适用(不碰七腿, 只做沪深300 vs 利率债的大类比例)",
         "signal": "沪深300 中证 000300 的 PE(peg, 滚动/TTM) + 10Y 中债到期收益率(日频)",
-        "data": "只读 v4 维护的缓存: data/_bt_caches/csi_000300.csv + data/_bt_caches/csi_H00300.csv(全收益, 回测股票腿) + strategies/vol_legs/v4_erp_band/data/bond10y_long.csv + data/_bt_caches/nav_003377.csv(真实债基对照); 本变种不写任何缓存",
+        "data": "只读 v4 维护的缓存: data/caches/bt/csi_000300.csv + data/caches/bt/csi_H00300.csv(全收益, 回测股票腿) + strategies/vol_legs/v4_erp_band/data/bond10y_long.csv + data/caches/bt/nav_003377.csv(真实债基对照); 本变种不写任何缓存",
         "note": "标的与旧 v4 口径完全相同, 便于逐代归因"
       },
       "rules": [
@@ -582,7 +582,7 @@
     },
     "v12_octo_trend": {
       "name": "波动资产 V12 变种 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）→ 仓位许可上限",
-      "source_methodology": "data/_octo_trend_spec.md v1.2（仓库内维护；原为仓库外 G:/tradingagents/hs300_trend/八态趋势参数规格.md v1.1 的拷贝，2026-12-09 起自持，修订 = `慢跌` 20%→0）+ 参考实现快照 strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify · 2026-11-12 落地为 strategies/vol_legs/v12_octo_trend（参数权威源 rule.py::CAP_SPEC）",
+      "source_methodology": "data/reference/_octo_trend_spec.md v1.2（仓库内维护；原为仓库外 G:/tradingagents/hs300_trend/八态趋势参数规格.md v1.1 的拷贝，2026-12-09 起自持，修订 = `慢跌` 20%→0）+ 参考实现快照 strategies/vol_legs/v12_octo_trend/research/probe_spec_port/_ref/state8_final.py::classify · 2026-11-12 落地为 strategies/vol_legs/v12_octo_trend（参数权威源 rule.py::CAP_SPEC）",
       "universe": {
         "signal": "七腿真实指数收盘 + 同源指数量能（A股 3 腿共享 SH000300；黄金用场内 518880 自身量）",
         "exec": "执行范围 = 全七腿（rule.CORE_LEGS，2026-11-18 由「只做沪深300」扩池）：场外 023299/000051/270042/017641/011609/012805 + 场内 518880",
@@ -660,14 +660,14 @@
         "signal_json": "strategies/vol_legs/v12_octo_trend/daily/_v12_daily.json",
         "automation": "(未创建, 随 vol_legs 定时任务)"
       },
-      "note": "2026-11-12 按「八态趋势参数规格」落地（现行口径 = 仓库内 `data/_octo_trend_spec.md` v1.2；`慢跌` 0% 已写进规格）。**定位**: 与 v13（趋势许可九宫格）同层不同轴 —— v13 是 S(0~3)×力度 的九宫格, v12 是 regime×位置×速度×量能 的八态; 两者都在场内 7 腿上跑、都用 data/_ohlcv.json, **不可叠加在同一份额度上**（对同一笔钱给两个上限）。**量能口径是本变种最大的坑**: 用 510300 自身成交量当 rvol 分母时沪深300 的「弱回调−强回调」分离度是 −0.77pp（符号反）, 换 SH000300 指数量能 +0.20pp / 上证量 +0.64pp, 见 research/probe_volume/_probe_volume.md。**回测诚实结论**（2026-12-10 重跑, **主口径 = s10+lock7 执行口径**（c2 已关闭）; 沪深300 2006-02~2026-12, 20.8 年, SH000300 真实指数, 单边 5bp + 破锁 1.5%）: +10.38% / −17.28% / 夏普 0.82 vs 恒持 +6.88% / −72.30%（信号口径 5bp、无锁仓, 回测 §1 右端对照列）; 七腿 Δ夏普全为正（科创50 +0.84 > 沪深300 +0.61 > A500 +0.57 > 恒科 +0.27 > 标普 +0.19 ≈ 黄金 +0.19 > 纳指 +0.16, 排序见回测 §1c）。组合层七腿等权 +9.91% / −12.05% / 1.23 vs 恒持 +11.63% / −63.75% / 0.60; 等波动 +7.15% / −10.31% / 1.01 vs 恒持 +9.49% / −54.00% / 0.57。**关掉 c2 的代价**：恒科 年化 5.31%→0.60%（夏普 0.43→−0.08，5.3 年样本）；其余腿 −0.07~+0.04。**2026-12-09 `CAP_OPT` 收窄**：标普500 撤回覆盖（回规格 `CAP`）、纳指100 只留 `强回调 80`，见 research/cap_opt_search/。**2026-11-19 波动层按腿**（a500/hs300/hkt = ER20 自适应 20%/10% + 10pp/5日死区；黄金 = 固定 TV10 + 死区；科创50 = 固定 TV20 + 死区，撤掉原 σ覆盖 25%；美股两腿不加），形态 min(八态许可, 系数)，证据 research/er_vol_layer/_er_vol_layer.md；旧口径保留为 rule.VOL_TARGET_LEGACY 仅供研究复现。**敏感性**: UP_CONFIRM 1/2/3/5 夏普 0.53/0.66/0.55/0.48（2 是唯一凸起但相邻不崩, 换手 495->298->107）; 映射反证（慢涨满仓）夏普掉到 0.30, 说明「钱在急里」这一刀成立; 摩擦吃掉 0.66pp/年（44.4 次/年, 2026-11-19 口径）。**已知局限**: 执行范围 2026-11-18 已扩到全七腿, 但**参数没重标**（规格 §7.4 要求 z_th/rvol 在标普/纳指上重标, 两折样本外七腿无一通过）, 所以是「一套规则铺七腿」, 额度必须按 §1c 的 Δ夏普排而不是等权; 弱回调这一格在 2013+ 样本只剩 +0.20pp, 真实贡献来自「急涨满仓 / 慢跌压到 20%」两端; 黄金的量能只能用 518880 自身量（现货无量）, 判定弱一档。",
+      "note": "2026-11-12 按「八态趋势参数规格」落地（现行口径 = 仓库内 `data/reference/_octo_trend_spec.md` v1.2；`慢跌` 0% 已写进规格）。**定位**: 与 v13（趋势许可九宫格）同层不同轴 —— v13 是 S(0~3)×力度 的九宫格, v12 是 regime×位置×速度×量能 的八态; 两者都在场内 7 腿上跑、都用 data/market/_ohlcv.json, **不可叠加在同一份额度上**（对同一笔钱给两个上限）。**量能口径是本变种最大的坑**: 用 510300 自身成交量当 rvol 分母时沪深300 的「弱回调−强回调」分离度是 −0.77pp（符号反）, 换 SH000300 指数量能 +0.20pp / 上证量 +0.64pp, 见 research/probe_volume/_probe_volume.md。**回测诚实结论**（2026-12-10 重跑, **主口径 = s10+lock7 执行口径**（c2 已关闭）; 沪深300 2006-02~2026-12, 20.8 年, SH000300 真实指数, 单边 5bp + 破锁 1.5%）: +10.38% / −17.28% / 夏普 0.82 vs 恒持 +6.88% / −72.30%（信号口径 5bp、无锁仓, 回测 §1 右端对照列）; 七腿 Δ夏普全为正（科创50 +0.84 > 沪深300 +0.61 > A500 +0.57 > 恒科 +0.27 > 标普 +0.19 ≈ 黄金 +0.19 > 纳指 +0.16, 排序见回测 §1c）。组合层七腿等权 +9.91% / −12.05% / 1.23 vs 恒持 +11.63% / −63.75% / 0.60; 等波动 +7.15% / −10.31% / 1.01 vs 恒持 +9.49% / −54.00% / 0.57。**关掉 c2 的代价**：恒科 年化 5.31%→0.60%（夏普 0.43→−0.08，5.3 年样本）；其余腿 −0.07~+0.04。**2026-12-09 `CAP_OPT` 收窄**：标普500 撤回覆盖（回规格 `CAP`）、纳指100 只留 `强回调 80`，见 research/cap_opt_search/。**2026-11-19 波动层按腿**（a500/hs300/hkt = ER20 自适应 20%/10% + 10pp/5日死区；黄金 = 固定 TV10 + 死区；科创50 = 固定 TV20 + 死区，撤掉原 σ覆盖 25%；美股两腿不加），形态 min(八态许可, 系数)，证据 research/er_vol_layer/_er_vol_layer.md；旧口径保留为 rule.VOL_TARGET_LEGACY 仅供研究复现。**敏感性**: UP_CONFIRM 1/2/3/5 夏普 0.53/0.66/0.55/0.48（2 是唯一凸起但相邻不崩, 换手 495->298->107）; 映射反证（慢涨满仓）夏普掉到 0.30, 说明「钱在急里」这一刀成立; 摩擦吃掉 0.66pp/年（44.4 次/年, 2026-11-19 口径）。**已知局限**: 执行范围 2026-11-18 已扩到全七腿, 但**参数没重标**（规格 §7.4 要求 z_th/rvol 在标普/纳指上重标, 两折样本外七腿无一通过）, 所以是「一套规则铺七腿」, 额度必须按 §1c 的 Δ夏普排而不是等权; 弱回调这一格在 2013+ 样本只剩 +0.20pp, 真实贡献来自「急涨满仓 / 慢跌压到 20%」两端; 黄金的量能只能用 518880 自身量（现货无量）, 判定弱一档。",
       "pipeline_mode": "full_pool"
     },
     "dividend": {
       "name": "红利基金打分(多标的 · 手册 §4 防御底仓)",
       "source_methodology": "doc/核心轮动投资策略手册.md §4（§4 防御底仓在多只红利基金上的横向打分实现）",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "fund_pool": "strategies/dividend/data/_dividend_pool.json (10 只红利基金 = 10 个不同跟踪指数; 权威源 strategies/dividend/pool.py::POOL, 落选同指数标的见 ::RESERVE; 2026-10-22 两轮调整 19 -> 13 -> 10)",
         "pool_rule": "一指数一标的: 同跟踪指数只保留 1 只(保留规则: 历史更长 > 场外C类/联接 > 规模更大)。池内 10 指数: 标普中国A股大盘红利低波动50 / 中证红利低波动100(930955) / 中证红利低波动(H30269) / 沪港深红利成长低波(931157) / 中证红利(000922) / 标普中国A股红利机会 / **红利质量(931468) / 国有企业红利(000824) / 中央企业红利(000825) / 港股通高股息投资(930914)**",
         "note": "2026-09-12 扩展为多标的红利基金池做横向打分, 并按「一指数一标的」去重(原 021551/020603/012644/512890 等同指数标的移入 RESERVE); 同日第二批扩充 8 只(因子类 红利质量/红利价值/国企红利/央企红利/高股息策略 + 港股族 港股通高股息投资/港股通央企红利/港股通高股息精选)。中证香港红利(H11140)原在计划内, 但东财查无跟踪产品 -> 以 930839 港股通高股息精选(民生加银C, 2017年成立)替代。**2026-10-22 用户指定剔除 6 只: 159905(深证红利)/022720(国新港股通央企红利)/021562(央企红利50)/024565(红利价值)/021143(港股通央企红利)/563180(高股息策略), 池内 19 -> 13 只; 同日第二批: 008164(C类) 换同指数 A 类 008163, 再剔除 012762(上证红利)/007606(沪深300红利低波)/004533(港股通高股息精选), 13 -> 10 只; 均为人为剔除, 与去重规则无关, 剩余标的均满 3 年历史**"
@@ -698,7 +698,7 @@
         "out_signal_json": "strategies/dividend/v9_temp5/daily/_v9_signal.json",
         "out_html": "strategies/dividend/v9_temp5/daily/_v9_temp.html",
         "bt_report": "strategies/dividend/v9_temp5/backtest/_v9_report.md",
-        "data": "strategies/dividend/v9_temp5/data/_idx/*.csv（中证官网日频 OHLC+PE, 8 个指数）+ data/_sina/*.csv（标普系价格代理 515450/501029）+ data/_bt_caches/bond10y_d.csv（10Y 中债日频, 本策略首次生产）+ data/_bt_caches/ust10y_m.csv（930914 港股锚）",
+        "data": "strategies/dividend/v9_temp5/data/_idx/*.csv（中证官网日频 OHLC+PE, 8 个指数）+ data/_sina/*.csv（标普系价格代理 515450/501029）+ data/caches/bt/bond10y_d.csv（10Y 中债日频, 本策略首次生产）+ data/caches/bt/ust10y_m.csv（930914 港股锚）",
         "bt_2026_10_28": "10 只池 · 2020-02~2026-09（80 月）· 基准 10 只等权 9.5%/-9.3%/Calmar 1.03; 时间(分位 80/90) 9.0%/-8.7%/1.03（无增量, 且阈值越严越差 0.92~1.19）; 横截面 top2 7.7%/-10.8%/0.72、top3 0.78、top1 0.52（选品为负）; top2+时间 7.6%/-7.1%/1.07（砍 34% 暴露只换回撤 -2.2pp, 年化让渡 1.9pp）; 绝对档 65/75 1.05 但仓位 98%（几乎不触发）",
         "note": "**两条口径结论**: ①PB = PE × ROE 常数 ⇒ **PB 分位 ≡ PE 分位**（全池实测最大差 0.000000），故「五因子」实为 PE 36% + 利差 35% + 乖离 15% + 位置 14%；要 PB 独立必须补指数 PB 历史（中证官网只给 PE, 蛋卷只有 000922）。②绝对档位（20/40/55/65/75/85）不是跨期阈值: 65/75 几乎从不触发, 往下调虽抬高 Calmar（50/60 1.23）但阈值是样本内选的、剔除贡献最大 3 个月后年化优势从 +1.2pp 转 -0.5pp。**温度水平有信息但换不成动作**: 三分档未来 6 月收益单调（低温 +7.0%/中温 +4.1%/高温 +3.3%）、时间序列 IC -0.19~-0.38（10/10 为负），但横截面 IC≈0、组合层兑现不了。**与 V2 的关系**: V2 是四维等权(无 PB, 利差用股息率代理), V9 是外部原版权重 + 盈利收益率口径, 两者温度数字不可互比。**缺口**: 008163/005125 三源皆无估值 → 只算价格温度标 †, 不进排名; 931468 PE 自 2020-05、930955 自 2017-05、931157 自 2019-04, 其「10 年分位」实为全历史分位",
         "universe": "strategies/dividend/pool.py::POOL（10 只 / 10 个跟踪指数, 与 V0 同池）"
@@ -742,7 +742,7 @@
           "pe": "中证指数官网「指数估值」市盈率1 -> 官网 peg(静态) -> 蛋卷 (打分口径以中证官网为单一源, 保证 PE 水平与分位同源)",
           "pe_percentile": "官网 peg 历史自算「过去最多10年」累计分位(pool.py::_percentile)",
           "dividend_yield": "中证指数官网「指数估值」股息率1(经 akshare) -> 蛋卷; 实测股息率1 与蛋卷口径一致",
-          "bond_equity_ratio": "股债收益比 = 指数股息率(%) ÷ 10Y国债(%); 分母取仓库共用缓存 data/_bt_caches/bond10y_m.csv(pool.py::y10_latest, 读不到用缺省 1.68 并告警)。**2026-09-12 替换掉原「趋势(近6月动量)」分项** —— 原趋势分是短周期动量, 与 PE/分位/股息率三项口径不同源; 换成股债收益比后前四项统一为相对估值口径。分档 ≥3.2→20 / 2.8→18 / 2.5→15 / 2.2→12 / 1.9→8 / <1.9→4",
+          "bond_equity_ratio": "股债收益比 = 指数股息率(%) ÷ 10Y国债(%); 分母取仓库共用缓存 data/caches/bt/bond10y_m.csv(pool.py::y10_latest, 读不到用缺省 1.68 并告警)。**2026-09-12 替换掉原「趋势(近6月动量)」分项** —— 原趋势分是短周期动量, 与 PE/分位/股息率三项口径不同源; 换成股债收益比后前四项统一为相对估值口径。分档 ≥3.2→20 / 2.8→18 / 2.5→15 / 2.2→12 / 1.9→8 / <1.9→4",
           "rsi14": "**2026-09-12 新增第 5 个价值分项**: Wilder RSI14, 用基金**累计净值**(与业绩分同源, 场内/场外同口径, pool.py::rsi14)。**<40 → 满分 20; >70 → 0 分; 之间线性**(20×(70−RSI)/30)。目的: 前四项都是「贵贱」(估值/收益), 缺「短期是否已跌过头」的位置信息; 五项各 20 分 = 估值与短期位置同权, 不让估值项主导",
           "missing_value_dims": "价值分某项真实源缺失时, 用**池内该分项的中位数**补齐(而非按可得项归一化放大) —— 保证五项齐全与缺项标的分数可比; 报告中标 `*`。可得项 < 2 时价值分不可算",
           "cross_check_only": "mx-ds-mcp(东财) PE-TTM/PB/年内YTD分位 —— 仅交叉校验, 不进打分(东财TTM与官网静态混用会使 PE分 与 分位分 不同源; 实测 931157 两源差 1.5)",
@@ -835,7 +835,7 @@
         "signal": "指数日线: 成长 创业板指(399006)/科创50(000688) ÷ 红利 中证红利(000922)，由 rule.growth_code() 切换",
         "exec": "场外联接基金(执行口径, 见 rule.EXEC): 成长 011362(创业板)/011609(科创50) · 红利 012644（与唯一池 #403 同代码）",
         "cache": "strategies/growth_div_rotation/v0/data/_gd_index_klines.json（策略类行情缓存, 随目录移动, 不进 data/）",
-        "note": "二元轮动(成长 vs 红利/现金), 非逐码多标的池; 指数代码与执行基金为方法论固有, 不由 data/_universe.md 派生"
+        "note": "二元轮动(成长 vs 红利/现金), 非逐码多标的池; 指数代码与执行基金为方法论固有, 不由 data/reference/_universe.md 派生"
       },
       "rules": [
         "盘后算 Rₜ=成长指数收盘÷中证红利收盘; MA20ₜ=R 近20日均; 上轨=MA20×(1+BUFFER), 下轨=MA20×(1−BUFFER)",
@@ -1161,8 +1161,8 @@
       "name": "技术指标（7 策略每日操作汇总 · 只列各策略有效标的 ★）",
       "source_methodology": "strategies/tech_indicators/README.md（基线 V11 + v2/v3/v6/v7/v17/v22；每日汇总固定 7 策略，★ = 该策略全历史年化跑赢买入持有）",
       "universe": {
-        "offshore_pool": "data/_universe.md",
-        "inner_mapping": "data/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py)",
+        "offshore_pool": "data/reference/_universe.md",
+        "inner_mapping": "data/reference/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py)",
         "note": "全池场内 ETF（当前 31 只）全部出信号, 不做 A/B 分级（见 select.criteria）"
       },
       "rules": [
@@ -1215,12 +1215,12 @@
         "signal_report": "strategies/tech_indicators/daily/_daily_recommend.md",
         "automation": "(未创建)"
       },
-      "note": "2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。 **2026-12-11 每日操作改版（用户指令, 原话「每日操作改为v2/3/4/5/6/7/11/13/15/17/22等策略的每日操作汇总（只显示各策略有效标的即可（带星号））」）**: 六策略全池表改为 11 策略汇总, 每个策略只列 ★ 有效标的（全历史策略年化 > 买入持有年化, 附 Δpp）; V2~V7/V11/V13/V15 用当日行情现算, V17/V22 读各自每日产物与回测年化差（状态机型不重算）。v9/v10 不再进每日表与 runner。 **2026-12-11 再次改版（用户指令, 原话「@strategies/tech_indicators/daily/_daily_recommend.md 每日操作和看板中移除v4/5/13/15」）**: 每日表与看板改为 7 策略 V2/V3/V6/V7/V11/V17/V22; V4/V5/V13/V15 退出每日操作与看板（从 daily.strategies 与生成器 STRATS/STRAT_DIR 删除, 不再写逐策略 daily md）, 各自回测/研究产物原样保留, 仍可手动跑。",
+      "note": "2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/tools/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。 **2026-12-11 每日操作改版（用户指令, 原话「每日操作改为v2/3/4/5/6/7/11/13/15/17/22等策略的每日操作汇总（只显示各策略有效标的即可（带星号））」）**: 六策略全池表改为 11 策略汇总, 每个策略只列 ★ 有效标的（全历史策略年化 > 买入持有年化, 附 Δpp）; V2~V7/V11/V13/V15 用当日行情现算, V17/V22 读各自每日产物与回测年化差（状态机型不重算）。v9/v10 不再进每日表与 runner。 **2026-12-11 再次改版（用户指令, 原话「@strategies/tech_indicators/daily/_daily_recommend.md 每日操作和看板中移除v4/5/13/15」）**: 每日表与看板改为 7 策略 V2/V3/V6/V7/V11/V17/V22; V4/V5/V13/V15 退出每日操作与看板（从 daily.strategies 与生成器 STRATS/STRAT_DIR 删除, 不再写逐策略 daily md）, 各自回测/研究产物原样保留, 仍可手动跑。",
       "pipeline_mode": "full_pool"
     },
     "v17_octo_trend": {
       "name": "技术指标 V17 · 八态趋势（急涨/慢涨/弱回调/强回调 ｜ 急跌/慢跌/弱反弹/强反弹）",
-      "source_methodology": "strategies/tech_indicators/v17_octo_trend/（README.md + rule.py + engine.py + data.py + backtest.py + daily/_daily_scan.py）；规则 = vol_legs/v12_octo_trend 的八态趋势（`data/_octo_trend_spec.md` v1.2，2026-11-21 按用户要求复制进本家族），标的池由「七腿」扩到 tech_indicators 家族场内 ETF（_pool.py；2026-12-11 起第三类 31 只，此前前四类 54 只），价格与量能改用 ETF 日线（data/_etf_cv_klines.json，收盘 + 成交量；无指数量能，宽基 ETF 自身量含做市噪声）",
+      "source_methodology": "strategies/tech_indicators/v17_octo_trend/（README.md + rule.py + engine.py + data.py + backtest.py + daily/_daily_scan.py）；规则 = vol_legs/v12_octo_trend 的八态趋势（`data/reference/_octo_trend_spec.md` v1.2，2026-11-21 按用户要求复制进本家族），标的池由「七腿」扩到 tech_indicators 家族场内 ETF（_pool.py；2026-12-11 起第三类 31 只，此前前四类 54 只），价格与量能改用 ETF 日线（data/market/_etf_cv_klines.json，收盘 + 成交量；无指数量能，宽基 ETF 自身量含做市噪声）",
       "daily": {
         "enabled": true,
         "enabled_note": "2026-11-21 用户同意上板（原话：「参考之前的v17，将现在的v17加入到每日报告中」）；不单独出卡，挂在板块5 技术指标卡片 6 策略表下面（daily.card=false）",
@@ -1239,11 +1239,11 @@
     },
     "bond_cash": {
       "name": "稳健资产 · 债腿 30pp + 现金腿 10pp（7-10 国开 A 35% / 3-5 政金 A 65%，固定中性 + 可选动量开关）",
-      "source_methodology": "E:/qianwen/jijin/债券全谱系与操作规则.md v1.0 + G:/tradingagents/bond_strategy/债券种类手册.md（2026-11-17，场内 ETF 视角，只借它的分类/久期光谱来认门类，不用它的收益口径）· 参数权威源 strategies/bond_cash/rule.py::CFG / ::SAT / ::POOL · 标的池 = data/_universe.md 第六类(6xx 11 只)+第七类(7xx 4 只)",
+      "source_methodology": "E:/qianwen/jijin/债券全谱系与操作规则.md v1.0 + G:/tradingagents/bond_strategy/债券种类手册.md（2026-11-17，场内 ETF 视角，只借它的分类/久期光谱来认门类，不用它的收益口径）· 参数权威源 strategies/bond_cash/rule.py::CFG / ::SAT / ::POOL · 标的池 = data/reference/_universe.md 第六类(6xx 11 只)+第七类(7xx 4 只)",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "债券 6xx 11 只 + 现金 7xx 4 只（权威源 strategies/bond_cash/rule.py::POOL / ::ORDER）",
-        "data": "strategies/bond_cash/data/_nav_cache.json（场外累计净值，当日缓存）+ data/_bt_caches/ust10y_m.csv（全球债卫星条件）",
+        "data": "strategies/bond_cash/data/_nav_cache.json（场外累计净值，当日缓存）+ data/caches/bt/ust10y_m.csv（全球债卫星条件）",
         "note": "债腿只用 6xx（久期来源）、现金腿只用 7xx，两档不混用；006331 含权计权益侧、不进债腿；执行走场外 A 类 003376/011983/002864/000198/014437。"
       },
       "rules": [
@@ -1314,14 +1314,14 @@
         "signal_json": "strategies/bond_cash/daily/_bond_cash_daily.json",
         "automation": "(未创建)"
       },
-      "note": "2026-11-18 落地：把 data/_universe.md 第六类债券 + 第七类现金合并成稳健资产大类。**2026-11-20 按用户指令把默认配比由 70/30 改为 35/65 固定中性**（35% 与 v1/v3 的「中性」档一致）。现行窗（2021-12~2026-11）35/65：+4.20%/-1.98%/夏普1.87；旧 70/30 同窗 +4.54%/-2.38%/1.80（少赚 0.34pp、回撤浅 0.40pp、夏普 +0.07）；长窗 35/65 +3.46%/-4.26%/1.31，旧 70/30 +4.09%/-4.69%/1.39。动量开关复现不出文档正增量（信号源是基金净值不是中债指数、10 年翻 53~54 次 vs 文档 20 次；债灾段吃不到；文档按 0 成本），故 gate_on=false。现金腿 000198 +1.42% / 014437 +2.01%（腿内 +0.59pp/年，落到组合层仅 +0.03pp/年）。",
+      "note": "2026-11-18 落地：把 data/reference/_universe.md 第六类债券 + 第七类现金合并成稳健资产大类。**2026-11-20 按用户指令把默认配比由 70/30 改为 35/65 固定中性**（35% 与 v1/v3 的「中性」档一致）。现行窗（2021-12~2026-11）35/65：+4.20%/-1.98%/夏普1.87；旧 70/30 同窗 +4.54%/-2.38%/1.80（少赚 0.34pp、回撤浅 0.40pp、夏普 +0.07）；长窗 35/65 +3.46%/-4.26%/1.31，旧 70/30 +4.09%/-4.69%/1.39。动量开关复现不出文档正增量（信号源是基金净值不是中债指数、10 年翻 53~54 次 vs 文档 20 次；债灾段吃不到；文档按 0 成本），故 gate_on=false。现金腿 000198 +1.42% / 014437 +2.01%（腿内 +0.59pp/年，落到组合层仅 +0.03pp/年）。",
       "pipeline_mode": "rotation"
     },
     "bond_cash_v1": {
       "name": "V1 · 四因子久期档（债券晴雨表，基于 v0 债腿内部调久期）",
       "source_methodology": "G:/tradingagents/bond_strategy/bond_rules.md v1.0（2026-11-17）· 参数权威源 strategies/bond_cash/v1_four_factor/rule.py::CFG / ::POLICY_DATES · 基准 = 同目录上一层 v0 固定哑铃",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "债腿长端 003376（#606 A 类）/ 底仓 011983（#605）/ 现金 000198+014437（#701/#702）；基准 ETF 511260",
         "data": "strategies/bond_cash/v1_four_factor/data/（_curve.csv=akshare 国债/AAA 中短票收益率；_shibor_1w.csv；_nav_cache.json）",
         "note": "V1 不改 v0 的 40pp 额度，只在债腿 30pp 内部把长端占比 w_long 从固定 70% 改成状态变量；情景概率只提示不入仓位。"
@@ -1424,7 +1424,7 @@
       "name": "V2 · 债券横截面双动量轮动（对照研究，回测为负）",
       "source_methodology": "Bond ETF Dual Momentum (portfolioslab.com) + MDPI FinTech 2026 5(2):29 Median strategy（对照）· 参数权威源 strategies/bond_cash/v2_cross_momentum/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "7 只债腿候选（#606 003376 / #605 011983 / #604 001512 / #602 002864 防御 / #608 000032 / #609 006884 / #607 511090）；现金腿 000198+014437",
         "data": "strategies/bond_cash/v2_cross_momentum/data/_nav_cache.json（场外累计净值，当日缓存）",
         "note": "月度横截面排名，持前 2 名等权；最强动量 ≤0 全切短债 002864。40pp 额度与现金腿不变。"
@@ -1493,7 +1493,7 @@
       "name": "V3 · Carry + 趋势投票的久期择时（中债曲线口径）",
       "source_methodology": "Newfound Research (2018) A Carry-Trend-Hedge Approach to Duration Timing + 兴业证券 (2026-05) 基于宏观预期、趋势过滤与泡沫预警的利率择时框架 · 参数权威源 strategies/bond_cash/v3_carry_trend/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "长端 003376（#606）/ 底仓 011983（#605）/ 现金 000198+014437（#701/#702）；信号源 = 中债国债 10Y/1Y 收益率曲线",
         "data": "strategies/bond_cash/v3_carry_trend/data/_nav_cache.json + 只读 ../v1_four_factor/data/_curve.csv（v1 统一维护，避免重复抓 akshare）",
         "note": "两票都来自收益率曲线本身（非基金净值），月末低频采样；40pp 额度与现金腿不动。"
@@ -1578,9 +1578,9 @@
       "name": "V4 · 股债对冲三票（Carry + Trend + Hedge 的久期择时）",
       "source_methodology": "Newfound Research (2018) A Carry-Trend-Hedge Approach to Duration Timing + 国泰海通 (2026-06) 从利率择时到久期轮动（股债增强）· 参数权威源 strategies/bond_cash/v4_stock_hedge/rule.py::CFG · 基准 = v3 双票",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "长端 003376（#606）/ 底仓 011983（#605）/ 现金 000198+014437（#701/#702）；信号源 = 中债国债 10Y/1Y 曲线 + 沪深300 指数",
-        "data": "strategies/bond_cash/v4_stock_hedge/data/_nav_cache.json + 只读 ../v1_four_factor/data/_curve.csv + data/_bt_caches/csi_000300.csv",
+        "data": "strategies/bond_cash/v4_stock_hedge/data/_nav_cache.json + 只读 ../v1_four_factor/data/_curve.csv + data/caches/bt/csi_000300.csv",
         "note": "carry/trend 两票与 v3 逐行同源，只多一条 Hedge（股票动量极端分位反向映射债券）；40pp 额度与现金腿不动。"
       },
       "rules": [
@@ -1603,8 +1603,14 @@
         },
         "trend": {
           "pairs": [
-            [5, 20],
-            [20, 60]
+            [
+              5,
+              20
+            ],
+            [
+              20,
+              60
+            ]
           ]
         },
         "hedge": {
@@ -1668,7 +1674,7 @@
       "name": "V5 · 波动率目标的久期敞口（不预测方向，按风险预算缩放）",
       "source_methodology": "Moreira & Muir (2017) Volatility-Managed Portfolios + 目标波动率资产组合管理（中国股/债/商品 7.5 年实证）+ 兴证 (2020-05) VaR 久期择时 · 参数权威源 strategies/bond_cash/v5_vol_target/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "长端 003376（#606）/ 底仓 011983（#605）/ 现金 000198+014437（#701/#702）；信号源 = 长端腿自身已实现波动",
         "data": "strategies/bond_cash/v5_vol_target/data/_nav_cache.json（场外累计净值，当日缓存）；不读曲线/SHIBOR",
         "note": "数据链最短的变种；40pp 额度与现金腿不动，只在债腿内部按 σ 缩放长端占比。"
@@ -1735,7 +1741,7 @@
       "name": "V6 · 双利差锚（期限利差定久期 × 信用利差定品种）",
       "source_methodology": "国信证券《基于双利差锚的周期划分和债券投资策略》(金融经济 2021-04) + 国泰海通《债券择时从多空到轮动：信用—利率与久期的双层策略》(2026) · 参数权威源 strategies/bond_cash/v6_dual_spread/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "长端 003376（#606）/ 底仓-利率 011983（#605）/ 底仓-信用 000032（#608）/ 现金 000198+014437（#701/#702）",
         "data": "strategies/bond_cash/v6_dual_spread/data/_nav_cache.json + 只读 ../v1_four_factor/data/_curve.csv（期限利差 cgb_10y−cgb_1y、信用利差 aaa_3y−cgb_3y）",
         "note": "家族里唯一引入信用品种的变种：000032 只在信用利差收窄时进债腿；40pp 额度与现金腿不动。"
@@ -1818,7 +1824,7 @@
       "name": "V7 · 门派风险预算（ERC：利率债 / 信用债 / 可转债 / 现金）",
       "source_methodology": "《债券种类手册》(G:/tradingagents/bond_strategy/债券种类手册.md) §二 四门派分类 + 等风险贡献 ERC（Maillard/Roncalli/Teïletche 2010）；复用 strategies/permanent/research/_alloc_study.py 的风险贡献分解 · 参数权威源 strategies/bond_cash/v7_risk_budget/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "利率腿 = 003376(#606)×40% + 002864(广发安泽短债 A)×60% 合成（2026-11-30 用户指令改口径②：长 40% + 短 60%，中端 001512 权重归 0、仍留对照；原 35% 003376 + 65% 001512）；信用腿 000032(#608)；转债腿 470058（场外可转债 A）；现金 000198+014437 固定 10pp",
         "data": "strategies/bond_cash/v7_risk_budget/data/_nav_cache.json（6 只场外累计净值，当日缓存）；转债不用场内 511380 行情（v0 §5-8）",
         "note": "债腿 30pp 内部只做风险预算，不做方向择时；现金 10pp 固定、不进 ERC（σ≈0 会把逆波动解推到现金）。"
@@ -1893,7 +1899,7 @@
       "name": "V8 · 久期阶梯风险预算（六腿 0~100%，合计 100%；两门派：利率债 4 腿 / 信用债 2 腿）",
       "source_methodology": "久期阶梯结构预算（长端 20% / 中端 45% / 短端 5% / 信用 30%）+ 同档择一 + 进攻档波动煞车；否掉 v7 的 ERC（六腿 ERC 夏普 1.65 < 结构法 1.83，因 rf=1.4% 是硬扣项，低波动组合夏普上不去）· 参数权威源 strategies/bond_cash/v8_duration_ladder/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "#603 005623 农发1-3 / #604 001512 国债3-5 / #605 011983 政金3-5(底仓) / #606 003376 国开7-10(进攻) / #608 000032 信用纯债A / #609 006884 信用0-3A；现金腿 000198+014437 固定 10pp",
         "data": "strategies/bond_cash/v8_duration_ladder/data/_nav_cache.json（6 只场外累计净值，当日缓存）",
         "note": "利率债 4 腿按久期分 3 档（长端/中端/短端），中端两壳（#605/#604）**同档择一不双持**；信用债 2 腿固定 2/3+1/3。现金 10pp 固定、不进配比。"
@@ -1913,25 +1919,107 @@
       "thresholds": {
         "authoritative": "strategies/bond_cash/v8_duration_ladder/rule.py",
         "blocks": {
-          "long": {"legs": ["003376"], "budget": 0.2},
-          "mid": {"legs": ["011983", "001512"], "budget": 0.45},
-          "short": {"legs": ["005623"], "budget": 0.05},
-          "credit": {"legs": ["000032", "006884"], "budget": 0.3, "split": {"000032": 0.6667, "006884": 0.3333}}
+          "long": {
+            "legs": [
+              "003376"
+            ],
+            "budget": 0.2
+          },
+          "mid": {
+            "legs": [
+              "011983",
+              "001512"
+            ],
+            "budget": 0.45
+          },
+          "short": {
+            "legs": [
+              "005623"
+            ],
+            "budget": 0.05
+          },
+          "credit": {
+            "legs": [
+              "000032",
+              "006884"
+            ],
+            "budget": 0.3,
+            "split": {
+              "000032": 0.6667,
+              "006884": 0.3333
+            }
+          }
         },
-        "pick": {"sr_win": 504, "min_obs": 120, "deadband": 0.15},
-        "vol_feedback": {"003376": 1.0},
-        "vol_feedback_clip": [0.6, 1.0],
+        "pick": {
+          "sr_win": 504,
+          "min_obs": 120,
+          "deadband": 0.15
+        },
+        "vol_feedback": {
+          "003376": 1.0
+        },
+        "vol_feedback_clip": [
+          0.6,
+          1.0
+        ],
         "vol_win": 60,
         "vol_long_win": 252,
-        "degrade": {"on": true, "safe_leg": "005623", "fallback": "pro_rata"},
-        "credit_freeze": {"on": false, "legs": ["000032", "006884"], "vol_ratio": 1.5, "cycles": 2, "derisk": 0.7},
-        "trend_gate": {"on": true, "leg": "003376", "mom_win": 30, "min_hold": 7, "to": "000198", "redeem_ladder": [[7, 1.5], [30, 0.5], [365, 0.1], [730, 0.05]], "buy_fee": 0.05},
+        "degrade": {
+          "on": true,
+          "safe_leg": "005623",
+          "fallback": "pro_rata"
+        },
+        "credit_freeze": {
+          "on": false,
+          "legs": [
+            "000032",
+            "006884"
+          ],
+          "vol_ratio": 1.5,
+          "cycles": 2,
+          "derisk": 0.7
+        },
+        "trend_gate": {
+          "on": true,
+          "leg": "003376",
+          "mom_win": 30,
+          "min_hold": 7,
+          "to": "000198",
+          "redeem_ladder": [
+            [
+              7,
+              1.5
+            ],
+            [
+              30,
+              0.5
+            ],
+            [
+              365,
+              0.1
+            ],
+            [
+              730,
+              0.05
+            ]
+          ],
+          "buy_fee": 0.05
+        },
         "cap": 0.5,
         "hysteresis_pp": 1.5,
         "rebalance": "month_end",
-        "sleeve_pp": {"bond": 30.0, "cash": 10.0},
-        "cash_leg": {"000198": 0.5, "014437": 0.5},
-        "cost": {"fee_side": 0.001, "rf_annual": 0.014}
+        "sleeve_pp": {
+          "bond": 30.0,
+          "cash": 10.0
+        },
+        "cash_leg": {
+          "000198": 0.5,
+          "014437": 0.5
+        },
+        "cost": {
+          "fee_side": 0.001,
+          "rf_annual": 0.014
+        }
       },
       "backtest": {
         "engine": "strategies/bond_cash/v8_duration_ladder/backtest.py",
@@ -1962,7 +2050,7 @@
       "name": "V9 · 10Y 国债收益率阈值久期切换（长:中:短 3:6:1 / 6:3:1 / 1:3:6）",
       "source_methodology": "2026-11-27 用户三次迭代：三档配置 HIGH 长3:中6:短1 / MID 长6:中3:短1 / LOW 长1:中3:短6；先嫌 MID 8.4% 太少（high→3.5，MID 66%），又嫌 MID 太长、要求优化夏普降回撤（high→3.0，MID 40.5%）。终版阈值 2.0/3.0 来自 research/threshold_tuning 的 317 组网格 + 邻域平台 + walk-forward + 多目标约束（MID 25~55%、回撤浅于−4.2%）；默认三区直接映射（带记忆状态机 MID 不可达，仅作对照）；同日用户确认接入**波动目标 1.0%（默认开启）**作低回撤叠加，研究见 research/drawdown_control。参数权威源 strategies/bond_cash/v9_yield_band/rule.py::CFG",
       "universe": {
-        "offshore_pool": "data/_universe.md",
+        "offshore_pool": "data/reference/_universe.md",
         "pool": "HIGH(>3.0%): 003376(#606) 30% + 001512(#604) 60% + 002864(#602) 10%；MID(2.0~3.0%): 60/30/10；LOW(<2.0%): 10/30/60；现金腿 000198 固定 10pp",
         "data": "strategies/bond_cash/v9_yield_band/data/_bond10y_long.csv（东财 10Y 日频，2002 起，--refresh 合并）+ strategies/bond_cash/v9_yield_band/data/_nav_cache.json（首缺回退读 v0 家族缓存）",
         "note": "只切债腿 30pp 内部的久期档；现金 10pp 固定在外。三区直接映射，三档都真正参与配置；带记忆状态机与历史分位口径只作对照。"
@@ -1978,14 +2066,96 @@
       ],
       "thresholds": {
         "authoritative": "strategies/bond_cash/v9_yield_band/rule.py",
-        "absolute": {"low": 2.0, "high": 3.0, "old_low": 1.8, "old_high": 2.5, "mid_long_high": 3.5, "legacy_high": 3.2, "grid": [[1.9, 3.0], [2.0, 3.0], [2.1, 3.0]], "source": "research/threshold_tuning：317 组网格+邻域平台+walk-forward+多目标约束（MID 25~55%、回撤浅于−4.2%），终版 MID 40.5%"},
-        "percentile": {"years": 5, "min_obs": 250, "low": 30, "high": 70, "grid": [[25, 75], [30, 70], [35, 65]]},
-        "vol_target": {"enabled": true, "target": 0.010, "lookback": 60, "min_scale": 0.40, "max_scale": 1.00, "min_change": 0.10, "rebalance": "month_end", "target_grid": [0.010, 0.012, 0.014], "enabled_note": "2026-11-27 用户确认设为默认；research/drawdown_control 见 1.0~1.6% 平台"},
-        "weights": {"HIGH": {"003376": 0.3, "001512": 0.6, "002864": 0.1}, "MID": {"003376": 0.6, "001512": 0.3, "002864": 0.1}, "LOW": {"003376": 0.1, "001512": 0.3, "002864": 0.6}},
+        "absolute": {
+          "low": 2.0,
+          "high": 3.0,
+          "old_low": 1.8,
+          "old_high": 2.5,
+          "mid_long_high": 3.5,
+          "legacy_high": 3.2,
+          "grid": [
+            [
+              1.9,
+              3.0
+            ],
+            [
+              2.0,
+              3.0
+            ],
+            [
+              2.1,
+              3.0
+            ]
+          ],
+          "source": "research/threshold_tuning：317 组网格+邻域平台+walk-forward+多目标约束（MID 25~55%、回撤浅于−4.2%），终版 MID 40.5%"
+        },
+        "percentile": {
+          "years": 5,
+          "min_obs": 250,
+          "low": 30,
+          "high": 70,
+          "grid": [
+            [
+              25,
+              75
+            ],
+            [
+              30,
+              70
+            ],
+            [
+              35,
+              65
+            ]
+          ]
+        },
+        "vol_target": {
+          "enabled": true,
+          "target": 0.01,
+          "lookback": 60,
+          "min_scale": 0.4,
+          "max_scale": 1.0,
+          "min_change": 0.1,
+          "rebalance": "month_end",
+          "target_grid": [
+            0.01,
+            0.012,
+            0.014
+          ],
+          "enabled_note": "2026-11-27 用户确认设为默认；research/drawdown_control 见 1.0~1.6% 平台"
+        },
+        "weights": {
+          "HIGH": {
+            "003376": 0.3,
+            "001512": 0.6,
+            "002864": 0.1
+          },
+          "MID": {
+            "003376": 0.6,
+            "001512": 0.3,
+            "002864": 0.1
+          },
+          "LOW": {
+            "003376": 0.1,
+            "001512": 0.3,
+            "002864": 0.6
+          }
+        },
         "rebalance": "month_end",
         "hysteresis_pp": 1.5,
-        "sleeve_pp": {"bond": 30.0, "cash": 10.0},
-        "cost": {"fee_side": 0.001, "fee_grid": [0.0, 0.001, 0.003], "rf_annual": 0.014}
+        "sleeve_pp": {
+          "bond": 30.0,
+          "cash": 10.0
+        },
+        "cost": {
+          "fee_side": 0.001,
+          "fee_grid": [
+            0.0,
+            0.001,
+            0.003
+          ],
+          "rf_annual": 0.014
+        }
       },
       "backtest": {
         "engine": "strategies/bond_cash/v9_yield_band/backtest.py",

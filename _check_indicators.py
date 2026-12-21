@@ -16,8 +16,8 @@ from xalpha.indicator import indicator
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
-HIST = json.load(open(os.path.join(DATA, "_indicators_hist.json"), encoding="utf-8"))
-LK = json.load(open(os.path.join(DATA, "_long_klines.json"), encoding="utf-8"))
+HIST = json.load(open(os.path.join(DATA, "market", "_indicators_hist.json"), encoding="utf-8"))
+LK = json.load(open(os.path.join(DATA, "market", "_long_klines.json"), encoding="utf-8"))
 
 
 class _Dummy(indicator):

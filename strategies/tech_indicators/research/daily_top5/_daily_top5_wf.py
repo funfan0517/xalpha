@@ -43,7 +43,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))           # research/daily_to
 _RES = os.path.dirname(_HERE)                                # research
 _TI = os.path.dirname(_RES)                                  # strategies/tech_indicators
 _ROOT = os.path.dirname(os.path.dirname(_TI))                # 仓库根
-for _p in (_ROOT, _TI, os.path.join(_RES, "strategy_compare")):
+for _p in (_ROOT, _TI, _RES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -236,7 +236,7 @@ def main():
     if not items or not all("blends" in it for it in items):
         raise RuntimeError("_daily_top5.prepare() 未返回 blends，检查 _daily_top5.py")
     asof = str(idx[-1].date())
-    lk = json.load(open(os.path.join(base.DATA, "_long_klines.json"), encoding="utf-8"))
+    lk = json.load(open(os.path.join(base.DATA, "market", "_long_klines.json"), encoding="utf-8"))
     nvalid = V.sum(axis=1).to_numpy()
     s = int(np.argmax(nvalid >= HOLD_MAX))
     if not (nvalid >= HOLD_MAX).any():

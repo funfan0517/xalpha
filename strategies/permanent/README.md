@@ -19,7 +19,7 @@
 | 6 | 货币基金 | 10% | 自选 | 无有效净值序列，见 §2.3（2026-11-23 第二版：还原 10%） |
 | 7 | 中证A500 | **2.5%** | `023299` | 2025-03 成立；**由 5% 降到 2.5%**，让出 2.5 给沪深300 |
 | 8 | 科创50 | 5% | `011609` | 2026-11-23 第二版：还原 5% |
-| 9 | 沪深300 | **2.5%** | `006131` | 新增；华泰柏瑞沪深300ETF联接C（`data/_universe.md` #101） |
+| 9 | 沪深300 | **2.5%** | `006131` | 新增；华泰柏瑞沪深300ETF联接C（`data/reference/_universe.md` #101） |
 
 **合计恰好 100%**（30+20+10+10+10+10+2.5+5+2.5），无归一化歧义。倾斜后互相归一化回 100，因此任一项加仓必然由其余项让出。
 
@@ -40,7 +40,7 @@
 | 中期 | `001512` | 易方达中债 3-5 年期国债指数 | 基本吻合 |
 | 长期 | `003377` | 广发中债 7-10 年**国开债**指数C | 国开债≈准主权，但**不是国债** |
 
-真国债场外仅 `001512` 一只。要换标的改 `rule.LEGS`，并在 `data/_universe.md` 同步（本策略按代码硬绑定，未从 `_universe.md` 派生，因为其中两条腿在该池内无可用行）。
+真国债场外仅 `001512` 一只。要换标的改 `rule.LEGS`，并在 `data/reference/_universe.md` 同步（本策略按代码硬绑定，未从 `_universe.md` 派生，因为其中两条腿在该池内无可用行）。
 
 ### 净值口径：必须用累计净值（复权）
 
@@ -106,7 +106,7 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 或 `powershell -ExecutionPolicy Bypass -File run_daily_permanent.ps1`，或 `python pipeline/run_flow.py daily --strategy permanent`。
 
 **已接入每日操作（2026-10-27）**：`run_daily_all.ps1` 按 `pipeline/strategies.json` 的 `daily.runner` 自动带上本策略；
-每日产物进跨策略看板 `data/_daily_digest.html`（解析器 `pipeline/daily_digest.py::parse_permanent`，
+每日产物进跨策略看板 `data/digest/_daily_digest.html`（解析器 `pipeline/daily_digest.py::parse_permanent`，
 基准读 `_permanent_signal.json::base`，资产名 / 场外代码 / 该腿最优策略读 `daily_digest.py::_PERM_BEST`，
 各腿仓位读该策略自己的 `daily/_*_daily.json`）。
 看板卡片（2026-12-04 版）四列：**标的 / 最优策略 / 基准*占比=总占比 / 投入资金（以10万为例）**，
@@ -291,7 +291,7 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 
 **若确实要增加区域分散，做法是「替换」而非「净增」**：
 把美股 20% 拆成「美股 15% + 日经或 DAX 5%」，标的数量不变、总权益不变、
-相关性下降。候选（均在 `data/_universe.md`）：
+相关性下降。候选（均在 `data/reference/_universe.md`）：
 
 | 候选 | 代码 | 优点 | 硬伤 |
 |---|---|---|---|
@@ -328,6 +328,8 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 
 ### 9.1 一页表（按 §1 的 9 项顺序）
 
+> **出处说明（2026-12-20）**：下表七条波动腿的「最优策略」是 2026-12-16 旧 `research/leg_rank/` 全期重算的快照；该目录已删除，只保留 `research/leg_rank_v2/`（新版开/关层对比，策略与名次可能不同）。表内数字为**历史沿革**，不再有可点开的旧报告；板块2 全期卡现读 leg_rank_v2 的研究产物，两者不可逐位对账。
+
 | # | 资产 | 基准 | 最优策略（目录） | 规则一句话 | 样本 | 年化 | 最大回撤 | 夏普 | Calmar | 一直拿着（年化/回撤/夏普） |
 |---|---|---|---|---|---|---:|---:|---:|---:|---|
 | 1 | 短中长期国债 | 30% | `bond_cash/v7_risk_budget` | 利率 / 信用 / 转债三类 **ERC 等风险贡献** + 硬约束（转债 ≤16.7%、信用 ≤50%、利率 ≥50%）；现金 10pp 定额不进 ERC | 2021-12~2026-11（5.0 年，债腿 30pp 内部） | **+3.31%** | **-1.46%** | **1.77** | 2.27 | 全利率 `+4.18% / -1.98% / 1.86` |
@@ -347,7 +349,7 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 
 ### 9.2 三条口径缺口（跨列不能逐位对账）
 
-1. **成本档不同**：`vol_legs` 全期口径（`research/leg_rank/_daily_positions.py`，2026-12-16 起替代原 `v14~v20`）统一「7 日锁仓 + 不足 7 日赎回 1.5% + 空仓货基 1.40%」；
+1. **成本档不同**：`vol_legs` 全期口径（`research/leg_rank_v2/`，2026-12-20 起替代原 `leg_rank` 每日卡与 `v14~v20`）统一「7 日锁仓 + 不足 7 日赎回 1.5% + 空仓货基 1.40%」；
    `v7` 是「单边 10bp + rf 1.40%」（债腿 30pp 内部）；`v4` 是**单边 3bp**（场外红利基金费档）。
    拿本表的夏普跟各策略 README 里的「原生费率」数字比，会有 0.00~0.1 级差异，属正常。
 2. **价格口径不同**：`vol_legs` 的信号与回测一律用**真实指数收盘**（黄金用场内 `518880`），
@@ -366,12 +368,13 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
 - **目前未自动叠加**：`_signal.py` 仍只按 §2 的得分给权重，**不读**这些策略的产物。
   要把两者接起来，先定「谁优先」（§2 说加、策略说清仓时听谁），再改代码 —— 否则会出现两套指令打架。
 - **「哪支最优」的判据不在本文件**：`vol_legs` 侧见
-  `strategies/vol_legs/research/leg_rank/layer_on/_leg_rank.md` §4「终局对比」（全期采用项；2026-12-16 重跑）；
+  `strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md`（全期口径七腿最优策略与对比仓位；旧 `leg_rank/` 报告已删除）；
   `bond_cash` / `dividend` 侧见各自 README 的对比表。
 - **刷新**：任一变种回测产物更新后，重跑对应 `backtest.py` 并同步本节数字：
-  `python strategies/vol_legs/research/leg_rank/_daily_positions.py`（全期每日卡；要改采用项则先重跑 `_leg_rank.py`）、
+  `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py`（开层）与
+  `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py --off`（关层）刷新研究快照，
   `python strategies/bond_cash/v7_risk_budget/backtest.py`、`python strategies/dividend/v4_rsi/backtest.py`。
-  本表 vol 腿数字的出处：`strategies/vol_legs/research/leg_rank/layer_on/_leg_rank.md`；债/红利见 `strategies/*/backtest/_*_bt.md`、`dividend/v4_rsi/backtest/_v4_report.md`。
+  本表 vol 腿数字为 2026-12-16 旧 `leg_rank/` 的历史快照，不再有可点开的旧报告；当前看板出处同上一行；债/红利见 `strategies/*/backtest/_*_bt.md`、`dividend/v4_rsi/backtest/_v4_report.md`。
 - **换策略要留痕**：某条腿换了执行策略，本节与 `pipeline/strategies.json` 的 `note`、看板卡片口径说明一起改
   （参照 `AGENTS.md` §9 的上板/下板纪律）。
 - **组合层复算**：任一条腿换策略 / 改参数后，重跑

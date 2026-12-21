@@ -2,14 +2,68 @@
 
 > 首次审计 2026-11-06。**任何策略引用 `data/` 之前，先读这一页**，尤其是 §5「已知缺陷」和 §6「使用禁忌」。
 > 本文件只描述**数据**（字段 / 覆盖 / 维护者 / 坑），不描述策略。策略产物落在各自 `strategies/<策略>/`。
+> 2026-12-21 起 `data/` 按用途分了子目录；下文路径均为相对仓库根的新路径。
+
+## 目录结构
+
+```text
+data/
+├── _DATA_SOURCES.md              # 本说明书（数据目录入口）
+├── _core_valuation.json          # 人工每周维护 —— 外部流程依赖，留在根目录
+├── _mx_valuation_latest.json     # 外部 agent 回填 —— 留在根目录
+├── market/                       # 行情库：K 线 / OHLCV / 净值 / 指数 / 商品价格
+│   ├── _long_klines.json         # 场内 ETF 前复权收盘（跨策略十年库）
+│   ├── _indicators_hist.json     # 技术指标 + 成交量历史
+│   ├── _cn_index_klines.json     # A 股指数
+│   ├── _global_index_klines.json # 全球指数（七腿真实指数 + 成交量）
+│   ├── _us_index_klines.json     # 美股指数（2010 起，历史缓存）
+│   ├── _us_index_long.json       # 美股指数（1985 起，超长历史）
+│   ├── _ohlcv.json               # 七腿场内 ETF 完整 OHLCV
+│   ├── _etf_cv_klines.json       # 技术指标家族 ETF 收盘+成交量
+│   ├── _otc_nav.json             # 场外基金净值（nav/tot）
+│   ├── _gold_xau.csv             # 伦敦金现
+│   ├── _hs300_trend_sample_ohlcv.csv
+│   ├── _etf_shares_518880.csv    # 518880 份额（资金面）
+│   └── _flow_518880.csv          # 518880 主力净流入（资金面）
+├── macro/                        # 宏观 / 利率 / 汇率 / 事件
+│   ├── _cpi.csv  _dxy.csv  _dfii10.csv
+│   ├── _us10y.csv  _ust_yields.csv  _us_vix.csv
+│   └── _fomc_meetings.csv  _cn_gold_reserves.csv
+├── valuation/                    # 估值 / 股息率 / 市场广度
+│   ├── _a500_pe_hist.csv  _ndx_fwd_pe_hist.csv
+│   ├── _div_yield_m.csv  _danjuan_eva.csv  _etfrun_eva.csv
+│   └── _breadth_daily.json       # 全市场涨跌家数/成交额（TRIN）
+├── reference/                    # 人工维护的规则 / 标的池 / 清单
+│   ├── _universe.md              # 唯一标的池
+│   ├── _universe_etf_view.html   # 标的池 ETF 视图
+│   ├── _octo_trend_spec.md       # 八态趋势规则规格（v1.2）
+│   └── _dividend_funds_list.md  _dividend_funds_simple.md
+├── digest/                       # 每日操作报告产物
+│   ├── _daily_digest.html        # 正式版（收盘口径）
+│   ├── _daily_digest_intraday.html # 盘中预演版
+│   ├── _daily_digest.json        # 历史归档
+│   ├── assets/                   # 看板图片副本（原 _daily_digest_assets）
+│   └── board2/                   # 板块2 人工指定表 + 仓位目录
+│       ├── _vol_board2_picks.md  # 人工指定主/辅策略（人类维护）
+│       └── _vol_board2_positions.json
+├── tools/                        # 跨策略共享脚本（`import` 前把 data/tools 加入 sys.path）
+│   ├── _market_clock.py          # 各市场已收盘判据
+│   ├── _refresh_data.py          # 长库/指标库增量刷新
+│   └── _refresh_breadth.py       # 全市场广度库维护
+└── caches/
+    └── bt/                       # 共享回测缓存（原 _bt_caches）
+```
+
+> `_core_valuation.json`、`_mx_valuation_latest.json` 属外部/人工维护，**保持在 `data/` 根不动**；
+> 其余新文件按其性质放入对应子目录。
 
 ## 0. 读取顺序（强制）
 
 ```python
-import _refresh_data                 # 需先把 data/ 加入 sys.path
+import _refresh_data                 # 需先把 data/tools 加入 sys.path
 _refresh_data.ensure_fresh()         # 已最新则只做一次日期检查（近零成本），否则联网增量拉
-_ind = json.load(open("data/_indicators_hist.json", encoding="utf-8"))   # 指标 + 成交量
-_lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收盘价
+_ind = json.load(open("data/market/_indicators_hist.json", encoding="utf-8"))   # 指标 + 成交量
+_lk = json.load(open("data/market/_long_klines.json", encoding="utf-8"))        # 收盘价
 ```
 
 `strategies/tech_indicators/backtest.py::load()` 已经这么做；vol_legs 家族走 `strategies/vol_legs/data.py`（场外净值自有一套刷新）。
@@ -25,7 +79,7 @@ _lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收�
 | 字段 | `{code: {dates: [...], close: [...]}}`，**只有收盘价** |
 | 价格口径 | **前复权市价**（`xa.get_daily`，雪球）；分红会让历史值整体平移，但**收益率连续**，对回测无害 |
 | 覆盖 | 55 只，2015-01-05 ~ 2026-11-06；每只自上市日起 356 ~ 2877 根（中位 1706） |
-| 维护者 | `data/_refresh_data.py`（`ensure_fresh`，增量 + 重叠窗口校验） |
+| 维护者 | `data/tools/_refresh_data.py`（`ensure_fresh`，增量 + 重叠窗口校验） |
 | 审计结论 | 无 NaN、无负值、无重复日期；仅 2 笔单日 >20%（159915/159949 于 2024-09-30、10-08 的创业板 20% 涨停，**真实**） |
 
 ### 1.2 `_indicators_hist.json` — 14.7 MB
@@ -34,7 +88,7 @@ _lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收�
 |---|---|
 | 字段 | `dates` + `MA5/10/20/60` + `DIF/DEA/HIST` + `K/D/J`（×100）+ `BOLL_UPPER/MID/LOWER` + **`volume`** |
 | 覆盖 | 与 `_long_klines.json` **日期轴逐一完全相同（55 只，0 处不一致）** → 量价严格同轴 |
-| 维护者 | `data/_refresh_data.py` + `_gen_indicators.py`（公式与 `xalpha.indicator` 逐点对齐，见文件内 `_meta`） |
+| 维护者 | `data/tools/_refresh_data.py` + `_gen_indicators.py`（公式与 `xalpha.indicator` 逐点对齐，见文件内 `_meta`） |
 | `volume` | 无 0、无 null。`_meta` 自述「真实成交量(手)」，但按量级推断更像**股**（563360 单日 60 亿）—— **单位未证实，只可用于比值** |
 | ⚠ | **存在数量级台阶**，见 §5.1 |
 
@@ -96,15 +150,15 @@ _lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收�
 
 | 文件 | 性质 | 说明 |
 |---|---|---|
-| `_universe.md` | **人工维护**的标的池 | 133 个代码（含场外 / 港股 / 美股 / 债券）；`strategies/tech_indicators/_pool.py` 只取**前四类 55 只**，其余不进技术指标回测 |
-| `_core_valuation.json` | **人工每周维护** | 核心估值底稿 |
-| `_mx_valuation_latest.json` | **外部 agent 回填** | 移动/改名会静默打断仓库外流程 |
-| `_breadth_daily.json` | `data/_refresh_breadth.py` 生成 | 市场广度（0.24 MB，2026-11-02） |
-| `_bt_caches/` | 回测缓存（23 csv + 1 json） | 可随时删，重跑重建 |
-| `_octo_trend_spec.md` | **仓库内维护**的规则文本 | 八态趋势判定参数规格 **v1.2**（2026-12-09 起自持；原为仓库外 `G:/tradingagents/hs300_trend/八态趋势参数规格.md` v1.1 的拷贝）。只定义 §2 六步判定链与 §3 后验统计，**不含许可数字** —— 许可数值的权威源是 `strategies/vol_legs/v12_octo_trend/rule.py::CAP_SPEC`（v17 同引）。引用方：`v12_octo_trend`、`v17_octo_trend` |
-| `_hs300_trend_sample_ohlcv.csv` | **外部快照**（只读，349 KB） | 规格标定样本：沪深300 指数 OHLCV，2002-01-04 ~ 2026-11-09，6026 根。只被 `v12_octo_trend/research/probe_spec_port/` 用于移植验伪（对账参考实现），**不进任何回测/信号** |
-| `_daily_digest*.{html,json}`、`_daily_digest_assets/` | **产物**（非数据源） | 由 `pipeline/daily_digest.py` 生成 |
-| `_refresh_data.py` / `_refresh_breadth.py` | 维护脚本 | 本目录唯一的"代码" |
+| `data/reference/_universe.md` | **人工维护**的标的池 | 133 个代码（含场外 / 港股 / 美股 / 债券）；`strategies/tech_indicators/_pool.py` 只取**前四类 55 只**，其余不进技术指标回测 |
+| `data/_core_valuation.json` | **人工每周维护** | 核心估值底稿 |
+| `data/_mx_valuation_latest.json` | **外部 agent 回填** | 移动/改名会静默打断仓库外流程 |
+| `data/valuation/_breadth_daily.json` | `data/tools/_refresh_breadth.py` 生成 | 市场广度（0.24 MB，2026-11-02） |
+| `data/caches/bt/` | 回测缓存（23 csv + 1 json） | 可随时删，重跑重建 |
+| `data/reference/_octo_trend_spec.md` | **仓库内维护**的规则文本 | 八态趋势判定参数规格 **v1.2**（2026-12-09 起自持；原为仓库外 `G:/tradingagents/hs300_trend/八态趋势参数规格.md` v1.1 的拷贝）。只定义 §2 六步判定链与 §3 后验统计，**不含许可数字** —— 许可数值的权威源是 `strategies/vol_legs/v12_octo_trend/rule.py::CAP_SPEC`（v17 同引）。引用方：`v12_octo_trend`、`v17_octo_trend` |
+| `data/market/_hs300_trend_sample_ohlcv.csv` | **外部快照**（只读，349 KB） | 规格标定样本：沪深300 指数 OHLCV，2002-01-04 ~ 2026-11-09，6026 根。只被 `v12_octo_trend/research/probe_spec_port/` 用于移植验伪（对账参考实现），**不进任何回测/信号** |
+| `data/digest/_daily_digest*.{html,json}`、`data/digest/assets/` | **产物**（非数据源） | 由 `pipeline/daily_digest.py` 生成 |
+| `data/tools/_refresh_data.py` / `data/tools/_refresh_breadth.py` | 维护脚本 | 本目录唯一的"代码" |
 
 ## 5. 已知缺陷（使用前必读）
 
@@ -167,8 +221,8 @@ _lk = json.load(open("data/_long_klines.json", encoding="utf-8"))        # 收�
 import json
 import numpy as np
 
-lk = json.load(open("data/_long_klines.json", encoding="utf-8"))
-ind = json.load(open("data/_indicators_hist.json", encoding="utf-8"))
+lk = json.load(open("data/market/_long_klines.json", encoding="utf-8"))
+ind = json.load(open("data/market/_indicators_hist.json", encoding="utf-8"))
 ind.pop("_meta", None)
 
 assert all(ind[k]["dates"] == lk[k]["dates"] for k in ind), "两库日期轴不一致！"

@@ -2,8 +2,8 @@
 
 **来源**：`strategies/tech_indicators/v2_macd_kdj/`（2026-12-10 按用户要求复制到本家族成为 v22）。
 **规则本体一字未改**，只把标的从「54 只场内 ETF」换成 `vol_legs/README.md` §2.1 的**七腿**，
-指标改成在真实指数序列上现算（v2 读的是 `data/_indicators_hist.json` 的预计算列，
-两者同为 `data/_gen_indicators.py` 的 `macd_series` / `kdj_series`，口径一致）。
+指标改成在真实指数序列上现算（v2 读的是 `data/market/_indicators_hist.json` 的预计算列，
+两者同为 `_gen_indicators.py` 的 `macd_series` / `kdj_series`，口径一致）。
 
 ## 一、规则（多头方向 / 空仓 0-1）
 

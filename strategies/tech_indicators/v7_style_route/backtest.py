@@ -72,7 +72,7 @@ def load_meta():
     与四档风格全不匹配 → 训练期映射退化成 `{}`、路由静默变成「全池 MACD」。
     """
     m = {}
-    p = os.path.join(_ROOT, "data", "_universe.md")
+    p = os.path.join(_ROOT, "data", "reference", "_universe.md")
     for line in open(p, encoding="utf-8"):
         if not line.startswith("|"):
             continue

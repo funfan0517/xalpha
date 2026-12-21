@@ -11,7 +11,7 @@
 #   python strategies\bond_cash\v6_dual_spread\daily\_daily_scan.py        # V6 双利差锚
 #   python strategies\bond_cash\v8_duration_ladder\daily\_daily_scan.py    # V8 久期阶梯
 # 板块6 默认策略 = V7 门派风险预算（2026-11-21 用户指令）；v0 转为基准，不再单独出卡
-# 产物: strategies\bond_cash\v7_risk_budget\daily\_v7_daily.{md,json}
+# 产物: strategies\bond_cash\v7_risk_budget\daily\_v7_daily.{md,json} + data\digest\board6\_bond_board6_positions.json
 # Usage: powershell -ExecutionPolicy Bypass -File run_daily_bond_cash.ps1   # 加 -Force 强制重抓净值
 param(
     [switch]$Force      # 强制重抓净值（忽略当日缓存）
@@ -33,16 +33,21 @@ function Invoke-Py {
 
 # V7 门派风险预算：四门派 ERC 配比 + 风险贡献分解（现金 10pp 固定、不进 ERC）。
 # 2026-11-21 起这是板块6 的默认策略、看板唯一卡片 → 失败必须中断（产物缺了卡就空）。
-Write-Host "[1/1] V7 门派风险预算（板块6 默认 · ERC + 风险贡献分解）..."
+Write-Host "[1/2] V7 门派风险预算（板块6 默认 · ERC + 风险贡献分解）..."
 $v7Args = @("strategies\bond_cash\v7_risk_budget\daily\_daily_scan.py")
 if ($Force) { $v7Args += "--force" }
 $rc = Invoke-Py @v7Args
 if ($rc -ne 0) { throw "bond_cash v7 daily scan failed (exit $rc)" }
 
+Write-Host "[2/2] 生成板块6 仓位目录 (data\digest\board6\_bond_board6_positions.json)..."
+$rc = Invoke-Py "strategies\bond_cash\research\_board6_positions.py"
+if ($rc -ne 0) { throw "board6 positions failed (exit $rc)" }
+
 Write-Host ""
 Write-Host "Done."
 Write-Host "  V7 report : strategies\bond_cash\v7_risk_budget\daily\_v7_daily.md （★ 板块6 默认，看板唯一卡片）"
 Write-Host "  V7 json   : strategies\bond_cash\v7_risk_budget\daily\_v7_daily.json"
+Write-Host "  板块6     : data\digest\board6\_bond_board6_picks.md + _bond_board6_positions.json"
 Write-Host "  Note      : 板块6 默认 = V7 四门派 ERC（现金 10pp 固定、不计入风险预算），2026-11-21 用户指令;"
 Write-Host "              v0/v1~v6/v8 都是 daily.enabled=false 的研究变种，不再随每日操作跑;"
 Write-Host "              手动命令见本脚本头注释."

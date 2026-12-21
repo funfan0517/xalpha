@@ -96,14 +96,14 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 | 2 | v1_1_ma20 | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；V1 的默认实现；手跑 `v1_price_volume/v1_1_ma20/daily/_daily_scan.py`） | `strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.md` |
 | 2 | v2_boll_breakout | （空，**无每日脚本**，`daily.enabled=false` → 跳过、不出看板卡片） | —（无每日产物，只有回测 `backtest/_v2_boll_breakout_bt.md`） |
 | 2 | v4_erp_band | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；手跑 `v4_erp_band/daily/_daily_scan.py`） | `strategies/vol_legs/v4_erp_band/daily/_v4_erp_band_daily.md` |
-| 3 | gd_v5（出卡 · 持有家族调度权） | `run_daily_growth_div_rotation.ps1` | `strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_daily.md` · 另见 `daily.chart` 的仓位图（`backtest/_v5_alloc.png`，每日重画并内嵌进卡片） |
+| 3 | gd_v5（出卡 · 持有家族调度权） | `run_daily_growth_div_rotation.ps1` | `data/digest/board3/_gd_board3_picks.md`（仓位目录 `_gd_board3_positions.json`，由 `strategies/growth_div_rotation/research/_board3_positions.py` 生成）· 另见 `daily.chart` 的仓位图（`backtest/_v5_alloc.png`，每日重画并内嵌进卡片） |
 | 3 | growth_div_rotation | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_growth_div_rotation.ps1` 生成，调度权在 gd_v5） | `strategies/growth_div_rotation/v0/daily/_signal_report.md` |
 | 3 | gd_v2 | （空，由 `run_daily_growth_div_rotation.ps1` 第 3 步带上） | `strategies/growth_div_rotation/v2_absolute_bands/daily/_gd_v2_daily.md` |
 | 3 | gd_v1 | （空，`daily.enabled=false` → 2026-11-02 起退出看板；手跑 `v1_ratio_bands/scan.py`） | `strategies/growth_div_rotation/v1_ratio_bands/daily/_gd_v1_daily.md` |
 | 4 | dividend | `run_daily_dividend.ps1` | `strategies/dividend/v4_rsi/daily/_v4_signal.md` |
 | 4 | dividend_v9 | （空，由 `run_daily_dividend.ps1` 第 2 步带上） | `strategies/dividend/v9_temp5/daily/_v9_signal.md` |
 | 5 | tech_indicators | `run_daily_tech_indicators.ps1`（**一条命令跑全家族**：v9 scan+报告 → v10 scan+报告 → 6 策略汇总表） | `strategies/tech_indicators/daily/_daily_recommend.md` |
-| 6 | **bond_cash_v7**（板块默认） | `run_daily_bond_cash.ps1`（**一条命令跑全家族 v0~v8 共 9 步**；调度权在 V7，因为它才是出卡的那一个） | `strategies/bond_cash/v7_risk_budget/daily/_v7_daily.md` |
+| 6 | **bond_cash_v7**（板块默认） | `run_daily_bond_cash.ps1`（**一条命令跑全家族 v0~v8 共 9 步**；调度权在 V7，因为它才是出卡的那一个） | `data/digest/board6/_bond_board6_picks.md`（仓位目录 `_bond_board6_positions.json`，由 `strategies/bond_cash/research/_board6_positions.py` 生成） |
 | 6 | bond_cash（v0 基准） | （空，`daily.enabled=false` → 2026-11-21 起转为基准、不出卡；由 runner 第 1 步刷新） | `strategies/bond_cash/daily/_bond_cash_daily.md` |
 | 6 | bond_cash_v1 | （空，`daily.enabled=false` → 只在 runner 第 2 步刷新产物供研究，不进看板） | `strategies/bond_cash/v1_four_factor/daily/_v1_daily.md` |
 | 6 | bond_cash_v2 | （空，`daily.enabled=false` → 只在 runner 第 3 步刷新产物供研究，不进看板） | `strategies/bond_cash/v2_cross_momentum/daily/_v2_daily.md` |

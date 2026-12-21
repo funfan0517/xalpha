@@ -500,10 +500,26 @@ def _gd_side_act(cur, nxt):
     return "hold", f"维持 {cur:.0%}"
 
 
+# 板块3「风格轮动」仓位目录 / 维护表（strategies/growth_div_rotation/research/_board3_positions.py 生成）
+_GD_BOARD3_POS = "data/digest/board3/_gd_board3_positions.json"
+_GD_BOARD3_PICKS = "data/digest/board3/_gd_board3_picks.md"
+
+
 def parse_gd_v5(_cfg):
-    """成长/红利轮动 v5：R 水位 + 双侧 MA200 闸门 + 18% 波动率目标（**家族风险调整最优**）。"""
+    """成长/红利轮动 v5：R 水位 + 双侧 MA200 闸门 + 18% 波动率目标（**家族风险调整最优**）。
+
+    读 `data/digest/board3/_gd_board3_positions.json`（由
+    `strategies/growth_div_rotation/research/_board3_positions.py` 生成）。
+    """
     daily = _cfg["daily"]
-    d = json.loads(_read(os.path.join(_ROOT, daily["signal_json"])))
+    cat = json.loads(_read(os.path.join(_ROOT, _GD_BOARD3_POS)))
+    items = cat.get("items") or []
+    if not items:
+        raise ValueError(f"板块3 仓位目录为空：{_GD_BOARD3_POS}")
+    it = next((x for x in items if x.get("key") == "gd_v5"), None)
+    if it is None:
+        raise KeyError(f"板块3 仓位目录缺 gd_v5：{_GD_BOARD3_POS}")
+    d = it.get("signal") or {}
     act = d.get("action") or "不动"
     tone = ("buy" if "加仓" in act else
             "sell" if ("减仓" in act or "降仓" in act) else
@@ -540,7 +556,7 @@ def parse_gd_v5(_cfg):
              "全期 +14.23%/-26.74%/夏普 0.88/Calmar 0.53，**家族风险调整最优**；代价是年化比 v3 少 1.4pp、"
              "平均只在场 63%（缩放均值 0.80，仅 3% 交易日满仓）。注意趋势层的贡献会随市场阶段反转："
              "2010~2021 有效（v3 反超 v2 +0.97pp），2021~2026 拖累（v3 落后 v2 6.07pp）。",
-        src=_rel(os.path.join(_ROOT, daily["signal_report"])),
+        src=_rel(os.path.join(_ROOT, _GD_BOARD3_PICKS)),
         data=f"指数日线（创业板指 399006 ÷ 中证红利 000922）{d.get('as_of')}",
         cols=["执行代码", "资产", "动作", "目标仓位"],
         # 仓位图由 scan.py 每日按当日权重重画，卡片里直接内嵌（缺图时留空，不影响卡片）
@@ -1715,19 +1731,31 @@ def parse_bond_cash_v8(_cfg):
     )
 
 
+# 板块6「稳健资产」仓位目录 / 维护表（strategies/bond_cash/research/_board6_positions.py 生成）
+_BOND_BOARD6_POS = "data/digest/board6/_bond_board6_positions.json"
+_BOND_BOARD6_PICKS = "data/digest/board6/_bond_board6_picks.md"
+
+
 def parse_bond_cash_v7(_cfg):
     """板块6 **默认策略**卡片：四门派 ERC 风险预算（利率 / 信用 / 转债）+ 风险贡献分解。
 
-    读 ``strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json``；配比、ERC 不动点解、
-    风险贡献全在 v7 的 engine 里算完，看板只展示（不复刻规则，避免两边漂移）。
+    读 ``data/digest/board6/_bond_board6_positions.json``（由
+    ``strategies/bond_cash/research/_board6_positions.py`` 从 V7 每日快照生成）；配比、
+    ERC 不动点解、风险贡献全在 v7 的 engine 里算完，看板只展示（不复刻规则，避免两边漂移）。
 
     2026-11-21 起 V7 是板块6 的默认策略、v0（35/65 固定中性）转为基准 —— 卡面同时给
     「债腿怎么分」与「谁在偷风险」，与基准的相对表现（短窗落后、长窗领先）写在 note 里。
     2026-12-01 起默认开启 v9 的 1.0% 波动层（用户要求），`held`/`target` 已含缩放，
     note 里同时给「默认 2.45」与「三关 2.33」两个口径，避免引用时混淆。
     """
-    path = os.path.join(_ROOT, _cfg["daily"]["signal_json"])
-    d = json.loads(_read(path))
+    cat = json.loads(_read(os.path.join(_ROOT, _BOND_BOARD6_POS)))
+    items = cat.get("items") or []
+    if not items:
+        raise ValueError(f"板块6 仓位目录为空：{_BOND_BOARD6_POS}")
+    it = next((x for x in items if x.get("key") == "bond_cash_v7"), None)
+    if it is None:
+        raise KeyError(f"板块6 仓位目录缺 bond_cash_v7：{_BOND_BOARD6_POS}")
+    d = it.get("signal") or {}
     sig = d.get("signal") or {}
     wh = d.get("weights_held") or {}
     held = d.get("held") or {}
@@ -1780,7 +1808,7 @@ def parse_bond_cash_v7(_cfg):
              "而信用在这段不如利率。长短窗结论不一致，2.33 不是稳定预期。"
              "⚠ 转债腿只有 `470058` 一只主动型壳（中证转债指数接口未落地），信用腿 `000032` 是主动信用纯债；"
              "协方差窗 60 日、收缩 δ=0.30，参数与利率腿 40/60 均为样本内标定。",
-        src=_rel(path),
+        src=_rel(os.path.join(_ROOT, _BOND_BOARD6_PICKS)),
         data=" · ".join(f"{k} {v}" for k, v in (d.get("sources") or {}).items()),
         cols=["门派/腿", "标的", "动作", "占总资产"],
         all_rows=True,

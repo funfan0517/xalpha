@@ -1,0 +1,181 @@
+{
+  "generated": "2026-12-21",
+  "as_of": "2026-12-14",
+  "source_md": "data/digest/board6/_bond_board6_picks.md",
+  "data": "2026-12-14 · 2026-11-30 · 2026-11-30 · 2026-11-30 · 2026-11-30 · 2026-11-30 · 2026-11-30",
+  "warns": [],
+  "items": [
+    {
+      "key": "bond_cash_v7",
+      "name": "V7 门派风险预算",
+      "source": "bond_cash_v7",
+      "strat": "V7 门派风险预算",
+      "data_source": "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json",
+      "as_of": "2026-12-14",
+      "generated": "2026-12-15 14:42",
+      "signal": {
+        "strategy": "V7 · 门派风险预算（ERC）",
+        "as_of": "2026-12-14",
+        "generated": "2026-12-15 14:42",
+        "source_methodology": "等风险贡献（ERC）+ 硬约束；四门派分类对齐《债券种类手册》",
+        "switches": {
+          "rate_band": false,
+          "vol_target": true,
+          "trend_gate": false
+        },
+        "leg_held": {
+          "003376": 5.48,
+          "001512": 0.0,
+          "002864": 10.8,
+          "000032": 12.54,
+          "470058": 1.17
+        },
+        "vol": 1.09,
+        "held": {
+          "rate": 16.29,
+          "credit": 12.54,
+          "conv": 1.17
+        },
+        "target": {
+          "rate": 16.29,
+          "credit": 12.73,
+          "conv": 0.98
+        },
+        "rc_held": {
+          "rate": 38.6,
+          "credit": 27.0,
+          "conv": 34.5
+        },
+        "rc_target": {
+          "rate": 42.0,
+          "credit": 30.0,
+          "conv": 28.0
+        },
+        "weights_held": {
+          "rate": 0.5429,
+          "credit": 0.4181,
+          "conv": 0.039
+        },
+        "weights_target": {
+          "rate": 0.5429,
+          "credit": 0.4243,
+          "conv": 0.0328
+        },
+        "cash_pp": 10.0,
+        "bond_pp": 30.0,
+        "signal": {
+          "is_rebalance": true,
+          "moved": false,
+          "act": "hold",
+          "moved_pp": {
+            "rate": 0.0,
+            "credit": 0.0,
+            "conv": 0.0
+          },
+          "diff_pp": {
+            "rate": 0.0,
+            "credit": 0.19,
+            "conv": -0.19
+          },
+          "next_rebalance": "2026-11-30（月末信号日，T+1 承担）"
+        },
+        "rows": [
+          {
+            "code": "003376×40% + 002864×60%",
+            "name": "国开7-10 + 短债",
+            "short": "国开7-10 + 短债",
+            "act": "hold",
+            "label": "16.3pp",
+            "pp": 16.29,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "目标 54.3% · 风险贡献 38.6%",
+            "role": "利率债",
+            "theme": "门派"
+          },
+          {
+            "code": "000032",
+            "name": "易方达信用债A",
+            "short": "易方达信用债A",
+            "act": "hold",
+            "label": "12.5pp",
+            "pp": 12.54,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "目标 42.4% · 风险贡献 27.0%",
+            "role": "信用债",
+            "theme": "门派"
+          },
+          {
+            "code": "470058",
+            "name": "汇添富可转债A",
+            "short": "汇添富可转债A",
+            "act": "hold",
+            "label": "1.2pp",
+            "pp": 1.17,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "目标 3.3% · 风险贡献 34.5%",
+            "role": "可转债",
+            "theme": "门派"
+          },
+          {
+            "code": "000198",
+            "name": "余额宝",
+            "short": "余额宝",
+            "act": "hold",
+            "label": "5.0pp",
+            "pp": 5.0,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "固定 10pp，不进 ERC",
+            "role": "现金腿",
+            "theme": "现金腿"
+          },
+          {
+            "code": "014437",
+            "name": "存单AAA 7天",
+            "short": "存单AAA 7天",
+            "act": "hold",
+            "label": "5.0pp",
+            "pp": 5.0,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "固定 10pp，不进 ERC",
+            "role": "现金腿",
+            "theme": "现金腿"
+          },
+          {
+            "code": "风险贡献",
+            "name": "最大贡献门派",
+            "short": "RC",
+            "act": "none",
+            "label": "rate",
+            "pp": 0,
+            "nav": null,
+            "r20": null,
+            "r250": null,
+            "note": "债腿波动 1.09%；rate 39% / credit 27% / conv 34%",
+            "role": "信号",
+            "theme": "信号"
+          }
+        ],
+        "sources": {
+          "003376": "2026-12-14",
+          "001512": "2026-11-30",
+          "002864": "2026-11-30",
+          "000032": "2026-11-30",
+          "470058": "2026-11-30",
+          "000198": "2026-11-30",
+          "014437": "2026-11-30"
+        }
+      },
+      "note": "四门派 ERC + 波动层，债腿 30pp + 现金腿 10pp"
+    }
+  ]
+}

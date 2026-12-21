@@ -1148,8 +1148,8 @@
         "codes": [],
         "runner": "run_daily_growth_div_rotation.ps1",
         "runner_note": "本卡出卡，持有板块3 家族调度权（该 ps1 一次跑 v0/v1/v2/v3/v5）；run_daily_all 按 runner 去重，只执行一次",
-        "signal_report": "strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_daily.md",
-        "signal_json": "strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json",
+        "signal_report": "data/digest/board3/_gd_board3_picks.md",
+        "signal_json": "data/digest/board3/_gd_board3_positions.json",
         "chart": "strategies/growth_div_rotation/v5_vol_target/backtest/_v5_alloc.png",
         "chart_note": "由 scan.py 每日按当日权重重画(画图逻辑在 backtest.plot_alloc), 看板板块3 的 v5 卡片内嵌显示",
         "automation": "(未创建, 随 growth_div_rotation 定时任务)"
@@ -1880,8 +1880,8 @@
         "runner_note": "板块6 的家族脚本由 V7 持有调度权（该脚本一次跑 v0~v8 全部 9 步，V7 是第 8 步）；v0 因此置空 runner，避免同一个 ps1 被两个 enabled 策略引用跑两遍",
         "enabled": true,
         "enabled_note": "2026-11-21 用户指令：成为板块6 默认策略并独占看板（原话：「将v7作为整个大板块的默认策略（v0依旧是基准），板块6每日报告只显示v7就行了，其他都移除掉」）。同日 v0/v1/v5/v8 全部改为 enabled=false，只剩这张卡。⚠ 短窗（近 5 年）夏普 1.77 仍低于基准 v0 35/65 的 1.87，长窗（9.9 年）才是唯一赢家（1.92 vs 1.31），卡面已如实标注",
-        "signal_report": "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.md",
-        "signal_json": "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json",
+        "signal_report": "data/digest/board6/_bond_board6_picks.md",
+        "signal_json": "data/digest/board6/_bond_board6_positions.json",
         "automation": "(未创建)"
       },
       "note": "2026-11-19 落地，回答「四大门派该各配多少」；**2026-11-21 按用户指令成为板块6 默认策略并独占看板（v0 转为基准）**。选它的依据是长窗（9.9 年）：夏普 **1.92 vs 基准 1.31**、回撤 **−2.03% vs −4.26%**、最差年 **+0.33% vs −1.78%** —— 短窗（近 5 年）仍落后（1.77 vs 1.87），两个窗口结论不同，别只引一个。短窗里它像**配比体检**不是收益增强：四门派期望收益差 1~3pp/年、估计误差更大，先验最优权重不存在。回测 2021-12~2026-11（债腿内部）：V7 +3.31%/回撤−1.46%/夏普1.77（Σ|Δw|=0.6）vs **全利率（=基准 v0 35/65）+4.18%/−1.98%/1.86** vs 全信用 +2.50%/1.52 vs 全转债 −0.85%/−22.18% vs 等权 +2.05%/−5.87%。**结论：少赚 0.87pp、回撤浅 0.52pp、最差单年 +0.02%→+0.58%；2025 债熊年 +1.72pp 是唯一显著超额。** ⚠ 利率腿随 v0 由 70/30 改 35/65 后，与基准的夏普差从 0.03 扩到 0.09。 风险贡献表是核心产出：利率下限绑定 → 利率 50% 权重贡献 65.7% 风险；转债 5% 权重贡献 17% 风险。协方差窗 60/120/252 日 → 3.48/3.55/3.49%（不敏感），成本 0/10/40bp → 3.49/3.48/3.44%（月频成本可忽略）。边界：转债只有 470058 主动型壳，akshare 中证转债指数 000832 接口落地时连接失败故未用；样本 5 年、参数样本内标定。",

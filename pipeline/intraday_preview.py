@@ -296,6 +296,12 @@ def preview_growth_div(rt):
     m5._redraw = lambda *a, **k: None
     with _argv(["scan"]):
         m5.main()
+    # 板块3 仓位目录（临时树）：用盘中重算的 _gd_v5_signal.json 生成，供 parse_gd_v5 读取
+    gen3 = _mp("ip_board3_positions",
+               os.path.join(gd, "research", "_board3_positions.py"))
+    gen3.run(signal_path=m5.OUT_JSON,
+             out_dir=os.path.join(_TMP, "data", "digest", "board3"),
+             write_md=False)
 
     miss = [k for k in _PROXY if k not in pct]
     _note("风格轮动：指数用**实时点位**接成今日 bar"

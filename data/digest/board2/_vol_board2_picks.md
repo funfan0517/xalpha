@@ -1,7 +1,11 @@
 # 板块2 · 波动类人工指定最终策略
 
+> **展示副本（勿在此编辑）**：本目录 `data/digest/board2/` 仅存放板块2 看板的纯展示产物，由 `strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py` 每次运行时自动覆盖同步。
+> 权威执行口径与人工维护表在 `strategies/vol_legs/research/specified_strategy/`（本副本源文件）。
+
 > 用户 2026-12-21 基于新版规则对比报告（`strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md`）人为指定。
 > **本表是板块2「波动类」卡片的主策略来源，优先级高于自动「全期最优」判定。** 由 `pipeline/daily_digest.py::parse_vol_full` 读取。
+> **本目录 `strategies/vol_legs/research/specified_strategy/`（本表 + `daily/`）是 `strategies/vol_legs/` 大策略每日操作的唯一执行口径**（2026-12-22 用户要求）。
 
 ## 维护规则
 
@@ -14,7 +18,7 @@
   - 别名：科创50 关层组合 `SW+CAP_A_TV10` 在板块2 中改名为 `sw_v2v23_TV10`（= MA200 上方用 v2、下方用 v23，再叠 TV10% 波动上限）。
   - `SW_v10v12`：纳指100 / 标普500 用户指定组合（2026-12-21），= MA200 上方用开层 v10、下方用开层 v12（同尺 step + 7 日锁仓）。来自 `strategies/vol_legs/research/combo_v10_v12/` 阶段二探究的 SW 底仓候选；该研究两腿均未达「采纳」门槛，此处按 §9「用户指定项」覆盖，仅供参考。口径 = 开层。
   - `自适应波动层`：两口径共用的自适应波动层（叠加基准）。
-- 改本表后重跑 `python strategies/vol_legs/research/daily/_board2_positions.py` 刷新「指定清单」表的主策略数据列，再重跑 `python strategies/vol_legs/research/daily/_daily_ops.py`、`python pipeline/daily_digest.py` 与 `python pipeline/intraday_preview.py` 即生效；脚本**只按本表指定的策略**独立计算今日仓位与指标，无需重跑全量对比研究（2026-12-22 起每日流程亦不再跑 `_leg_rank_v2.py` 开/关层重算）。每日操作统一管理目录 = `strategies/vol_legs/research/daily/`。
+- 改本表后重跑 `python strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py` 刷新「指定清单」表的主策略数据列，再重跑 `python strategies/vol_legs/research/specified_strategy/daily/_daily_ops.py`、`python pipeline/daily_digest.py` 与 `python pipeline/intraday_preview.py` 即生效；脚本**只按本表指定的策略**独立计算今日仓位与指标，无需重跑全量对比研究（2026-12-22 起每日流程亦不再跑 `_leg_rank_v2.py` 开/关层重算）。每日操作唯一执行口径目录 = `strategies/vol_legs/research/specified_strategy/`。
 - 「指定清单」表**前 5 列**（标的 / leg / 主策略 / 辅策略 / 自适应波动层重点）人工维护；**后 11 列**（口径 + 今日持仓、最近调仓日、年化、最大回撤、夏普、Calmar、平均仓位、换手/年、选择Δ、留出Δ）由 `_board2_positions.py` 按主策略自动生成/刷新，请勿手改。
 
 ## 指定清单
@@ -33,10 +37,10 @@
 
 - 推荐仓位是单腿目标仓位（每腿上限 100%），不是账户组合权重；跨腿相关性、总杠杆不在本规则内。
 - 本表为用户人工指定，属 §9「用户指定项」：允许覆盖自动判定，但结论仅供操作参考，非投资建议。
-- 仓位数据由 `_board2_positions.py` 按本表指定策略每日独立计算（最新已收盘），预演版沿用同一快照（无盘中源）。
+- 仓位数据由 `strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py` 按本表指定策略每日独立计算（最新已收盘），预演版沿用同一快照（无盘中源）。
 
 <!-- AUTO-DATA:BEGIN 由 _board2_positions.py 生成，勿手改 -->
-> 自动生成 2026-12-22 · 行情截止 2026-12-21 · 数据源 `data/digest/board2/_vol_board2_positions.json` · 同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。
+> 自动生成 2026-12-22 · 行情截止 2026-12-21 · 数据源 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` · 同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。
 
 ## 各标涉及的策略数据对比（含恒持基准与自适应波动层基准）
 

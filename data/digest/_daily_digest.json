@@ -28235,7 +28235,7 @@
    }
   },
   "2026-12-22": {
-   "run_at": "2026-12-22 11:47",
+   "run_at": "2026-12-22 14:18",
    "strategies": {
     "permanent": {
      "key": "permanent",
@@ -28567,7 +28567,7 @@
       "仓位与依据（含辅策略参考）"
      ],
      "col_cls": [],
-     "note": "**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**（★重点标记、执行，决定动作与仓位），其余为**辅策略**（仅参考观看、不执行）；所有标的统一把「自适应波动层」列为辅策略，**标普500 / 纳指100 的波动层额外★标记**（仍不执行）。维护表在 `data/digest/board2/_vol_board2_picks.md`（人类可读源）；今日仓位由 `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json` 提供，同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。数据由 `_board2_positions.py` 按人工指定策略每日独立计算（不再每日重跑全量对比；七腿含 A股/港股/美股，无统一盘中源），对比报告见 `research/leg_rank_v2/comparison/_comparison_report.md`。仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；非投资建议。",
+     "note": "**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**（★重点标记、执行，决定动作与仓位），其余为**辅策略**（仅参考观看、不执行）；所有标的统一把「自适应波动层」列为辅策略，**标普500 / 纳指100 的波动层额外★标记**（仍不执行）。维护表在 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`（唯一执行口径，人类可读源）；今日仓位由 `_board2_positions.py` 生成的 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` 提供（每次运行同步纯展示副本到 `data/digest/board2/`，看板读该展示副本），同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。数据由 `_board2_positions.py` 按人工指定策略每日独立计算（不再每日重跑全量对比；七腿含 A股/港股/美股，无统一盘中源），对比报告见 `research/leg_rank_v2/comparison/_comparison_report.md`。仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；非投资建议。",
      "src": "data/digest/board2/_vol_board2_picks.md",
      "error": "",
      "img": "",

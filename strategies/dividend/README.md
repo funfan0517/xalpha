@@ -36,7 +36,7 @@ strategies/dividend/
   v10_resonance/       V10 · 三重共振状态机（回撤×均线×股息率，买入后持有到结构退出），未接每日流程
   v11_gate/            V11 · 温度闸门（V9 温度 × V4 RSI14，已否决：不接仓位层），未接每日流程
   v12_pe_gate/         V12 · PE 分位闸门 × V4 RSI14（已否决：不接），未接每日流程
-  v13_divtemp/         V13 · 红利双估值温度（PE+PB 各50% · 5年滚动分位；港股无PB用PE）+ 档位操作；研究选型见 research/，未接每日流程
+  v13_divtemp/         V13 · 多因子组合温度策略（pe/pb/rsi14/股息率/股债利差/年线乖离；执行口径 pe_pb，PE+PB 各50% · 5年滚动分位校准；港股无PB用PE）+ 档位操作；研究选型见 research/，未接每日流程
   research/            ④ 专项分析（不属于任何版本）
     _leg_engine.py     单标的共同引擎（数据 / 信号原语 / 同尺模拟），两个课题共用
     backtest_rsi14.py（单标的 RSI14）
@@ -67,7 +67,7 @@ strategies/dividend/
 | ⑤ V10 每日状态机读数 | `v10_resonance/daily.py` → `daily/_v10_signal.{md,json}`（**不进每日流程**；只出状态、三条买点条件、三条卖线、分批计划） |
 | ③ **V11** | `v11_gate/`（**闸门**：V9 板块温度只修饰 V4 的仓位档位深度）→ `backtest/_v11_report.md`（消融 / 冷热闸网格 / 暴露对照 / 剔除与分窗 / 置换 / 触发诊断）· `data/_board_temp.csv`（板块温度月频，跨策略数据类） |
 | ⑤ V11 读数 | `v11_gate/daily.py` → `daily/_v11_signal.{md,json}`（**不进每日流程**、不出仓位建议；闸门状态 + 「为什么不采纳」） |
-| ③ **V13** | `v13_divtemp/`（**红利双估值温度**：PE 50% + PB 50%，滚动 5 年分位；港股 930914 无 PB → PE；股息率/利差/RSI 仅作旁证。2026-12 用 7 种网上算法做 3 样本横向研究，`pe_pb` 综合第一，旧四维退居研究项）→ `backtest/_v13_report.md`（分档×未来收益、Spearman IC、窗口敏感性）+ `research/v13_research/_v13_research.md`（候选排名）+ `research/rule_full/`（完整版规则两阶段产物与开层四策略图）。**定位：档位纪律表，不是择时信号**（IC 偏负但弱） |
+| ③ **V13** | `v13_divtemp/`（**多因子组合温度策略**：pe/pb/rsi14/股息率/股债利差/年线乖离 六个维度；执行口径 `pe_pb` = PE 50% + PB 50%，滚动 5 年分位校准；港股 930914 无 PB → PE；股息率/利差/RSI/年线乖离作旁证与研究候选。2026-12 把 12 个候选（6 单因子 + 6 多因子）做 3 样本横向研究：单因子组 `dev250_only` 第一、多因子组 `pe_pb` 第一）→ `backtest/_v13_report.md`（分档×未来收益、Spearman IC、窗口敏感性）+ `research/rule_full/`（完整版规则两阶段产物与开层四策略图）。**定位：档位纪律表，不是择时信号**（IC 偏负但弱） |
 | ⑤ V13 读数 | `v13_divtemp/daily.py` → `daily/_v13_signal.{md,json}`（**不进每日流程**；逐只温度/档位/建议操作 + PE/PB 分位 + 红利旁证 + 港股税后利差） |
 | ③ **V12** | `v12_pe_gate/`（**PE 闸门**：只把「自身 PE 分位」接到 V4 的仓位深度上，标的级 / 板块级两种口径）→ `backtest/_v12_report.md`（覆盖诊断 / 阈值网格 / 分年度 / 等暴露去杠杆对照 / 子样本）。**结论：不接**（等暴露对照 1.41 ≥ V12 1.33 → 只是降仓位），`daily.enabled=false` |
 | ⑤ V4 今日信号 | `v4_rsi/daily.py`（当前档位 + 持仓 + 下个决策点）→ `v4_rsi/daily/_v4_signal.md` |
@@ -203,7 +203,7 @@ python strategies/dividend/v11_gate/_temp_board.py        # V11 板块温度(6�
 python strategies/dividend/v11_gate/backtest.py           # V11 闸门消融+网格+三把刀 → backtest/_v11_report.md
 python strategies/dividend/v11_gate/daily.py              # V11 今日读数(闸门状态, 不出仓位建议) → daily/_v11_signal.md
 python strategies/dividend/v12_pe_gate/backtest.py        # V12 PE 分位闸门 × V4 RSI14（结论：不接）→ backtest/_v12_report.md
-python strategies/dividend/v13_divtemp/daily.py           # V13 红利双估值温度读数+档位操作(A股/港股) → daily/_v13_signal.md
+python strategies/dividend/v13_divtemp/daily.py           # V13 多因子组合温度策略读数+档位操作(A股/港股) → daily/_v13_signal.md
 python strategies/dividend/v13_divtemp/backtest.py        # V13 温度分档×未来收益 / IC / 窗口敏感性 → backtest/_v13_report.md
 python strategies/dividend/v13_divtemp/strategy_backtest.py  # V13-T 档位组合回测 vs 等权恒持 → backtest/_v13_strategy.md
 python strategies/dividend/v13_divtemp/research/v13_research/compare.py  # V13 候选温度横向研究（9 算法/3 样本）→ research/v13_research/_v13_research.md

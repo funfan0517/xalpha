@@ -1,6 +1,6 @@
 # 波动类 · 每日操作（按人工指定策略）
 
-> 生成 2026-12-22 · 行情截止 2026-12-21 · 指定表 `data/digest/board2/_vol_board2_picks.md` · 数据源 `data/digest/board2/_vol_board2_positions.json`（由 `_board2_positions.py` 按指定策略独立计算）· 同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。
+> 生成 2026-12-22 · 行情截止 2026-12-21 · 指定表 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md` · 数据源 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json`（由 `_board2_positions.py` 按指定策略独立计算）· 同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。
 > 本报告覆盖 `strategies/vol_legs/` 整个大策略的每日操作：主策略 ★ 执行，辅策略与自适应波动层仅参考；仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；模拟结果，非投资建议。
 
 ## 今日操作（主策略 · 加仓 0 / 减仓 0 / 维持 7）
@@ -37,6 +37,6 @@
 
 ## 说明
 
-- 策略源：`data/digest/board2/_vol_board2_picks.md`（人工维护表）；本报告只按该表列出的策略计算，不重跑全量开/关层对比（报告仅作研究产物，需要时手跑 `research/leg_rank_v2/_leg_rank_v2.py [--off]`）。
-- 每日流程（`run_daily_vol_legs.ps1`）：`scan.py --force` 刷新七腿行情 → `research/daily/_board2_positions.py` 按指定策略算仓位 → `research/daily/_daily_ops.py` 生成本报告 → `strategies/permanent/research/_board1_positions.py` 同步板块1 总策略卡。
+- 策略源：`strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`（人工维护表，唯一执行口径）；本报告只按该表列出的策略计算，不重跑全量开/关层对比（报告仅作研究产物，需要时手跑 `research/leg_rank_v2/_leg_rank_v2.py [--off]`）。
+- 每日流程（`run_daily_vol_legs.ps1`）：`scan.py --force` 刷新七腿行情 → `research/specified_strategy/daily/_board2_positions.py` 按指定策略算仓位 → `research/specified_strategy/daily/_daily_ops.py` 生成本报告 → `strategies/permanent/research/_board1_positions.py` 同步板块1 总策略卡。
 - 仓位为最新已收盘末根信号（七腿含 A股/港股/美股，各腿截止日可能差 1 天，见每行最近调仓日）；空仓部分按 1.40% 货基计息。动作按主策略今日持仓 − 前日持仓（>0.5pp 加仓 / <−0.5pp 减仓）。

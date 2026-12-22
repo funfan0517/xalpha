@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V13 · 因子计算：月度面板 -> PE/PB 分位 -> 双估值温度
+"""V13 · 因子计算：月度面板 -> 各因子滚动分位校准 -> 多因子组合温度
 
 每个指数一条月度序列（月末观测）+ 最新一个交易日观测：
   close / pe / pb / rsi / dy / y10 / spread / payout / amount / crowd / vol20 / dev60 / dev250
@@ -14,8 +14,8 @@
 * 最新点：PE / close / RSI 取 asof 当日；dy 取官方快照 `dy1`（港股由派息率反推，构造上等于 dy1）；
   y10 取 asof 当日或之前最近一个交易日。
 * 分位：滚动 60 个月（含当前点），最少 36 个月；`100 × count(w ≤ v) / len(w)`。
-* 温度 = 50%·PE分位 + 50%·PB分位；PB 缺失（港股）→ 100% PE。
-  spread/dy/rsi 的分位仍计算，但只作旁证与研究项（见 `research/`），不进温度。
+* 执行温度 = 50%·T_pe + 50%·T_pb（各自按自身历史分位频率校准到统一刻度）；PB 缺失（港股）→ 100% T_pe。
+  pe/pb/rsi14/股息率/股债利差/年线乖离六因子统一走 `calibrate_factor`，研究候选按权重合成（见 `research/candidates.py`）。
 """
 from __future__ import annotations
 

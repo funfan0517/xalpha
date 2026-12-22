@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
-"""波动类 · 每日操作目录（`research/daily/`）成员：按人工指定策略算今日仓位 + 指标目录。
+"""波动类 · 指定策略唯一执行口径（`research/specified_strategy/`）成员：按人工指定策略算今日仓位 + 指标目录。
 
-管理 `strategies/vol_legs/` 整个大策略的每日操作（2026-12-22 用户要求集中到本目录）。
-data/digest/board2/_vol_board2_picks.md 是人类维护的指定表；本脚本**只按表里列出的策略**
-（每腿的主策略 + 辅策略 + 自适应波动层 + 恒持基准）独立计算今日执行仓位与全期指标，落
-data/digest/board2/_vol_board2_positions.json，供 pipeline/daily_digest.py::parse_vol_full 读取
-（渲染期不导入研究引擎，保持看板轻量）；并在 MD 的「指定清单」表自动补上主策略数据列（口径 + 10 项指标），
-在 AUTO-DATA 区块自动生成「各标涉及的策略数据对比（含恒持基准与自适应波动层基准）」。
+`strategies/vol_legs/research/specified_strategy/` = `strategies/vol_legs/` 大策略每日操作的**唯一执行口径目录**：
+  - `_vol_board2_picks.md`（人工维护的指定策略表）；
+  - `_vol_board2_positions.json`（本脚本输出的今日仓位 + 指标目录，板块2/板块1 看板读它）；
+  - `daily/`（本脚本 `_board2_positions.py` + 每日操作报告 `_daily_ops.py` / `_daily_ops.md`）。
+本脚本**只按表里列出的策略**（每腿的主策略 + 辅策略 + 自适应波动层 + 恒持基准）独立计算今日执行
+仓位与全期指标，落本目录 `_vol_board2_positions.json`，供
+pipeline/daily_digest.py::parse_vol_full 读取（渲染期不导入研究引擎，保持看板轻量）；并在 MD 的
+「指定清单」表自动补上主策略数据列（口径 + 10 项指标），在 AUTO-DATA 区块自动生成
+「各标涉及的策略数据对比（含恒持基准与自适应波动层基准）」。
 
 2026-12-22 用户要求：**不再每日重算 `_leg_rank_v2.py` 的全量开/关层对比报告**，每日只跑本表
 指定的策略。单策略从 `_leg_rank_v2.evaluate_leg` 的同尺 `use[k]` 序列取末点与指标
@@ -18,8 +21,8 @@ data/digest/board2/_vol_board2_positions.json，供 pipeline/daily_digest.py::pa
 目录键 = MD 里的策略写法：`开层v12` / `关层v2` / `开层组合SW+CAP_A_TV10` / `自适应波动层`
 / 基准键 `恒持基准`。
 
-用法：python strategies/vol_legs/research/daily/_board2_positions.py
-产物：data/digest/board2/_vol_board2_positions.json + data/digest/board2/_vol_board2_picks.md（指定清单表主策略数据列 + AUTO-DATA 区块）
+用法：python strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py
+产物：strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json + 同目录 `_vol_board2_picks.md`（指定清单表主策略数据列 + AUTO-DATA 区块）；同时镜像一份纯展示副本到 `data/digest/board2/`（看板只读展示副本，执行仍以 `specified_strategy/` 为准）
 """
 from __future__ import annotations
 
@@ -27,19 +30,30 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 from datetime import date
 
 import numpy as np
 import pandas as pd
 
-_HERE = os.path.dirname(os.path.abspath(__file__))            # .../vol_legs/research/daily
-_RES = os.path.dirname(_HERE)                                 # .../vol_legs/research
+_HERE = os.path.dirname(os.path.abspath(__file__))            # .../research/specified_strategy/daily
+_SPEC = os.path.dirname(_HERE)                                # .../research/specified_strategy（唯一执行口径目录）
+_RES = os.path.dirname(_SPEC)                                 # .../vol_legs/research
 _VL = os.path.dirname(_RES)                                   # .../vol_legs
 _LR = os.path.join(_RES, "leg_rank_v2")                       # 同尺引擎 / evaluate_leg 所在目录
-_REPO = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))  # 仓库根
-_CATALOG = os.path.join(_REPO, "data", "digest", "board2", "_vol_board2_positions.json")
-_PICKS_MD = os.path.join(_REPO, "data", "digest", "board2", "_vol_board2_picks.md")
+_REPO = os.path.abspath(os.path.join(_HERE, "..", "..", "..", "..", ".."))  # 仓库根
+_CATALOG = os.path.join(_SPEC, "_vol_board2_positions.json")
+_PICKS_MD = os.path.join(_SPEC, "_vol_board2_picks.md")
+# 纯展示副本目录（与板块1/3/4/5/6 对称）：看板只读这里，执行/板块1 仍读上面的权威目录。
+_DISPLAY_DIR = os.path.join(_REPO, "data", "digest", "board2")
+_DISPLAY_CATALOG = os.path.join(_DISPLAY_DIR, "_vol_board2_positions.json")
+_DISPLAY_PICKS_MD = os.path.join(_DISPLAY_DIR, "_vol_board2_picks.md")
+_DISPLAY_NOTE = (
+    "> **展示副本（勿在此编辑）**：本目录 `data/digest/board2/` 仅存放板块2 看板的纯展示产物，"
+    "由 `strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py` 每次运行时自动覆盖同步。\n"
+    "> 权威执行口径与人工维护表在 `strategies/vol_legs/research/specified_strategy/`（本副本源文件）。\n\n"
+)
 for _p in (_HERE, _LR, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -296,13 +310,31 @@ def run():
 
     catalog = dict(
         generated=str(date.today()), as_of=(max(cutoffs) if cutoffs else None),
-        cutoffs=sorted(cutoffs), source_md="data/digest/board2/_vol_board2_picks.md", legs=legs,
+        cutoffs=sorted(cutoffs),
+        source_md="strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md", legs=legs,
     )
     os.makedirs(os.path.dirname(_CATALOG), exist_ok=True)
     with io.open(_CATALOG, "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, indent=2)
     print(f"[board2_positions] -> {_CATALOG}")
     render_md(catalog, picks)
+    sync_display()
+
+
+def sync_display():
+    """把权威产物镜像到 `data/digest/board2/`（纯展示副本，看板只读这里；执行仍读 `specified_strategy/`）。"""
+    os.makedirs(_DISPLAY_DIR, exist_ok=True)
+    shutil.copyfile(_CATALOG, _DISPLAY_CATALOG)
+    txt = io.open(_PICKS_MD, encoding="utf-8").read()
+    lines = txt.splitlines(keepends=True)
+    if lines and lines[0].lstrip().startswith("# "):
+        rest = "".join(lines[1:]).lstrip("\r\n")
+        txt = lines[0].rstrip("\r\n") + "\n\n" + _DISPLAY_NOTE + rest
+    else:
+        txt = _DISPLAY_NOTE + txt
+    with io.open(_DISPLAY_PICKS_MD, "w", encoding="utf-8") as f:
+        f.write(txt)
+    print(f"[board2_positions] 展示副本 -> {_DISPLAY_DIR}")
 
 
 def _pct(x, d=2):
@@ -386,7 +418,7 @@ def render_md(catalog, picks):
     as_of = catalog.get("as_of")
 
     L = ["<!-- AUTO-DATA:BEGIN 由 _board2_positions.py 生成，勿手改 -->",
-         f"> 自动生成 {date.today()} · 行情截止 {as_of or '—'} · 数据源 `data/digest/board2/_vol_board2_positions.json` · "
+         f"> 自动生成 {date.today()} · 行情截止 {as_of or '—'} · 数据源 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` · "
          "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。", ""]
 
     # 各标涉及的策略数据对比（含恒持基准与自适应波动层基准）

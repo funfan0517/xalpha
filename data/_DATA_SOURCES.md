@@ -43,9 +43,6 @@ data/
 │   ├── _daily_digest_intraday.html # 盘中预演版
 │   ├── _daily_digest.json        # 历史归档
 │   ├── assets/                   # 看板图片副本（原 _daily_digest_assets）
-│   └── board2/                   # 板块2 人工指定表 + 仓位目录
-│       ├── _vol_board2_picks.md  # 人工指定主/辅策略（人类维护）
-│       └── _vol_board2_positions.json
 ├── tools/                        # 跨策略共享脚本（`import` 前把 data/tools 加入 sys.path）
 │   ├── _market_clock.py          # 各市场已收盘判据
 │   ├── _refresh_data.py          # 长库/指标库增量刷新
@@ -55,7 +52,10 @@ data/
 ```
 
 > `_core_valuation.json`、`_mx_valuation_latest.json` 属外部/人工维护，**保持在 `data/` 根不动**；
-> 其余新文件按其性质放入对应子目录。
+> 其余新文件按其性质放入对应子目录。板块2 的人工指定策略表与仓位目录已迁至
+> `strategies/vol_legs/research/specified_strategy/`（`_vol_board2_picks.md` + `_vol_board2_positions.json` + `daily/`，
+> 构成 vol_legs 每日操作的唯一执行口径）；`data/digest/board2/` 仅存 `_board2_positions.py` 每次同步的**纯展示副本**
+> （看板读它，执行/板块1 仍读 `specified_strategy/`，勿在展示副本手改）。
 
 ## 0. 读取顺序（强制）
 

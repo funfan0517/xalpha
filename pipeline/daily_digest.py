@@ -848,14 +848,16 @@ def parse_v3_macd_boll(_cfg):
 
 
 # 波动类全期口径卡（板块2 第一张卡）：2026-12-21 起主数据源改为人工指定表
-# `data/digest/board2/_vol_board2_picks.md` + `_board2_positions.py` 生成的
-# `_vol_board2_positions.json`（2026-12-22 起每日只按指定策略独立计算，不再每日重跑全量开/关层对比）。
+# `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md` + `_board2_positions.py` 生成的
+# `_vol_board2_positions.json`（2026-12-22 起每日只按指定策略独立计算，不再每日重跑全量开/关层对比；
+# 指定策略目录是 vol_legs 每日操作的唯一执行口径）。
 # 旧 `research/leg_rank/` 目录已删除；`_combo.py` / `_holds.py` / `_leg_rank_adopted.jsonl` 迁入 leg_rank_v2/。
 # `_VOL_V2_ON`/`_VOL_V2_OFF` 仅供 `_vol_v2_legs()`（旧全量对比读取路径）使用。
 _VOL_V2_ON = "strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json"
 _VOL_V2_OFF = "strategies/vol_legs/research/leg_rank_v2/layer_off/_daily_report_off.json"
 _VOL_V2_REPORT = "strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md"
-# 板块2 人工指定最终策略：MD 为人类维护源，JSON 为 `_board2_positions.py` 生成的今日仓位目录
+# 板块2 人工指定最终策略：MD 为人类维护源，JSON 为 `_board2_positions.py` 生成的今日仓位目录；
+# 指定策略目录 `strategies/vol_legs/research/specified_strategy/` 是 vol_legs 大策略每日操作的唯一执行口径。
 _VOL_PICKS_MD = "data/digest/board2/_vol_board2_picks.md"
 _VOL_PICKS_POS = "data/digest/board2/_vol_board2_positions.json"
 # 全期卡里的 leg key -> 板块1 `_PERM_BEST` 的 key（科创50 在板块1 简写为 kc）。
@@ -1241,8 +1243,10 @@ def parse_vol_legs(_cfg):
 # ---------------------------------------------------------------- 波动类 · 全期口径
 # 2026-12-21 起改为按人工指定表（picks MD）出卡，仓位目录由 `_board2_positions.py` 每日独立计算。
 # 看板**不解析 md**（列宽一改就断），只读 `_vol_board2_positions.json`。
+# 2026-12-22 起读 `data/digest/board2/` 纯展示副本（由 `_board2_positions.py` 每次运行同步，
+# 与板块1/3/4/5/6 对称）；权威执行口径仍在 `strategies/vol_legs/research/specified_strategy/`。
 def _vol_picks():
-    """读 data/digest/board2/_vol_board2_picks.md（人工指定表）-> {leg: {main, aux, vol_star}}。
+    """读 data/digest/board2/_vol_board2_picks.md（人工指定表的展示副本）-> {leg: {main, aux, vol_star}}。
 
     表体为 Markdown 管道表：标的 / leg / 主策略 / 辅策略 / 自适应波动层重点。
     辅策略列 `—` 表示无；多个用「、」分隔。主策略即第一个、执行；其余仅参考。
@@ -1271,7 +1275,7 @@ def _vol_picks():
 
 
 def parse_vol_full(_cfg):
-    """板块2 · 全期口径：按人工指定表（data/digest/board2/_vol_board2_picks.md）列每标的主策略 + 辅策略。
+    """板块2 · 全期口径：按人工指定表（data/digest/board2/_vol_board2_picks.md，展示副本）列每标的主策略 + 辅策略。
 
     主策略（每标的第一个，★重点）给动作与仓位；辅策略仅参考、不执行。
     所有标的统一把「自适应波动层」列为辅策略；标普/纳指的波动层额外★标记（仍不执行）。
@@ -1283,9 +1287,10 @@ def parse_vol_full(_cfg):
         return _entry(
             "vol_full", "波动类 · 人工指定策略", None, "待刷新", "none",
             "未找到人工指定表或仓位目录", [],
-            note="需先维护 `data/digest/board2/_vol_board2_picks.md`，再跑 "
-                 "`python strategies/vol_legs/research/daily/_board2_positions.py` "
-                 "生成 `data/digest/board2/_vol_board2_positions.json` 后在看板显示",
+            note="需先维护 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`，再跑 "
+                 "`python strategies/vol_legs/research/specified_strategy/daily/_board2_positions.py` "
+                 "生成 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` 并同步 "
+                 "`data/digest/board2/` 展示副本后在看板显示",
             error="missing " + ", ".join(miss))
     picks = _vol_picks()
     catalog = json.loads(_read(os.path.join(_ROOT, _VOL_PICKS_POS)))
@@ -1350,8 +1355,9 @@ def parse_vol_full(_cfg):
     note = ("**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**"
             "（★重点标记、执行，决定动作与仓位），其余为**辅策略**（仅参考观看、不执行）；"
             "所有标的统一把「自适应波动层」列为辅策略，**标普500 / 纳指100 的波动层额外★标记**（仍不执行）。"
-            "维护表在 `data/digest/board2/_vol_board2_picks.md`（人类可读源）；今日仓位由 "
-            "`_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json` 提供，"
+            "维护表在 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`（唯一执行口径，人类可读源）；"
+            "今日仓位由 `_board2_positions.py` 生成的 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` 提供"
+            "（每次运行同步纯展示副本到 `data/digest/board2/`，看板读该展示副本），"
             "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。"
             "数据由 `_board2_positions.py` 按人工指定策略每日独立计算（不再每日重跑全量对比；"
             "七腿含 A股/港股/美股，无统一盘中源），对比报告见 "

@@ -3,8 +3,8 @@
 
 人类维护源 = data/digest/board1/_core_board1_picks.md（指定清单前 5 列 + 维护规则）。
 本脚本按每条标的的「策略来源」解析今日执行仓位：
-- `板块2主策略`：读 data/digest/board2/_vol_board2_picks.md 该腿主策略名，再读
-  data/digest/board2/_vol_board2_positions.json 取该主策略的 today / 指标 / 行情截止；
+- `板块2主策略`：读 strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md 该腿主策略名，再读
+  strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json 取该主策略的 today / 指标 / 行情截止；
   六条波动腿（ndx/spx/gold/a500/kc/hs300）一律如此 —— 板块2 主策略改了，板块1 自动跟随。
 - `v7_risk_budget` / `v4_rsi` / `现金腿`：读各策略 daily 产物（与板块6/板块4 同尺对账）。
 
@@ -28,11 +28,11 @@ _PERM = os.path.dirname(_HERE)                              # .../strategies/per
 _VL = os.path.dirname(_PERM)                                # .../strategies
 _ROOT = os.path.dirname(_VL)                                # 仓库根 g:/xalpha
 _D1 = os.path.join(_ROOT, "data", "digest", "board1")
-_D2 = os.path.join(_ROOT, "data", "digest", "board2")
+_B2_SPEC = os.path.join(_ROOT, "strategies", "vol_legs", "research", "specified_strategy")
 _PICKS = os.path.join(_D1, "_core_board1_picks.md")
 _CATALOG = os.path.join(_D1, "_core_board1_positions.json")
-_B2_PICKS = os.path.join(_D2, "_vol_board2_picks.md")
-_B2_CAT = os.path.join(_D2, "_vol_board2_positions.json")
+_B2_PICKS = os.path.join(_B2_SPEC, "_vol_board2_picks.md")
+_B2_CAT = os.path.join(_B2_SPEC, "_vol_board2_positions.json")
 _SIG = os.path.join(_PERM, "daily", "_permanent_signal.json")
 _V7 = os.path.join(_ROOT, "strategies", "bond_cash", "v7_risk_budget", "daily", "_v7_daily.json")
 _V4 = os.path.join(_ROOT, "strategies", "dividend", "v4_rsi", "daily", "_v4_signal.json")
@@ -188,7 +188,7 @@ def run():
         data = f"各腿信号日 {hi}" if lo == hi else f"各腿信号日 {lo} ~ {hi}（最旧 {lo}）"
     catalog = dict(
         generated=str(date.today()), as_of=as_of, source_md="data/digest/board1/_core_board1_picks.md",
-        b2_source="data/digest/board2/_vol_board2_picks.md + _vol_board2_positions.json",
+        b2_source="strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md + strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json",
         base_source="strategies/permanent/daily/_permanent_signal.json",
         data=data, warns=warns, items=items,
     )
@@ -205,8 +205,8 @@ def render_md(catalog):
     """刷新 picks MD 的 AUTO-DATA 区块（可读镜像，勿手改）。"""
     L = ["<!-- AUTO-DATA:BEGIN 由 _board1_positions.py 生成，勿手改 -->",
          f"> 自动生成 {catalog['generated']} · 行情截止 {catalog.get('as_of') or '—'} · "
-         "六条波动腿跟随 `data/digest/board2/_vol_board2_picks.md` 主策略 · "
-         "仓位取自 `data/digest/board2/_vol_board2_positions.json`。", "",
+         "六条波动腿跟随 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md` 主策略 · "
+         "仓位取自 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json`。", "",
          "## 已解析仓位（各腿基准% × 主策略仓位）", "",
          "| 标的 | leg | 基准% | 策略来源 | 今日仓位 | 信号日 | 总占比 |",
          "|---|---|---|---|---:|---|---:|"]

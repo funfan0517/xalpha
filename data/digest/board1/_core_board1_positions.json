@@ -2,7 +2,7 @@
   "generated": "2026-12-22",
   "as_of": "2026-12-21",
   "source_md": "data/digest/board1/_core_board1_picks.md",
-  "b2_source": "data/digest/board2/_vol_board2_picks.md + _vol_board2_positions.json",
+  "b2_source": "strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md + strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json",
   "base_source": "strategies/permanent/daily/_permanent_signal.json",
   "data": "各腿信号日 2026-12-21",
   "warns": [],

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V13 · 红利双估值温度 —— 今日读数与档位操作
+"""V13 · 多因子组合温度策略 —— 今日读数与档位操作
 
 产物：
   * daily/_v13_signal.md   人读
@@ -28,7 +28,7 @@ import data as D  # noqa: E402
 import factors as F  # noqa: E402
 import rule  # noqa: E402
 
-CHAIN = "指数 PE(中证官网) + PB(etf.run，仅A股) → 滚动5年分位 → 双估值温度 → 档位动作；股息率/利差/RSI 作红利旁证"
+CHAIN = "指数 PE(中证官网) + PB(etf.run，仅A股) → 滚动5年分位校准 → 多因子组合温度（执行口径 pe_pb） → 档位动作；股息率/利差/RSI 作红利旁证"
 
 
 def collect(refresh: bool = False, asof: str | None = None) -> dict:
@@ -81,7 +81,7 @@ def collect(refresh: bool = False, asof: str | None = None) -> dict:
 def render_md(out: dict) -> str:
     rows = out["rows"]
     L = []
-    L.append("# V13 · 红利双估值温度读数\n")
+    L.append("# V13 · 多因子组合温度策略读数\n")
     L.append(f"> 生成 {out['generated_at']} · 数据截至 **{out['asof']}** · {out['chain']}\n")
     L.append("## 一、逐只温度与档位动作\n")
     L.append("| 标的（指数） | 市场 | 温度 | 档位 | 建议操作 | 股息率 | 10Y | 股债利差 | PE | RSI14 | 派息率(估) |")

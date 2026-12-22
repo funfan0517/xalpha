@@ -1,23 +1,25 @@
 # -*- coding: utf-8 -*-
-"""波动类 · 每日操作（按人工指定策略）—— 管理 `strategies/vol_legs/` 整个大策略的每日操作报告。
+"""波动类 · 每日操作（按人工指定策略）—— `research/specified_strategy/` 是大策略每日操作的唯一执行口径。
 
-口径（2026-12-22 用户要求：每日只按指定策略来）：
-1. 人工指定表 `data/digest/board2/_vol_board2_picks.md` 是唯一策略源：每腿**第一个策略为主策略**
-   （★执行，决定动作与仓位），其余为辅策略（仅参考）；所有标的统一把「自适应波动层」列为辅（基准），
-   标普500/纳指100 的波动层额外★（仍不执行）。
-2. 今日仓位与指标直接读同目录 `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`
+口径（2026-12-22 用户要求：每日只按指定策略来，指定策略目录为唯一执行口径）：
+1. 人工指定表 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md` 是唯一策略源：
+   每腿**第一个策略为主策略**（★执行，决定动作与仓位），其余为辅策略（仅参考）；所有标的统一
+   把「自适应波动层」列为辅（基准），标普500/纳指100 的波动层额外★（仍不执行）。
+2. 今日仓位与指标直接读同目录 `_board2_positions.py` 生成的 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json`
    （同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息；最新已收盘，不冻结）。
 3. 动作：主策略今日持仓 − 前日持仓 > 0.5pp = 加仓；< −0.5pp = 减仓；否则维持。
 
 产物（相对本文件）：`_daily_ops.md`。
-本目录（`strategies/vol_legs/research/daily/`）= 整个 vol_legs 大策略的每日操作管理入口：
-  `_board2_positions.py`（按指定表算今日仓位/指标 + 刷新 picks MD）、
-  `_daily_ops.py`（生成本报告）。
+本目录（`strategies/vol_legs/research/specified_strategy/`）= 整个 vol_legs 大策略每日操作的唯一执行口径：
+  `_vol_board2_picks.md`（人工指定策略表）、
+  `_vol_board2_positions.json`（今日仓位 + 指标目录，`daily/_board2_positions.py` 生成）、
+  `daily/_board2_positions.py`（按指定表算今日仓位/指标 + 刷新 picks MD）、
+  `daily/_daily_ops.py`（生成本报告）。
 看板板块2 由 `pipeline/daily_digest.py::parse_vol_full` 读同一份仓位目录；板块1 由
 `strategies/permanent/research/_board1_positions.py` 跟随板块2 主策略。
 模拟结果，非投资建议。
 
-用法：python strategies/vol_legs/research/daily/_daily_ops.py
+用法：python strategies/vol_legs/research/specified_strategy/daily/_daily_ops.py
 """
 from __future__ import annotations
 
@@ -32,10 +34,11 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))            # .../vol_legs/research/daily
-_RES = os.path.dirname(_HERE)                                 # .../vol_legs/research
+_HERE = os.path.dirname(os.path.abspath(__file__))            # .../research/specified_strategy/daily
+_SPEC = os.path.dirname(_HERE)                                # .../research/specified_strategy
+_RES = os.path.dirname(_SPEC)                                 # .../vol_legs/research
 _VL = os.path.dirname(_RES)                                   # .../vol_legs
-_REPO = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+_REPO = os.path.abspath(os.path.join(_HERE, "..", "..", "..", "..", ".."))
 for _p in (_HERE, os.path.join(_RES, "leg_rank_v2"), _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -43,7 +46,7 @@ for _p in (_HERE, os.path.join(_RES, "leg_rank_v2"), _VL):
 import _board2_positions as BP  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_daily_ops.md")
-_POS_JSON = os.path.join(_REPO, "data", "digest", "board2", "_vol_board2_positions.json")
+_POS_JSON = os.path.join(_SPEC, "_vol_board2_positions.json")
 _BH_KEY = "恒持基准"
 _VOL_KEY = "自适应波动层"
 # 七腿执行代码（与 pipeline/daily_digest.py::_VOL_V2_CODES 同源）
@@ -81,8 +84,8 @@ def main():
 
     L = ["# 波动类 · 每日操作（按人工指定策略）", "",
          f"> 生成 {date.today()} · 行情截止 {as_of or '—'} · 指定表 "
-         "`data/digest/board2/_vol_board2_picks.md` · 数据源 "
-         "`data/digest/board2/_vol_board2_positions.json`（由 `_board2_positions.py` 按指定策略独立计算）· "
+         "`strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md` · 数据源 "
+         "`strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json`（由 `_board2_positions.py` 按指定策略独立计算）· "
          "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40% 货基计息。",
          "> 本报告覆盖 `strategies/vol_legs/` 整个大策略的每日操作：主策略 ★ 执行，辅策略与"
          "自适应波动层仅参考；仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；"
@@ -146,11 +149,12 @@ def main():
     L.append("")
 
     L += ["## 说明", "",
-          f"- 策略源：`data/digest/board2/_vol_board2_picks.md`（人工维护表）；本报告只按该表列出的策略计算，"
-          "不重跑全量开/关层对比（报告仅作研究产物，需要时手跑 "
+          f"- 策略源：`strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`（人工维护表，唯一执行口径）；"
+          "本报告只按该表列出的策略计算，不重跑全量开/关层对比（报告仅作研究产物，需要时手跑 "
           "`research/leg_rank_v2/_leg_rank_v2.py [--off]`）。",
           "- 每日流程（`run_daily_vol_legs.ps1`）：`scan.py --force` 刷新七腿行情 → "
-          "`research/daily/_board2_positions.py` 按指定策略算仓位 → `research/daily/_daily_ops.py` 生成本报告 → "
+          "`research/specified_strategy/daily/_board2_positions.py` 按指定策略算仓位 → "
+          "`research/specified_strategy/daily/_daily_ops.py` 生成本报告 → "
           "`strategies/permanent/research/_board1_positions.py` 同步板块1 总策略卡。",
           "- 仓位为最新已收盘末根信号（七腿含 A股/港股/美股，各腿截止日可能差 1 天，见每行最近调仓日）；"
           "空仓部分按 1.40% 货基计息。动作按主策略今日持仓 − 前日持仓（>0.5pp 加仓 / <−0.5pp 减仓）。"]

@@ -4,7 +4,7 @@
   "cutoffs": [
     "2026-12-21"
   ],
-  "source_md": "data/digest/board2/_vol_board2_picks.md",
+  "source_md": "strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md",
   "legs": {
     "a500": {
       "恒持基准": {

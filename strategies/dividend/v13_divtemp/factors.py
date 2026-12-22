@@ -3,7 +3,7 @@
 """V13 · 因子计算：月度面板 -> PE/PB 分位 -> 双估值温度
 
 每个指数一条月度序列（月末观测）+ 最新一个交易日观测：
-  close / pe / pb / rsi / dy / y10 / spread / payout / amount / crowd / vol20 / dev60
+  close / pe / pb / rsi / dy / y10 / spread / payout / amount / crowd / vol20 / dev60 / dev250
 
 口径要点
 --------
@@ -59,6 +59,9 @@ def build_panel(raw: dict, code: str) -> pd.DataFrame:
     vol20 = px.pct_change().rolling(20).std() * np.sqrt(252) * 100.0
     ma60 = px.rolling(60).mean()
     dev60 = px / ma60 - 1.0
+    # 年线乖离：与 v9_temp5 的 dev 因子同口径（close/MA250−1，日频滚动、满 250 根才给值）。
+    ma250 = px.rolling(250, min_periods=250).mean()
+    dev250 = px / ma250 - 1.0
     crowd_d = amt / amt.rolling(250, min_periods=120).mean()
     pb_s = (raw.get("pb_hist") or {}).get(code)
     if pb_s is not None:
@@ -74,6 +77,7 @@ def build_panel(raw: dict, code: str) -> pd.DataFrame:
             "crowd": _me(crowd_d),
             "vol20": _me(vol20),
             "dev60": _me(dev60),
+            "dev250": _me(dev250),
         })
         hist["pb"] = _me(pb_s).reindex(hist.index) if pb_s is not None else np.nan
         dyh = raw["dy_hist"].get(code)
@@ -92,12 +96,14 @@ def build_panel(raw: dict, code: str) -> pd.DataFrame:
                       dy=dy_last, y10=_last_le(raw["cn10y"], asof), dy_src=dy_src,
                       pb=float(pb_s.iloc[-1]) if pb_s is not None and len(pb_s) else np.nan,
                       amount=float(amt.iloc[-1]), crowd=float(crowd_d.iloc[-1]),
-                      vol20=float(vol20.iloc[-1]), dev60=float(dev60.iloc[-1]))
+                      vol20=float(vol20.iloc[-1]), dev60=float(dev60.iloc[-1]),
+                      dev250=float(dev250.iloc[-1]))
         payout = dy_last * latest["pe"] / 100.0
     else:  # HK
         hist = pd.DataFrame({"close": _me(px), "pe": _me(pe_s), "rsi": _me(rsi),
                              "amount": _me(amt), "crowd": _me(crowd_d),
-                             "vol20": _me(vol20), "dev60": _me(dev60), "pb": np.nan})
+                             "vol20": _me(vol20), "dev60": _me(dev60),
+                             "dev250": _me(dev250), "pb": np.nan})
         if snap is None:
             raise RuntimeError(f"{code} 港股缺少官方估值快照（dy1/pe1），无法校准派息率")
         payout = float(snap["dy1"]) * float(snap["pe1"]) / 100.0
@@ -110,7 +116,8 @@ def build_panel(raw: dict, code: str) -> pd.DataFrame:
         latest = dict(close=float(px.iloc[-1]), pe=pe_last, rsi=float(rsi.iloc[-1]),
                       dy=payout / pe_last * 100.0, y10=_last_le(raw["us10y"], asof), dy_src="payout/pe",
                       pb=np.nan, amount=float(amt.iloc[-1]), crowd=float(crowd_d.iloc[-1]),
-                      vol20=float(vol20.iloc[-1]), dev60=float(dev60.iloc[-1]))
+                      vol20=float(vol20.iloc[-1]), dev60=float(dev60.iloc[-1]),
+                      dev250=float(dev250.iloc[-1]))
     latest["payout"] = payout * 100.0      # 估算派息率 %
 
     hist = hist.dropna(subset=["close", "pe", "rsi", "dy", "y10"])
@@ -141,6 +148,45 @@ def rolling_pct(s: pd.Series, win: int = rule.PCT_WIN, min_n: int = rule.PCT_MIN
     return out
 
 
+def calibrate_factor(s: pd.Series, sign: float = 1.0,
+                     targets=rule.CALIB_T, min_n: int = rule.CALIB_MIN_N,
+                     win: int = rule.PCT_WIN) -> pd.Series:
+    """各因子原始值 -> 统一温度刻度（自身历史分位频率校准，无前视）。
+
+    sign=+1 表示原值越大越热；sign=-1 表示原值越大越冷（股息率/利差）。
+    对每个时点 t，用该因子最近 win 个月自身历史定阈值 θ65/θ75/θ85，
+    再分段线性映射到统一刻度 (θ65→65, θ75→75, θ85→85)。
+    用滚动窗而非扩展窗：扩展窗会把老 regime 的极值永久留在分布里，
+    近期估值会被系统性压成「冷淡」（PE 尤其明显）。
+    这样每个因子的「沸腾」都对应自身历史 top 15%，触发频率对齐，
+    融合后的温度直接进同一张 BANDS/POS_MULT 动作表。
+    """
+    v = s.astype(float) * sign
+    tg = tuple(float(x) for x in targets)
+    xp_q = np.column_stack([
+        v.rolling(win, min_periods=min_n).quantile(t / 100.0).to_numpy(dtype=float)
+        for t in tg
+    ])
+    vals = v.to_numpy(dtype=float)
+    out = np.full(len(v), np.nan)
+    fp = np.array([0.0] + list(tg) + [100.0], dtype=float)
+    for i in range(len(v)):
+        if not np.isfinite(vals[i]) or not np.isfinite(xp_q[i]).all():
+            continue
+        # 端点用「自身阈值间距」外推，不用扩展历史 min/max：
+        # 老的历史极值会永久拉宽刻度，把近期值压在 65-85 之间（PE 尤其明显）。
+        span = max(xp_q[i, -1] - xp_q[i, 0], 1e-9)
+        xp = np.concatenate(([xp_q[i, 0] - 1.5 * span], xp_q[i], [xp_q[i, -1] + 1.5 * span]))
+        if not np.isfinite(xp).all():
+            continue
+        # 阈值可能并列（分布集中时），强制严格递增以保证 np.interp 可用
+        for j in range(1, len(xp)):
+            if xp[j] <= xp[j - 1]:
+                xp[j] = xp[j - 1] + 1e-9
+        out[i] = np.interp(vals[i], xp, fp)
+    return pd.Series(out, index=s.index, dtype=float)
+
+
 def score_panel(panel: pd.DataFrame, win: int = rule.PCT_WIN, min_n: int = rule.PCT_MIN_N) -> pd.DataFrame:
     """加 PE/PB 温度与旁证分位（越高越热）。
 
@@ -153,18 +199,29 @@ def score_panel(panel: pd.DataFrame, win: int = rule.PCT_WIN, min_n: int = rule.
     d["pct_pe"] = rolling_pct(d["pe"], win, min_n)
     d["pct_pb"] = rolling_pct(d["pb"], win, min_n)
     d["pct_rsi"] = rolling_pct(d["rsi"], win, min_n)
+    # 年线乖离分位在完整面板上算（history_only 会截掉预热段），避免研究候选额外损失 36 个月共同窗。
+    d["pct_dev250"] = rolling_pct(d["dev250"], win, min_n)
     d["h_spread"] = 100.0 - d["pct_spread"]
     d["h_dy"] = 100.0 - d["pct_dy"]
     d["h_pe"] = d["pct_pe"]
     d["h_pb"] = d["pct_pb"]
     d["h_rsi"] = d["rsi"].clip(0.0, 100.0)
 
-    parts = pd.DataFrame({k: d[f"h_{k}"] for k in rule.FACTORS})
+    # 各因子按自身历史分位频率校准到统一温度刻度；融合 = 统一刻度的加权平均。
+    # 短窗对照（daily/backtest 的 temp_short）走同一 win/min_n，不能硬用长窗参数。
+    d["T_pe"] = calibrate_factor(d["pe"], +1, win=win, min_n=min_n)
+    d["T_pb"] = calibrate_factor(d["pb"], +1, win=win, min_n=min_n)
+    d["T_rsi"] = calibrate_factor(d["rsi"], +1, win=win, min_n=min_n)
+    d["T_dy"] = calibrate_factor(d["dy"], -1, win=win, min_n=min_n)
+    d["T_spread"] = calibrate_factor(d["spread"], -1, win=win, min_n=min_n)
+    d["T_dev250"] = calibrate_factor(d["dev250"], +1, win=win, min_n=min_n)
+
+    parts = pd.DataFrame({k: d[f"T_{k}"] for k in rule.FACTORS})
     wts = pd.Series({k: rule.W[k] for k in rule.FACTORS})
     num = (parts * wts).sum(axis=1, skipna=True)
     den = (parts.notna() * wts).sum(axis=1)
     d["temp"] = np.where(den > 0, num / den, np.nan)
-    d.loc[d["h_pe"].isna(), "temp"] = np.nan      # PE 是主因子，缺 PE 不给温度
+    d.loc[d["T_pe"].isna(), "temp"] = np.nan      # PE 是主因子，缺 PE 不给温度
     return d
 
 

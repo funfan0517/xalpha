@@ -13,6 +13,9 @@
   pe_pb       双估值：50% PE 分位 + 50% PB 分位（港股无 PB → 仅 PE）
   div61       61 红利温度：30% PE + 30% PB + 40% (100−股息率分位)（港股 PB 缺失时按 30/40 归一）
   pe_only     纯 PE 分位（简化派）
+  pb_only     纯 PB 分位（港股无 PB → 退化为 PE 分位，与 pe_pb 港股口径一致）
+  rsi14_only  纯 RSI14 分位（动量派；RSI 高=热）
+  dev250_only 纯年线乖离分位（close/MA250−1，参考 v9_temp5 的 dev 因子）
   spread_only 纯股债利差分位（反号）
   dy_only     纯股息率分位（反号）
   pe_pb_rsi14 35% PE + 35% PB + 30% RSI14分位（新增独立动量维度；PB 缺失时按可用权重归一）
@@ -35,13 +38,16 @@ import factors as F
 
 # 参与排名的候选。abs_div / south 只作参考行（见模块 docstring），不参与综合名次。
 MAIN = ["v13_4d", "pe_pb", "div61", "pe_only", "spread_only", "dy_only",
-        "pe_pb_rsi14", "v13_4d_opt", "div61_opt"]
+        "pe_pb_rsi14", "v13_4d_opt", "div61_opt", "pb_only", "rsi14_only", "dev250_only"]
 REF = ["abs_div", "south"]
 LABEL = {
     "v13_4d": "旧V13四维（利差/股息/PE/RSI分位）",
     "pe_pb": "双估值（PE+PB）",
     "div61": "61 红利（PE+PB+股息率）",
     "pe_only": "纯 PE 分位",
+    "pb_only": "纯 PB 分位（港股无 PB → 退化为 PE）",
+    "rsi14_only": "纯 RSI14 分位",
+    "dev250_only": "纯年线乖离（close/MA250−1 分位）",
     "spread_only": "纯股债利差",
     "dy_only": "纯股息率分位",
     "pe_pb_rsi14": "PE+PB+RSI14分位（35/35/30）",
@@ -69,29 +75,37 @@ def _weighted(parts: pd.DataFrame, weights: dict) -> pd.Series:
 
 
 def heat_frame(d: pd.DataFrame) -> pd.DataFrame:
-    """月度面板 -> 各候选热度（index 与 d 对齐）。"""
-    pct_pb = F.rolling_pct(d["pb"])
+    """月度面板 -> 各候选温度（index 与 d 对齐，全部为统一刻度 0–100）。
+
+    每个因子先由 factors.calibrate_factor 按自身历史分位频率校准到统一温度
+    （T_pe/T_pb/T_rsi/T_dy/T_spread/T_dev250），此处只做加权平均，
+    再进同一张 BANDS/POS_MULT 动作表。south / abs_div 仍为参考行，不参与排名。
+    """
     pct_crowd = F.rolling_pct(d["crowd"], min_n=12)
     pct_vol = F.rolling_pct(d["vol20"], min_n=12)
     pct_dev = F.rolling_pct(d["dev60"], min_n=12)
 
     h = pd.DataFrame(index=d.index)
-    h["v13_4d"] = 0.30 * (100 - d["pct_spread"]) + 0.15 * (100 - d["pct_dy"]) + 0.25 * d["pct_pe"] + 0.30 * d["pct_rsi"]
-    has_pb = pct_pb.notna()
-    h["pe_pb"] = np.where(has_pb, (d["pct_pe"] + pct_pb) / 2.0, d["pct_pe"])
-    h["div61"] = (0.3 * d["pct_pe"] + 0.3 * pct_pb.fillna(0) + 0.4 * (100 - d["pct_dy"])) / (0.7 + 0.3 * has_pb)
-    # 优化候选：RSI14 用分位标准化；第 4 项按 v5_spread 口径换成股债利差
-    # （spread = dy − y10；高利差=冷，故热度 = 100 − pct_spread），港股 y10 用美债锚。
+    h["v13_4d"] = 0.30 * d["T_spread"] + 0.15 * d["T_dy"] + 0.25 * d["T_pe"] + 0.30 * d["T_rsi"]
+    has_pb = d["T_pb"].notna()
+    h["pe_pb"] = np.where(has_pb, (d["T_pe"] + d["T_pb"]) / 2.0, d["T_pe"])
+    h["div61"] = (0.3 * d["T_pe"] + 0.3 * d["T_pb"].fillna(0) + 0.4 * d["T_dy"]) / (0.7 + 0.3 * has_pb)
+    # 优化候选：T_* 已各自校准，第 4 项按 v5_spread 口径换成股债利差（高利差=冷）。
     pool = pd.DataFrame({
-        "pe": d["pct_pe"], "pb": pct_pb,
-        "rsi": d["pct_rsi"], "spread_cold": 100 - d["pct_spread"],
+        "pe": d["T_pe"], "pb": d["T_pb"],
+        "rsi": d["T_rsi"], "spread_cold": d["T_spread"],
     })
     h["pe_pb_rsi14"] = _weighted(pool, {"pe": 0.35, "pb": 0.35, "rsi": 0.30})
     h["v13_4d_opt"] = _weighted(pool, {"pe": 0.25, "pb": 0.25, "rsi": 0.25, "spread_cold": 0.25})
     h["div61_opt"] = _weighted(pool, {"pe": 0.40, "pb": 0.40, "spread_cold": 0.20})
-    h["pe_only"] = d["pct_pe"]
-    h["spread_only"] = 100 - d["pct_spread"]
-    h["dy_only"] = 100 - d["pct_dy"]
+    h["pe_only"] = d["T_pe"]
+    # 纯 PB 候选：港股 930914 无 PB 历史，按 pe_pb 的港股退化口径用 PE 温度补齐，
+    # 否则全 NaN 会让含港股样本的 _common 交集为空（不是投资口径，只为样本可比）。
+    h["pb_only"] = d["T_pb"].fillna(d["T_pe"])
+    h["rsi14_only"] = d["T_rsi"]
+    h["dev250_only"] = d["T_dev250"]
+    h["spread_only"] = d["T_spread"]
+    h["dy_only"] = d["T_dy"]
     h["south"] = (0.4 * (100 - d["pct_spread"]) + 0.3 * pct_crowd
                   + 0.3 * (0.5 * pct_vol + 0.5 * pct_dev))
 

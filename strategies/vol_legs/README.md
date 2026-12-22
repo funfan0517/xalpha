@@ -265,8 +265,13 @@ strategies/vol_legs/
 ├── scan.py        # 每日操作报告 + 信号 JSON + 固定 7 腿名单
 ├── _plot_leg_core.py  # 跨变种共享的单腿图渲染器（各变种 research/_plot_leg.py 只传 SPEC）
 ├── research/      # 跨变种专项研究，**每个研究一个子目录**（脚本 + 该研究的 md/png/jsonl 同放一处）：
-│                  #   leg_rank_v2/（2026-12-20 起唯一保留的对比研究：阶段一逐腿选优 + 阶段二组合优化 +
+│                  #   daily/（**整个 vol_legs 大策略的每日操作管理目录**，2026-12-22 起：
+│                  #     `_board2_positions.py` 按人工指定表 `data/digest/board2/_vol_board2_picks.md`
+│                  #     只算指定策略的今日仓位/指标 → `_vol_board2_positions.json` + 刷新 picks MD；
+│                  #     `_daily_ops.py` 生成每日操作报告 `_daily_ops.md`）、
+│                  #   leg_rank_v2/（2026-12-20 起保留的对比研究：阶段一逐腿选优 + 阶段二组合优化 +
 │                  #            阶段三每日报告；产物按 layer_on/ / layer_off/ / comparison/ 分子目录；
+│                  #            只作研究产物，不再随每日操作重跑；
 │                  #            _combo.py 同尺引擎 + _holds.py Holds 桥 + _leg_rank_adopted.jsonl 采用清单
 │                  #            均从已删除的 leg_rank/ 迁入本目录）、
 │                  #   旧 strategy_compare/ 与 leg_rank/ 已于 2026-12-20 按用户要求删除）、
@@ -729,16 +734,17 @@ v1.4 起作为沪深300 腿的 ERP 数据源，现由 `v4_erp_band/erp.py` 维�
   两目录各含 `_daily_report{,_off}.{md,json}` 与 `charts/_curves_{leg}{,_off}.png`、总图；
   `comparison/` 放开/关层对照脚本与报告。
 - **执行层**：仍统一 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%（`leg_rank_v2/_combo.py::step/lock/metrics`）。
-- **看板**：板块2 `vol_full` 卡直接读 `layer_on/_daily_report.json` 与 `layer_off/_daily_report_off.json`
-  的研究快照，不再走 `_daily_positions.py` 链路（该脚本已随 `leg_rank/` 删除）。
+- **看板**：板块2 `vol_full` 卡主数据源是人工指定表 `data/digest/board2/_vol_board2_picks.md` +
+  `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`（2026-12-22 起每日只按指定策略
+  独立计算今日仓位与指标，不再每日跑 `_leg_rank_v2.py` 全量开/关层对比；需要重算对比报告时手动跑）。
 
 ## 全期口径每日卡（2026-12-20 起简化，替代原 v14–v20 单标的策略）
 
-原 `v14~v20` 七支单标的落地策略目录与 `_top3_bridge.py` 已于 **2026-12-16 删除**。**2026-12-20 用户要求**删除 `research/strategy_compare/` 与 `research/leg_rank/` 两个旧目录，只保留 `leg_rank_v2/` 新版对比产物；板块2 的「全期口径」卡改为直接读 `research/leg_rank_v2` 的开/关层每日报告（研究快照，不再每日重算）。
+原 `v14~v20` 七支单标的落地策略目录与 `_top3_bridge.py` 已于 **2026-12-16 删除**。**2026-12-20 用户要求**删除 `research/strategy_compare/` 与 `research/leg_rank/` 两个旧目录，只保留 `leg_rank_v2/` 新版对比产物；板块2 的「全期口径」卡 2026-12-21 起改读人工指定表 `data/digest/board2/_vol_board2_picks.md`，**2026-12-22 用户要求**每日只按指定策略独立计算（不再每日跑全量开/关层对比）。
 
-- **数据来源**：`research/leg_rank_v2/layer_on/_daily_report.json` 与 `layer_off/_daily_report_off.json`（由 `_leg_rank_v2.py` 开层 / `--off` 关层各跑一次生成），详见 `comparison/_comparison_report.md`。看板**不解析 md**（列宽一改就断）。
-- **看板**：`pipeline/daily_digest.py::parse_vol_full`（key `vol_full`），板块2 唯一出卡。每标的先选「全期最优策略」——即对比报告 5 个非基准策略（波动层、开层单体/组合、关层单体/组合）里全期夏普最高者（并列时 采纳组合 > 单体 > 波动层，开层优先）为主；【仓位与依据】列列出这 5 个策略的今日持仓。基准（买入持有）只作对照不入列。
-- **刷新**：研究快照不与每日操作同步重算；改了 engine / 参数后手动跑 `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py`（开层）与 `--off`（关层）。`run_daily_vol_legs.ps1` 现只跑 `scan.py` 刷新 v0 七腿报告。
+- **数据来源**：人工指定表 `data/digest/board2/_vol_board2_picks.md`（人类维护源）+ `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`。脚本按表里列出的策略从 `_leg_rank_v2.evaluate_leg` 同尺序列取今日仓位与指标，人工组合按 `evaluate_combo` 候选口径独立算出；全量对比报告 `_leg_rank_v2.py`（`layer_on/`、`layer_off/`）只作研究产物，需要时手动跑。看板**不解析 md**（列宽一改就断）。
+- **看板**：`pipeline/daily_digest.py::parse_vol_full`（key `vol_full`），板块2 唯一出卡。每标的第一个策略为主策略（★重点标记、执行），其余为辅策略（仅参考）；所有标的统一把自适应波动层列为辅策略，标普/纳指额外★（仍不执行）。
+- **刷新**：`run_daily_vol_legs.ps1` 第 1 步 `scan.py --force` 刷新七腿行情；第 2 步 `research/daily/_board2_positions.py` 按指定表独立重算今日仓位与指标；第 3 步 `research/daily/_daily_ops.py` 生成整个 vol_legs 的每日操作报告 `_daily_ops.md`；第 4 步 `_board1_positions.py` 同步板块1 总策略卡。改了 engine / 参数后也可手动跑这几步。每日操作统一管理目录 = `strategies/vol_legs/research/daily/`。
 - **执行层**：7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%（`leg_rank_v2/_combo.py::step/lock/metrics`）。
 - **共享文件**：`_combo.py`（同尺引擎）、`_holds.py`（Holds 桥）、`_leg_rank_adopted.jsonl`（采用清单）从已删除的 `leg_rank/` 迁入 `leg_rank_v2/`，仍被永久组合 `combo_timed` 研究复用。
 

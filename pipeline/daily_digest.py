@@ -53,7 +53,7 @@ CFG = os.path.join(_DIR, "strategies.json")
 DB = os.path.join(_ROOT, "data", "digest", "_daily_digest.json")
 HTML = os.path.join(_ROOT, "data", "digest", "_daily_digest.html")
 # strategies.json 原文（collect() 时载入）：个别卡片要跨策略读产物路径，
-# 例如板块2 的全期口径卡按 `_VOL_V2_ON` / `_VOL_V2_OFF` 取 leg_rank_v2 的开/关层报告。
+# 例如板块2 全期口径卡的人工指定表（`_VOL_PICKS_MD` / `_VOL_PICKS_POS`）。
 _DOC = {}
 # 看板卡片图的同目录副本（部分预览器只 serve 与 HTML 同目录的文件）
 _IMG_DIR = os.path.join(_ROOT, "data", "digest", "assets")
@@ -699,7 +699,7 @@ def parse_tech_indicators(_cfg):
         stats += [["最优策略保留", f"{o_n} 只"],
                   ["最优前五平均", f"{o_avg:.0%}"]]
         if ops.get("as_of"):
-            data_labels.append(f"最优策略指数冻结 {ops['as_of']}")
+            data_labels.append(f"最优策略行情 {ops['as_of']}")
     else:
         o_avg = 0.0
 
@@ -847,9 +847,11 @@ def parse_v3_macd_boll(_cfg):
     )
 
 
-# 波动类全期口径卡（板块2 第一张卡）：2026-12-20 起直接读 leg_rank_v2 的开层/关层
-# 每日报告（研究快照，不再每日重算 `_daily_positions.py`）。旧 `research/leg_rank/`
-# 目录已删除；`_combo.py` / `_holds.py` / `_leg_rank_adopted.jsonl` 迁入 leg_rank_v2/。
+# 波动类全期口径卡（板块2 第一张卡）：2026-12-21 起主数据源改为人工指定表
+# `data/digest/board2/_vol_board2_picks.md` + `_board2_positions.py` 生成的
+# `_vol_board2_positions.json`（2026-12-22 起每日只按指定策略独立计算，不再每日重跑全量开/关层对比）。
+# 旧 `research/leg_rank/` 目录已删除；`_combo.py` / `_holds.py` / `_leg_rank_adopted.jsonl` 迁入 leg_rank_v2/。
+# `_VOL_V2_ON`/`_VOL_V2_OFF` 仅供 `_vol_v2_legs()`（旧全量对比读取路径）使用。
 _VOL_V2_ON = "strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json"
 _VOL_V2_OFF = "strategies/vol_legs/research/leg_rank_v2/layer_off/_daily_report_off.json"
 _VOL_V2_REPORT = "strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md"
@@ -866,11 +868,11 @@ _VOL_V2_CACHE = {}
 
 
 def _vol_v2_legs():
-    """读 leg_rank_v2 开/关层报告 -> (as_of, generated, {leg: node})。
+    """（旧全量对比读取路径，2026-12-22 起出卡不再走这里）读 leg_rank_v2 开/关层报告 -> (as_of, generated, {leg: node})。
 
     每个 leg 的 `strats` = 5 个非基准策略（波动层两口径共用 + 开层单体/组合 + 关层单体/组合），
     `best` = 全期最优策略（5 个非基准里夏普最高；并列时 采纳组合 > 单体 > 波动层，开层优先）。
-    板块1（永久组合）与板块2（全期卡）共用这一份口径，避免两边漂移。
+    保留供旧 `_perm_leg_pos` 参考；板块2 现读 `_VOL_PICKS_POS`，板块1 现读 `_PERM1_POS`。
     """
     root = _ROOT
     if root in _VOL_V2_CACHE:
@@ -1237,9 +1239,8 @@ def parse_vol_legs(_cfg):
 
 
 # ---------------------------------------------------------------- 波动类 · 全期口径
-# 2026-12-20：按用户要求简化本卡 —— 每标的先选「全期最优策略」（对比报告 5 个非基准
-# 策略里夏普最高者）为主，【仓位与依据】列列出该标的除基准外 5 个策略的今日仓位。
-# 数据直接读 leg_rank_v2 开/关层每日报告（研究快照），看板**不解析 md**（列宽一改就断）。
+# 2026-12-21 起改为按人工指定表（picks MD）出卡，仓位目录由 `_board2_positions.py` 每日独立计算。
+# 看板**不解析 md**（列宽一改就断），只读 `_vol_board2_positions.json`。
 def _vol_picks():
     """读 data/digest/board2/_vol_board2_picks.md（人工指定表）-> {leg: {main, aux, vol_star}}。
 
@@ -1283,7 +1284,7 @@ def parse_vol_full(_cfg):
             "vol_full", "波动类 · 人工指定策略", None, "待刷新", "none",
             "未找到人工指定表或仓位目录", [],
             note="需先维护 `data/digest/board2/_vol_board2_picks.md`，再跑 "
-                 "`python strategies/vol_legs/research/leg_rank_v2/comparison/_board2_positions.py` "
+                 "`python strategies/vol_legs/research/daily/_board2_positions.py` "
                  "生成 `data/digest/board2/_vol_board2_positions.json` 后在看板显示",
             error="missing " + ", ".join(miss))
     picks = _vol_picks()
@@ -1341,8 +1342,9 @@ def parse_vol_full(_cfg):
     brief = ("人工指定：主策略有仓 " + "、".join(held) if held
              else "人工指定：七腿主策略均空仓")
     badge = f"加 {n_buy} / 减 {n_sell}"
-    # 本卡读的是 leg_rank_v2 研究快照(`as_of` 已在每行 detail 里显示), 本就不与每日操作
-    # 同步重算, 故不按"每日产物"的 4 天阈值挂"⚠ 过期"红标 —— 那会让用户误以为数据坏了。
+    # 本卡由 run_daily_vol_legs.ps1 每日跑 `_board2_positions.py` 按人工指定表独立重算仓位后
+    # 刷新(`as_of` 已在每行 detail 里显示), 正常与每日操作同步；不按"每日产物"的 4 天阈值挂
+    # "⚠ 过期"红标(七腿跨 A股/港股/美股, 各腿收盘日可差 1 天, 避免误报)。
     if missing_specs:
         badge = "⚠ 缺仓位 " + str(len(missing_specs)) + " · " + badge
     note = ("**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**"
@@ -1351,8 +1353,8 @@ def parse_vol_full(_cfg):
             "维护表在 `data/digest/board2/_vol_board2_picks.md`（人类可读源）；今日仓位由 "
             "`_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json` 提供，"
             "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。"
-            "数据来自 `research/leg_rank_v2` 开/关层报告（研究快照，不与每日操作同步重算；"
-            "七腿含 A股/港股/美股，无统一盘中源），详见 "
+            "数据由 `_board2_positions.py` 按人工指定策略每日独立计算（不再每日重跑全量对比；"
+            "七腿含 A股/港股/美股，无统一盘中源），对比报告见 "
             "`research/leg_rank_v2/comparison/_comparison_report.md`。"
             "仓位是**单腿目标**（每腿上限 100%），不是账户组合权重；非投资建议。")
     if missing_specs:
@@ -1365,7 +1367,7 @@ def parse_vol_full(_cfg):
          ["行情截止", str(as_of or "—")]],
         note=note,
         src=_rel(os.path.join(_ROOT, _VOL_PICKS_MD)),
-        data=f"研究快照 {catalog.get('generated') or '—'}（行情 {as_of or '—'}）",
+        data=f"行情 {as_of or '—'}（每日重算）",
         cols=["标的", "主策略（★执行）", "动作", "仓位与依据（含辅策略参考）"],
         all_rows=True,
     )

@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""按 doc/_strategy_rule.md（完整版规则）重跑 V13 候选温度算法（9 候选 × 3 样本）。
+"""按 doc/_strategy_rule.md（完整版规则）重跑 V13 候选温度算法（12 候选 × 3 样本）。
 
-口径：9 个温度候选（abs_div/south 仅参考）、A股4指数 / 含港股5指数 / 7只基金三样本，
+口径：12 个温度候选（abs_div/south 仅参考）、A股4指数 / 含港股5指数 / 7只基金三样本，
 月度再平衡。
 
 实现复用（禁止再抄一份判定逻辑以免口径漂移）：
@@ -117,10 +117,10 @@ def build_md(raw, samples, infos) -> str:
     n_config = sum(1 for s in samples for c in LABELS if s["per"][c]["grade"] == "配置")
     n_obs = sum(1 for s in samples for c in LABELS if s["per"][c]["grade"] == "观察")
     n_adopt = sum(1 for s in samples if (s.get("stage2") or {}).get("adopted"))
-    L = ["# V13 候选温度算法 · 按 doc/_strategy_rule.md 重跑（完整版，9 候选 × 3 样本）", ""]
+    L = [f"# V13 候选温度算法 · 按 doc/_strategy_rule.md 重跑（完整版，{len(LABELS)} 候选 × 3 样本）", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py` · "
-             "规则 `doc/_strategy_rule.md`（9 温度候选 / 3 样本 / 月度温度折扣）。"
+             f"规则 `doc/_strategy_rule.md`（{len(LABELS)} 温度候选 / 3 样本 / 月度温度折扣）。"
              "判定逻辑复用本目录 `engine.py`。")
     L.append("> 模拟结果，非投资建议；研究产物，不进每日看板/调度。")
     L += ["", "## 0. 冻结口径（完整版规则）", ""]

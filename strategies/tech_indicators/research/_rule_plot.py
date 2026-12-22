@@ -8,7 +8,7 @@
 
 口径：只出**开波动层**口径（自适应波动层叠加基准）。
 
-数据来源：rule_full/_rule_full.jsonl（判定字段）+ _frozen_load_index 指数口径冻结快照（2026-12-17）。
+数据来源：rule_full/_rule_full.jsonl（判定字段）+ _frozen_load_index 指数口径最新已收盘快照（每日刷新，不冻结）。
 行情与信号均为 31 只行业主题 ETF 对应的场内指数（价格指数，不含分红；成交量=成分股合计口径），
 非 ETF 实盘口径。四条曲线的逐日仓位由同一批 _sig9 信号 + _rule_compare 的 step/7日FIFO 执行层重算，
 与阶段一、二完全同尺；组合项按 JSONL 的 candidate + components 重建。

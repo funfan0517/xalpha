@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """今日操作：rule_full 阶段三衍生的「最优策略夏普 ≥ 0.6」标的仓位排序表。
 
-口径（完全复用 rule_full/_rule_plot.build_curves，指数口径冻结截至 2026-12-17）：
+口径（完全复用 rule_full/_rule_plot.build_curves，指数口径取最新已收盘日，不冻结）：
 1. 先移除「最优策略夏普 < 0.6」的标的 —— 夏普为选择段**绝对**夏普，
    与 _rule_full.md「逐标的策略总览」同口径（非 Δ）。
 2. 剩余标的列出：最优策略数据表现（夏普/年化/MDD/暴露/换手）、
@@ -10,7 +10,7 @@
    否则 = 今日仓位 × 波动层仓位。
 3. 按总仓位降序排序，前 5 名以 ★ 标注。
 
-「今日仓位」为冻结快照末根（2026-12-17）信号，非实时当日，非 ETF 实盘口径。
+「今日仓位」为最新已收盘末根（见抬头「行情截至」）信号，非实时当日，非 ETF 实盘口径。
 
 产物（相对本文件）：_daily_ops.md。
 模拟结果，非投资建议；前五及仓位已列入每日操作看板板块5（由 research/_board5_positions.py 解析）。
@@ -89,7 +89,8 @@ def _has_vol_layer(short, inherited, arow, code):
 
 
 def main():
-    ind, lk, _idx_meta = index_load()
+    ind, lk, idx_meta = index_load()
+    n_extended = sum(1 for x in idx_meta.values() if x.get("tail_extended"))
     jl = os.path.join(_RULE, "_rule_full.jsonl")
     with io.open(jl, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f if line.strip()]
@@ -129,9 +130,11 @@ def main():
     L.append("# 今日操作 · 最优策略夏普 ≥ 0.6 标的仓位排序")
     L.append("")
     L.append(f"> 生成 {date.today()}；判定取自 `rule_full/_rule_full.jsonl`，"
-             f"仓位复用 `rule_full/_rule_plot.build_curves()`，指数口径冻结截至 {CUTOFF}。")
+             f"仓位复用 `rule_full/_rule_plot.build_curves()`，指数口径行情截至 {CUTOFF}。")
     L.append("> **指数口径**：行情与信号取 31 只行业主题 ETF 对应的场内指数（价格指数，不含分红）；"
-             "非 ETF 实盘口径。「今日仓位」= 冻结快照末根信号，非实时当日。")
+             "非 ETF 实盘口径。「今日仓位」= 最新已收盘末根信号，非实时当日。"
+             + (f"其中 {n_extended} 只指数官方源更新滞后，末根按对应 ETF 日收益率外推补齐到 "
+                f"{CUTOFF}（volume 沿用末根）。" if n_extended else ""))
     L.append("> 模拟结果，非投资建议；前五及仓位已列入每日操作看板板块5（由 research/_board5_positions.py 解析）。")
     L.append("")
     L.append("## 口径说明")

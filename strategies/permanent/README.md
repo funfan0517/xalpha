@@ -372,7 +372,7 @@ python strategies\permanent\_signal.py --capital 2000000     # 按总资产换�
   `bond_cash` / `dividend` 侧见各自 README 的对比表。
 - **刷新**：任一变种回测产物更新后，重跑对应 `backtest.py` 并同步本节数字：
   `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py`（开层）与
-  `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py --off`（关层）刷新研究快照，
+  `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py --off`（关层）刷新每日重算产物，
   `python strategies/bond_cash/v7_risk_budget/backtest.py`、`python strategies/dividend/v4_rsi/backtest.py`。
   本表 vol 腿数字为 2026-12-16 旧 `leg_rank/` 的历史快照，不再有可点开的旧报告；当前看板出处同上一行；债/红利见 `strategies/*/backtest/_*_bt.md`、`dividend/v4_rsi/backtest/_v4_report.md`。
 - **换策略要留痕**：某条腿换了执行策略，本节与 `pipeline/strategies.json` 的 `note`、看板卡片口径说明一起改

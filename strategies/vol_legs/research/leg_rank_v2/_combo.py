@@ -692,7 +692,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
         "- **基线 = 本周第一大节选出的 ★1**（同一把尺子、同一窗口）。合并流程后不再有"
         "「部署时点旧基线」：前三名每轮都随产物重算，E2/MIN2/SW 的定义跟着当轮前三走。"
         "落地交易口径直接取本报告的「落地汇总」：板块2 `vol_full` 卡改读 "
-        "`leg_rank_v2/layer_on/_daily_report.json` 与 `layer_off/_daily_report_off.json` 的研究快照（不再每日重算）。",
+        "`leg_rank_v2/layer_on/_daily_report.json` 与 `layer_off/_daily_report_off.json` 的每日重算产物（随每日操作刷新到最新已收盘）。",
         "- 阈值前的同一批数字见本文件的上一版（git 历史）；"
         "阈值主要削掉小仓位的细碎调整（科创50 / 黄金 / 美股波动层），对 0/1 型信号的策略几乎无影响。",
         "- 引擎隔离：`pipeline/intraday_preview.py::_isolated` 范式，import 与调用都在隔离上下文里"
@@ -868,7 +868,7 @@ def run(tops=None, eng=None, years=None, write=True, out_md=None, out_png=None):
           "年化 / 回撤 / 选择段夏普 / 留出段夏普全部为本次同尺重算值（"
           f"{FEE_SHORT_DAYS} 个自然日锁仓、破锁才收 {FEE_REDEEM:.1%}、空仓 1.40%、预热 "
           f"{WARMUP} 根），与第一段的原生费率数字不可逐位对账。"
-          "落地卡见 `strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md`（板块2 全期口径研究快照）。", "",
+          "落地卡见 `strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md`（板块2 全期口径，每日重算）。", "",
           "| 标的 | 当前采用 | 相对 ★1 | 年化 | 回撤 | 选择段夏普 | 留出段夏普 |",
           "|---|---|---|---:|---:|---:|---:|"]
     for leg, d in detail.items():

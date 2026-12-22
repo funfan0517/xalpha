@@ -4,7 +4,7 @@
 
 「口径」继承 V13 三样本研究（A 股 4 指数合成收益 / 含港股 5 指数合成收益 /
 7 只基金累计净值）：
-  * 候选集 = candidates.MAIN 的 9 个温度算法（abs_div / south 仅参考，不参赛）；
+  * 候选集 = candidates.MAIN 的 12 个温度算法（abs_div / south 仅参考，不参赛）；
   * 三样本 = A 股 4 指数合成收益 / 含港股 5 指数合成收益 / 7 只基金累计净值；
   * 信号 = 温度折扣 0.25/0.5/0.75/1，月度再平衡（strategy_backtest.mult / S.simulate）。
 记账与执行按 doc/_strategy_rule.md §3 的同尺口径（现金 1.40%/年、月频持有>7 日故单边
@@ -58,7 +58,7 @@ SL = _loadmod(os.path.join(_SEL, "engine.py"), "rule_full_engine")
 CASH_ANNUAL = SL.CASH_ANNUAL          # 0.0140
 EXEC_STEP = SL.EXEC_STEP              # 10pp
 BH = "买入持有"
-LABELS = list(C.MAIN)                 # 9 个参赛候选
+LABELS = list(C.MAIN)                 # 12 个参赛候选
 SAMPLES = SL.SAMPLES                  # (name, codes, kind, desc) × 3
 
 def pct(x, nd=2):

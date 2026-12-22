@@ -163,7 +163,7 @@ def _v20_item(name, key, rel, note):
 def _rule_full_ops_item(name, key, rel, note):
     """rule_full 每日操作 MD -> 目录条目（最优策略夏普≥0.60 按总仓位降序，取前五）。"""
     txt = _read(os.path.join(_ROOT, rel.replace("/", os.sep)))
-    m_cut = re.search(r"冻结截至\s*(\d{4}-\d{2}-\d{2})", txt)
+    m_cut = re.search(r"行情截至\s*(\d{4}-\d{2}-\d{2})", txt)
     as_of = m_cut.group(1) if m_cut else None
     m_gen = re.search(r"生成\s*(\d{4}-\d{2}-\d{2})", txt)
     generated = m_gen.group(1) if m_gen else str(date.today())
@@ -252,7 +252,7 @@ def run():
     as_of = max(dates) if dates else None
     data = " · ".join(
         (f"V20 行情 {it.get('as_of')}" if it.get("key") == "v20_vol_layer"
-         else f"最优策略指数冻结 {it.get('as_of')}")
+         else f"最优策略行情 {it.get('as_of')}")
         for it in items if it.get("as_of"))
     catalog = dict(
         generated=str(date.today()),

@@ -2,8 +2,8 @@
 """按 doc/_strategy_rule.md（新版对比规则）重跑 9 策略 × 31 行业指数对比（两阶段 + 阶段三绘图）。
 
 数据口径：**指数口径** —— 31 只行业主题 ETF 对应的场内指数（复用
-research/strategy_compare/_rule_compare_index.py 的取数与指标口径；冻结截至 2026-12-17；
-本地快照 rule_full/_index_klines.json）。非 ETF 实盘口径：价格指数不含分红，成交量为
+research/strategy_compare/_rule_compare_index.py 的取数与指标口径；每日取最新已收盘日，
+不冻结；快照 rule_full/_index_klines.json 落后时自动联网补齐）。非 ETF 实盘口径：价格指数不含分红，成交量为
 成分股合计口径，v4/v6/v17 量能判断与 v17 按 ETF 代码配置的参数未按指数重标。
 
 实现复用 research/strategy_compare/_rule_compare.py 的 evaluate_stage1/evaluate_stage2
@@ -74,7 +74,7 @@ def build_md(s1, s2, meta):
     txt = txt.replace(
         f"> 生成 {date.today()}",
         f"> 生成 {date.today()}（本目录 `_rule_full.py` 复跑；判定逻辑 imports `_rule_compare.py`；"
-        f"指数口径：行情与信号取 31 只行业主题 ETF 对应的场内指数，冻结截至 {CUTOFF}）")
+        f"指数口径：行情与信号取 31 只行业主题 ETF 对应的场内指数，行情截至 {CUTOFF}）")
     txt = txt.replace(
         "模拟结果，非投资建议；研究产物，不进每日看板/调度。",
         "模拟结果，非投资建议；研究产物，不进每日看板/调度。\n"

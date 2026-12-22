@@ -12,7 +12,7 @@
       "key": "vol",
       "title": "波动类资产 · 全期口径",
       "desc": "**人工指定策略**（2026-12-21 用户指定）按 `data/digest/board2/_vol_board2_picks.md`：每标的第一个策略为主策略（★重点标记、执行，决定动作/仓位），其余为辅策略（仅参考、不执行）；所有标的统一把自适应波动层列为辅策略，标普500/纳指100 的波动层额外★标记（仍不执行）。",
-      "note": "**2026-12-20 改版（用户要求）**：删除 `research/strategy_compare/` 与 `research/leg_rank/` 目录，只保留 `leg_rank_v2/` 新版对比产物；板块2 全期卡改读其开/关层每日报告，简化为「最优策略 + 5 策略仓位」。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%；研究快照不与每日操作同步重算。**2026-11-23 改版**：板块2 移除主策略「波动资产（仓位带）」卡（card=false，产物仍由 `run_daily_vol_legs.ps1` 刷新）；旧的 v2/v3/v4/v6/v9/v12 也早已撤出看板。 **2026-12-21 改版**：板块2 全期卡由自动「全期最优」改为读人工指定表 （用户指定，覆盖自动判定）；今日仓位读  生成的 ，改指定表后需重跑该脚本 +  + 。 **2026-12-21 改版**：板块2 全期卡由自动「全期最优」改为读人工指定表 `data/digest/board2/_vol_board2_picks.md`（用户指定，覆盖自动判定）；今日仓位读 `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`，改指定表后需重跑该脚本 + `daily_digest.py` + `intraday_preview.py`。"
+      "note": "**2026-12-22 改版（用户要求）**：不再每日重跑 `_leg_rank_v2.py` 全量开/关层对比；每日操作统一归口 `strategies/vol_legs/research/daily/`（`_board2_positions.py` 按人工指定表只算指定策略 + `_daily_ops.py` 生成整个 vol_legs 的每日操作报告）；`run_daily_vol_legs.ps1` 改为 4 步（scan → `_board2_positions.py` → `_daily_ops.py` → `_board1_positions.py`）；`_board2_positions.py` 独立计算表里指定的策略/组合/波动层，不再依赖两份每日报告。**2026-12-21 改版**：板块2 全期卡由自动「全期最优」改为读人工指定表 `data/digest/board2/_vol_board2_picks.md`（用户指定，覆盖自动判定）；今日仓位读 `_board2_positions.py` 生成的 `data/digest/board2/_vol_board2_positions.json`，改指定表后需重跑该脚本 + `daily_digest.py` + `intraday_preview.py`。**2026-12-20 改版（用户要求）**：删除 `research/strategy_compare/` 与 `research/leg_rank/` 目录，只保留 `leg_rank_v2/` 新版对比产物。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%；2026-12-22 起随每日操作重算到最新已收盘，不再冻结。**2026-11-23 改版**：板块2 移除主策略「波动资产（仓位带）」卡（card=false，产物仍由 `run_daily_vol_legs.ps1` 刷新）；旧的 v2/v3/v4/v6/v9/v12 也早已撤出看板。"
     },
     {
       "no": 3,
@@ -434,19 +434,19 @@
     },
     "vol_full": {
       "name": "波动类 · 全期口径（最优策略与对比仓位）",
-      "source_methodology": "2026-12-20 简化卡: 直接读 strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json 与 layer_off/_daily_report_off.json（对比报告口径）。每标的先选 5 个非基准策略（自适应波动层/开层单体/开层组合/关层单体/关层组合）中全期夏普最高者为最优策略，仓位与依据列出这 5 个策略的执行仓位；同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。旧 research/leg_rank/ 目录已删除，_combo.py/_holds.py/_leg_rank_adopted.jsonl 迁入 leg_rank_v2/。研究快照，不与每日操作同步重算。",
+      "source_methodology": "2026-12-21 人工指定卡：主数据源 data/digest/board2/_vol_board2_picks.md（用户指定策略，覆盖自动判定），今日仓位与指标由 _board2_positions.py 按表里列出的策略独立计算（_leg_rank_v2.evaluate_leg / evaluate_combo 同尺口径，7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%）写入 data/digest/board2/_vol_board2_positions.json。2026-12-22 起不再每日重跑 _leg_rank_v2.py 全量开/关层对比，只算指定策略；全量对比报告仍可手动重跑留作研究。",
       "daily": {
         "enabled": true,
         "enabled_note": "2026-12-20 用户要求删除 leg_rank/ 与 strategy_compare/ 目录，板块2 全期卡改读 leg_rank_v2 研究产物并简化为「最优策略 + 5 策略仓位」",
         "block": "vol",
         "codes": [],
         "runner": "run_daily_vol_legs.ps1",
-        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 只跑 scan.py 刷新 v0 七腿报告（全期卡改读 leg_rank_v2 研究快照，不再每日重算）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
-        "signal_json": "strategies/vol_legs/research/leg_rank_v2/layer_on/_daily_report.json",
-        "signal_report": "strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md",
-        "automation": "(重跑 leg_rank_v2 研究脚本时刷新；不随每日操作)"
+        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 跑 scan.py 刷新 v0 七腿行情 + research/daily/_board2_positions.py（只按人工指定表算指定策略）+ research/daily/_daily_ops.py（生成 vol_legs 每日操作报告）+ _board1_positions.py（每日刷新到最新已收盘，不再冻结；不再每日跑 leg_rank_v2 全量对比）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
+        "signal_json": "data/digest/board2/_vol_board2_positions.json",
+        "signal_report": "data/digest/board2/_vol_board2_picks.md",
+        "automation": "(随每日操作 run_daily_vol_legs.ps1 重算刷新)"
       },
-      "note": "2026-12-20 起本卡按用户要求简化：每标的先按对比报告选出「全期最优策略」（5 个非基准策略里夏普最高者，并列时 采纳组合 > 单体 > 波动层、开层优先），【仓位与依据】列列出该标的除基准外 5 个策略的今日仓位。数据直接读 research/leg_rank_v2 开/关层每日报告（研究快照，非每日重算），详见 comparison/_comparison_report.md。同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；仓位是单腿目标，不是组合权重。",
+      "note": "2026-12-21 起按用户要求改为读人工指定表 data/digest/board2/_vol_board2_picks.md：每标的第一个策略为主策略（★执行，决定动作与仓位），其余为辅策略（仅参考）；所有标的统一列自适应波动层为辅，标普500/纳指100 波动层额外★（仍不执行）。今日仓位由 _board2_positions.py 按指定策略独立计算（2026-12-22 起每日只算指定策略，不再每日跑全量对比），同尺口径 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓货基 1.40%；仓位是单腿目标，不是组合权重。全量对比报告见 research/leg_rank_v2/comparison/_comparison_report.md（研究产物，需要时手跑）。",
       "pipeline_mode": "summary"
     },
     "v22_boll_rsi_reversion": {

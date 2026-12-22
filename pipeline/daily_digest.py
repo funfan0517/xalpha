@@ -608,7 +608,7 @@ def _v20_row_from_item(it):
         items.append(txt)
     avg = float(it.get("avg_state") or 0)
     n = int(it.get("n_legs") or len(it.get("legs") or []))
-    detail = "、".join(items) + f"\n{n} 只平均仓位 {avg:.0%}（按现仓从高到低）"
+    detail = "\n".join(items) + f"\n{n} 只平均仓位 {avg:.0%}（按现仓从高到低）"
     return _row(_V20_ROW_KEY, f"{n} 只 · 平均仓位 {avg:.0%}", "hold", "仓位前五", detail)
 
 
@@ -631,7 +631,7 @@ def _rule_full_row_from_item(it):
     n = int(it.get("n_kept") or len(it.get("legs") or []))
     sharp = float(it.get("sharpe_min") or 0.6)
     dropped = int(it.get("n_dropped") or 0)
-    detail = ("、".join(items)
+    detail = ("\n".join(items)
               + f"\n{n} 只（最优策略夏普≥{sharp:.2f}，剔除 {dropped} 只）按总仓位降序；"
               + f"前五平均总仓位 {avg:.1%}")
     return _row(_RULE_OPS_ROW_KEY, f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
@@ -1327,7 +1327,8 @@ def parse_vol_full(_cfg):
         label = f"{pk['name']} `{code}`" if code else str(pk["name"])
 
         # 主策略：★重点、执行（粗体）；辅策略：仅参考不执行；自适应波动层统一列辅
-        main_pos = f"**★ {main_spec} {today:.0%}**（执行）"
+        main_cell = f"**★ {main_spec}**（执行）"
+        pos_cell = f"**{today:.0%}**"
         aux_bits = []
         for sp in pk["aux"]:
             ad = lookup(leg, sp)
@@ -1340,8 +1341,16 @@ def parse_vol_full(_cfg):
             if pk.get("vol_star"):
                 vtxt = f"**★ {vtxt}**"
             aux_bits.append(vtxt)
-        detail = f"`{as_of}` 收盘 · 主 {main_pos}" + (" · 辅 " + " · ".join(aux_bits) if aux_bits else "")
-        rows.append(_row(label, f"★ {main_spec}", act, alab, detail))
+        aux_cell = " · ".join(aux_bits) if aux_bits else "—"
+        detail = f"`{as_of}` 收盘 · 主 {main_cell} {pos_cell}" + (" · 辅 " + aux_cell if aux_bits else "")
+        rows.append(_row(
+            label, f"★ {main_spec} {today:.0%}", act, alab, detail,
+            cells=[{"v": label, "cls": "c"},
+                   {"v": main_cell, "cls": "n"},
+                   {"v": pos_cell, "cls": "num"},
+                   {"v": alab, "cls": f"a {act}"},
+                   {"v": aux_cell, "cls": "d"}],
+        ))
 
     tone = "buy" if n_buy else ("sell" if n_sell else "none")
     brief = ("人工指定：主策略有仓 " + "、".join(held) if held
@@ -1374,7 +1383,8 @@ def parse_vol_full(_cfg):
         note=note,
         src=_rel(os.path.join(_ROOT, _VOL_PICKS_MD)),
         data=f"行情 {as_of or '—'}（每日重算）",
-        cols=["标的", "主策略（★执行）", "动作", "仓位与依据（含辅策略参考）"],
+        cols=["标的", "主策略（★执行）", "仓位", "动作", "辅策略（参考）"],
+        col_cls=["", "", "num", "", "h-d"],
         all_rows=True,
     )
 

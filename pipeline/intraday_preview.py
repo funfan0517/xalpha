@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -281,7 +282,9 @@ def preview_growth_div(rt):
     m0.datamod.load_wide = patched_loader(m0.datamod.load_wide)
     m0.OUT_MD = _tpath("strategies/growth_div_rotation/v0/daily/_signal_report.md")
     m0.OUT_JSON = _tpath("strategies/growth_div_rotation/v0/daily/_gd_signal.json")
-    with _argv(["scan"]):
+    # v0 已下板(card=false), 预演不再出卡, 只重算进临时树供自检。它 scan.py 末尾 print(txt)
+    # 会把整份"明日建议"打到日志, 与正式版 v5 的口径并列时容易被误读成冲突信号, 故静默 stdout。
+    with _argv(["scan"]), contextlib.redirect_stdout(io.StringIO()):
         m0.main()
 
     # v5

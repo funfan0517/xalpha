@@ -12,11 +12,11 @@
       "strat": "成长/红利轮动 v5",
       "data_source": "strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json",
       "as_of": "2026-12-21",
-      "generated": "2026-12-22 08:35",
+      "generated": "2026-12-22 09:40",
       "signal": {
         "strategy": "growth_div_rotation/v5_vol_target",
         "as_of": "2026-12-21",
-        "generated": "2026-12-22 08:35",
+        "generated": "2026-12-22 09:40",
         "bars": 4021,
         "start": "2010-06-01",
         "R": 0.4278,

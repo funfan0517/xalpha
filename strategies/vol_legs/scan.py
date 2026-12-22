@@ -589,12 +589,10 @@ def main():
                 print(f"[warn] 指数刷新部分失败(用缓存): {fails}")
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] 指数刷新失败, 沿用缓存: {type(exc).__name__}: {exc}")
-        try:
-            latest, fails = data.refresh_us()
-            if fails:
-                print(f"[warn] 美股指数刷新部分失败(用缓存): {fails}")
-        except Exception as exc:  # noqa: BLE001
-            print(f"[warn] 美股指数刷新失败, 沿用缓存: {type(exc).__name__}: {exc}")
+        # 美股短库 `_us_index_klines.json` 自 2026-11-16 起已不是任何策略的信号源
+        # (信号统一走 `_global_index_klines.json`, 上面 refresh_global_index 已刷),
+        # 故不再每日 refresh_us() —— 雪球 token 失效时它会刷出误导性的"刷新失败"告警。
+        # 需要手动对照时仍可跑 `python strategies/vol_legs/data.py --refresh-us`。
 
     ind = data.indicators_all()
     gates, fomc = data.gates(ind["gold"].index)

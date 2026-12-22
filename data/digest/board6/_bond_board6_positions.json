@@ -12,11 +12,11 @@
       "strat": "V7 门派风险预算",
       "data_source": "strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json",
       "as_of": "2026-12-21",
-      "generated": "2026-12-22 08:36",
+      "generated": "2026-12-22 09:41",
       "signal": {
         "strategy": "V7 · 门派风险预算（ERC）",
         "as_of": "2026-12-21",
-        "generated": "2026-12-22 08:36",
+        "generated": "2026-12-22 09:41",
         "source_methodology": "等风险贡献（ERC）+ 硬约束；四门派分类对齐《债券种类手册》",
         "switches": {
           "rate_band": false,

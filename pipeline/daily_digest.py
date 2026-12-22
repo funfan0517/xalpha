@@ -1341,13 +1341,8 @@ def parse_vol_full(_cfg):
     brief = ("人工指定：主策略有仓 " + "、".join(held) if held
              else "人工指定：七腿主策略均空仓")
     badge = f"加 {n_buy} / 减 {n_sell}"
-    try:
-        gap = (datetime.now().date()
-               - datetime.strptime(str(as_of), "%Y-%m-%d").date()).days
-        if gap > 4:
-            badge = f"⚠ 过期 {gap} 天 · {badge}"
-    except (TypeError, ValueError):
-        pass
+    # 本卡读的是 leg_rank_v2 研究快照(`as_of` 已在每行 detail 里显示), 本就不与每日操作
+    # 同步重算, 故不按"每日产物"的 4 天阈值挂"⚠ 过期"红标 —— 那会让用户误以为数据坏了。
     if missing_specs:
         badge = "⚠ 缺仓位 " + str(len(missing_specs)) + " · " + badge
     note = ("**人工指定策略卡**（2026-12-21 用户指定，基于新版规则对比）：每标的**第一个策略为主策略**"

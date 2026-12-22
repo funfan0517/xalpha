@@ -264,6 +264,10 @@ def refresh(legs=None, codes=None, start=START):
         try:
             node, used_qq = _fetch(code, start)
             if used_qq:
+                # 腾讯偶发把某天的 close 写成数量级错误（实测 2026-12-21 us.NDX 返回 10.19，
+                # 前一日 27826.76）。脏 bar 一旦入库会毁掉 MA250/RSI/回撤且不报错，
+                # 故新增 bar 相对旧末根偏离 >50% 一律判回退源异常、整码跳过（保留旧库）。
+                _guard_jump(code, old, node)
                 # 腾讯 close/OHL 与雪球逐值一致（实测），但 volume 口径不同（美股/港股尤甚）。
                 # v12 的 rvol 吃的是同一列，故按重叠日期的中位比例把**新增**量校准到旧库口径。
                 k = _volume_factor(old, node)
@@ -324,6 +328,29 @@ def _merge_node(old, new, vol_factor=1.0):
         for k in ("dates",) + tuple(cols):
             out[k] = [out[k][i] for i in order]
     return out
+
+
+def _guard_jump(code, old, new, max_jump=0.5):
+    """回退源脏数据闸门：新增 bar 相对旧末根 close 跳变 >max_jump 即抛错（不静默入库）。
+
+    雪球 cookie 失效时回退腾讯，腾讯偶发单日 close 数量级错误（实测 us.NDX 的 12-21
+    写成 10.19，前一日 27826.76）。指数/ETF 单日不可能腰斩或翻倍，故用旧末根做锚；
+    旧库无历史（首次 bootstrap）时不校验，避免误伤正常首取。
+    """
+    if not old or not old.get("dates") or not old.get("close"):
+        return
+    anchor = old["close"][-1]
+    if anchor is None or anchor <= 0:
+        return
+    for d, c in zip(new.get("dates") or [], new.get("close") or []):
+        if c is None:
+            continue
+        if d in old["dates"]:          # 重叠日以旧库为准，不参与校验
+            continue
+        if abs(c / anchor - 1) > max_jump:
+            raise RuntimeError(
+                f"{code} 回退源 {d} close={c} 相对旧末根 {old['dates'][-1]}={anchor} "
+                f"跳变 {abs(c / anchor - 1):.0%}>{max_jump:.0%}，判为脏数据，拒绝入库")
 
 
 # ---------------------------------------------------------------- 读取

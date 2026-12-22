@@ -6,7 +6,7 @@
 # V9 标的池: 6 只(有 etf.run 等权真实 PE/PB 的标的)
 #  规则: 五因子估值温度(利差 35/PE 20/PB 16/乖离 15/位置 14); 只出「逐只档位 + 额度参考」, 不调仓位
 # 2026-11-25 用户要求「和看板无关的策略不要执行」: 只跑看板要读的两份 json ——
-#   V4 daily.py（内部已调 fit 并写 _v4_fit.json）与 V9 daily.py。
+#   V4 daily.py（内部已调 fit 并写 _v4_fit.json）与 V9 daily.py；随后生成板块4 仓位目录。
 # 逐标的图 / dashboard HTML / 独立 fit.py 都不进看板，不再每日跑；需要时手动:
 #   python strategies\dividend\v4_rsi\chart.py
 #   python strategies\dividend\v4_rsi\dashboard.py
@@ -17,6 +17,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 # python 的 logger.warning 走 stderr; PS 5.1 在 $ErrorActionPreference="Stop" 下会把 native
 # 命令的 stderr 当成 terminating error 直接中断脚本(2026-11-09 「561060 赎回费信息异常」这条
@@ -31,20 +33,26 @@ function Invoke-Py {
     return $LASTEXITCODE
 }
 
-Write-Host "[1/2] V4 RSI14 timing signal (10-fund dividend pool, hold only top-2)..."
+Write-Host "[1/3] V4 RSI14 timing signal (10-fund dividend pool, hold only top-2)..."
 $rc = Invoke-Py strategies\dividend\v4_rsi\daily.py --refresh
 if ($rc -ne 0) { throw "dividend v4 signal failed (exit $rc)" }
 
 Write-Host ""
-Write-Host "[2/2] V9 five-factor valuation temperature (6-fund dividend pool)..."
+Write-Host "[2/3] V9 five-factor valuation temperature (6-fund dividend pool)..."
 $rc = Invoke-Py strategies\dividend\v9_temp5\daily.py --refresh
 if ($rc -ne 0) { throw "dividend v9 daily failed (exit $rc)" }
+
+Write-Host ""
+Write-Host "[3/3] 生成板块4 仓位目录 (data\digest\board4\_div_board4_positions.json)..."
+$rc = Invoke-Py strategies\dividend\research\_board4_positions.py
+if ($rc -ne 0) { throw "board4 positions failed (exit $rc)" }
 
 Write-Host ""
 Write-Host "Done."
 Write-Host "  V4 signal: strategies\dividend\v4_rsi\daily\_v4_signal.md ; JSON: strategies\dividend\v4_rsi\daily\_v4_signal.json"
 Write-Host "  V4 fit:    strategies\dividend\v4_rsi\daily\_v4_fit.json （daily.py 内已写）"
 Write-Host "  V9 signal: strategies\dividend\v9_temp5\daily\_v9_signal.md ; JSON: strategies\dividend\v9_temp5\daily\_v9_signal.json"
+Write-Host "  板块4     : data\digest\board4\_div_board4_picks.md + _div_board4_positions.json"
 Write-Host "[i] V4 is a MONTH-END timing strategy: confirmed at month-end close, trade next open; intra-month output is preview only."
 Write-Host "[i] V9 is a 'valuation thermometer' (贵不贵), NOT a timing/position signal; use it for 加/减仓额度参考."
 Write-Host "[i] 逐标的图 / dashboard HTML / 独立 fit.py 不进看板, 手动命令见本脚本头注释."

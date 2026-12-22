@@ -2,15 +2,16 @@
 # -*- coding: utf-8 -*-
 """V13 完整版规则（rule_full）的口径引擎。
 
-「口径」继承 research/v13_research/_v13_research.md：
+「口径」继承 V13 三样本研究（A 股 4 指数合成收益 / 含港股 5 指数合成收益 /
+7 只基金累计净值）：
   * 候选集 = candidates.MAIN 的 9 个温度算法（abs_div / south 仅参考，不参赛）；
   * 三样本 = A 股 4 指数合成收益 / 含港股 5 指数合成收益 / 7 只基金累计净值；
   * 信号 = 温度折扣 0.25/0.5/0.75/1，月度再平衡（strategy_backtest.mult / S.simulate）。
 记账与执行按 doc/_strategy_rule.md §3 的同尺口径（现金 1.40%/年、月频持有>7 日故单边
-成本 0、10pp 总暴露阈值），与 v13_select/select.py、v13_pick/pick.py 逐位一致。
+成本 0、10pp 总暴露阈值），与 rule_full/engine.py、rule_full/pick.py 逐位一致。
 
 本模块只做「数据 / 执行 / 组合重建 / 序列化」共用件，不含任何判定逻辑；
-判定在 rule_full/_rule_full.py 内实现（复用 research/v13_select/select.py）。
+判定在 rule_full/_rule_full.py 内实现（复用 rule_full/engine.py）。
 """
 from __future__ import annotations
 
@@ -27,8 +28,8 @@ _RES = _HERE
 _V13 = os.path.dirname(_RES)                                    # v13_divtemp
 _STRAT = os.path.dirname(_V13)                                  # dividend
 _ROOT = os.path.dirname(os.path.dirname(_STRAT))                # 仓库根
-_SEL = os.path.join(_RES, "v13_select")                         # 完整版判定引擎
-_PICK = os.path.join(_RES, "v13_pick")                          # 切段/工具
+_SEL = os.path.join(_RES, "rule_full")                       # 完整版判定引擎（本地 engine.py）
+_PICK = _SEL                                                 # 切段/工具（本地 pick.py）
 for _p in (_RES, _SEL, _PICK, _V13, _STRAT, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -38,7 +39,7 @@ import factors as F  # noqa: E402
 import rule  # noqa: E402
 import strategy_backtest as S  # noqa: E402
 import candidates as C  # noqa: E402
-import pick as PK  # noqa: E402   （_common/_split/_fmt/_sg）
+import pick as PK  # noqa: E402   （rule_full/pick.py: _common/_split/_fmt/_sg）
 
 
 def _loadmod(path, name):
@@ -50,8 +51,8 @@ def _loadmod(path, name):
     return mod
 
 
-# 完整版判定/执行/组件的权威实现（v13_select/select.py）；以别名避开标准库 select
-SL = _loadmod(os.path.join(_SEL, "select.py"), "v13_select_engine")
+# 完整版判定/执行/组件的本地实现（rule_full/engine.py）；以别名避开标准库 select
+SL = _loadmod(os.path.join(_SEL, "engine.py"), "rule_full_engine")
 
 # ---------------------------------------------------------------- 口径常量（透传，不另立）
 CASH_ANNUAL = SL.CASH_ANNUAL          # 0.0140

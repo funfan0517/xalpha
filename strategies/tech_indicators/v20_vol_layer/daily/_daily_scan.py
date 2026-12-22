@@ -58,6 +58,7 @@ def leg_view(leg, refreshed, fails):
     tgt = vl.target_now(leg)
 
     d_sig = sig.index[-1]
+    nav_date = nav.index[-1].date().isoformat()
     state_now = float(st.iloc[-1])
     last = dec[-1] if dec else None
     # 目标变化若落在最后一根净值日之后（信号比数据新），这笔就还没成交 -> 待办
@@ -78,7 +79,7 @@ def leg_view(leg, refreshed, fails):
     return dict(
         leg=leg, name=cfg["name"], band=float(cfg["band"]),
         exec=cfg["exec"], exec_name=cfg["exec_name"], signal=cfg["idx"],
-        nav_date=nav.index[-1].date().isoformat(), sig_date=d_sig.date().isoformat(),
+        nav_date=nav_date, sig_date=d_sig.date().isoformat(),
         nav=float(nav.iloc[-1]), close=float(sig.iloc[-1]),
         vol=v, tv=tv_now, er_fast=er_now, gate=gate_now, scale=tv_now / v,
         target=tgt, state=state_now, level=vl.level_name(state_now), pending=pending,
@@ -86,17 +87,26 @@ def leg_view(leg, refreshed, fails):
                 "上调 → " if pending is not None else "维持") +
                (vl.level_name(pending) if pending is not None else ""),
         thr_down=nxt, thr_up=up,
-        fresh=_fresh(leg, refreshed, fails),
+        fresh=_fresh(leg, refreshed, fails, nav_date),
         ops=[dict(date=o["date"].date().isoformat(), kind=o["kind"],
                   frm=o["frm"], to=o["to"]) for o in recent],
     )
 
 
-def _fresh(leg, refreshed, fails):
+def _fresh(leg, refreshed, fails, data_date=None):
+    """新鲜度标注：先看刷新异常，再按**该标的末日**与「已收盘基准」比对。
+
+    上游「没给新 bar」不会进 `fails`（`_refresh_data.refresh` 只记取数异常），
+    所以只看 `fails` 会把停在 12-18 的标的标成「✅已刷新」；必须逐只比日期。
+    """
     if leg in fails:
         return f"⚠️行情刷新失败({leg})，用缓存"
     if not refreshed:
         return "·未刷新(本地缓存)"
+    import _refresh_data  # noqa: PLC0415  data/tools 已在 sys.path（vl.vdata 引入）
+    exp = _refresh_data.expected_closed()
+    if data_date and data_date < exp:
+        return f"⚠️陈旧({data_date}，基准 {exp})"
     return "✅已刷新"
 
 

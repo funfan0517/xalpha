@@ -17,6 +17,8 @@ param(
 $ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
 $env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 # -File 调用时 "a,b" 会作为单个字符串传入，这里补一次拆分，
 # 否则 README 里的 `-Only tech_indicators,vol_legs` 实际匹配到 0 个策略。

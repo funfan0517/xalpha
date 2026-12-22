@@ -20,7 +20,7 @@
 | 成长/红利轮动 v5 | gd_v5 | strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json | R 水位 + 双侧 MA200 + 18% 波动率目标，三资产权重 |
 
 <!-- AUTO-DATA:BEGIN 由 _board3_positions.py 生成，勿手改 -->
-> 自动生成 2026-12-21 · 信号日 2026-12-10 · 数据源 `strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json`（成长/红利轮动 v5）。
+> 自动生成 2026-12-22 · 信号日 2026-12-21 · 数据源 `strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json`（成长/红利轮动 v5）。
 
 ## 已解析信号（成长/红利轮动 v5 · 成长 / 红利 / 现金）
 
@@ -30,7 +30,7 @@
 | 红利（中证红利） | 49% | 49% | — | 维持 49% |
 | 现金（货基/短债） | 51% | 51% | — | 维持 51% |
 
-> R 0.4239（0.35~0.65 保持原侧）· 缩放 98%（目标波动 18%）· 已实现波动 10.0% · 距上次调仓 5 日 · 明日动作：不动（创业板指/中证红利破 MA200）
+> R 0.4278（0.35~0.65 保持原侧）· 缩放 98%（目标波动 18%）· 已实现波动 9.7% · 距上次调仓 12 日 · 明日动作：不动（创业板指/中证红利破 MA200）
 
 ## 最近调仓
 

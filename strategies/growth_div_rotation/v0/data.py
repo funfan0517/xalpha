@@ -60,10 +60,54 @@ def _sh(code):
 DEFAULT_START = "2010-06-01"
 
 
+def _fetch_qq(code, start=DEFAULT_START):
+    """雪球 cookie 失效时的腾讯 fqkline 回退源 -> DataFrame(date, close)。
+
+    腾讯前复权日线列序为 `date,open,close,high,low,volume`，单次最多 640 根，
+    向前分页直到覆盖 `start`；符号由 `rule.index_prefix` 决定（SZ399006 -> sz399006）。
+    """
+    import datetime as _dt
+    import requests
+
+    sym = _sh(code).lower()
+    beg = (start or DEFAULT_START).replace("-", "")
+    beg_date = f"{beg[:4]}-{beg[4:6]}-{beg[6:]}"
+    rows = []
+    end_date = None
+    for _ in range(30):
+        cur = end_date or ""
+        r = requests.get(
+            "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
+            params={"param": f"{sym},day,{beg_date},{cur},640,qfq"},
+            headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.qq.com/"},
+            timeout=20,
+        )
+        node = (r.json().get("data") or {}).get(sym) or {}
+        part = node.get("qfqday") or node.get("day") or []
+        if not part:
+            break
+        rows = part + rows
+        if len(part) < 640:
+            break
+        first = str(part[0][0])
+        if first <= beg_date:
+            break
+        end_date = (_dt.datetime.strptime(first, "%Y-%m-%d") - _dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    if not rows:
+        raise RuntimeError(f"{code} 腾讯返回空")
+    return pd.DataFrame({"date": [x[0] for x in rows], "close": [float(x[2]) for x in rows]})
+
+
 def fetch_index(code, start=DEFAULT_START):
-    """单指数日线 -> DataFrame(date, close)。"""
+    """单指数日线 -> DataFrame(date, close)；先雪球，cookie/反爬失效回退腾讯 fqkline。"""
     import xalpha as xa
-    df = xa.get_daily(_sh(code), start=start)
+    df = None
+    try:
+        df = xa.get_daily(_sh(code), start=start)
+    except Exception:                     # noqa: BLE001 - 雪球 token 失效/反爬时走回退源
+        df = None
+    if df is None or not len(df):
+        df = _fetch_qq(code, start=start)
     df = df.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
     df["date"] = pd.to_datetime(df["date"])
     return df[["date", "close"]].astype({"close": float})

@@ -89,29 +89,29 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 
 | 板块 | 策略 | 每日 runner | 产物（`daily.signal_report`） |
 |---|---|---|---|
-| 1 | permanent | `run_daily_permanent.ps1` | `strategies/permanent/daily/_permanent_report.md` |
-| 2 | vol_full（出卡 · 持有家族调度权） | （不随每日操作重算；重跑 `python strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` 及 `--off` 时刷新研究快照） | `strategies/vol_legs/research/leg_rank_v2/comparison/_comparison_report.md`（全期口径七腿最优策略与对比仓位） |
+| 1 | permanent | （空，`daily.runner=""` → 本卡只读其它策略产物与 `data/digest/board1/_core_board1_positions.json`，不随每日操作跑；`_permanent_signal.json` base 快照需要时手跑 `run_daily_permanent.ps1`） | `strategies/permanent/daily/_permanent_report.md`（不随每日操作刷新） |
+| 2 | vol_full（出卡 · 持有家族调度权） | `run_daily_vol_legs.ps1`（1 步：`scan.py --force` 刷新七腿指数库与黄金长库；板块2 卡改读人工指定表 `data/digest/board2/_vol_board2_picks.md` + `_vol_board2_positions.json`，不与每日操作同步重算研究快照） | `strategies/vol_legs/daily/_vol_legs_report.md`（板块2 卡：`data/digest/board2/_vol_board2_picks.md`） |
 | 2 | vol_legs | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_vol_legs.ps1` 第 1 步生成，调度权在 vol_full） | `strategies/vol_legs/daily/_vol_legs_report.md` |
 | 2 | v3_macd_boll | （空，`daily.enabled=false` → 不再随每日操作跑；手跑 `v3_macd_boll/daily/_daily_scan.py`） | `strategies/vol_legs/v3_macd_boll/daily/_v3_macd_boll_daily.md` |
 | 2 | v1_1_ma20 | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；V1 的默认实现；手跑 `v1_price_volume/v1_1_ma20/daily/_daily_scan.py`） | `strategies/vol_legs/v1_price_volume/v1_1_ma20/daily/_v1_1_ma20_daily.md` |
 | 2 | v2_boll_breakout | （空，**无每日脚本**，`daily.enabled=false` → 跳过、不出看板卡片） | —（无每日产物，只有回测 `backtest/_v2_boll_breakout_bt.md`） |
 | 2 | v4_erp_band | （空，`daily.enabled=false` → 2026-10-30 起退出默认流程与看板；手跑 `v4_erp_band/daily/_daily_scan.py`） | `strategies/vol_legs/v4_erp_band/daily/_v4_erp_band_daily.md` |
-| 3 | gd_v5（出卡 · 持有家族调度权） | `run_daily_growth_div_rotation.ps1` | `data/digest/board3/_gd_board3_picks.md`（仓位目录 `_gd_board3_positions.json`，由 `strategies/growth_div_rotation/research/_board3_positions.py` 生成）· 另见 `daily.chart` 的仓位图（`backtest/_v5_alloc.png`，每日重画并内嵌进卡片） |
+| 3 | gd_v5（出卡 · 持有家族调度权） | `run_daily_growth_div_rotation.ps1`（3 步：`v0/data.py` 增量刷新三指数 → `v5_vol_target/scan.py` → 板块3 仓位目录） | `data/digest/board3/_gd_board3_picks.md`（仓位目录 `_gd_board3_positions.json`，由 `strategies/growth_div_rotation/research/_board3_positions.py` 生成）· 另见 `daily.chart` 的仓位图（`backtest/_v5_alloc.png`，每日重画并内嵌进卡片） |
 | 3 | growth_div_rotation | （空，`card=false` → 不随每日操作跑；产物由 `run_daily_growth_div_rotation.ps1` 生成，调度权在 gd_v5） | `strategies/growth_div_rotation/v0/daily/_signal_report.md` |
-| 3 | gd_v2 | （空，由 `run_daily_growth_div_rotation.ps1` 第 3 步带上） | `strategies/growth_div_rotation/v2_absolute_bands/daily/_gd_v2_daily.md` |
+| 3 | gd_v2 | （空，`daily.enabled=false` → 不再每日跑；手跑 `v2_absolute_bands/scan.py`） | `strategies/growth_div_rotation/v2_absolute_bands/daily/_gd_v2_daily.md` |
 | 3 | gd_v1 | （空，`daily.enabled=false` → 2026-11-02 起退出看板；手跑 `v1_ratio_bands/scan.py`） | `strategies/growth_div_rotation/v1_ratio_bands/daily/_gd_v1_daily.md` |
-| 4 | dividend | `run_daily_dividend.ps1` | `strategies/dividend/v4_rsi/daily/_v4_signal.md` |
-| 4 | dividend_v9 | （空，由 `run_daily_dividend.ps1` 第 2 步带上） | `strategies/dividend/v9_temp5/daily/_v9_signal.md` |
-| 5 | tech_indicators | `run_daily_tech_indicators.ps1`（**一条命令跑全家族**：v9 scan+报告 → v10 scan+报告 → 6 策略汇总表） | `strategies/tech_indicators/daily/_daily_recommend.md` |
-| 6 | **bond_cash_v7**（板块默认） | `run_daily_bond_cash.ps1`（**一条命令跑全家族 v0~v8 共 9 步**；调度权在 V7，因为它才是出卡的那一个） | `data/digest/board6/_bond_board6_picks.md`（仓位目录 `_bond_board6_positions.json`，由 `strategies/bond_cash/research/_board6_positions.py` 生成） |
-| 6 | bond_cash（v0 基准） | （空，`daily.enabled=false` → 2026-11-21 起转为基准、不出卡；由 runner 第 1 步刷新） | `strategies/bond_cash/daily/_bond_cash_daily.md` |
-| 6 | bond_cash_v1 | （空，`daily.enabled=false` → 只在 runner 第 2 步刷新产物供研究，不进看板） | `strategies/bond_cash/v1_four_factor/daily/_v1_daily.md` |
-| 6 | bond_cash_v2 | （空，`daily.enabled=false` → 只在 runner 第 3 步刷新产物供研究，不进看板） | `strategies/bond_cash/v2_cross_momentum/daily/_v2_daily.md` |
-| 6 | bond_cash_v3 | （空，`daily.enabled=false` → 只在 runner 第 4 步刷新产物供研究，不进看板） | `strategies/bond_cash/v3_carry_trend/daily/_v3_daily.md` |
-| 6 | bond_cash_v4 | （空，`daily.enabled=false` → 只在 runner 第 5 步刷新产物供研究，不进看板） | `strategies/bond_cash/v4_stock_hedge/daily/_v4_daily.md` |
-| 6 | bond_cash_v5 | （空，`daily.enabled=false` → 只在 runner 第 6 步刷新产物供研究，不进看板） | `strategies/bond_cash/v5_vol_target/daily/_v5_daily.md` |
-| 6 | bond_cash_v6 | （空，`daily.enabled=false` → 只在 runner 第 7 步刷新产物供研究，不进看板） | `strategies/bond_cash/v6_dual_spread/daily/_v6_daily.md` |
-| 6 | bond_cash_v8 | （空，`daily.enabled=false` → 只在 runner 第 9 步刷新产物供研究，不进看板） | `strategies/bond_cash/v8_duration_ladder/daily/_v8_daily.md` |
+| 4 | dividend | `run_daily_dividend.ps1`（2 步：V4 `daily.py --refresh` → V9 `daily.py --refresh` → 板块4 仓位目录） | `data/digest/board4/_div_board4_picks.md`（仓位目录 `_div_board4_positions.json`，由 `strategies/dividend/research/_board4_positions.py` 生成） |
+| 4 | dividend_v9 | （空，由 `run_daily_dividend.ps1` 第 2 步带上） | `data/digest/board4/_div_board4_picks.md`（V9 条目，同表 `_div_board4_positions.json`） |
+| 5 | tech_indicators | `run_daily_tech_indicators.ps1`（4 步：`_panel.py` 口径自检 → V20 波动层每日仓位 → `rule_full` 最优策略前五 → 板块5 仓位目录；2026-12-21 改版后板块5 只保留 V20 + 最优策略前五） | `data/digest/board5/_tech_board5_picks.md`（另见 `v20_vol_layer/daily/_v20_vol_layer_daily.md`、`research/rule_full/daily/_daily_ops.md`） |
+| 6 | **bond_cash_v7**（板块默认） | `run_daily_bond_cash.ps1`（2 步：V7 门派风险预算 → 板块6 仓位目录；调度权在 V7，因为它才是出卡的那一个；v0~v6/v8/v9 不再随每日跑） | `data/digest/board6/_bond_board6_picks.md`（仓位目录 `_bond_board6_positions.json`，由 `strategies/bond_cash/research/_board6_positions.py` 生成） |
+| 6 | bond_cash（v0 基准） | （空，`daily.enabled=false` → 2026-11-21 起转为基准、不出卡、不再每日跑；手跑 `daily/_daily_scan.py`） | `strategies/bond_cash/daily/_bond_cash_daily.md` |
+| 6 | bond_cash_v1 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v1_four_factor/daily/_daily_scan.py`） | `strategies/bond_cash/v1_four_factor/daily/_v1_daily.md` |
+| 6 | bond_cash_v2 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v2_cross_momentum/daily/_daily_scan.py`） | `strategies/bond_cash/v2_cross_momentum/daily/_v2_daily.md` |
+| 6 | bond_cash_v3 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v3_carry_trend/daily/_daily_scan.py`） | `strategies/bond_cash/v3_carry_trend/daily/_v3_daily.md` |
+| 6 | bond_cash_v4 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v4_stock_hedge/daily/_daily_scan.py`） | `strategies/bond_cash/v4_stock_hedge/daily/_v4_daily.md` |
+| 6 | bond_cash_v5 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v5_vol_target/daily/_daily_scan.py`） | `strategies/bond_cash/v5_vol_target/daily/_v5_daily.md` |
+| 6 | bond_cash_v6 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v6_dual_spread/daily/_daily_scan.py`） | `strategies/bond_cash/v6_dual_spread/daily/_v6_daily.md` |
+| 6 | bond_cash_v8 | （空，`daily.enabled=false` → 研究变种，不再每日跑；手跑 `v8_duration_ladder/daily/_daily_scan.py`） | `strategies/bond_cash/v8_duration_ladder/daily/_v8_daily.md` |
 
 ### 每日操作板块（看板与执行顺序）
 
@@ -121,12 +121,12 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 
 | 板块 | 定位 | 策略 key |
 |---|---|---|
-| **1 总策略 · 永久投资组合** | 先定总盘子：9 项基准（债 30 / 红利 20 / 纳指100 10 / 标普500 10 / 黄金 10 / 现金 0 / A500 5 / 科创50 10 / 沪深300 5）按单项 ±50% 倾斜，输出「每项配多少」；现金并入各择时腿空仓、不再单独配重（2026-11-23）；后续板块都在这套额度内做动作 | `permanent` |
-| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，变种回答「每条腿何时突破上车 / 何时下车」 | `vol_full`（全期口径出卡 · 持有 `run_daily_vol_legs.ps1` 调度权）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑（2026-12-18 起近五年口径卡 `vol_5y` 已删除） |
+| **1 总策略 · 永久投资组合** | 先定总盘子：9 项基准（债 30 / 红利 20 / 纳指100 10 / 标普500 10 / 黄金 10 / 现金 10 / A500 2.5 / 科创50 5 / 沪深300 2.5）按单项 ±50% 倾斜；看板卡只读「基准% × 各腿最优策略仓位% = 总占比」的择时汇总（不显示 §2 的 ±50% 倾斜权重），六条波动腿跟随板块2 主策略，不随每日操作跑 | `permanent`（无 runner） |
+| **2 波动类资产 · 仓位带 + 逐腿上下车** | 管辖 40pp（A500 5 / 纳指100 10 / 标普500 10 / 科创50 2.5 / 恒生科技 2.5 / 黄金 10）；主策略回答「仓位带怎么摆、今天动多少 pp」，2026-12-21 起看板卡改读人工指定表 `data/digest/board2/_vol_board2_picks.md`（主策略有仓的腿 + 对比仓位，研究快照不与每日操作同步重算） | `vol_full`（出卡 · 持有 `run_daily_vol_legs.ps1` 调度权）；`vol_legs`（card=false）、`v1_1_ma20` / `v2_boll_breakout` / `v4_erp_band` 等均不随每日操作跑（2026-12-18 起近五年口径卡 `vol_5y` 已删除） |
 | **3 风格轮动 · 成长/红利** | 同一份指数缓存、同一个比值 R：v5 = R 水位 + 双侧 MA200 闸门 + 18% 波动率目标（家族风险调整最优，出卡）；v0/v2 只在产物里留档 | `gd_v5`（出卡 · 持有 `run_daily_growth_div_rotation.ps1`）；`growth_div_rotation`（card=false）、`gd_v1` / `gd_v2` 均不随每日操作跑 |
-| **4 稳健红利 · V4 RSI14 择时 + V9 估值温度** | 红利底仓的进退节奏（V4：5 只专用池，板块 RSI14 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只）＋「贵不贵」体检（V9：6 只有估值标的的五因子温度，只给额度参考、不调仓位） | `dividend`、`dividend_v9` |
-| **5 技术指标 · 全池 54 只（前四类 · 6 策略并列）** | MACD / V3 / V6 / V7 / V9 右侧 / V10 亮灯 同时对全池每只出信号，看共振 | `tech_indicators` |
-| **6 稳健资产 · V7 门派风险预算（默认）** | `data/reference/_universe.md` 第六类（债券 6xx 11 只）+ 第七类（现金 7xx 4 只）合并成「稳健资产」40pp（债腿 30pp + 现金腿 10pp）。**默认策略 = v7**：债腿按四门派等风险贡献（ERC）分配（利率 ≈50% / 信用 ≈45% / 转债 ≈5%）+ 风险贡献分解，月末调仓、平时不动手；现金腿 5pp 货基 + 5pp 存单固定在外。**v0（35% 003376 + 65% 011983 固定中性）保留为基准**。其余变种只作研究：v1 四因子长端占比（35%~70%）、v2 横截面双动量、v3 carry+趋势双票、v4 = v3+Hedge、v5 波动率目标、v6 双利差锚、v8 六腿久期阶梯 —— **全部 `daily.enabled=false`（不随每日操作跑；产物仍由 `run_daily_bond_cash.ps1` 刷新）**。全谱系 15 只只监控、5 只动手 | `bond_cash_v7`；`bond_cash`(v0 基准) `bond_cash_v1` `bond_cash_v2` `bond_cash_v3` `bond_cash_v4` `bond_cash_v5` `bond_cash_v6` `bond_cash_v8` 均停用 |
+| **4 稳健红利 · V4 RSI14 择时 + V9 估值温度** | 红利底仓的进退节奏（V4：10 只池，板块 RSI14 均值 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只）＋「贵不贵」体检（V9：6 只有估值标的的五因子温度，只给额度参考、不调仓位） | `dividend`、`dividend_v9` |
+| **5 技术指标 · 第三类 31 只 ETF（V20 波动层 + 最优策略前五）** | 2026-12-21 改版：只保留 **V20 ER 自适应波动层**（31 只行业主题 ETF 逐标的 0~100% 仓位，按现仓降序前五 ①~⑤）＋ `rule_full` **最优策略仓位前五**（夏普 ≥0.60 按总仓位降序）；原 V2/V3/V6/V7/V11/V17/V22 与旧 `daily_top5` 全部移出看板与每日调度 | `tech_indicators` |
+| **6 稳健资产 · V7 门派风险预算（默认）** | `data/reference/_universe.md` 第六类（债券 6xx）+ 第七类（现金 7xx）合并成「稳健资产」40pp（债腿 30pp + 现金腿 10pp）。**默认策略 = v7**：债腿按四门派等风险贡献（ERC）分配（利率 ≈50% / 信用 ≈45% / 转债 ≈5%）+ 风险贡献分解，月末调仓、平时不动手；现金腿 5pp 货基 + 5pp 存单固定在外。**v0（35% 003376 + 65% 011983 固定中性）保留为基准**。其余变种只作研究：v1 四因子长端占比、v2 横截面双动量、v3 carry+趋势双票、v4 = v3+Hedge、v5 波动率目标、v6 双利差锚、v8 六腿久期阶梯、v9 收益率带 —— **全部 `daily.enabled=false`（不随每日操作跑，也不再随 runner 刷新；需要时手跑各自脚本）**。全谱系 15 只只监控、5 只动手 | `bond_cash_v7`；`bond_cash`(v0 基准) `bond_cash_v1`~`v6` `bond_cash_v8` `bond_cash_v9` 均停用 |
 
 - **新增策略默认 `daily.enabled=false`：未经用户明确同意不得进每日操作报告，也不随每日操作跑**（2026-11-24 规则）。上板要改 `enabled: true` 并在 `enabled_note` 留下「YYYY-MM-DD 谁同意」；`python pipeline/check_daily_config.py` 的 E3/E4/E5 会卡住漏写开关、无凭据上板、以及「不出卡却配 runner」。细则见 `AGENTS.md` §9。
 - 新增策略必须填 `daily.block`（取值 `core` / `vol` / `style` / `dividend` / `tech` / `bond`）。漏填不会丢卡片 —— 看板会把它归入末尾的「其他（未认领板块）」，但只有上板时才会被调度。
@@ -134,7 +134,7 @@ powershell -ExecutionPolicy Bypass -File run_daily_all.ps1 -Only tech_indicators
 
 - 每个策略的 runner 都先刷新行情再出信号；缺少数据的标的会在产物里显式标注（陈旧 / 刷新失败 / 盘中未收盘 bar）。
 - **定时任务**：已注册定时任务「亮灯策略每日信号」，工作日 **14:05** 执行。⚠ 2026-11-24 起数据层只写已收盘 bar，该任务拿到的是 **A 股 T-1 收盘**（当日 bar 未收盘）；要盘中口径请看预演版 `data/digest/_daily_digest_intraday.html`（板块5 的 54 只 ETF 已换实时价）。
-- `tech_indicators` 的 6 个策略对**全池 54 只（`_universe.md` 前四类）**全部出信号，不做 A/B 分级；其中 v9/v10 为状态机型变种，由各自 `scan.py` 先落盘、汇总脚本只读产物（不重复抓数、不搞两套口径）。v10 的原 A 类 8 只分级名单已作废（池扩到 55 只后无意义），文件保留仅作历史参考。
+- `tech_indicators` 2026-12-21 改版后看板板块5 只含 **V20 波动层**（`_pool.py` = `_universe.md` 第三类 31 只行业主题 ETF，逐标的 0~100% 仓位）＋ `rule_full/daily/_daily_ops.md` **最优策略仓位前五**（指数口径冻结截至 2026-12-17）；原 V2/V3/V6/V7/V11/V17/V22 与旧 `daily_top5` 的看板展示与每日汇总已移除，各自回测/研究产物保留可手跑。
 - 新增 runner 时：在 `pipeline/strategies.json` 的 `daily.runner` 填 `.ps1` 文件名（放仓库根，脚本内用 `$PSScriptRoot` 定位，勿写死盘符），**且必须挂在一张出卡的策略上**；`run_daily_all.ps1` 会自动带上它，同一 runner 被多张卡引用时去重只跑一次。
 - **停用某个策略的每日跑（不等于删策略）**：在该策略 `daily` 里加 `"enabled": false`（只想撤卡、保留条目则 `card: false`，此时**不能**配 runner）。`run_daily_all.ps1` 与 `daily_digest.py` 都会跳过它，runner 与历史产物保留，仍可手动跑各自的 `run_daily_*.ps1` 或 `python pipeline/run_flow.py daily --strategy <key>`。
 
@@ -170,8 +170,8 @@ python pipeline/daily_digest.py --date 2026-10-21   # 指定归档日（内容�
 - 产物：历史库 `data/digest/_daily_digest.json`、看板 `data/digest/_daily_digest.html`（单文件、无外链，双击可看；支持日期切换 / 搜索 / 「只看有动作」）。
 - **双版本必须同步**（`AGENTS.md` §10）：正式版 `data/digest/_daily_digest.html`（收盘口径，归档）与预演版 `data/digest/_daily_digest_intraday.html`（`intraday_preview.py`，把最新盘中快照当收盘价重算、不写数据文件）。两版共用 `_HTML_TMPL` 与 `_blocks()`，所以改渲染 / 列 / 板块文案一处两版同源 —— 但**改完正式版必须再跑一次 `python pipeline/intraday_preview.py`**，否则预演版还是旧 HTML。`--html-only` 只重绘正式版，不算同步。
 - **卡片可带图**：策略在 `daily.chart` 填产物图的**仓库相对路径**，看板就在该卡片的表格下方内嵌显示（带图卡片默认展开）。图片按原产物路径引用、不复制不进历史库 —— 图由策略自己的脚本每日重画（当前只有 `gd_v5` 用：`backtest/_v5_alloc.png`，由 `v5_vol_target/scan.py` 每日重画）。HTML 在 `data/` 下，渲染时用 `payload.root` 换算相对路径，换机器/换盘符仍能打开。
-- 看板按 **每日操作板块 1→5** 分节（见上文「每日操作板块」），每节标题旁给出该板块的买/卖/观察计数与策略数；老归档无需重建 —— 板块定义每次渲染都从 `strategies.json` 读，按策略 key 重新归组。
-- 解析口径：优先读结构化产物（json / jsonl）；`tech_indicators` 只落 markdown，由脚本解析其自产表格（**列宽按 `daily.strategies` 动态取**，增删策略只改 json）；`v1_1_ma20` / `v3_macd_boll` 读各自的 `_*_daily.json`（`as_of` / `summary` / `legs`，v3 的 leg 多带 `dif`/`dea`/`er`/`window`/`dist_kind`）；`permanent` 基准读 `_permanent_signal.json::base`、资产名/场外代码/该腿最优策略读 `daily_digest.py::_PERM_BEST`、各腿仓位读该腿策略自己的 `daily/_*_daily.json`（json 里只有 `bond/divlv/...` 这类键名，所以名字与代码是常量表而不是产物）。单个策略解析失败只影响本卡片，不中断汇总。
+- 看板按 **每日操作板块 1→6** 分节（见上文「每日操作板块」），每节标题旁给出该板块的买/卖/观察计数与策略数；老归档无需重建 —— 板块定义每次渲染都从 `strategies.json` 读，按策略 key 重新归组。
+- 解析口径：优先读结构化产物（json / jsonl）；板块 1/2/3/5/6 的卡片读各自的 `data/digest/boardN/_*_positions.json` 仓位目录（由各策略 `research/_boardN_positions.py` 生成，渲染期只读不重算）；`dividend` / `dividend_v9` 读 V4/V9 的 `_*_signal.json`。单个策略解析失败只影响本卡片，不中断汇总。
 - **历史从首次归档起累积**：各策略产物都是当日覆盖写，此前的日期无法回溯。
 - 新增策略时在 `pipeline/daily_digest.py::PARSERS` 补一个解析器，否则该卡片显示「未支持」。
 

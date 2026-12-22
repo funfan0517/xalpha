@@ -2,15 +2,15 @@
 # -*- coding: utf-8 -*-
 """按 doc/_strategy_rule.md（完整版规则）重跑 V13 候选温度算法（9 候选 × 3 样本）。
 
-口径继承 research/v13_research/_v13_research.md：9 个温度候选（abs_div/south 仅参考）、
-A股4指数 / 含港股5指数 / 7只基金三样本，月度再平衡。
+口径：9 个温度候选（abs_div/south 仅参考）、A股4指数 / 含港股5指数 / 7只基金三样本，
+月度再平衡。
 
 实现复用（禁止再抄一份判定逻辑以免口径漂移）：
   * 阶段一（三段一致性 + top_m + 换手闸 + 留出验收）与阶段二（成分 + 固定底仓/叠加层
-    + 三闸 + 留出 + 增量检验）完全复用 research/v13_select/select.py 的
+    + 三闸 + 留出 + 增量检验）复用本目录 `engine.py` 的
     run_sample / _stage2_sample；本脚本只切输出路径、把结果压成 JSONL
     （stage/tier/label/candidate/components/delta_sel/delta_hold ...）并重写报告抬头。
-  * 执行层与组件同样来自 research/_v13_rule_common.py（与 select.py 同源）。
+  * 执行层与组件同样来自 research/_v13_rule_common.py（与 engine.py 同源）。
 
 产物（相对本文件）：_rule_full.md、_rule_full.jsonl、charts/ 下四策略同尺图。
 模拟结果，非投资建议；研究产物，不进每日看板/调度。
@@ -48,7 +48,7 @@ LABELS = E.LABELS
 
 
 def _rows_from_sample(s: dict) -> tuple:
-    """把 select.py 的 sample 结果压成 stage1 / stage2 行。"""
+    """把 engine.py 的 sample 结果压成 stage1 / stage2 行。"""
     per = s["per"]
     s1 = []
     for c in LABELS:
@@ -120,8 +120,8 @@ def build_md(raw, samples, infos) -> str:
     L = ["# V13 候选温度算法 · 按 doc/_strategy_rule.md 重跑（完整版，9 候选 × 3 样本）", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py` · "
-             "规则 `doc/_strategy_rule.md`。口径继承 `research/v13_research/_v13_research.md`"
-             "（9 温度候选 / 3 样本 / 月度温度折扣）；判定逻辑复用 `research/v13_select/select.py`。")
+             "规则 `doc/_strategy_rule.md`（9 温度候选 / 3 样本 / 月度温度折扣）。"
+             "判定逻辑复用本目录 `engine.py`。")
     L.append("> 模拟结果，非投资建议；研究产物，不进每日看板/调度。")
     L += ["", "## 0. 冻结口径（完整版规则）", ""]
     L.append(E._md_table(["项", "冻结值", "项", "冻结值"], [
@@ -175,7 +175,8 @@ def build_md(raw, samples, infos) -> str:
                               "√" if r["inc"]["ok"] else "×", r["grade"]])
     L += ["", E._md_table(["样本", "组合候选", "成分", "选择Δ", "留出Δ", "增量", "定级"], rows2)]
     L += ["", "## 4. 口径与维护", ""]
-    L.append("1. 判定逻辑全部来自 `research/v13_select/select.py`，本文件只切输出路径与报告抬头，避免口径漂移。")
+    L.append("1. 判定逻辑全部来自本目录 `engine.py`，"
+             "本文件只切输出路径与报告抬头，避免口径漂移。")
     L.append("2. 判定字段逐项落盘 `_rule_full.jsonl`：`tier`/`passed`/`gate1/2/3`/`holdout`/`cur`（选择段年化/回撤/夏普）/`bh_full`（全样本恒持基准年化/回撤/夏普）（阶段一）、"
              "`gates`/`inc`/`adopted`/`components`（阶段二）。引用结论请读字段，不硬写策略名。")
     L.append("3. 重跑：`python strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py`。")

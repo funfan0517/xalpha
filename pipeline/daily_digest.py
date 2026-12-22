@@ -266,11 +266,26 @@ def _row(code, name, act, label, detail="", cells=None):
 
 
 # ---------------------------------------------------------------- 各策略解析
+# 板块4「稳健红利」仓位目录 / 维护表（strategies/dividend/research/_board4_positions.py 生成）
+_DIV_BOARD4_POS = "data/digest/board4/_div_board4_positions.json"
+_DIV_BOARD4_PICKS = "data/digest/board4/_div_board4_picks.md"
+
+
+def _div_board4_item(key):
+    """读板块4 仓位目录 -> (item, signal)；缺目录/缺条目直接抛错。"""
+    cat = json.loads(_read(os.path.join(_ROOT, _DIV_BOARD4_POS)))
+    items = cat.get("items") or []
+    if not items:
+        raise ValueError(f"板块4 仓位目录为空：{_DIV_BOARD4_POS}")
+    it = next((x for x in items if x.get("key") == key), None)
+    if it is None:
+        raise KeyError(f"板块4 仓位目录缺 {key}：{_DIV_BOARD4_POS}")
+    return it, (it.get("signal") or {})
+
+
 def parse_dividend(_cfg):
     # 2026-10-26 每日操作 = V4 RSI14 择时；2026-10-30 起 V9 五因子温度一并纳入（同卡片展示）
-    daily = _cfg["daily"]
-    path = os.path.join(_ROOT, daily["signal_json"])
-    d = json.loads(_read(path))
+    _it, d = _div_board4_item("dividend")
     as_of = d.get("as_of")
     tier = d.get("tier") or "—"
     mult = float(d.get("mult") or 0)
@@ -337,7 +352,7 @@ def parse_dividend(_cfg):
              "不要按池内只数买入。「最优」= 该标的单独跑同一套 RSI 规则 vs 买入持有（`fit.py`），"
              "标「买入持有」的标的被 RSI 减仓是负和。2026-11-20 起池由 5 只筛池改为全池。"
              "V9 五因子估值温度已拆成板块4 的第二张卡。",
-        src=_rel(os.path.join(_ROOT, daily["signal_md"])),
+        src=_rel(os.path.join(_ROOT, _DIV_BOARD4_PICKS)),
         data=f"基金累计净值 {as_of} · 生效信号 {d.get('signal_date')} 收盘（月末确认，月中为预览）",
         cols=["代码", "名称", "本月动作", "RSI / 权重 / 最优策略 / 下次预计"],
         # 池 10 只、「空仓那 8 只的 RSI」正是横截面选 2 只的依据 —— 这一卡不吃
@@ -348,8 +363,7 @@ def parse_dividend(_cfg):
 
 def parse_dividend_v9(_cfg):
     """V9 五因子估值温度：6 只有估值标的的逐只档位 + † 副表 4 只价格温度（都不调仓位）。"""
-    daily = _cfg["daily"]
-    d = json.loads(_read(os.path.join(_ROOT, daily["signal_json"])))
+    _it, d = _div_board4_item("dividend_v9")
     funds = sorted(d.get("funds") or [], key=lambda f: -(float(f.get("temp") or 0)))
     rows, hot, cold = [], [], []
     for f in funds:
@@ -401,7 +415,7 @@ def parse_dividend_v9(_cfg):
              "† 副表（表末空一行后的 4 行）无 etf.run 等权 PE/PB，只算价格温度 = "
              "0.5×年线乖离分位 + 0.5×价格位置分位，**与五因子温度不可比、不参与排名与计数**；"
              "标普两只的价格用 ETF/LOF 代理（说明里的「点位」是基金价格，不是指数点位）。",
-        src=_rel(os.path.join(_ROOT, daily["signal_md"])),
+        src=_rel(os.path.join(_ROOT, _DIV_BOARD4_PICKS)),
         data=f"指数估值 + 基金净值 {d.get('as_of')}（分位窗口近 2 年）",
         # 10 只全池（6 估值 + 4 价格）本身就不大，读数即信息：
         # 不设 all_rows 会因行数 > 10 被默认勾选的「只看有动作」把 † 副表 4 行全筛掉（2026-11-24 踩到）。

@@ -256,6 +256,15 @@ def refresh(codes=None):
     return latest, fails
 
 
+def _warn_stale(latest, exp):
+    """打印末日仍落后于已收盘基准的标的（上游没给新 bar，不算 fetch 异常，但结果是陈旧数据）。"""
+    stale = {c: d for c, d in latest.items() if d < exp}
+    if stale:
+        parts = ", ".join(f"{c}:{d}" for c, d in sorted(stale.items()))
+        print(f"[行情] [WARN] 陈旧 {len(stale)} 只（末日 < 基准 {exp}）: {parts}")
+    return stale
+
+
 def _last_bar_intraday():
     """最后一根 bar 是否为「当日盘中」写入的未收盘快照。
 
@@ -311,10 +320,12 @@ def ensure_fresh(codes=None, verbose=True):
             if verbose:
                 mx2 = min(latest.values()) if latest else mx
                 print(f"[行情] 刷新完成：最新 {mx2} · 失败 {len(fails)}")
+                _warn_stale(latest, exp)
             _CHECKED = (latest, fails)
             return _CHECKED
         if verbose:
             print(f"[行情] 已最新：池内最旧 {mx}（基准 {exp}）")
+            _warn_stale(latest, exp)
         _CHECKED = (latest, {})
         return _CHECKED
     if verbose:
@@ -324,6 +335,7 @@ def ensure_fresh(codes=None, verbose=True):
         mx2 = min(latest.values()) if latest else mx
         state = "已到最新" if mx2 >= exp else "源暂无更新（可能休市）"
         print(f"[行情] 刷新完成：最新 {mx2} · {state} · 失败 {len(fails)}")
+        _warn_stale(latest, exp)
     _CHECKED = (latest, fails)
     return _CHECKED
 

@@ -10,6 +10,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 Write-Host "[1/3] 增量刷新指数行情缓存..."
 python -W ignore strategies\growth_div_rotation\v0\data.py

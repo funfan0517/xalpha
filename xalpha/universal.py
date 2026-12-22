@@ -160,6 +160,22 @@ def set_token(key, source="xq"):
     tokens[source] = key
 
 
+def _load_token_from_env():
+    """Inject Xueqiu cookies from local env vars when available."""
+    xq_a_token = os.environ.get("XQ_A_TOKEN", "").strip()
+    u = os.environ.get("XQ_U", "").strip()
+    if not xq_a_token and not u:
+        return
+    if not xq_a_token or not u:
+        raise ValueError(
+            "XQ_A_TOKEN and XQ_U must both be set to inject Xueqiu cookies"
+        )
+    set_token({"xq_a_token": xq_a_token, "u": u})
+
+
+_load_token_from_env()
+
+
 def get_historical_fromxq(code, count, type_="before", full=False):
     """
 
@@ -1504,6 +1520,37 @@ def get_rt_from_sina(code):
     return d
 
 
+def get_rt_from_qq(code):
+    """腾讯 qt.gtimg.cn 实时行情回退源（雪球 cookie 失效、新浪对部分指数返回全 0 时用）。
+
+    支持 A 股指数与场内 ETF（`SH...` / `SZ...`），字段序为
+    `1~名称~代码~当前价~昨收~...~时间~涨跌~涨跌幅~...`（`~` 分隔）。
+    """
+    if not (code[:2] in ("SH", "SZ") and code[2:].isdigit()):
+        raise ParserFailure("qq rt only supports SH/SZ codes: %s" % code)
+    sym = code[:2].lower() + code[2:]
+    r = rget(
+        "https://qt.gtimg.cn/q={sym}".format(sym=sym),
+        headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"},
+    )
+    txt = r.text.strip()
+    if "=" not in txt:
+        raise ParserFailure("empty qq rt for %s" % code)
+    l = txt.split("=", 1)[1].strip().rstrip(";").strip('"').split("~")
+    if len(l) < 33 or not l[3]:
+        raise ParserFailure("empty qq rt for %s" % code)
+    cur = float(l[3])
+    prev = float(l[4])
+    return {
+        "name": l[1],
+        "current": cur,
+        "percent": round((cur / prev - 1) * 100, 2) if prev else 0.0,
+        "currency": "CNY",
+        "market": "CN",
+        "time": l[30],
+    }
+
+
 def make_ft_url(code, _type="indices"):
     """
 
@@ -1842,11 +1889,16 @@ def get_rt(
             ValueError,
             AttributeError,
             TypeError,
-        ) as e:  # 默认雪球实时引入备份机制
+            KeyError,
+        ) as e:  # 雪球 cookie/token 失效时 get_token 抛 KeyError，也走备份机制
             logging.warning(
                 "Fails due to %s, now trying backup data source from sina" % e.args[0]
             )
-            return get_rt_from_sina(code)
+            try:
+                return get_rt_from_sina(code)
+            except (IndexError, ValueError, AttributeError, TypeError, ZeroDivisionError):
+                # 新浪对部分指数（如 SH000922 中证红利）返回全 0 导致除零，再兜底腾讯
+                return get_rt_from_qq(code)
     elif _from in ["sina", "sn", "xinlang"]:
         try:
             return get_rt_from_sina(code)
@@ -1855,11 +1907,15 @@ def get_rt(
             ValueError,
             AttributeError,
             TypeError,
+            ZeroDivisionError,
         ) as e:  # 默认雪球实时引入备份机制
             logging.warning(
                 "Fails due to %s, now trying backup data source from xueqiu" % e.args[0]
             )
-            return get_xueqiu_rt(code)
+            try:
+                return get_xueqiu_rt(code)
+            except (IndexError, ValueError, AttributeError, TypeError, KeyError):
+                return get_rt_from_qq(code)
     elif _from in ["ttjj"]:
         return get_rt_from_ttjj(code)
     elif _from in ["FT", "ft", "FTI"]:

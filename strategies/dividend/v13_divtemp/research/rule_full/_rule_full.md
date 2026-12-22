@@ -1,6 +1,6 @@
 # V13 候选温度算法 · 按 doc/_strategy_rule.md 重跑（完整版，9 候选 × 3 样本）
 
-> 生成 2026-12-21 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py` · 规则 `doc/_strategy_rule.md`。口径继承 `research/v13_research/_v13_research.md`（9 温度候选 / 3 样本 / 月度温度折扣）；判定逻辑复用 `research/v13_select/select.py`。
+> 生成 2026-12-22 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py` · 规则 `doc/_strategy_rule.md`（9 温度候选 / 3 样本 / 月度温度折扣）。判定逻辑复用本目录 `engine.py`。
 > 模拟结果，非投资建议；研究产物，不进每日看板/调度。
 
 ## 0. 冻结口径（完整版规则）
@@ -69,7 +69,7 @@
 
 ## 4. 口径与维护
 
-1. 判定逻辑全部来自 `research/v13_select/select.py`，本文件只切输出路径与报告抬头，避免口径漂移。
+1. 判定逻辑全部来自本目录 `engine.py`，本文件只切输出路径与报告抬头，避免口径漂移。
 2. 判定字段逐项落盘 `_rule_full.jsonl`：`tier`/`passed`/`gate1/2/3`/`holdout`/`cur`（选择段年化/回撤/夏普）/`bh_full`（全样本恒持基准年化/回撤/夏普）（阶段一）、`gates`/`inc`/`adopted`/`components`（阶段二）。引用结论请读字段，不硬写策略名。
 3. 重跑：`python strategies/dividend/v13_divtemp/research/rule_full/_rule_full.py`。
 

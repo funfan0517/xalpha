@@ -1,6 +1,6 @@
 # 今日操作 · 最优策略夏普 ≥ 0.6 标的仓位排序
 
-> 生成 2026-12-21；判定取自 `rule_full/_rule_full.jsonl`，仓位复用 `rule_full/_rule_plot.build_curves()`，指数口径冻结截至 2026-12-17。
+> 生成 2026-12-22；判定取自 `rule_full/_rule_full.jsonl`，仓位复用 `rule_full/_rule_plot.build_curves()`，指数口径冻结截至 2026-12-17。
 > **指数口径**：行情与信号取 31 只行业主题 ETF 对应的场内指数（价格指数，不含分红）；非 ETF 实盘口径。「今日仓位」= 冻结快照末根信号，非实时当日。
 > 模拟结果，非投资建议；前五及仓位已列入每日操作看板板块5（由 research/_board5_positions.py 解析）。
 

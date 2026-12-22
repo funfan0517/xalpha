@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V13 候选温度算法 · 按 doc/_strategy_rule.md（两阶段）重跑。
+"""V13 候选温度算法 · 按 doc/_strategy_rule.md（两阶段）执行/判定引擎。
+
+本模块作为 `rule_full/_rule_full.py` 的执行/判定逻辑来源。
 
 阶段一（策略选取）：
   * 记账口径（规则 §3）：cash_d = (1+0.0140)^(1/12)−1（月频折算，代码按 0.0140/12 逐月计息），
@@ -41,8 +43,7 @@ v13 是**月度再平衡**，故按频率折算：最小样本 12 月（≈250 �
 
 本脚本不自动改生产参数/看板（AGENTS.md §9/§11）。
 
-产物：research/v13_select/_v13_select.md · research/v13_select/_v13_select.json
-重跑：python strategies/dividend/v13_divtemp/research/v13_select/select.py
+由 `rule_full/_rule_full.py` 复用，不单独作为研究入口运行。
 """
 from __future__ import annotations
 
@@ -54,12 +55,12 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))          # research/v13_select
-_RES = os.path.dirname(_DIR)                               # research（candidates/pick 所在）
+_DIR = os.path.dirname(os.path.abspath(__file__))          # research/rule_full
+_RES = os.path.dirname(_DIR)                               # research（candidates 所在）
 _V13 = os.path.dirname(_RES)                               # v13_divtemp
 _STRAT = os.path.dirname(_V13)                             # dividend
 _ROOT = os.path.dirname(os.path.dirname(_STRAT))           # 仓库根
-_PICK = os.path.join(_RES, "v13_pick")                     # 复用的 pick.py 新落位
+_PICK = _DIR                                               # 同目录 pick.py
 for p in (_DIR, _RES, _PICK, _V13, _STRAT, _ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
@@ -890,270 +891,3 @@ def _js_stage1(s):
                 top_m=s["top_m"], bottom=s["bottom"], n_cand=s["n_cand"],
                 bench={k: PK._sg(v) for k, v in s["bench"].items()}, per=per,
                 stage2=_clean(s.get("stage2")))
-
-
-def main():
-    raw = D.load()
-    res = F.compute(raw)
-    samples = [run_sample(n, cs, k, d, res, raw) for n, cs, k, d in SAMPLES]
-    for s in samples:
-        for c in C.MAIN:
-            s["per"][c]["fail_reason"] = _fail_reason(s, c)
-        s["stage2"] = _stage2_sample(s, raw, res)
-    primary = next(s for s in samples if s["primary"])
-
-    L = []
-    L.append("# V13 · 候选温度算法选取与组合优化（按 `doc/_strategy_rule.md` 重跑）\n")
-    L.append(f"> 生成 {pd.Timestamp.now():%Y-%m-%d %H:%M} · 数据截至 **{raw['asof'].date()}** · "
-             f"记账：cash {CASH_ANNUAL*100:.2f}%/年、月频持有>7日故单边成本 0、温度折扣 0.25/0.5/0.75/1 · "
-             f"执行层 10pp 总暴露阈值（月度口径）\n")
-    L.append("> 规则含两阶段：阶段一策略选取（分段一致性 + 样本外验收），阶段二组合优化"
-             "（配置/观察级成分 + 固定底仓/叠加层候选 + 增量检验）。\n")
-
-    L.append("## 0. 冻结超参（看结果前定好）\n")
-    L.append("| 项 | 值 | 说明 |")
-    L.append("|---|---:|---|")
-    L.append(f"| 选择段:留出段 | {SEL_RATIO*100:.0f}:{(1-SEL_RATIO)*100:.0f} | 留出=最近30%，每轮只用一次；重跑滚动重留 |")
-    L.append(f"| 预热 / 最小样本 | 300根(日频)→{MIN_MONTHS}月 | 分位面板已算满36月，共同样本 post-warmup |")
-    L.append(f"| 选择段三段 / embargo | {K_SEL} 段 / {EMBARGO_M}月 | 段间与切段处隔离 |")
-    L.append(f"| top_m / bottom | {primary['top_m']} / rank>{primary['bottom']} | "
-             f"top_m=min(max(2,⌈N/3⌉),⌊N/2⌋)，N={primary['n_cand']}；最多1段掉进后1/3 |")
-    L.append(f"| 暴露下限 | 常规{EXPO_FLOOR*100:.0f}%（弱势{WEAK_EXPO_FLOOR*100:.0f}%）；叠加层含波动层再减半（常规{VOL_EXPO_FLOOR*100:.0f}%、弱势{VOL_WEAK_EXPO_FLOOR*100:.0f}%） | 闸1 两条路径与留出验收均要求；LAYER 扫描固定≥{SCAN_EXPO_FLOOR*100:.0f}% |")
-    L.append(f"| 闸1 路径A | 三段>−0.2且≥2段>0、整体>0、MDD恶化≤{MDD_WORSE_PP}pp、暴露≥下限 | |")
-    L.append(f"| 闸1 路径B | 三段>−0.2且≥2段>−0.1、整体>−0.1、MDD改善≥基准一半、暴露≥下限 | abs(策略MDD)≤{MDD_HALF}×abs(基准MDD) |")
-    L.append(f"| 闸3 / 留出 | tpy<{TPY_MAX:.0f}次/年；留出验收口径与闸1路径一致（含留出整体ΔSharpe>−0.1） | 选择段与留出段均验 |")
-    L.append(f"| 执行层 | 10pp 总暴露偏离阈值；7日锁仓 | 月度调仓口径；cash {CASH_ANNUAL*100:.2f}%、cost 0 |")
-    L.append(f"| LAYER 两档扫描 | hi∈{SCAN_HI}%，lo∈{SCAN_LO}%，35对；主切70/30、稳健60/40与80/20 | 平台优先；暴露门槛固定≥{SCAN_EXPO_FLOOR*100:.0f}% |")
-    L.append(f"| 组合增量 | 选择段 ΔSharpe≥最佳成分+{INC_DELTA:.2f}；留出段 ΔSharpe≥最佳成分 | §12；三闸+留出+增量全过才采纳 |")
-    L.append(f"| 候选池 / 记分 | 阶段一 9 个（{', '.join(C.MAIN)}）；abs_div/south 仅参考不进排名 | 阶段二组合加入成分候选池后 N = 成分数+1，top_m/bottom 按 §8 重算 |")
-    L.append(f"| 频率折算 | 月频：最小样本{MIN_MONTHS}月、embargo {EMBARGO_M}月、√12 年化；10pp 执行阈值按月频总暴露偏离 | 日线组件 1–3 按日窗口计算后在月末决策日取样 |")
-    L.append("")
-
-    L.append("## 1. 样本与切段\n")
-    L.append("| 样本 | 共同月 | 选择段三段 | 留出段 | 弱势 | top_m/bottom |")
-    L.append("|---|---:|---|---|---|---|")
-    for s in samples:
-        sg = "、".join(f"{b['start']}~{b['end']}({b['n']})" for b in s["sel_bounds"])
-        L.append(f"| {s['name']}{'（主）' if s['primary'] else ''} | {s['start']:%Y-%m}~{s['end']:%Y-%m}（{s['n']}） | "
-                 f"{sg} | {s['hold_bound']['start']}~{s['hold_bound']['end']}({s['hold_bound']['n']}) | "
-                 f"{'是' if s['weak_leg'] else '否'} | {s['top_m']}/{s['bottom']} |")
-    L.append("")
-
-    L.append("## 2. 阶段一 · 三段 ΔSharpe 与三闸\n")
-    for s in samples:
-        L.append(f"### {s['name']}{'（主样本）' if s['primary'] else ''}\n")
-        if not s["sufficient"]:
-            L.append(f"- ⚠ 样本不足（子段/留出<{MIN_MONTHS}月），只描述、不参与定级。\n")
-        L.append("| 候选 | 段1ΔSh | 段2ΔSh | 段3ΔSh | 整体ΔSh | ΔMDD(pp) | 暴露 | tpy | 路径 | 闸1 | 闸2 | 闸3 | 级别 | 未过原因 |")
-        L.append("|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|---|")
-        for c in C.MAIN:
-            p = s["per"][c]
-            ds = [PK._fmt(x["d_sharpe"], 2, True) for x in p["segs"]] if p["segs"] else ["—"] * K_SEL
-            sel = p["sel"]
-            g1, g2, g3 = p["g1"], p["g2"], p["g3"]
-            L.append(f"| {c} | {ds[0]} | {ds[1]} | {ds[2]} | {PK._fmt(sel['d_sharpe'],2,True)} | "
-                     f"{PK._fmt(sel['d_mdd'],2,True)} | {sel['exposure']*100:.0f}% | {PK._fmt(sel['tpy'],1)} | "
-                     f"{g1['path'] or '—'} | {'✓' if g1['ok'] else '✗'} | {'✓' if g2 and g2['ok'] else '✗'} | "
-                     f"{'✓' if g3['ok'] else '✗'} | {p['grade']} | {p['fail_reason']} |")
-        L.append("")
-
-    L.append("> ⚠ **近零分段的可解释性**：若某段所有候选都判「冷」（温度<65→仓位系数1.0→100%持仓），"
-             "策略退化为满仓等权月再平衡，相对买入持有基准的 ΔSharpe 只反映再平衡小效应（≈0），"
-             "且候选之间 ΔSharpe 几乎相同 → 闸2 的段内排名在该段近似随机。这类段不能当作「信号有效」的证据，"
-             "只能说明该期温度信号未触发减仓。A股样本的段2、段3 即属此情形。\n")
-
-    L.append("### 留出段验收（仅三闸通过者）\n")
-    L.append("| 样本 | 候选 | 留出ΔSh | ΔMDD(pp) | 暴露 | tpy | ΔSharpe达标 | 验收 |")
-    L.append("|---|---|---:|---:|---:|---:|---|---|")
-    for s in samples:
-        if not s["sufficient"]:
-            continue
-        for c in C.MAIN:
-            p = s["per"][c]
-            if not (p["g1"]["ok"] and p["g2"]["ok"] and p["g3"]["ok"]):
-                continue
-            h = p["hold_val"]
-            L.append(f"| {s['name']} | {c} | {PK._fmt(h['d_sharpe'],2,True)} | {PK._fmt(h['d_mdd'],2,True)} | "
-                     f"{h['exposure']*100:.0f}% | {PK._fmt(h['tpy'],1)} | {'✓' if h['d_ok'] else '✗'} | "
-                     f"{'过' if h['ok'] else '未过'} |")
-    L.append("")
-
-    L.append("## 3. 阶段一 · 定级\n")
-    L.append("| 候选 | 主样本 | 含港股5 | 7只基金 | 未过原因（主样本） |")
-    L.append("|---|---|---|---|---|")
-    for c in C.MAIN:
-        p = primary["per"][c]
-        other_grades = [s["per"][c]["grade"] for s in samples if not s["primary"]]
-        L.append(f"| {c} | {p['grade']} | {other_grades[0]} | {other_grades[1]} | {p['fail_reason']} |")
-    conf = [c for c in C.MAIN if primary["per"][c]["grade"] == "配置"]
-    L.append("")
-    L.append(f"- **主样本配置级成分：{len(conf)} 个**" + (f"（{', '.join(conf)}）" if conf else "（无）") + "。\n")
-
-    L.append("## 4. 阶段二 · 组合优化（§10–13）\n")
-    for s in samples:
-        s2 = s["stage2"]
-        L.append(f"### {s['name']}\n")
-        if s2["ingredients"]:
-            L.append("**成分（配置/观察级，按留出 ΔSharpe 降序）**\n")
-            L.append("| 角色 | 候选 | 阶段一级别 | 留出ΔSh | 选择段ΔSh |")
-            L.append("|---|---|---|---:|---:|")
-            for x in s2["ingredients"]:
-                L.append(f"| {x['role']} | {x['cand']} | {x['grade']} | "
-                         f"{PK._fmt(x['hold_dsh'],2,True)} | {PK._fmt(x['sel_dsh'],2,True)} |")
-            L.append("")
-        L.append(f"- **启动判定：{'启动' if s2['started'] else '不启动'}** —— {s2['reason']}\n")
-        if not s2["started"]:
-            L.append("> 按规则 §10：阶段一无「配置/观察」级成分（或样本不足全部不参与）时不启动组合优化。\n")
-            continue
-
-        scan = s2["layer_scan"]
-        if scan:
-            if scan.get("ok"):
-                robust = "" if scan["selection"].get("all_cut_ok") else "；**切点稳健性不足（无全过对，按主切点整体ΔSharpest选）**"
-                L.append(f"- **LAYER 两档扫描冻结值：hi={scan['frozen']['hi']}% / lo={scan['frozen']['lo']}%**"
-                         f"（平台优先={scan['platform_mode']}；选择段路径={scan['selected_path']}；"
-                         f"切点全过={scan['selection']['all_cut_ok']}；留出验收="
-                         f"{'过' if scan['holdout_ok'] else '未过'}{robust}）\n")
-                ho = scan["holdout"]
-                L.append(f"  - 留出段（扫描选档后一次性验收）：ΔSharpe={PK._fmt(ho['d_sharpe'],2,True)}、"
-                         f"MDD={ho['mdd']:.1f}%、暴露={ho['exposure']*100:.0f}%、tpy={PK._fmt(ho['tpy'],1)}/"
-                         f"年、方向={ho['d_dir_ok']}、暴露门槛={ho['d_expo_ok']}、换手={ho['d_tpy_ok']}、"
-                         f"整体>−0.1={ho['d_overall_ok']}\n")
-            else:
-                L.append(f"- **LAYER 两档扫描：{scan.get('reason','未通过')}**；LAYER_A / LAYER_XC_A 不列入候选。\n")
-            L.append("  35 对全量并列结果（主切点 70/30；切点稳健性见 60/40、80/20 列）：\n")
-            L.append("| hi% | lo% | 前段ΔSh(70/30) | 后段ΔSh | 选择段ΔSh | 选择段MDD | 基准MDD | 暴露 | tpy | 路径 | 60/40 | 80/20 | 平台 |")
-            L.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|")
-            for p in scan["pairs"]:
-                c70 = p["cuts"]["70/30"]
-                L.append(f"| {p['hi']} | {p['lo']} | {_fmt(c70['pre_dsh'],2,True)} | {_fmt(c70['post_dsh'],2,True)} | "
-                         f"{_fmt(p['sel_dsh'],2,True)} | {p['sel_mdd']:.1f}% | {p['bench_mdd']:.1f}% | "
-                         f"{p['sel_expo']*100:.0f}% | {_fmt(p['sel_tpy'],1)} | {p['path'] or '—'} | "
-                         f"{'过' if p['cuts']['60/40']['ok'] else '✗'} | {'过' if p['cuts']['80/20']['ok'] else '✗'} | "
-                         f"{'是' if p['platform'] else '—'} |")
-            L.append("")
-
-        L.append(f"- **固定枚举**：底仓 {len(s2['bases'])} 个（{', '.join(s2['bases'])}）× 允许叠加层 "
-                 f"{len(s2['overlay_variants'])} 个（{', '.join(x if x else '无' for x in s2['overlay_variants'])}）"
-                 f" = **{s2['candidate_counts']['n_candidates']} 个候选**"
-                 f"（满枚举 {s2['candidate_counts']['expected_full']}，"
-                 f"LAYER 剔除={s2['candidate_counts']['layer_excluded']}）；"
-                 f"最佳成分 = {s2['best_ingredient']['cand']}（选择段ΔSh={_fmt(s2['best_ingredient']['sel_dsh'],2,True)}，"
-                 f"留出ΔSh={_fmt(s2['best_ingredient']['hold_dsh'],2,True)}）\n")
-        L.append("| 候选 | 底仓 | 叠加层 | 三段ΔSh | 整体ΔSh | 留出ΔSh | 选择MDD | 暴露 | tpy(选/留) | 路径 | 闸1/2/3 | 留出 | 增量 | 级别 | 未过 |")
-        L.append("|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---|")
-        for r in s2["candidates"]:
-            segtxt = "/".join(_fmt(x["d_sharpe"], 2, True) for x in r["segs"])
-            L.append(f"| {r['name']} | {r['base']} | {r['overlay'] or '无'} | {segtxt} | "
-                     f"{_fmt(r['sel']['d_sharpe'],2,True)} | {_fmt(r['hold']['d_sharpe'],2,True)} | "
-                     f"{r['sel']['mdd']:.1f}% | {r['sel']['exposure']*100:.0f}% | "
-                     f"{_fmt(r['sel']['tpy'],1)}/{_fmt(r['hold']['tpy'],1)} | {r['g1']['path'] or '—'} | "
-                     f"{'✓' if r['g1']['ok'] else '✗'}{'✓' if r['g2']['ok'] else '✗'}{'✓' if r['g3']['ok'] else '✗'} | "
-                     f"{'✓' if r['hold_val']['ok'] else '✗'} | {'✓' if r['inc']['ok'] else '✗'} | "
-                     f"{r['grade']} | {r['fail'] or '—'} |")
-        L.append("")
-        ad = s2["adoption"]
-        if ad["item"]:
-            it = ad["item"]
-            L.append(f"- **阶段二采纳项：{it['name']}**（底仓 {it['base']}、叠加层 {it['overlay'] or '无'}；"
-                     f"选择段ΔSh={_fmt(it['sel_dsh'],2,True)}、留出ΔSh={_fmt(it['hold_dsh'],2,True)}、"
-                     f"路径={it['g1_path']}；满足增量：选择段≥最佳成分+0.05 且 留出段≥最佳成分）。"
-                     f"共 {ad['n_adopted']} 个候选达标，按（{ad['sort_rule']}）取第一。\n")
-        else:
-            L.append("- **阶段二采纳项：无**（无候选同时通过三闸+留出+增量检验 → 沿用阶段一单策略）。\n")
-        if ad.get("neighborhood"):
-            nb = ad["neighborhood"]
-            L.append(f"- ROT/SW 邻域检验（{nb['base']}；任何符号翻转={nb['any_sign_flip']}、"
-                     f"任何级别变化={nb['any_grade_change']}）：")
-            for x in nb["tests"]:
-                L.append(f"  - {x['variant']}：选择段ΔSh={_fmt(x['sel_dsh'],2,True)}、"
-                         f"留出ΔSh={_fmt(x['hold_dsh'],2,True)}、级别={x['grade']}、"
-                         f"符号翻转={x['sign_flip']}、级别变化={x['grade_changed']}")
-            L.append("")
-
-    L.append("## 5. 决策记录（规则 §14 必填项）\n")
-    L.append(f"- 标的：{'、'.join(s['name'] for s in samples)}；基准：满仓买入持有（等权买入持有）。")
-    L.append(f"- 数据截至 {raw['asof'].date()}；生成 {pd.Timestamp.now():%Y-%m-%d}；规则：`doc/_strategy_rule.md`。")
-    for s in samples:
-        s2 = s["stage2"]
-        ing = "、".join(f"{x['cand']}({x['grade']})" for x in s2["ingredients"]) or "无"
-        ad = s2["adoption"]["item"]["name"] if s2.get("adoption") and s2["adoption"]["item"] else "无（沿用阶段一）"
-        final = (s2["adoption"]["item"]["name"] if s2.get("adoption") and s2["adoption"]["item"] else
-                 (s2["ingredients"][0]["cand"] if s2["ingredients"] else "无（不参与）"))
-        L.append(f"- **{s['name']}**：阶段一成分={ing}；阶段二采纳={ad}；最终策略={final}；"
-                 f"用户指定=无；样本充足={s['sufficient']}；弱势豁免={'是' if s['weak_leg'] else '否'}。")
-    total_cands = sum((s["stage2"].get("candidate_counts") or {}).get("n_candidates", 0) for s in samples)
-    L.append(f"- 台账：本轮（第 1 轮）评估组合候选合计 {total_cands} 个；"
-             f"自适应波动层扫描记录见 §4（各样本 35 对全量并列）。")
-    L.append("- 记录口径：无采纳项时“沿用阶段一单策略”记为成分 A（按留出段 ΔSharpe 降序首位）；"
-             "组合项三闸+留出过但增量不足记「观察」，任一闸不过记「不参与」；"
-             "LAYER 扫描留出验收未过时 LAYER_A/LAYER_XC_A 不列入候选集。")
-    L.append(f"- 切段边界、每段四元组、三闸明细、留出验收、组合候选全集与增量字段全部落盘于 `_v13_select.json`。\n")
-
-    L.append("## 6. 重跑\n")
-    L.append("```powershell")
-    L.append("python strategies/dividend/v13_divtemp/research/v13_select/select.py")
-    L.append("```")
-
-    md = os.path.join(_DIR, "_v13_select.md")
-    with open(md, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(L) + "\n")
-
-    def _adopted_name(s):
-        ad = s["stage2"].get("adoption")
-        return ad["item"]["name"] if ad and ad.get("item") else None
-
-    payload = dict(
-        asof=raw["asof"].strftime("%Y-%m-%d"),
-        rule="doc/_strategy_rule.md",
-        frozen=dict(cash_annual=CASH_ANNUAL, cost_oneway=COST_ONEWAY, exec_step=EXEC_STEP,
-                    lock_days=LOCK_DAYS, sel_ratio=SEL_RATIO, k_sel=K_SEL, embargo_m=EMBARGO_M,
-                    min_months=MIN_MONTHS, expo_floor=EXPO_FLOOR, weak_expo_floor=WEAK_EXPO_FLOOR,
-                    mdd_worse_pp=MDD_WORSE_PP, mdd_half=MDD_HALF, path_tol=PATH_TOL,
-                    path_a_tol=PATH_A_TOL, path_a_min_pos=PATH_A_MIN_POS, tpy_max=TPY_MAX,
-                    top_m=primary["top_m"], bottom=primary["bottom"],
-                    inc_delta=INC_DELTA,
-                    layer_scan=dict(hi=SCAN_HI, lo=SCAN_LO, cuts=list(SCAN_CUTS),
-                                    expo_floor=SCAN_EXPO_FLOOR),
-                    combo_bases=BASE_ORDER, combo_overlays=OVERLAY_ORDER),
-        candidates=dict(main=C.MAIN, ref=C.REF, label=C.LABEL),
-        stage1=[_js_stage1(s) for s in samples],
-        stage2={s["name"]: _clean(s["stage2"]) for s in samples},
-        final={c: dict(grade=primary["per"][c]["grade"],
-                       by_sample={s["name"]: s["per"][c]["grade"] for s in samples})
-               for c in C.MAIN},
-        final_strategy={s["name"]: dict(
-            stage1_ingredients=[x["cand"] for x in s["stage2"]["ingredients"]],
-            stage2_adopted=_adopted_name(s),
-            final=(_adopted_name(s) if _adopted_name(s) is not None else
-                   (s["stage2"]["ingredients"][0]["cand"]
-                    if s["stage2"]["ingredients"] else None)),
-            user_specified=None) for s in samples},
-        ledger=dict(round=1, generated=pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
-                    total_combo_candidates=sum((s["stage2"].get("candidate_counts") or {}).get("n_candidates", 0)
-                                               for s in samples)))
-    jf = os.path.join(_DIR, "_v13_select.json")
-    with open(jf, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=1, default=float)
-
-    print("wrote", md, jf)
-    print("阶段一主样本级别:", {c: primary["per"][c]["grade"] for c in C.MAIN})
-    for s in samples:
-        s2 = s["stage2"]
-        print(f"\n[{s['name']}] n={s['n']} sufficient={s['sufficient']} weak={s['weak_leg']}")
-        print("  stage2:", "启动" if s2["started"] else "不启动", "-", s2["reason"])
-        if s2["started"]:
-            print("  ingredients:", [(x["role"], x["cand"], x["grade"]) for x in s2["ingredients"]])
-            ls = s2["layer_scan"]
-            print("  layer scan:", "ok" if ls.get("ok") else "fail",
-                  "frozen:", ls.get("frozen"), "holdout:", ls.get("holdout_ok"),
-                  "candidates:", s2["candidate_counts"]["n_candidates"])
-            print("  adopted:", s2["adopted"])
-            for r in s2["candidates"]:
-                if r["grade"] in ("采纳", "观察"):
-                    print("   ", r["name"], r["grade"],
-                          "selΔ%.3f holdΔ%.3f" % (r["sel"]["d_sharpe"], r["hold"]["d_sharpe"]))
-
-
-if __name__ == "__main__":
-    main()

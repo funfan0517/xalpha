@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V13 候选温度算法选取 —— 严格按 doc/_strategy_rule.md 执行。
+"""V13 候选温度算法工具件。
+
+供 `rule_full/engine.py` 与 `_v13_rule_common.py` 复用 `_common/_split/_fmt/_sg`。
 
 与 compare.py（全历史 Calmar/Sharpe 名次平均，属"全历史取 max"、有赢家诅咒）不同，
 本脚本实现规则的核心纪律：
@@ -31,10 +33,7 @@ embargo ≥5 交易日）。本策略是**月度再平衡**，故按频率折算
   * tpy：月度下按"相邻月目标仓位任一标的变动 >2pp 记一次调仓"年化；另记
     10pp-step（仓位合计变动 >10pp）作记录项。月度策略 tpy 天然 <50。
 
-本脚本只做"选哪个温度算法"的研究判定，不自动改生产参数/看板（AGENTS.md §9/§11）。
-
-产物：research/v13_pick/_v13_pick.md · research/v13_pick/_v13_pick.json
-重跑：python strategies/dividend/v13_divtemp/research/v13_pick/pick.py
+本模块作为 `rule_full` 的本地工具件被 `engine.py` / `_v13_rule_common.py` 复用，不自动改生产参数/看板（AGENTS.md §9/§11）。
 """
 from __future__ import annotations
 
@@ -46,7 +45,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))          # research/v13_pick
+_DIR = os.path.dirname(os.path.abspath(__file__))          # research/rule_full
 _RES = os.path.dirname(_DIR)                               # research（candidates 所在）
 _V13 = os.path.dirname(_RES)                               # v13_divtemp
 _STRAT = os.path.dirname(_V13)                             # dividend
@@ -312,234 +311,3 @@ def run_sample(name: str, codes, kind: str, desc: str, res: dict, raw: dict) -> 
                 embargo_m=EMBARGO_M, min_months=MIN_MONTHS, sufficient=sufficient,
                 weak_leg=weak, expo_floor=floor, top_m=top_m, n_cand=n_cand,
                 bench=b_all, per=per)
-
-
-def main() -> None:
-    raw = D.load()
-    res = F.compute(raw)
-    samples = [run_sample(n, cs, k, d, res, raw) for n, cs, k, d in SAMPLES]
-
-    # 主样本定级 -> 跨样本一致性降级
-    primary = next(s for s in samples if s["primary"])
-    final = {}
-    for c in C.MAIN:
-        g = primary["per"][c]["grade"]
-        reasons = [primary["per"][c]["grade_reason"]]
-        # 另一个有效样本若判"不参与"，把主样本"配置"降级为"观察"
-        for s in samples:
-            if s["primary"] or not s["sufficient"]:
-                continue
-            og = s["per"][c]["grade"]
-            if g == "配置" and og == "不参与":
-                g = "观察"
-                reasons.append(f"{s['name']} 判不参与（跨样本不一致，降级）")
-            reasons.append(f"{s['name']}={og}")
-        final[c] = dict(grade=g, reason="；".join(reasons),
-                        by_sample={s["name"]: s["per"][c]["grade"] for s in samples})
-
-    # ---------------------------------------------------------------- 报告
-    L = []
-    L.append("# V13 · 候选温度算法选取（按 `doc/_strategy_rule.md` v3）\n")
-    L.append(f"> 生成 {pd.Timestamp.now():%Y-%m-%d %H:%M} · 数据截至 **{raw['asof'].date()}** · "
-             f"统一执行：温度折扣 0.25/0.5/0.75/1，月再平衡，单边 0.10%，现金 1.5%/年\n")
-    L.append("> 与 `_v13_research.md`（全历史 Calmar/Sharpe 名次平均）不同：本表用**选择段/留出段物理隔离**"
-             "+ 三闸 + 一次性样本外验收，遵循「全历史最优只当描述、不能当预期」与「留出段每轮只用一次」。\n")
-
-    L.append("## 0. 冻结超参（看结果前定好）\n")
-    L.append("| 项 | 值 | 频率折算/说明 |")
-    L.append("|---|---:|---|")
-    L.append(f"| 选择段 : 留出段 | {SEL_RATIO*100:.0f} : {(1-SEL_RATIO)*100:.0f} | 留出 = 最近 30%，每轮只用一次；"
-             "重跑时旧留出段并入选择段并重新指定新的最近 30% |")
-    L.append(f"| 预热 W | 300 根（日频） | 月度下分位面板已算满 36 月、research 面板再算 36 月；"
-             "共同样本已 post-warmup，不额外砍 W |")
-    L.append(f"| 选择段数 K_sel | {K_SEL} | 选择段内按时间顺序固定等长三段 |")
-    L.append(f"| 最小样本 | 250 根（日频）≈ {MIN_MONTHS} 月 | 每段与留出段均 ≥{MIN_MONTHS} 有效月；不足判样本不足 |")
-    L.append(f"| embargo | ≥5 交易日 → {EMBARGO_M} 月 | 段间与切段处分隔 |")
-    L.append(f"| top_m | max(2, ⌈N/3⌉) = {primary['top_m']} | N={primary['n_cand']}，≤前 50% |")
-    L.append(f"| 仓位暴露 | ≥{EXPO_FLOOR*100:.0f}% | 弱势腿 ≥{WEAK_EXPO_FLOOR*100:.0f}%；"
-             "本策略不叠波动层，不再减半 |")
-    L.append(f"| 回撤 | 恶化 ≤{MDD_WORSE_PP}pp 或改善 >{MDD_BETTER_PP}pp | 有符号 MDD 口径 |")
-    L.append(f"| 年均调仓 tpy | <{TPY_MAX:.0f} 次/年 | 选择段与留出段均验；月度下按相邻月任一权重变动 >2pp 计一次 |")
-    L.append("")
-
-    L.append("## 1. 样本与切段\n")
-    L.append("| 样本 | 共同月（预热后） | 选择段三段（月数） | 留出段（月数） | 弱势腿 | 暴露下限 |")
-    L.append("|---|---:|---|---|---|---:|")
-    for s in samples:
-        sg = "、".join(f"{b['start']}~{b['end']}({b['n']})" for b in s["sel_bounds"])
-        L.append(f"| {s['name']}{'（主）' if s['primary'] else ''} | {s['start']:%Y-%m}~{s['end']:%Y-%m}（{s['n']}） | "
-                 f"{sg} | {s['hold_bound']['start']}~{s['hold_bound']['end']}({s['hold_bound']['n']}) | "
-                 f"{'是' if s['weak_leg'] else '否'} | {s['expo_floor']*100:.0f}% |")
-    L.append(f"\n> `{primary['desc']}`。留出段采样本最近 30%，与选择段间留 {EMBARGO_M} 月 embargo；"
-             f"样本不足（任一段 <{MIN_MONTHS} 月）只描述、不参与定级。\n")
-
-    L.append("## 2. 打分口径\n")
-    L.append("- 唯一主口径：`ΔSharpe = Sharpe(候选) − Sharpe(基准)`，`Sharpe = (年化 − 1.5%) / 年化波动`。"
-             "主基准 = 满仓等权买入持有（`bench_ew_bh`）；月再平衡作更严格旁证。\n")
-    L.append("- 每段输出四元组 `(Δ年化, ΔMDD, 暴露, tpy)` 并排名；辅助 `Δ年化`、`ΔMDD`（有符号，正=更浅）。\n")
-    L.append("- 闸1 路径A：三段 ΔSharpe>0、选择段整体 >0.1、MDD 恶化 ≤2pp；"
-             "路径B：三段 >−0.1、整体 >−0.1、MDD 改善 >5pp；两路径均要求暴露 ≥下限。\n")
-    L.append("- 闸2：≥⌈3/2⌉=2 段进 top_m=3，任一段掉进后 1/3（rank≥7）淘汰。\n")
-    L.append("- 闸3：选择段 tpy<50；留出段另验。\n")
-
-    L.append("## 3. 选择段：三段 ΔSharpe 与闸1/闸2/闸3\n")
-    for s in samples:
-        L.append(f"### {s['name']}{'（主样本）' if s['primary'] else ''}\n")
-        if not s["sufficient"]:
-            L.append(f"- ⚠ 样本不足：选择段三段或留出段 <{MIN_MONTHS} 月，仅描述三闸读数、不参与定级。\n")
-        L.append("| 候选 | 段1 ΔSh | 段2 ΔSh | 段3 ΔSh | 整体 ΔSh | ΔMDD(pp) | 暴露 | tpy | 路径 | 三闸 |")
-        L.append("|---|---:|---:|---:|---:|---:|---:|---:|---|---|")
-        for c in C.MAIN:
-            p = s["per"][c]
-            segs = p["segs"]
-            ds = [_fmt(x["d_sharpe"], 2, True) for x in segs] if segs else ["—"] * K_SEL
-            sel = p["sel"]
-            g1, g2, g3 = p["g1"], p["g2"], p["g3"]
-            path_label = g1["path"] or "—"
-            gtxt = (f"{'✓' if g1['ok'] else '✗'}1 {'✓' if g2 and g2['ok'] else '✗'}2 "
-                    f"{'✓' if g3['ok'] else '✗'}3")
-            L.append(f"| {c} | {ds[0]} | {ds[1]} | {ds[2]} | {_fmt(sel['d_sharpe'],2,True)} | "
-                     f"{_fmt(sel['d_mdd'],2,True)} | {sel['exposure']*100:.0f}% | {_fmt(sel['tpy'],1)} | "
-                     f"{path_label} | {gtxt} |")
-        L.append("")
-
-    L.append("> ⚠ **近零分段的可解释性**：若某段所有候选都判「冷」（温度 <65 → 仓位系数 1.0 → 100% 持仓），"
-             "则策略退化为满仓等权月再平衡，此时相对「买入持有」基准的 ΔSharpe 只反映再平衡小效应（≈0），"
-             "且候选之间 ΔSharpe 几乎相同 → 闸2 的段内排名在该段近似随机。这类段不能当作「信号有效」的证据，"
-             "只能说明该期温度信号未触发减仓。A 股 4 指数样本的段2(2020-01~2021-12)、段3(2022-02~2024-01) 即属此情形。\n")
-
-    L.append("### 更严格基准旁证（满仓等权月再平衡）\n")
-    L.append("| 候选 | 选择段整体 ΔSh(月再平衡) | 留出 ΔSh(月再平衡) |")
-    L.append("|---|---:|---:|")
-    for c in C.MAIN:
-        p = primary["per"][c]
-        hd = p["hold"]["d_sharpe_rebal"] if p["hold"] else None
-        L.append(f"| {c} | {_fmt(p['sel'].get('d_sharpe_rebal'),2,True)} | "
-                 f"{_fmt(hd,2,True)} |")
-    L.append("")
-
-    L.append("## 4. 留出段一次性验收（仅过三闸者）\n")
-    for s in samples:
-        if not s["sufficient"]:
-            continue
-        L.append(f"### {s['name']}\n")
-        L.append("| 候选 | 留出 ΔSh | ΔMDD(pp) | 暴露 | tpy | 选择段整体ΔSh>0 | 验收 |")
-        L.append("|---|---:|---:|---:|---:|---|---|")
-        for c in C.MAIN:
-            p = s["per"][c]
-            if not (p["g1"]["ok"] and p["g2"]["ok"] and p["g3"]["ok"]):
-                continue
-            h = p["hold_val"]
-            L.append(f"| {c} | {_fmt(h['d_sharpe'],2,True)} | {_fmt(h['d_mdd'],2,True)} | "
-                     f"{h['exposure']*100:.0f}% | {_fmt(h['tpy'],1)} | "
-                     f"{'✓' if h['sel_all_ok'] else '✗'} | {'通过' if h['ok'] else '未过'} |")
-        L.append("")
-
-    L.append("## 5. 定级（主样本 + 跨样本一致性）\n")
-    L.append("| 候选 | 综合级别 | A4 | B5 | C7 | 依据 |")
-    L.append("|---|---|---|---|---|---|")
-    for c in C.MAIN:
-        f = final[c]
-        bs = f["by_sample"]
-        L.append(f"| **{c}** | **{f['grade']}** | {bs.get('A股4指数（合成收益）','—')} | "
-                 f"{bs.get('含港股5指数（合成收益）','—')} | {bs.get('7只基金净值','—')} | {f['reason']} |")
-    L.append("")
-
-    winners = [c for c in C.MAIN if final[c]["grade"] == "配置"]
-    L.append("## 6. 结论与执行信号\n")
-    if winners:
-        L.append(f"- 按规则通过三闸 + 留出段验收、且跨样本一致的候选：**{', '.join(winners)}**。"
-                 "这是「配置」级建议，但是否写入生产参数/看板仍需用户明确指令（AGENTS.md §9/§11）。")
-    else:
-        L.append("- **无候选达到「配置」级**：主样本三闸/留出段未全过，或跨样本不一致。"
-                 "按规则应维持现状（当前 V13 执行信号为 `pe_pb`），把表现最好的候选列为「观察」、下期重验。")
-    L.append("- 与 `_v13_research.md` 的差异：那份是全历史名次平均（赢家诅咒、留出段被反复看）；"
-             "本表把留出段物理隔离且只用一次，若两者第一名不同，以本表的规则判定为准做研究记录，"
-             "但同样不自动切换执行信号。\n")
-    L.append("- 三段切分、超参、每段四元组、三闸明细、验收结果与豁免标记均已写入 `_v13_pick.json`，供季度/半年重跑比对。\n")
-
-    L.append("## 7. 决策记录（规则 §6 必填项）\n")
-    L.append(f"- 标的：A 股 4 红利合成 / 含港股 5 指数合成 / 7 只基金净值；候选集：{', '.join(C.MAIN)}"
-             f"（abs_div、south 为参考行，不参与）。")
-    L.append("- 基准：主 = 满仓等权买入持有；旁证 = 满仓等权月再平衡；开层策略不存在，故无第二同层基准。")
-    L.append(f"- 切段边界与超参：见 §0/§1；每段四元组：见 §3 与 JSON。")
-    L.append(f"- 三闸结果（含 tpy_sel / holdout.tpy）：见 §3/§4 与 JSON；豁免标记："
-             + "、".join(f"{s['name']}={'弱势腿豁免' if s['weak_leg'] else '无'}" for s in samples) + "。")
-    L.append(f"- 级别与日期：见 §5；生成 {pd.Timestamp.now():%Y-%m-%d}，数据截至 {raw['asof'].date()}。\n")
-
-    L.append("## 8. 重跑\n")
-    L.append("```powershell")
-    L.append("python strategies/dividend/v13_divtemp/research/v13_pick/pick.py")
-    L.append("```")
-
-    md = os.path.join(_DIR, "_v13_pick.md")
-    with open(md, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(L) + "\n")
-
-    def _clean(obj):
-        if isinstance(obj, pd.Timestamp):
-            return str(obj.date())
-        if isinstance(obj, dict):
-            return {k: _clean(v) for k, v in obj.items()}
-        if isinstance(obj, (list, tuple)):
-            return [_clean(v) for v in obj]
-        if isinstance(obj, (int, float, np.integer, np.floating)):
-            return _sg(obj)
-        if isinstance(obj, (bool, np.bool_)):
-            return bool(obj)
-        return obj
-
-    def _jsonify(sample):
-        out = dict(name=sample["name"], codes=sample["codes"], kind=sample["kind"],
-                   desc=sample["desc"], primary=sample["primary"],
-                   start=str(sample["start"].date()), end=str(sample["end"].date()),
-                   n=sample["n"], common_n=sample["common_n"],
-                   sel_bounds=sample["sel_bounds"], hold_bound=sample["hold_bound"],
-                   embargo_m=sample["embargo_m"], min_months=sample["min_months"],
-                   sufficient=sample["sufficient"], weak_leg=sample["weak_leg"],
-                   expo_floor=sample["expo_floor"], top_m=sample["top_m"], n_cand=sample["n_cand"],
-                   bench={k: _sg(v) for k, v in sample["bench"].items()},
-                   per={})
-        for c in C.MAIN:
-            p = sample["per"][c]
-            out["per"][c] = dict(
-                segs=[{k: (str(v.date()) if isinstance(v, pd.Timestamp) else _sg(v))
-                       for k, v in seg.items()} for seg in p["segs"]],
-                sel={k: (str(v.date()) if isinstance(v, pd.Timestamp) else _sg(v))
-                     for k, v in p["sel"].items()},
-                hold=({k: (str(v.date()) if isinstance(v, pd.Timestamp) else _sg(v))
-                       for k, v in p["hold"].items()} if p["hold"] else None),
-                ranks=p["ranks"], g1=_clean(p["g1"]), g2=_clean(p["g2"]), g3=_clean(p["g3"]),
-                hold_val=_clean(p["hold_val"]), grade=p["grade"], grade_reason=p["grade_reason"])
-        return out
-
-    payload = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
-                   rule="doc/_strategy_rule.md",
-                   frozen=dict(sel_ratio=SEL_RATIO, k_sel=K_SEL, embargo_m=EMBARGO_M,
-                               min_months=MIN_MONTHS, expo_floor=EXPO_FLOOR,
-                               weak_expo_floor=WEAK_EXPO_FLOOR, mdd_worse_pp=MDD_WORSE_PP,
-                               mdd_better_pp=MDD_BETTER_PP, tpy_max=TPY_MAX,
-                               weak_sharpe=WEAK_SHARPE, cash_annual=0.015,
-                               cost_oneway=0.001, top_m=primary["top_m"]),
-                   candidates=dict(main=C.MAIN, ref=C.REF, label=C.LABEL),
-                   final=final,
-                   samples=[_jsonify(s) for s in samples])
-    jf = os.path.join(_DIR, "_v13_pick.json")
-    with open(jf, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=1, default=float)
-
-    print("wrote", md, jf)
-    print("\n主样本定级:", {c: final[c]["grade"] for c in C.MAIN})
-    for s in samples:
-        print(f"\n[{s['name']}] n={s['n']} sufficient={s['sufficient']} weak={s['weak_leg']} top_m={s['top_m']}")
-        for c in C.MAIN:
-            p = s["per"][c]
-            g1, g2, g3 = p["g1"], p["g2"], p["g3"]
-            hv = p["hold_val"]
-            print(f"  {c:12s} path={str(g1['path']):4s} segΔ={[round(x['d_sharpe'],2) for x in p['segs']]} "
-                  f"g1={int(bool(g1['ok']))} g2={int(bool(g2 and g2['ok']))} g3={int(bool(g3['ok']))} "
-                  f"hold={int(bool(hv and hv['ok']))} grade={p['grade']}")
-
-
-if __name__ == "__main__":
-    main()

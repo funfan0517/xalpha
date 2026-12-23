@@ -1,7 +1,7 @@
 {
   "strategy": "dividend/v4_rsi",
-  "as_of": "2026-12-21",
-  "today": "2026-12-22",
+  "as_of": "2026-12-22",
+  "today": "2026-12-23",
   "signal_date": "2026-11-30",
   "hold_month": "2026-12",
   "board_rsi": 48.3,
@@ -13,268 +13,268 @@
       "name": "华安中证国有企业红利ETF",
       "weight": 0.5,
       "best": "rsi",
-      "dcalmar": 0.9688
+      "dcalmar": 0.9826
     },
     {
       "code": "018388",
       "name": "华泰柏瑞中证港股通高股息投资ETF联接C",
       "weight": 0.5,
       "best": "hold",
-      "dcalmar": -0.0057
+      "dcalmar": -0.0028
     }
   ],
   "next_decision": "2026-12-31",
   "preview_basis": "按未走完的本月数据",
   "preview": {
-    "board_rsi": 49.8,
-    "tier": "满仓（100%）",
-    "mult": 1.0,
+    "board_rsi": 54.0,
+    "tier": "减半（50%）",
+    "mult": 0.5,
     "picks": [
+      {
+        "code": "016441",
+        "name": "华夏中证红利质量ETF联接C",
+        "rsi": 47.2
+      },
       {
         "code": "007467",
         "name": "华泰柏瑞中证红利低波ETF联接C",
-        "rsi": 40.4
-      },
-      {
-        "code": "018388",
-        "name": "华泰柏瑞中证港股通高股息投资ETF联接C",
-        "rsi": 44.8
+        "rsi": 47.4
       },
       {
         "code": "561580",
         "name": "华泰柏瑞中证中央企业红利ETF",
-        "rsi": 48.2
+        "rsi": 53.9
       },
       {
-        "code": "007760",
-        "name": "景顺长城沪港深红利成长低波C",
-        "rsi": 49.7
-      },
-      {
-        "code": "008163",
-        "name": "南方标普红利低波50A",
-        "rsi": 50.6
+        "code": "018388",
+        "name": "华泰柏瑞中证港股通高股息投资ETF联接C",
+        "rsi": 54.5
       },
       {
         "code": "561060",
         "name": "华安中证国有企业红利ETF",
-        "rsi": 50.6
+        "rsi": 54.9
       },
       {
         "code": "090010",
         "name": "大成中证红利指数A",
-        "rsi": 51.5
+        "rsi": 55.4
       },
       {
-        "code": "016441",
-        "name": "华夏中证红利质量ETF联接C",
-        "rsi": 52.2
+        "code": "008163",
+        "name": "南方标普红利低波50A",
+        "rsi": 55.9
       },
       {
         "code": "008115",
         "name": "天弘中证红利低波100C",
-        "rsi": 53.9
+        "rsi": 55.9
+      },
+      {
+        "code": "007760",
+        "name": "景顺长城沪港深红利成长低波C",
+        "rsi": 56.0
       },
       {
         "code": "005125",
         "name": "华宝标普中国A股红利机会ETF联接C",
-        "rsi": 56.2
+        "rsi": 58.5
       }
     ],
     "target": [
       {
-        "code": "018388",
-        "name": "华泰柏瑞中证港股通高股息投资ETF联接C",
-        "weight": 0.5
+        "code": "016441",
+        "name": "华夏中证红利质量ETF联接C",
+        "weight": 0.25
       },
       {
         "code": "007467",
         "name": "华泰柏瑞中证红利低波ETF联接C",
-        "weight": 0.5
+        "weight": 0.25
       }
     ],
     "changed": true,
-    "turnover": 1.0
+    "turnover": 1.5
   },
   "pool": [
     {
       "code": "008163",
       "name": "南方标普红利低波50A",
       "weight": 0.0,
-      "rsi": 50.6,
+      "rsi": 55.9,
       "preview_weight": 0.0,
       "best": "rsi",
       "best_txt": "RSI 择时（Δ+0.42）",
-      "dcalmar": 0.4178,
+      "dcalmar": 0.4164,
       "best_detail": {
-        "cagr_rsi": 0.0838,
+        "cagr_rsi": 0.0842,
         "dd_rsi": -0.0676,
-        "calmar_rsi": 1.2391,
-        "cagr_hold": 0.0921,
+        "calmar_rsi": 1.2455,
+        "cagr_hold": 0.093,
         "dd_hold": -0.1121,
-        "calmar_hold": 0.8213
+        "calmar_hold": 0.8291
       }
     },
     {
       "code": "008115",
       "name": "天弘中证红利低波100C",
       "weight": 0.0,
-      "rsi": 53.9,
+      "rsi": 55.9,
       "preview_weight": 0.0,
       "best": "rsi",
       "best_txt": "RSI 择时（Δ+0.27）",
-      "dcalmar": 0.2673,
+      "dcalmar": 0.2677,
       "best_detail": {
-        "cagr_rsi": 0.1169,
+        "cagr_rsi": 0.1174,
         "dd_rsi": -0.0954,
-        "calmar_rsi": 1.226,
-        "cagr_hold": 0.0974,
+        "calmar_rsi": 1.2312,
+        "cagr_hold": 0.0979,
         "dd_hold": -0.1016,
-        "calmar_hold": 0.9586
+        "calmar_hold": 0.9634
       }
     },
     {
       "code": "007467",
       "name": "华泰柏瑞中证红利低波ETF联接C",
       "weight": 0.0,
-      "rsi": 40.4,
-      "preview_weight": 0.5,
+      "rsi": 47.4,
+      "preview_weight": 0.25,
       "best": "hold",
-      "best_txt": "买入持有（Δ-0.02）",
-      "dcalmar": -0.0242,
+      "best_txt": "买入持有（Δ-0.03）",
+      "dcalmar": -0.0303,
       "best_detail": {
-        "cagr_rsi": 0.1016,
+        "cagr_rsi": 0.1022,
         "dd_rsi": -0.0953,
-        "calmar_rsi": 1.0661,
-        "cagr_hold": 0.0997,
+        "calmar_rsi": 1.0717,
+        "cagr_hold": 0.1008,
         "dd_hold": -0.0915,
-        "calmar_hold": 1.0902
+        "calmar_hold": 1.1021
       }
     },
     {
       "code": "007760",
       "name": "景顺长城沪港深红利成长低波C",
       "weight": 0.0,
-      "rsi": 49.7,
+      "rsi": 56.0,
       "preview_weight": 0.0,
       "best": "hold",
       "best_txt": "买入持有（与择时持平）",
-      "dcalmar": 0.0135,
+      "dcalmar": 0.0147,
       "best_detail": {
-        "cagr_rsi": 0.0676,
+        "cagr_rsi": 0.0685,
         "dd_rsi": -0.0773,
-        "calmar_rsi": 0.8745,
-        "cagr_hold": 0.0751,
+        "calmar_rsi": 0.8863,
+        "cagr_hold": 0.076,
         "dd_hold": -0.0872,
-        "calmar_hold": 0.861
+        "calmar_hold": 0.8715
       }
     },
     {
       "code": "090010",
       "name": "大成中证红利指数A",
       "weight": 0.0,
-      "rsi": 51.5,
+      "rsi": 55.4,
       "preview_weight": 0.0,
       "best": "rsi",
       "best_txt": "RSI 择时（Δ+0.38）",
-      "dcalmar": 0.3785,
+      "dcalmar": 0.38,
       "best_detail": {
-        "cagr_rsi": 0.0969,
+        "cagr_rsi": 0.0978,
         "dd_rsi": -0.0988,
-        "calmar_rsi": 0.9805,
-        "cagr_hold": 0.0701,
+        "calmar_rsi": 0.9897,
+        "cagr_hold": 0.071,
         "dd_hold": -0.1165,
-        "calmar_hold": 0.602
+        "calmar_hold": 0.6096
       }
     },
     {
       "code": "005125",
       "name": "华宝标普中国A股红利机会ETF联接C",
       "weight": 0.0,
-      "rsi": 56.2,
+      "rsi": 58.5,
       "preview_weight": 0.0,
       "best": "rsi",
       "best_txt": "RSI 择时（Δ+0.11）",
-      "dcalmar": 0.1052,
+      "dcalmar": 0.1056,
       "best_detail": {
-        "cagr_rsi": 0.1086,
+        "cagr_rsi": 0.1093,
         "dd_rsi": -0.1226,
-        "calmar_rsi": 0.8857,
-        "cagr_hold": 0.1013,
+        "calmar_rsi": 0.8913,
+        "cagr_hold": 0.102,
         "dd_hold": -0.1298,
-        "calmar_hold": 0.7805
+        "calmar_hold": 0.7858
       }
     },
     {
       "code": "016441",
       "name": "华夏中证红利质量ETF联接C",
       "weight": 0.0,
-      "rsi": 52.2,
-      "preview_weight": 0.0,
+      "rsi": 47.2,
+      "preview_weight": 0.25,
       "best": "rsi",
-      "best_txt": "RSI 择时（Δ+0.28）",
-      "dcalmar": 0.2767,
+      "best_txt": "RSI 择时（Δ+0.27）",
+      "dcalmar": 0.2725,
       "best_detail": {
-        "cagr_rsi": 0.0669,
+        "cagr_rsi": 0.0647,
         "dd_rsi": -0.1537,
-        "calmar_rsi": 0.4353,
-        "cagr_hold": 0.034,
+        "calmar_rsi": 0.4213,
+        "cagr_hold": 0.032,
         "dd_hold": -0.2147,
-        "calmar_hold": 0.1585
+        "calmar_hold": 0.1488
       }
     },
     {
       "code": "561060",
       "name": "华安中证国有企业红利ETF",
       "weight": 0.5,
-      "rsi": 50.6,
+      "rsi": 54.9,
       "preview_weight": 0.0,
       "best": "rsi",
-      "best_txt": "RSI 择时（Δ+0.97）",
-      "dcalmar": 0.9688,
+      "best_txt": "RSI 择时（Δ+0.98）",
+      "dcalmar": 0.9826,
       "best_detail": {
-        "cagr_rsi": 0.0942,
+        "cagr_rsi": 0.0961,
         "dd_rsi": -0.0646,
-        "calmar_rsi": 1.4584,
-        "cagr_hold": 0.0569,
+        "calmar_rsi": 1.4881,
+        "cagr_hold": 0.0588,
         "dd_hold": -0.1163,
-        "calmar_hold": 0.4895
+        "calmar_hold": 0.5055
       }
     },
     {
       "code": "561580",
       "name": "华泰柏瑞中证中央企业红利ETF",
       "weight": 0.0,
-      "rsi": 48.2,
+      "rsi": 53.9,
       "preview_weight": 0.0,
       "best": "hold",
-      "best_txt": "买入持有（Δ-0.06）",
-      "dcalmar": -0.0627,
+      "best_txt": "买入持有（Δ-0.07）",
+      "dcalmar": -0.073,
       "best_detail": {
-        "cagr_rsi": 0.1028,
+        "cagr_rsi": 0.104,
         "dd_rsi": -0.1156,
-        "calmar_rsi": 0.8892,
-        "cagr_hold": 0.1099,
+        "calmar_rsi": 0.8993,
+        "cagr_hold": 0.1123,
         "dd_hold": -0.1155,
-        "calmar_hold": 0.952
+        "calmar_hold": 0.9723
       }
     },
     {
       "code": "018388",
       "name": "华泰柏瑞中证港股通高股息投资ETF联接C",
       "weight": 0.5,
-      "rsi": 44.8,
-      "preview_weight": 0.5,
+      "rsi": 54.5,
+      "preview_weight": 0.0,
       "best": "hold",
       "best_txt": "买入持有（与择时持平）",
-      "dcalmar": -0.0057,
+      "dcalmar": -0.0028,
       "best_detail": {
-        "cagr_rsi": 0.0793,
+        "cagr_rsi": 0.0832,
         "dd_rsi": -0.1208,
-        "calmar_rsi": 0.656,
-        "cagr_hold": 0.0882,
+        "calmar_rsi": 0.6888,
+        "cagr_hold": 0.0922,
         "dd_hold": -0.1333,
-        "calmar_hold": 0.6617
+        "calmar_hold": 0.6916
       }
     }
   ],

@@ -655,11 +655,18 @@ def _final_compare(leg, rows, ctx, layer_on=True, adopted_rec=None, adopted_seri
     ]
 
 
-def evaluate_combo(leg, rows, ctx, layer_on=True):
-    """§10~§13 阶段二：成分池（配置/观察级，按（留出Δ+选择Δ）/2 降序取前 3）→ 固定候选 → 三闸+留出+增量。"""
+def evaluate_combo(leg, rows, ctx, layer_on=True, force_comps=None):
+    """§10~§13 阶段二：成分池（配置/观察级，按（留出Δ+选择Δ）/2 降序取前 3）→ 固定候选 → 三闸+留出+增量。
+
+    force_comps: 用户指定成分 key 列表（如 ['v2','v12','v23']），强制以这些策略为成分池，
+    绕过阶段一定级过滤；排序与 A/B/C 指派仍按 §10/§11 口径。默认 None 保持原行为。
+    """
     full, px, segs, hold, cut = ctx["full"], ctx["px"], ctx["segs"], ctx["hold"], ctx["cut"]
     weak = ctx["weak"]
-    comps = [r for r in rows if r["leg"] == leg and r["tier"] in ("配置", "观察")]
+    if force_comps is not None:
+        comps = [r for r in rows if r["leg"] == leg and r["key"] in force_comps]
+    else:
+        comps = [r for r in rows if r["leg"] == leg and r["tier"] in ("配置", "观察")]
     # §10/§11：A/B/C 按（留出段 ΔSharpe + 选择段 ΔSharpe）/2 降序，同分取选择段 ΔSharpe 高者
     comps.sort(key=lambda r: ((r["holdout"]["delta_sharpe"] + r["delta_full"]) / 2.0,
                               r["delta_full"]), reverse=True)
@@ -667,6 +674,7 @@ def evaluate_combo(leg, rows, ctx, layer_on=True):
     ledger = dict(
         record_type="ledger", stage=2, leg=leg, leg_name=NAMES[leg], layer_on=layer_on,
         round=str(date.today()), n_components=len(comps),
+        forced_components=list(force_comps) if force_comps is not None else None,
         components=[dict(key=r["key"], label=r["label"], tier=r["tier"],
                          delta_full=r["delta_full"],
                          holdout_delta=r["holdout"]["delta_sharpe"], sort_rank=i + 1)

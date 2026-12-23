@@ -16,7 +16,7 @@
 重点输出入选频次（近3年/近1年/近半年）与三者差异，看集中度是否来自波动层排序。
 
 产物（相对本文件）：_weekly_rank_signal.md、_weekly_rank_signal.png。
-用法：python strategies/tech_indicators/research/rule_full/daily/_weekly_rank_signal.py
+用法：python strategies/tech_indicators/research/rule_full/weekly/_weekly_rank_signal.py
 模拟结果，非投资建议；研究产物，不进每日看板/调度。
 """
 from __future__ import annotations
@@ -33,10 +33,11 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_RULE = os.path.dirname(_HERE)
-_RES = os.path.dirname(_RULE)
-for _p in (_HERE, _RULE, _RES, os.path.dirname(_RES)):
+_HERE = os.path.dirname(os.path.abspath(__file__))  # rule_full/weekly
+_RULE = os.path.dirname(_HERE)                      # rule_full
+_RES = os.path.dirname(_RULE)                       # research
+_DAILY = os.path.join(_RULE, "daily")               # rule_full/daily
+for _p in (_HERE, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -188,7 +189,7 @@ def main():
     avg_jac3 = float(np.mean(jac3)) if jac3 else float("nan")
 
     L = []
-    L.append("# 选股信号解耦：按「今日仓位」/「总仓位」/「波动层」选前五")
+    L.append("# 选股信号解耦：按「今日仓位」/「波动层仓位」/「总仓位」选前五")
     L.append("")
     L.append(f"> 生成 {date.today()}；行情截至 {CUTOFF}（指数口径）；"
              "筛选、共同日历、周末调仓、信号加权、基准全部与 `_weekly_top5.md` 一致。")
@@ -200,20 +201,61 @@ def main():
     L.append("")
     L.append("## 口径说明")
     L.append("")
-    L.append(f"1. **选股 A（今日仓位）**：每周末按 hc 降序取前 {TOP_N}；"
-             f"**选股 B（总仓位）**：按 total 降序取前 {TOP_N}（原口径）；"
-             f"**选股 C（波动层）**：按 vol（波动层仓位）降序取前 {TOP_N}。")
+    L.append(f"1. **三种选股信号**：A 按今日仓位（hc）、B 按波动层仓位（vol）、C 按总仓位（total，原口径），"
+             f"各自每周末降序取前 {TOP_N}。")
     L.append(f"2. **权重**：三者都用 total/{TOP_N}，其余货基；区间 "
-             f"{str(idx[start])[:10]} ~ {str(idx[-1])[:10]}（{m_today['n']} 交易日、{len(picks_today)} 次调仓）。")
+             f"{str(idx[start])[:10]} ~ {str(idx[-1])[:10]}（{m_today['n']} 交易日、{len(picks_today)} 次调仓）；"
+             "起点归 1。")
     L.append("")
     L.append("![今日仓位 vs 总仓位 vs 波动层选股](./_weekly_rank_signal.png)")
     L.append("")
-    L.append("## 一、核心指标（收益口径相同，只换选股依据）")
+
+    chapters = [
+        ("一", "按今日仓位选前五", "按今日仓位（最优组合策略逐日仓位，不含独立波动层叠加）降序取前五",
+         m_today, picks_today, fq_today),
+        ("二", "按波动层仓位选前五", "按波动层仓位（波动层叠加基准逐日仓位，逐标 TV）降序取前五",
+         m_vol, picks_vol, fq_vol),
+        ("三", "按总仓位选前五（原）", "按总仓位（含层策略直接取今日仓位、否则 今日仓位 × 波动层）降序取前五",
+         m_total, picks_total, fq_total),
+    ]
+    for no, title, desc, m, picks, fq in chapters:
+        L.append(f"## {no}、{title}")
+        L.append("")
+        L.append(f"> {desc}；权重均按 total/{TOP_N}，其余货基。")
+        L.append("")
+        L.append("| 口径 | 累计 | 年化 | 波动 | 夏普 | MDD |")
+        L.append("|---|---|---|---|---|---|")
+        for label, mm in ((title, m), ("全标的等权恒持（基准）", m_bh)):
+            L.append("| " + " | ".join([label, _pct(mm["total"]), _pct(mm["ann"]),
+                      _pct(mm["vol"]), _num(mm["sharpe"]), _pct(mm["mdd"])]) + " |")
+        L.append("")
+        L.append("### 入选频次（近3年 / 近1年 / 近半年，单位：周）")
+        L.append("")
+        L.append("| 标的 | 近3年 | 近1年 | 近半年 |")
+        L.append("|---|---:|---:|---:|")
+        for c in sorted(fq, key=lambda c: -fq.get(c, {}).get("近3年", [0])[0]):
+            cells = [str(fq.get(c, {}).get(lb, [0])[0]) for lb, _d in windows]
+            L.append("| " + " | ".join([names[c]] + cells) + " |")
+        L.append("")
+        L.append("### 最近 6 周选股")
+        L.append("")
+        L.append("| 周末 | 前五标的（总仓位） |")
+        L.append("|---|---|")
+        for d, top, sigs in picks[-6:]:
+            txt = "、".join(f"{names[c]} {_pct(v, 0)}" for c, v in zip(top, sigs))
+            L.append(f"| {str(d)[:10]} | {txt} |")
+        L.append("")
+        L.append("> 括号内为用于**权重**的总仓位。"
+                 + ("波动层口径中括号内可能为 0%（波动层仓位高但最优策略今日仓位为 0），当周该标的实际权重为 0。"
+                    if no == "二" else ""))
+        L.append("")
+
+    L.append("## 四、三口径汇总与重合度")
     L.append("")
     L.append("| 口径 | 累计 | 年化 | 波动 | 夏普 | MDD |")
     L.append("|---|---|---|---|---|---|")
-    for label, m in (("按今日仓位选前五", m_today), ("按总仓位选前五（原）", m_total),
-                     ("按波动层选前五", m_vol), ("全标的等权恒持（基准）", m_bh)):
+    for label, m in (("按今日仓位选前五", m_today), ("按波动层仓位选前五", m_vol),
+                     ("按总仓位选前五（原）", m_total), ("全标的等权恒持（基准）", m_bh)):
         L.append("| " + " | ".join([label, _pct(m["total"]), _pct(m["ann"]),
                   _pct(m["vol"]), _num(m["sharpe"]), _pct(m["mdd"])]) + " |")
     L.append("")
@@ -222,39 +264,21 @@ def main():
              f"今日 vs 波动层 {_pct(jac_today_vol, 0)}、"
              f"波动层 vs 总仓位 {_pct(jac_vol_total, 0)}；"
              f"三者共同 {_pct(avg_jac3, 0)}。")
-    L.append("")
-    L.append("## 二、入选频次对比（重点）")
-    L.append("")
-    L.append("| 标的 | 今日仓位选 近3年 | 总仓位选 近3年 | 波动层选 近3年 | "
-             "今日 近1年 | 总仓位 近1年 | 波动层 近1年 | 今日 近半年 | 总仓位 近半年 | 波动层 近半年 |")
-    L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    allc = sorted(set(fq_today) | set(fq_total) | set(fq_vol),
-                  key=lambda c: -fq_total.get(c, {}).get("近3年", [0])[0])
-    for c in allc:
-        cells = []
-        for lb, _d in windows:
-            for fq in (fq_today, fq_total, fq_vol):
-                cnt = fq.get(c, {}).get(lb, [0])[0]
-                cells.append(str(cnt))
-        L.append("| " + " | ".join([names[c]] + cells) + " |")
-    L.append("")
-    L.append("> 窗口周数：近3年 "
-             f"{len(ws_today['近3年'])}、近1年 {len(ws_today['近1年'])}、"
+    L.append(f"- 窗口周数：近3年 {len(ws_today['近3年'])}、近1年 {len(ws_today['近1年'])}、"
              f"近半年 {len(ws_today['近半年'])}（三口径相同）。")
     L.append("")
-    L.append("## 三、最近 6 周选股差异")
+    L.append("### 最近 6 周选股差异（三口径并列）")
     L.append("")
-    L.append("| 周末 | 今日仓位选前五 | 总仓位选前五 | 波动层选前五 |")
+    L.append("| 周末 | 今日仓位选前五 | 波动层选前五 | 总仓位选前五 |")
     L.append("|---|---|---|---|")
-    for (d1, t1, s1), (d2, t2, s2), (_d3, t3, s3) in zip(
-            picks_today[-6:], picks_total[-6:], picks_vol[-6:]):
+    for (d1, t1, s1), (d3, t3, s3), (d2, t2, s2) in zip(
+            picks_today[-6:], picks_vol[-6:], picks_total[-6:]):
         a = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t1, s1))
-        b = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t2, s2))
-        cc = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t3, s3))
+        b = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t3, s3))
+        cc = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t2, s2))
         L.append(f"| {str(d1)[:10]} | {a} | {b} | {cc} |")
     L.append("")
-    L.append("> 括号内为用于**权重**的总仓位（三口径相同）；选股名单的不同即波动层排序的影响。"
-             "波动层口径中括号内可能为 0%（波动层仓位高但最优策略今日仓位为 0），当周该标的实际权重为 0。")
+    L.append("> 括号内为用于**权重**的总仓位（三口径相同）；选股名单的不同即波动层排序的影响。")
     L.append("")
 
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:

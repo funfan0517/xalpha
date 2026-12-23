@@ -842,6 +842,8 @@ _VOL_V2_REPORT = "strategies/vol_legs/research/leg_rank_v2/comparison/_compariso
 # 指定策略目录 `strategies/vol_legs/research/specified_strategy/` 是 vol_legs 大策略每日操作的唯一执行口径。
 _VOL_PICKS_MD = "data/digest/board2/_vol_board2_picks.md"
 _VOL_PICKS_POS = "data/digest/board2/_vol_board2_positions.json"
+# 板块2 七腿指定策略对比总览图（由 daily/_plot_curves.py 每日重画，卡片表下方内嵌）
+_VOL_GRID_IMG = "strategies/vol_legs/research/specified_strategy/charts/_curves_grid.png"
 # 全期卡里的 leg key -> 板块1 `_PERM_BEST` 的 key（科创50 在板块1 简写为 kc）。
 _PERM_VOL_LEGS = {"ndx": "ndx", "spx": "spx", "gold": "gold",
                   "a500": "a500", "kc": "kc50", "hs300": "hs300"}
@@ -1367,6 +1369,9 @@ def parse_vol_full(_cfg):
         data=f"行情 {as_of or '—'}（每日重算）",
         cols=["标的", "主策略（★执行）", "仓位", "动作", "辅策略（参考）"],
         col_cls=["", "", "num", "", "h-d"],
+        img=(_VOL_GRID_IMG if os.path.exists(os.path.join(_ROOT, _VOL_GRID_IMG)) else ""),
+        img_cap="板块2 七腿指定策略对比总览（恒持基准 / 自适应波动层 / 辅策略 / 主策略 ★，各腿起点归 1）"
+                "· 每日随 `_plot_curves.py` 重画",
         all_rows=True,
     )
 

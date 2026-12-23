@@ -441,7 +441,7 @@
         "block": "vol",
         "codes": [],
         "runner": "run_daily_vol_legs.ps1",
-        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 跑 scan.py 刷新 v0 七腿行情 + research/specified_strategy/daily/_board2_positions.py（只按人工指定表算指定策略）+ research/specified_strategy/daily/_daily_ops.py（生成 vol_legs 每日操作报告）+ _board1_positions.py（每日刷新到最新已收盘，不再冻结；不再每日跑 leg_rank_v2 全量对比）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
+        "runner_note": "本卡出卡，持有板块2 家族调度权：run_daily_vol_legs.ps1 跑 scan.py 刷新 v0 七腿行情 + research/specified_strategy/daily/_board2_positions.py（只按人工指定表算指定策略）+ research/specified_strategy/daily/_daily_ops.py（生成 vol_legs 每日操作报告）+ research/specified_strategy/daily/_plot_curves.py（画七腿指定策略对比图与总览图，总览图内嵌本卡）+ _board1_positions.py（每日刷新到最新已收盘，不再冻结；不再每日跑 leg_rank_v2 全量对比）。run_daily_all 按 runner 去重只执行一次；card=false 的条目不再单独调度",
         "signal_json": "data/digest/board2/_vol_board2_positions.json",
         "signal_report": "data/digest/board2/_vol_board2_picks.md",
         "automation": "(随每日操作 run_daily_vol_legs.ps1 重算刷新)"

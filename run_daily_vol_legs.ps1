@@ -17,6 +17,9 @@
 #       (2026-12-22 起不再每日重跑 _leg_rank_v2.py 全量开/关层对比；需要重算对比报告时手动跑)
 # [3/4] research\specified_strategy\daily\_daily_ops.py: 生成整个 vol_legs 大策略的每日操作报告
 #       -> strategies\vol_legs\research\specified_strategy\daily\_daily_ops.md。
+# [3.5/4] research\specified_strategy\daily\_plot_curves.py: 按人工指定表画七腿对比图 + 整体总览图
+#       -> strategies\vol_legs\research\specified_strategy\charts\_curves_{leg}.png + _curves_grid.png
+#       （总览图由 daily_digest.py 嵌入板块2 卡片下方，每日随本脚本重画）。
 # [4/4] _board1_positions.py: 板块1 六条波动腿跟随板块2 主策略，同步刷新总策略卡目录
 # `research/leg_rank/` 与 `research/strategy_compare/` 已按用户要求删除。
 # 不再每日跑(2026-12-16 起原 v14~v20 七个单标的策略目录已删除，看板不再读各基础引擎
@@ -45,6 +48,10 @@ if ($LASTEXITCODE -ne 0) { throw "board2 positions failed" }
 Write-Host "[3/4] vol_legs 每日操作报告 (strategies\vol_legs\research\specified_strategy\daily\_daily_ops.md)..."
 python -W ignore strategies\vol_legs\research\specified_strategy\daily\_daily_ops.py
 if ($LASTEXITCODE -ne 0) { throw "vol_legs daily ops failed" }
+
+Write-Host "[3.5/4] 板块2 指定策略对比图 (charts\_curves_{leg}.png + _curves_grid.png)..."
+python -W ignore strategies\vol_legs\research\specified_strategy\daily\_plot_curves.py
+if ($LASTEXITCODE -ne 0) { throw "specified curves failed" }
 
 Write-Host "[4/4] 板块1 总策略卡仓位目录 (data\digest\board1\_core_board1_positions.json)..."
 python -W ignore strategies\permanent\research\_board1_positions.py

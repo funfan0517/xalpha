@@ -3,7 +3,7 @@
 """V14 · 温度折扣回测引擎（自包含，不依赖 V13）。
 
 供 combo / backtest / daily / research 共用的引擎函数：
-  * mult / target_weights：温度 -> 仓位系数（opt=优化后 aggr、base=优化前基线、aggr/gate/tilt 对照）
+  * mult / target_weights：温度 -> 仓位系数（opt=按 factor 查每因子表、未指定走全局 aggr；base=优化前基线；aggr/gate/tilt 对照）
   * simulate / perf：月末再平衡净值模拟与绩效指标
   * synthetic_tr / fund_nav：合成收益与基金累计净值两条收益序列
   * bench_ew_bh / bench_ew_rebal / drawdown_episode：基准与回撤路径诊断
@@ -35,9 +35,9 @@ LONG5 = ["000922", "H30269", "000824", "000825", "930914"]
 
 
 # ------------------------------------------------------------------ 仓位系数
-def mult(t: float, kind: str = "opt") -> float:
-    if kind == "opt":           # 优化后动作表（aggr：沸腾清仓）
-        return rule.pos_mult(t)
+def mult(t: float, kind: str = "opt", factor: str | None = None) -> float:
+    if kind == "opt":           # 优化后动作表（未指定 factor 走全局 aggr；指定则查该因子的表）
+        return rule.pos_mult(t, factor=factor)
     if kind == "base":          # 优化前基线（0.25/0.50/0.75/1.00），供对照
         return rule.pos_mult_base(t)
     if kind == "aggr":          # 与 opt 等价（沸腾清仓）
@@ -49,8 +49,8 @@ def mult(t: float, kind: str = "opt") -> float:
     raise ValueError(kind)
 
 
-def target_weights(trow: pd.Series, kind: str) -> pd.Series:
-    m = np.array([mult(float(x), kind) for x in trow.values])
+def target_weights(trow: pd.Series, kind: str, factor: str | None = None) -> pd.Series:
+    m = np.array([mult(float(x), kind, factor=factor) for x in trow.values])
     if kind == "tilt":
         return pd.Series(m / m.sum(), index=trow.index)
     return pd.Series(m / len(m), index=trow.index)
@@ -84,14 +84,14 @@ def fund_nav(codes) -> pd.DataFrame:
 
 # ------------------------------------------------------------------ 模拟
 def simulate(R: pd.DataFrame, T: pd.DataFrame, kind: str, cost: float = COST,
-             cash_y: float = CASH_Y):
+             cash_y: float = CASH_Y, factor: str | None = None):
     idx = R.index.intersection(T.index).sort_values()
     w_prev = pd.Series(0.0, index=R.columns)
     eq = 1.0
     curve, tos, exps = [(idx[0], 1.0)], [], []
     for i in range(len(idx) - 1):
         t, t2 = idx[i], idx[i + 1]
-        w = target_weights(T.loc[t], kind).reindex(R.columns).fillna(0.0)
+        w = target_weights(T.loc[t], kind, factor=factor).reindex(R.columns).fillna(0.0)
         r = R.loc[t2] / R.loc[t] - 1.0
         cash_w = 1.0 - float(w.sum())
         to = 0.5 * float((w - w_prev).abs().sum())

@@ -14,7 +14,7 @@ pipeline/daily_digest.py::parse_vol_full 读取（渲染期不导入研究引擎
 2026-12-22 用户要求：**不再每日重算 `_leg_rank_v2.py` 的全量开/关层对比报告**，每日只跑本表
 指定的策略。单策略从 `_leg_rank_v2.evaluate_leg` 的同尺 `use[k]` 序列取末点与指标
 （10pp 阈值 + 7 日锁仓，全期/选择段/留出段同报告口径）；用户在表里指定的人工组合
-（`SW_v10v12`、`关层组合MIN2+CAP_A_TV15`、别名 `sw_v2v23_TV10` 等）按 `_leg_rank_v2.evaluate_combo`
+（`SW_v10v12`、`关层组合MIN2+CAP_A_TV15`、`Eq_v2v12v23_TV15`、旧别名 `sw_v2v23_TV10` 等）按 `_leg_rank_v2.evaluate_combo`
 的候选口径独立算出执行序列，不依赖当天全量对比报告采纳了谁；两条基准（恒持 / 自适应波动层）
 由同尺序列算出。
 
@@ -196,6 +196,69 @@ def combo_series(combo, ctx, rows, leg):
     return C.lock(C.step(tgt), full).reindex(px.index)
 
 
+def resolve_spec(leg, spec, ctx_on, ctx_off, rows_on, rows_off):
+    """按 picks 表策略写法解析出同尺执行序列。
+
+    返回 (series, ctx, layer, kind, label)；未识别或不适用返回 None。
+    layer ∈ {开层, 关层}；kind ∈ {single, combo}。
+    供 run() 与绘图脚本 `_plot_curves.py` 共用，保证口径唯一。
+    """
+    m = _SPEC_SINGLE.match(spec)
+    if m:
+        layer_s, k = m.group(1), m.group(2)
+        ctx = ctx_on if layer_s == "开层" else ctx_off
+        series = ctx["use"].get(k)
+        if series is None:
+            print(f"[board2_positions] WARN {leg} 无单策略 {spec}，跳过")
+            return None
+        return series, ctx, layer_s, "single", f"{layer_s}最优单体（{k}）"
+
+    m = _SPEC_COMBO.match(spec)
+    if m:
+        layer_s, short = m.group(1), m.group(2)
+        ctx = ctx_on if layer_s == "开层" else ctx_off
+        rows = rows_on if layer_s == "开层" else rows_off
+        h = combo_series(short, ctx, rows, leg)
+        if h is None:
+            return None
+        return h, ctx, layer_s, "combo", f"{layer_s}最优组合（{short}）"
+
+    # 用户指定组合（2026-12-21）：SW_v10v12 = MA200 上方用开层 v10、下方用开层 v12。
+    # 口径与 strategies/vol_legs/research/combo_v10_v12/_combo_v10_v12.py 的 SW 底仓一致：
+    # 两成分取开层 target_full（step 前目标），MA200 闸门滞后一期，融合后再过 step + 7 日锁仓。
+    # 仅 ndx/spx 进入该组合研究，其余腿不列。
+    if spec == "SW_v10v12":
+        if leg not in ("ndx", "spx"):
+            print(f"[board2_positions] WARN {leg} 不适用 SW_v10v12，跳过")
+            return None
+        full = ctx_on["full"]
+        a_s = ctx_on["target_full"]["v10"]
+        b_s = ctx_on["target_full"]["v12"]
+        gate = (full > full.rolling(200, min_periods=200).mean()
+                ).astype(float).shift(1).fillna(1.0)
+        sw = (a_s * gate + b_s * (1.0 - gate)).reindex(full.index).fillna(0.0).clip(0.0, 1.0)
+        h_sw = C.lock(C.step(sw), full).reindex(ctx_on["px"].index)
+        return h_sw, ctx_on, "开层", "combo", "SW_v10v12（MA200 上方 v10、下方 v12）"
+
+    # 用户指定（2026-12-23）：科创50 Eq_v2v12v23_TV15
+    # = 关层 v2/v12/v23 等权均值再叠 TV15% 波动上限，与
+    # strategies/vol_legs/research/kc50_v2v12v23_combo/ 关层采纳项 E3_ABC+CAP_A_TV15 同尺同口径。
+    if spec == "Eq_v2v12v23_TV15":
+        if leg != "kc50":
+            print(f"[board2_positions] WARN {leg} 不适用 Eq_v2v12v23_TV15，跳过")
+            return None
+        full = ctx_off["full"]
+        tf = ctx_off["target_full"]
+        eq = (tf["v2"] + tf["v12"] + tf["v23"]) / 3.0
+        coeff = M.vol_cap_coeff(full, 0.15).reindex(full.index).fillna(1.0)
+        tgt = (eq * coeff).reindex(full.index).fillna(0.0).clip(0.0, 1.0)
+        h_eq = C.lock(C.step(tgt), full).reindex(ctx_off["px"].index)
+        return h_eq, ctx_off, "关层", "combo", "Eq_v2v12v23_TV15（关层 v2/v12/v23 等权 × TV15%）"
+
+    print(f"[board2_positions] WARN {leg} 未识别的策略写法 '{spec}'，跳过")
+    return None
+
+
 def _make_row(series, ctx, layer, kind, label):
     info = {**brief_pos(series, ctx["px"]), **metrics_of(series, ctx)}
     return info, {
@@ -212,7 +275,6 @@ def run():
         rows_on, rows_off = [], []
         ctx_on = M.evaluate_leg(leg, eng, rows_on, layer_on=True)
         ctx_off = M.evaluate_leg(leg, eng, rows_off, layer_on=False)
-        px_on, px_off = ctx_on["px"], ctx_off["px"]
         d = {}
 
         # 基准：恒持（买入持有，两口径共用）
@@ -248,62 +310,19 @@ def run():
                 continue
             if spec in alias_specs:
                 continue  # 由完整策略键处理时同时写入别名键（下面已确保 full_spec 在 specs 中）
-            m = _SPEC_SINGLE.match(spec)
-            if m:
-                layer_s, k = m.group(1), m.group(2)
-                ctx, px = (ctx_on, px_on) if layer_s == "开层" else (ctx_off, px_off)
-                series = ctx["use"].get(k)
-                if series is None:
-                    print(f"[board2_positions] WARN {leg} 无单策略 {spec}，跳过")
-                    continue
-                info, row = _make_row(series, ctx, layer_s, "single",
-                                      f"{layer_s}最优单体（{k}）")
-                d[spec] = row
-                if info.get("cutoff"):
-                    cutoffs.add(info["cutoff"])
+            res = resolve_spec(leg, spec, ctx_on, ctx_off, rows_on, rows_off)
+            if res is None:
                 continue
-
-            m = _SPEC_COMBO.match(spec)
-            if m:
-                layer_s, short = m.group(1), m.group(2)
-                ctx = ctx_on if layer_s == "开层" else ctx_off
-                rows = rows_on if layer_s == "开层" else rows_off
-                h = combo_series(short, ctx, rows, leg)
-                if h is None:
-                    continue
-                info, row = _make_row(h, ctx, layer_s, "combo",
-                                      f"{layer_s}最优组合（{short}）")
-                d[spec] = row
-                if info.get("cutoff"):
-                    cutoffs.add(info["cutoff"])
+            series, ctx, layer_s, kind, label = res
+            info, row = _make_row(series, ctx, layer_s, kind, label)
+            d[spec] = row
+            if info.get("cutoff"):
+                cutoffs.add(info["cutoff"])
+            mc = _SPEC_COMBO.match(spec)
+            if mc:
                 alias = _ALIAS.get((leg, spec))
                 if alias:
-                    d[alias] = {**row, "label": f"{alias}（{layer_s} {short}）"}
-                continue
-
-            # 用户指定组合（2026-12-21）：SW_v10v12 = MA200 上方用开层 v10、下方用开层 v12。
-            # 口径与 strategies/vol_legs/research/combo_v10_v12/_combo_v10_v12.py 的 SW 底仓一致：
-            # 两成分取开层 target_full（step 前目标），MA200 闸门滞后一期，融合后再过 step + 7 日锁仓。
-            # 仅 ndx/spx 进入该组合研究，其余腿不列。
-            if spec == "SW_v10v12":
-                if leg not in ("ndx", "spx"):
-                    print(f"[board2_positions] WARN {leg} 不适用 SW_v10v12，跳过")
-                    continue
-                full = ctx_on["full"]
-                a_s = ctx_on["target_full"]["v10"]
-                b_s = ctx_on["target_full"]["v12"]
-                gate = (full > full.rolling(200, min_periods=200).mean()
-                        ).astype(float).shift(1).fillna(1.0)
-                sw = (a_s * gate + b_s * (1.0 - gate)).reindex(full.index).fillna(0.0).clip(0.0, 1.0)
-                h_sw = C.lock(C.step(sw), full).reindex(px_on.index)
-                info, row = _make_row(h_sw, ctx_on, "开层", "combo",
-                                      "SW_v10v12（MA200 上方 v10、下方 v12）")
-                d[spec] = row
-                if info.get("cutoff"):
-                    cutoffs.add(info["cutoff"])
-                continue
-
-            print(f"[board2_positions] WARN {leg} 未识别的策略写法 '{spec}'，跳过")
+                    d[alias] = {**row, "label": f"{alias}（{layer_s} {mc.group(2)}）"}
 
         legs[leg] = d
         print(f"[board2_positions] {leg}: {len(d)} rows")

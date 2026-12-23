@@ -4,7 +4,7 @@
   "source_md": "data/digest/board1/_core_board1_picks.md",
   "b2_source": "strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md + strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json",
   "base_source": "strategies/permanent/daily/_permanent_signal.json",
-  "data": "各腿信号日 2026-12-21 ~ 2026-12-22（最旧 2026-12-21）",
+  "data": "各腿信号日 2026-12-22",
   "warns": [],
   "items": [
     {
@@ -38,7 +38,7 @@
       ],
       "cur": 1.0,
       "tgt": 1.0,
-      "as_of": "2026-12-21",
+      "as_of": "2026-12-22",
       "note": "按 V7 实际持仓拆（003376/002864/000032/470058）"
     },
     {
@@ -62,7 +62,7 @@
       ],
       "cur": 1.0,
       "tgt": 1.0,
-      "as_of": "2026-12-21",
+      "as_of": "2026-12-22",
       "note": "月度信号，按 V4 当日 positions 权重拆"
     },
     {
@@ -171,7 +171,7 @@
       "base": 5.0,
       "source": "板块2主策略",
       "layer": "关层",
-      "strat": "board2主策略 sw_v2v23_TV10",
+      "strat": "board2主策略 Eq_v2v12v23_TV15",
       "units": [
         [
           "011609",
@@ -179,8 +179,8 @@
           1.0
         ]
       ],
-      "cur": 0.0,
-      "tgt": 0.0,
+      "cur": 0.11846504813621368,
+      "tgt": 0.11846504813621368,
       "as_of": "2026-12-22",
       "note": "跟随 board2 主策略（board2 leg = kc50）"
     },

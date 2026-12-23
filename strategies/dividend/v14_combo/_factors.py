@@ -161,7 +161,7 @@ def calibrate_factor(s: pd.Series, sign: float = 1.0,
     用滚动窗而非扩展窗：扩展窗会把老 regime 的极值永久留在分布里，
     近期估值会被系统性压成「冷淡」（PE 尤其明显）。
     这样每个因子的「沸腾」都对应自身历史 top 15%，触发频率对齐，
-    融合后的温度直接进同一张 BANDS/POS_MULT 动作表。
+    融合后的温度按因子查各自温度仓位表（rule.POS_MULT_BY_FACTOR）。
     """
     v = s.astype(float) * sign
     tg = tuple(float(x) for x in targets)

@@ -36,7 +36,7 @@ strategies/dividend/
   v10_resonance/       V10 · 三重共振状态机（回撤×均线×股息率，买入后持有到结构退出），未接每日流程
   v11_gate/            V11 · 温度闸门（V9 温度 × V4 RSI14，已否决：不接仓位层），未接每日流程
   v12_pe_gate/         V12 · PE 分位闸门 × V4 RSI14（已否决：不接），未接每日流程
-  v14_combo/           V14 · 六因子全组合温度策略（自包含：内化 _data/_factors/_engine + data/ 缓存，不依赖 V13；36 月窗 + aggr 优化口径，63 候选横向回测；最优单因子 dev250）；研究产物，未接每日流程
+  v14_combo/           V14 · 各类单因子策略对比优化平台（自包含：内化 _data/_factors/_engine + data/ 缓存；八因子统一温度口径，36 月窗 + aggr；已删组合策略/每日操作旧历史；最优单因子 dev250）；研究产物，未接每日流程
   research/            ④ 专项分析（不属于任何版本）
     _leg_engine.py     单标的共同引擎（数据 / 信号原语 / 同尺模拟），两个课题共用
     backtest_rsi14.py（单标的 RSI14）
@@ -67,8 +67,7 @@ strategies/dividend/
 | ⑤ V10 每日状态机读数 | `v10_resonance/daily.py` → `daily/_v10_signal.{md,json}`（**不进每日流程**；只出状态、三条买点条件、三条卖线、分批计划） |
 | ③ **V11** | `v11_gate/`（**闸门**：V9 板块温度只修饰 V4 的仓位档位深度）→ `backtest/_v11_report.md`（消融 / 冷热闸网格 / 暴露对照 / 剔除与分窗 / 置换 / 触发诊断）· `data/_board_temp.csv`（板块温度月频，跨策略数据类） |
 | ⑤ V11 读数 | `v11_gate/daily.py` → `daily/_v11_signal.{md,json}`（**不进每日流程**、不出仓位建议；闸门状态 + 「为什么不采纳」） |
-| ③ **V14** | `v14_combo/`（**六因子全组合温度策略，自包含**：内化 `_data.py`/`_factors.py`/`_engine.py` + `data/` 缓存，不依赖 V13；pe/pb/rsi14/股息率/股债利差/年线乖离 六因子穷举 63 个等权子集；**优化口径 36 月窗 + aggr 动作表**，最优单因子 `dev250`；2026-12-23 删除 V13 后 V1/V2/V14 全部复用本目录内化引擎）→ `backtest/_v14_report.md`（63 候选横向）+ `research/single_factor_opt/_single_factor_opt.md`（三层单因子优化）。**定位：档位纪律表，不是择时信号**，研究产物不进每日流程 |
-| ⑤ V14 读数 | `v14_combo/daily.py` → `daily/_v14_signal.{md,json}`（**不进每日流程**；63 策略组合温度 + 今日操作） |
+| ③ **V14** | `v14_combo/`（**各类单因子策略对比优化平台，自包含**：内化 `_data.py`/`_factors.py`/`_engine.py` + `data/` 缓存；八因子 pe/pb/rsi14/股息率/股债利差/年线乖离/dy_chg/股债收益比 各自独立温度策略，**36 月窗 + aggr 动作表**，最优单因子 `dev250`；V1/V2 复用本目录内化引擎，`_factors.py` 导出 `load_raw` 兼容入口；2026-12-23 删除组合策略 `combo.py`/`backtest.py` 与每日操作 `daily.py` 旧历史）→ `research/single_factor_opt/_single_factor_opt.md`（三层单因子优化 + 八因子表现对比）。**定位：单因子对比优化，不是择时信号**，研究产物不进每日流程 |
 | ③ **V12** | `v12_pe_gate/`（**PE 闸门**：只把「自身 PE 分位」接到 V4 的仓位深度上，标的级 / 板块级两种口径）→ `backtest/_v12_report.md`（覆盖诊断 / 阈值网格 / 分年度 / 等暴露去杠杆对照 / 子样本）。**结论：不接**（等暴露对照 1.41 ≥ V12 1.33 → 只是降仓位），`daily.enabled=false` |
 | ⑤ V4 今日信号 | `v4_rsi/daily.py`（当前档位 + 持仓 + 下个决策点）→ `v4_rsi/daily/_v4_signal.md` |
 | ⑤ V4 读数图 + 看板 | `v4_rsi/chart.py`（逐标的：左轴累计净值 / 右轴 RSI14，背景按满仓/减半/清仓三档着色并标注操作；默认池内 5 只近一年，`--all` 全样本、`--basis index` 改指数点位、**`--ops` 出五只标的的操作标注总图** → `daily/_v4_ops_all.png`：净值走势 + 该标的实际仓位台阶 0/25/50% + ▲▼ 每次加/减仓点 + 板块 RSI 均值档位格）→ `v4_rsi/daily/_v4_<code>_chart[_all][_index].png`；`v4_rsi/dashboard.py` → `daily/_v4_dashboard.html`（卡片式看板，内嵌上述小图） |
@@ -203,9 +202,7 @@ python strategies/dividend/v11_gate/_temp_board.py        # V11 板块温度(6�
 python strategies/dividend/v11_gate/backtest.py           # V11 闸门消融+网格+三把刀 → backtest/_v11_report.md
 python strategies/dividend/v11_gate/daily.py              # V11 今日读数(闸门状态, 不出仓位建议) → daily/_v11_signal.md
 python strategies/dividend/v12_pe_gate/backtest.py        # V12 PE 分位闸门 × V4 RSI14（结论：不接）→ backtest/_v12_report.md
-python strategies/dividend/v14_combo/backtest.py          # V14 63 候选横向回测(36月窗+aggr 优化口径) → backtest/_v14_report.md
-python strategies/dividend/v14_combo/daily.py             # V14 63 策略今日读数与档位操作 → daily/_v14_signal.md
-python strategies/dividend/v14_combo/research/single_factor_opt/_single_factor_opt.py  # 单因子三层优化 → research/single_factor_opt/_single_factor_opt.md
+python strategies/dividend/v14_combo/research/single_factor_opt/_single_factor_opt.py  # 单因子三层优化 + 八因子对比 → research/single_factor_opt/_single_factor_opt.md
 python strategies/dividend/v0_rank/rank.py --refresh      # V0 打分排序 + 推荐操作(已退出每日流程)
 python strategies/dividend/v0_rank/backtest_rank.py       # V0 打分窗权 walk-forward 调优回测
 python strategies/dividend/pool_rule_v1.py                # v1.0 利差读数卡（不替换 V0）

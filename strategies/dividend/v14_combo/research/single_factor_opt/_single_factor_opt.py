@@ -3,7 +3,7 @@
 """V14 · 单因子分层优化 —— aggr 动作表 / 36 月窗 / dy 变化率。
 
 按「优先级：方向一（aggr）→ 方向二（36 月窗）→ 方向三（dy 变化率单独研究）」
-对 6 个单因子逐层优化，在三样本上以与 V14 backtest.py 完全一致的执行口径回测，
+对 6 个单因子逐层优化，在三样本上以与 V14 `_engine.py` 完全一致的执行口径回测，
 有效性按 AGENTS.md §11 路径 A / 路径 B 判定（平均仓位 ≥20%）。
 
 优化 knob（复用本目录 `_engine` / `_factors` 引擎，不改生产参数）：
@@ -34,7 +34,7 @@ for _p in (_HERE, _RES, _V14):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import combo as CB  # noqa: E402
+import _factors as CB  # noqa: E402
 R = CB.R14
 S = CB.S13
 F13 = CB.F13
@@ -176,7 +176,7 @@ def build_report(raw: dict, res: dict, agg: dict, samples: dict) -> str:
     L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
     L.append("> 不改动生产执行信号，仅横向比较单因子优化 knob。")
     L += ["", "## 0. 优化口径与优先级", ""]
-    L.append("与 `v14_combo/backtest.py` 完全同口径：月末再平衡、单边 0.10%、现金 1.5%/年；"
+    L.append("与 `v14_combo/_engine.py` 完全一致的执行口径：月末再平衡、单边 0.10%、现金 1.5%/年；"
              "Sharpe = (年化 − 1.5%)/年化波动，Δ 相对各样本等权恒持基准；"
              "有效性按 AGENTS.md §11 路径 A（三段 ΔSharpe 全 >0、全样本 >+0.1、MDD 恶化 ≤2pp）"
              "或路径 B（三段全 >−0.1、全样本 >−0.1、MDD 改善 >5pp），两条路径均要求平均仓位 ≥20%。")

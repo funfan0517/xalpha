@@ -1,12 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V14 · 六因子全组合温度策略 —— 参数权威源（自包含，不依赖 V13）
+"""V14 · 各类单因子策略对比优化平台 —— 参数权威源（自包含）
 
 数据与因子校准、回测引擎全部内化在本目录：
   * `_data.py`    数据采集 + 缓存（data/_idx/*.csv、_csindex_value.json、_us10y_d.csv）
-  * `_factors.py` 月度面板 -> 各因子滚动分位校准 -> 0–100 统一温度刻度
-  * `_engine.py`  温度折扣组合回测（simulate / perf / synthetic_tr / fund_nav / mult）
-  * `combo.py`    63 子集生成 + 组合温度
+  * `_factors.py` 月度面板 -> 各因子滚动分位校准 -> 0–100 统一温度刻度（导出 load_raw 兼容入口）
+  * `_engine.py`  温度折扣单因子回测（simulate / perf / synthetic_tr / fund_nav / mult）
 
 优化后规则（2026-12-23 单因子分层优化结论，见 research/single_factor_opt/）：
   * 校准窗 60 → 36 月（最少 24 月），贴合近期 regime、缓解估值中枢漂移；
@@ -147,14 +146,7 @@ DATA_DIR = os.path.join(_DIR, "data")
 IDX_DIR = os.path.join(DATA_DIR, "_idx")
 SNAP_JSON = os.path.join(DATA_DIR, "_csindex_value.json")
 US10Y_CSV = os.path.join(DATA_DIR, "_us10y_d.csv")
-BT_DIR = os.path.join(_DIR, "backtest")
-DAILY_DIR = os.path.join(_DIR, "daily")
 DIV_YIELD_CSV = os.path.join(ROOT, "data", "valuation", "_div_yield_m.csv")
 BOND_CN_D = os.path.join(ROOT, "data", "caches", "bt", "bond10y_d.csv")
 BOND_US_M = os.path.join(ROOT, "data", "caches", "bt", "ust10y_m.csv")
 ETF_RUN_CSV = os.path.join(ROOT, "data", "valuation", "_etfrun_eva.csv")
-
-OUT_MD = os.path.join(BT_DIR, "_v14_report.md")
-OUT_JSON = os.path.join(BT_DIR, "_v14_results.json")
-OUT_SIGNAL_MD = os.path.join(DAILY_DIR, "_v14_signal.md")
-OUT_SIGNAL_JSON = os.path.join(DAILY_DIR, "_v14_signal.json")

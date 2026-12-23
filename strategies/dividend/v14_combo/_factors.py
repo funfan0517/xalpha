@@ -19,6 +19,8 @@
 """
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pandas as pd
 
@@ -230,6 +232,21 @@ def score_panel(panel: pd.DataFrame, win: int = rule.PCT_WIN, min_n: int = rule.
 def compute(raw: dict) -> dict:
     """-> {code: scored panel（含最新行）}。"""
     return {c: score_panel(build_panel(raw, c)) for c in rule.CODES}
+
+
+# 兼容入口（原 combo.py 提供，供 v1_pe / v2_dev250 / research 复用本目录内化模块）
+import _engine as S  # noqa: E402
+
+R14 = R13 = rule
+D13 = D
+S13 = S
+F13 = sys.modules[__name__]
+
+
+def load_raw():
+    """读本目录缓存 -> (raw, res)，不联网、不写数据文件。"""
+    raw = D.load()
+    return raw, compute(raw)
 
 
 def latest(d: pd.DataFrame) -> pd.Series:

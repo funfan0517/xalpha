@@ -71,7 +71,7 @@ def _run(idx, codes, pos, pool, hc, total, ret, wd):
 
 
 def main():
-    idx, codes, pos, pool, hc, total, ret, names = _panel()
+    idx, codes, pos, pool, hc, total, ret, names, _vol = _panel()
     results = {}
     for wd, wd_name in DAYS:
         results[wd] = _run(idx, codes, pos, pool, hc, total, ret, wd)

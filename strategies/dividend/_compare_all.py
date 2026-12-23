@@ -241,6 +241,8 @@ def build_v0(rets: pd.DataFrame) -> tuple[list[dict], pd.Series]:
 
 # ------------------------------------------------------------------ B 组
 def build_b_v1() -> list[dict]:
+    if not os.path.exists(V1_BT):
+        return []                     # 旧 v1_spread 已删除
     df = pd.DataFrame(_jsonl(V1_BT))
     df["date"] = pd.to_datetime(df["date"])
     df = df.set_index("date")
@@ -256,6 +258,8 @@ def build_b_v1() -> list[dict]:
 
 
 def build_b_v2() -> list[dict]:
+    if not os.path.exists(V2_PANEL):
+        return []                     # 旧 v2_temp 已删除
     panel = pd.DataFrame(_jsonl(V2_PANEL))
     panel["date"] = pd.to_datetime(panel["date"])
     temp = panel.pivot(index="date", columns="code", values="temp").sort_index()

@@ -641,6 +641,32 @@ def parse_tech_indicators(_cfg):
     rows = [_rule_full_row(legs, label, field, desc, sharp, n, dropped)
             for label, field, desc in _RULE_OPS_ROWS]
 
+    # 第四行（2026-12-23 用户要求）：本周前五（波动层排序、总仓位定权），
+    # 取 weekly/_weekly_ops.md「本周操作」表，按上个周四收盘信号、次日（周五）生效。
+    wo = cat.get("weekly_ops")
+    wo_buy = wo_cash = 0.0
+    if wo and (wo.get("rows") or []):
+        wo_rows = wo["rows"]
+        wo_buy = float(wo.get("buy_sum") or 0)
+        wo_cash = float(wo.get("cash") or 0)
+        lines = []
+        for i, x in enumerate(wo_rows):
+            mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
+            nm = x.get("name") or "—"
+            vol = float(x.get("vol") or 0)
+            tot = float(x.get("total") or 0)
+            wt = float(x.get("weight") or 0)
+            note_buy = "" if x.get("buy") else "（不买入）"
+            lines.append(f"{mark} {nm} 波动层 {vol:.1%}/总 {tot:.1%} → **{wt:.1%}**{note_buy}")
+        detail = ("\n".join(lines)
+                  + f"\n{wo.get('decision')} 收盘决策→{wo.get('effective')} T+2 起算收益（T+1 成交）；"
+                  + f"按波动层仓位降序选前五、每只实际买入 20%×总仓位；"
+                  + f"合计买入 {wo_buy:.1%}、现金 {wo_cash:.1%}（1.40% 货基）")
+        rows.append(_row(
+            "最优策略 · 本周前五",
+            f"{wo.get('decision')} 信号 · 买入 {wo_buy:.0%}",
+            "hold", "本周前五", detail))
+
     # summary / stats：三行各自的前五均值与领跑标的
     summ, stats = [], []
     for label, field, _desc in _RULE_OPS_ROWS:
@@ -649,22 +675,32 @@ def parse_tech_indicators(_cfg):
         txt = "、".join(f"{x.get('name')} {float(x.get(field) or 0):.1%}" for x in top)
         summ.append(f"{label} 平均 {avg:.0%}：{txt}")
         stats.append([label, f"平均 {avg:.0%}"])
+    if wo and (wo.get("rows") or []):
+        summ.append(f"本周前五（波动层排序·总仓位定权）{wo.get('decision')} 信号："
+                    f"买入 {wo_buy:.0%}、现金 {wo_cash:.0%}")
+        stats.append(["本周前五", f"买入 {wo_buy:.0%}"])
     o_avg = float(ops.get("top5_avg_total") or 0)
     badge = f"夏普≥{sharp:.2f} · 总仓位前五 {o_avg:.0%}"
     summary = "；".join(summ)
     note = (
-        "**板块5 最优策略仓位前五（分三行展示）**（2026-12-22 用户要求：移除 V20 波动层，"
+        "**板块5 最优策略仓位前五（分三行展示 + 本周前五一）**（2026-12-22 用户要求：移除 V20 波动层，"
         "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 亦已删掉；"
-        "改列入 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md` 的三个前五）。"
+        "改列入 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md` 的三个前五；"
+        "2026-12-23 用户要求加第四行「本周前五」，排序用波动层、仓位用总仓位，"
+        "取 `strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md` 本周操作）。"
         "筛选：最优策略选择段绝对夏普 ≥ 0.60（31 只保留 25 只、剔除 6 只），"
-        "三行均在同一保留池内按各自仓位字段降序取前五并标 ①~⑤："
+        "前三行均在同一保留池内按各自仓位字段降序取前五并标 ①~⑤："
         "**今日仓位** = 最优组合策略末根信号（不含独立波动层叠加）；"
         "**波动层仓位** = 波动层叠加基准末根信号（逐标 TV）；"
         "**总仓位** = 已自带波动层时取今日仓位（不重复叠乘），否则 今日仓位 × 波动层仓位。"
-        "数据源：`strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`；"
+        "**本周前五**：每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、"
+        "T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），"
+        "总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。"
+        "数据源：`strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`、"
+        "`strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md`；"
         "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
-        "tech_indicators", "技术指标 · 最优策略仓位前五（今日/波动层/总仓位）", as_of, badge,
+        "tech_indicators", "技术指标 · 最优策略仓位前五（今日/波动层/总仓位/本周）", as_of, badge,
         "hold", summary, rows, stats, note=note,
         src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
         data=(f"最优策略行情 {as_of}" if as_of else ""),

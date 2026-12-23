@@ -1,12 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V14 · 六因子全组合温度策略 —— 63 个等权组合横向回测。
+"""V14 · 六因子全组合温度策略 —— 63 个等权组合横向回测（优化口径）。
 
 候选 = rule.FACTORS 的 63 个非空子集（6 个单因子 + 57 个 2~6 因子等权组合），
-全部走 V13 同一温度校准刻度与同一 POS_MULT 动作表，在 3 个样本上以同一执行口径
-（月末再平衡、温度折扣 0.25/0.5/0.75/1、单边 0.10%、现金 1.5%/年）回测。
+全部走同一温度校准刻度（36 月滚动窗、最少 24 月）与同一优化后 POS_MULT 动作表
+（aggr：≥85→0 / 75–85→0.25 / 65–75→0.50 / <65→1.00），在 3 个样本上以同一执行口径
+（月末再平衡、单边 0.10%、现金 1.5%/年）回测。
 
-排名口径与 V13 RULES.md §二 一致：Calmar 平均名次 + Sharpe 平均名次（越低越好），
+排名口径：Calmar 平均名次 + Sharpe 平均名次（越低越好），
 另按 AGENTS.md §11 的两条通过路径（路径 A 常规增强 / 路径 B 回撤改善）做有效性判定，
 仓位暴露硬下限 20%。
 
@@ -51,7 +52,7 @@ def _seg_bounds(n: int):
 
 
 def _run_one(Rs: pd.DataFrame, T: pd.DataFrame, bench: pd.Series, bp: dict) -> dict:
-    nav = S.simulate(Rs, T, "base", cost=R.COST, cash_y=R.CASH_Y)
+    nav = S.simulate(Rs, T, "opt", cost=R.COST, cash_y=R.CASH_Y)
     p = S.perf(nav, cash_y=R.CASH_Y)
     d_sharpe = p["sharpe"] - bp["sharpe"]
     seg_ds = []
@@ -62,7 +63,7 @@ def _run_one(Rs: pd.DataFrame, T: pd.DataFrame, bench: pd.Series, bp: dict) -> d
             continue
         bs = S.bench_ew_bh(rs)
         bps = S.perf(bs, cash_y=R.CASH_Y)
-        sp = S.perf(S.simulate(rs, ts, "base", cost=R.COST, cash_y=R.CASH_Y), cash_y=R.CASH_Y)
+        sp = S.perf(S.simulate(rs, ts, "opt", cost=R.COST, cash_y=R.CASH_Y), cash_y=R.CASH_Y)
         seg_ds.append(sp["sharpe"] - bps["sharpe"])
     fine = all(np.isfinite(x) for x in seg_ds)
     expo_ok = (p["exposure"] or 0.0) >= R.EXPO_FLOOR
@@ -125,20 +126,21 @@ def build_report(raw, samples, agg) -> str:
              "`strategies/dividend/v14_combo/backtest.py` · 参数 `strategies/dividend/v14_combo/rule.py`。")
     L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9）；模拟结果，非投资建议。")
     L += ["", "## 0. 口径", ""]
-    L.append("六个单因子均先由 `v13_divtemp.factors.calibrate_factor` 按**自身历史分位频率**校准到统一 "
-             "0–100 温度刻度（滚动 60 月、最少 36 月，PE/PB/RSI14/年线乖离 sign=+1，股息率/股债利差 sign=−1），"
-             "子集内等权平均得到组合温度，统一进 V13 的 `POS_MULT` 动作表（≥85→0.25 / 75–85→0.50 / "
-             "65–75→0.75 / <65→1.00），目标权重 = 系数/N。港股 930914 无 PB：多因子组合按可用因子归一，"
-             "单因子 `pb` 退化为 PE 温度。")
+    L.append("六个单因子均先由本目录 `_factors.calibrate_factor` 按**自身历史分位频率**校准到统一 "
+             "0–100 温度刻度（优化后 36 月滚动窗、最少 24 月，PE/PB/RSI14/年线乖离 sign=+1，"
+             "股息率/股债利差 sign=−1），子集内等权平均得到组合温度，统一进优化后 `POS_MULT` 动作表"
+             "（aggr：≥85→0.00 / 75–85→0.25 / 65–75→0.50 / <65→1.00），目标权重 = 系数/N。"
+             "港股 930914 无 PB：多因子组合按可用因子归一，单因子 `pb` 退化为 PE 温度。")
     L.append("")
-    L.append("执行口径与 V13 RULES.md §二 一致：月末再平衡、单边 0.10%、现金 1.5%/年；"
+    L.append("执行口径：月末再平衡、单边 0.10%、现金 1.5%/年；"
              "Sharpe = (年化 − 1.5%)/年化波动，Δ 相对各样本等权恒持基准。"
              "排名 = Calmar 平均名次 + Sharpe 平均名次（3 样本，越低越好）；"
              "有效性按 AGENTS.md §11 路径 A（三段 ΔSharpe 全 >0、全样本 >+0.1、MDD 恶化 ≤2pp）"
              "或路径 B（三段 ΔSharpe 全 >−0.1、全样本 >−0.1、MDD 改善 >5pp），两条路径均要求平均仓位 ≥20%。")
     L.append("")
     L.append("候选共 63 个 = C(6,1)+C(6,2)+C(6,3)+C(6,4)+C(6,5)+C(6,6) = 6+15+20+15+6+1；"
-             "其中 `pe+pb` 即 V13 的执行信号 `pe_pb`，可作口径校验。")
+             "优化结论见 `research/single_factor_opt/_single_factor_opt.md`（最优单因子 `dev250` "
+             "在 36 月窗 + aggr 下 3/3 样本通过 §11，详见该报告）。")
     L += ["", "## 1. 样本", ""]
     L.append(_md_table(["样本", "共同月区间", "月数", "恒持年化", "恒持回撤", "恒持Calmar", "恒持Sharpe", "说明"],
         [[s["name"], f"{s['start']}~{s['end']}", s["n"],
@@ -201,13 +203,14 @@ def build_report(raw, samples, agg) -> str:
               "/".join(_num(x, 2, True) for x in s["per"][nm]["seg_ds"]),
               s["per"][nm]["path"] or "—"] for nm in top]))
         L.append("")
-    L += ["", "## 7. 与 V13 口径对照", ""]
+    L += ["", "## 7. 优化口径说明", ""]
     pb = agg["pe+pb"]
-    L.append(f"- V13 执行信号 `pe_pb`（50% PE + 50% PB）在本策略中为 `pe+pb`；"
+    L.append(f"- 双估值 `pe+pb`（50% PE + 50% PB）在本策略中为 `pe+pb`；"
              f"三样本平均年化超额 {pb['excess_cagr']:+.2f}pp、平均回撤改善 {pb['mdd_gain']:+.2f}pp、"
              f"合计名次 {pb['total_rank']:.2f}（63 候选第 {order.index('pe+pb')+1} 名）。")
-    L.append("- 本策略每个子集内为**等权**；V13 研究表里的 `pe_pb_rsi14`(35/35/30)、`div61`(30/30/40) 等"
-             "非等权组合不在穷举集合内，但等权组合可直接与其横向比较。")
+    L.append("- 本策略每个子集内为**等权**；数据与因子校准、回测引擎全部自包含于本目录，"
+             "不依赖其它策略目录。优化前后（60 月窗+base vs 36 月窗+aggr）的单因子对照见 "
+             "`research/single_factor_opt/_single_factor_opt.md`。")
     L += ["", "## 8. 附录：63 候选全表", ""]
     L.append(_md_table(["组合", "k", "Calmar均名", "Sharpe均名", "合计", "平均年化超额",
                         "平均回撤改善", "平均ΔSharpe", "§11通过样本"],

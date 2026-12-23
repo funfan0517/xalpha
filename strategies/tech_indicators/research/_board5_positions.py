@@ -35,6 +35,7 @@ import _pool  # noqa: E402  (仅用于 名称 -> 代码 映射)
 _D5 = os.path.join(_ROOT, "data", "digest", "board5")
 _PICKS = os.path.join(_D5, "_tech_board5_picks.md")
 _CATALOG = os.path.join(_D5, "_tech_board5_positions.json")
+_WEEKLY_OPS = "strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md"
 _TOP_MARKS = "①②③④⑤"
 
 
@@ -235,6 +236,55 @@ def _rule_full_ops_item(name, key, rel, note):
     }
 
 
+def _weekly_ops_item():
+    """读 weekly/_weekly_ops.md「本周操作」表 -> 目录条目（波动层选前五 + 总仓位定权）。
+
+    按每周四收盘信号（T+1 净值成交、T+2 起算收益）：排序用波动层仓位、每只实际买入 = 20%×总仓位。
+    """
+    txt = _read(os.path.join(_ROOT, _WEEKLY_OPS.replace("/", os.sep)))
+    m_head = re.search(r"## 本周操作（(\d{4}-\d{2}-\d{2}) 收盘决策\s*→\s*(\d{4}-\d{2}-\d{2})", txt)
+    decision = m_head.group(1) if m_head else None
+    effective = m_head.group(2) if m_head else None
+    m_buy = re.search(r"合计买入\s*\*\*([\d.]+)%\*\*[，,]\s*其余\s*\*\*([\d.]+)%\*\*", txt)
+    buy_sum = _pct_parse(m_buy.group(1) + "%") if m_buy else None
+    cash = _pct_parse(m_buy.group(2) + "%") if m_buy else None
+
+    rows, in_tbl = [], False
+    for line in txt.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            if in_tbl:
+                break
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) >= 5 and cells[0] == "排名" and "波动层仓位" in cells[2]:
+            in_tbl = True
+            continue
+        if not in_tbl or len(cells) < 5 or cells[0].startswith("---") or not cells[0].isdigit():
+            continue
+        rows.append({
+            "rank": int(cells[0]),
+            "name": _cell(cells[1]),
+            "vol": _pct_parse(cells[2]),
+            "total": _pct_parse(cells[3]),
+            "weight": _pct_parse(cells[4].replace("（不买入）", "")),
+            "buy": "不买入" not in cells[4],
+        })
+    if len(rows) != 5:
+        raise ValueError(f"weekly_ops 本周操作前五解析异常（{len(rows)} 行）：{_WEEKLY_OPS}")
+    return {
+        "key": "rule_full_weekly_ops",
+        "name": "本周前五（波动层选股·总仓位定权）",
+        "data_source": _WEEKLY_OPS,
+        "decision": decision,
+        "effective": effective,
+        "as_of": decision,
+        "buy_sum": buy_sum,
+        "cash": cash,
+        "rows": rows,
+    }
+
+
 def run():
     picks = parse_picks()
     if not picks:
@@ -245,10 +295,12 @@ def run():
             items.append(_rule_full_ops_item(name, key, rel, note))
         else:
             raise ValueError(f"未知板块5 策略 key：{key}")
+    weekly_ops = _weekly_ops_item()
 
     dates = [str(x["as_of"]) for x in items if x.get("as_of")]
     as_of = max(dates) if dates else None
     data = " · ".join(f"最优策略行情 {it.get('as_of')}" for it in items if it.get("as_of"))
+    data += f" · 周度前五信号 {weekly_ops['decision']}"
     catalog = dict(
         generated=str(date.today()),
         as_of=as_of,
@@ -256,6 +308,7 @@ def run():
         data=data,
         warns=warns,
         items=items,
+        weekly_ops=weekly_ops,
     )
     with io.open(_CATALOG, "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, indent=2)
@@ -300,6 +353,20 @@ def render_md(catalog):
         L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
                  f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
                  f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
+    wo = catalog.get("weekly_ops") or {}
+    if wo.get("rows"):
+        L.append("")
+        L.append(f"## 本周前五（波动层排序·总仓位定权 · 数据源 `{wo['data_source']}`）")
+        L.append("")
+        L.append(f"> {wo['decision']} 收盘决策 → {wo['effective']} T+2 起算收益（T+1 净值成交）；"
+                 f"合计买入 {_pct1(wo.get('buy_sum'))}、现金 {_pct1(wo.get('cash'))}（1.40% 货基）。")
+        L.append("")
+        L.append("| 排名 | 标的 | 波动层仓位（排序） | 总仓位（权重依据） | 实际买入仓位 |")
+        L.append("|---:|---|---:|---:|---:|")
+        for x in wo["rows"]:
+            nm = x["name"] + ("" if x.get("buy") else "（不买入）")
+            L.append(f"| {x['rank']} | {nm} | {_pct1(x.get('vol'))} | "
+                     f"{_pct1(x.get('total'))} | {_pct1(x.get('weight'))} |")
     for w in catalog.get("warns", []):
         L.append(f"> ⚠ {w}")
     L += ["", "<!-- AUTO-DATA:END -->"]

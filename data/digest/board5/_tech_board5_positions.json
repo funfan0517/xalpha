@@ -2,7 +2,7 @@
   "generated": "2026-12-23",
   "as_of": "2026-12-21",
   "source_md": "data/digest/board5/_tech_board5_picks.md",
-  "data": "最优策略行情 2026-12-21",
+  "data": "最优策略行情 2026-12-21 · 周度前五信号 2026-12-17",
   "warns": [],
   "items": [
     {
@@ -563,5 +563,57 @@
       ],
       "note": "最优策略夏普≥0.60，三行展示今日/波动层/总仓位前五"
     }
-  ]
+  ],
+  "weekly_ops": {
+    "key": "rule_full_weekly_ops",
+    "name": "本周前五（波动层选股·总仓位定权）",
+    "data_source": "strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md",
+    "decision": "2026-12-17",
+    "effective": "2026-12-21",
+    "as_of": "2026-12-17",
+    "buy_sum": 0.408,
+    "cash": 0.592,
+    "rows": [
+      {
+        "rank": 1,
+        "name": "白酒基金LOF",
+        "vol": 0.965,
+        "total": 0.965,
+        "weight": 0.193,
+        "buy": true
+      },
+      {
+        "rank": 2,
+        "name": "银行ETF华宝",
+        "vol": 0.871,
+        "total": 0.0,
+        "weight": 0.0,
+        "buy": false
+      },
+      {
+        "rank": 3,
+        "name": "养殖ETF国泰",
+        "vol": 0.537,
+        "total": 0.537,
+        "weight": 0.107,
+        "buy": true
+      },
+      {
+        "rank": 4,
+        "name": "医药ETF易方达",
+        "vol": 0.536,
+        "total": 0.536,
+        "weight": 0.107,
+        "buy": true
+      },
+      {
+        "rank": 5,
+        "name": "粮食ETF鹏华",
+        "vol": 0.49,
+        "total": 0.0,
+        "weight": 0.0,
+        "buy": false
+      }
+    ]
+  }
 }

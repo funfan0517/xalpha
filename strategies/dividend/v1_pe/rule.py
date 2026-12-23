@@ -1,0 +1,100 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""V1 · PE 单因子温度策略 —— 参数权威源
+
+把 `v14_combo` 六个单因子积木中的 `pe`（PE 单因子）独立成策略：
+    T_pe = calibrate_factor(PE, sign=+1)   # 36 月滚动窗、最少 24 月，自身历史分位频率校准
+    温度统一进 BANDS / POS_MULT 动作表（≥85→0.25 / 75–85→0.50 / 65–75→0.75 / <65→1.00）
+
+数据与因子校准完全复用 `v14_combo`（内化 `_data.py` / `_factors.py` / `_engine.py`），
+温度读数与 v14_combo 单因子 `pe` 逐位一致；动作表固定 base（对应当前 V14 优化的
+`win36` 对照口径，V14 默认已叠加 aggr）。
+
+研究产物，不进每日操作报告 / 调度（AGENTS.md §9）。
+"""
+from __future__ import annotations
+
+import os
+
+_DIR = os.path.dirname(os.path.abspath(__file__))
+_STRAT = os.path.dirname(_DIR)                       # strategies/dividend
+ROOT = os.path.dirname(os.path.dirname(_STRAT))      # 仓库根
+V14 = os.path.join(_STRAT, "v14_combo")              # 数据与因子校准、执行口径统一复用 V14
+
+SIGNAL = "div_pe"
+TITLE = "V1 · PE 单因子温度策略"
+FACTOR = "pe"                 # V14 FACTORS 中的因子键
+LABEL = "PE"
+SRC_COL = "pe"                # V14 面板原始列名
+T_COL = "T_pe"                # V14 校准温度列（0–100，越高越热）
+SIGN = +1                     # PE 越高越贵 = 越热
+
+# ------------------------------------------------------------------ 温度档位与动作（透传 V14）
+BANDS = [
+    (85, "沸腾", "停止买入；分批减仓（分 4 次，每次 1/4 仓）；底仓吃息"),
+    (75, "过热", "停止加仓；可止盈 1/3；红利再投照常"),
+    (65, "偏热", "暂停新增买入；持有观望，红利再投照常"),
+    (45, "中性", "按计划定投 / 持有，不加码不减仓"),
+    (35, "偏冷", "正常定投；新资金可小幅加码（单批 ≤ 计划总资金 15%）"),
+    (20, "冷", "分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15%"),
+    (0, "冰点", "加快分批节奏、提高单批额度；仍不一次性满仓"),
+]
+POS_MULT = [(85, 0.25), (75, 0.50), (65, 0.75), (0, 1.00)]
+
+
+def pos_mult(temp: float) -> float:
+    for lo, m in POS_MULT:
+        if temp >= lo:
+            return m
+    return 1.0
+
+
+def band_of(temp: float):
+    for lo, name, act in BANDS:
+        if temp >= lo:
+            return name, act
+    return BANDS[-1][1], BANDS[-1][2]
+
+
+# ------------------------------------------------------------------ 回测口径（与 V14 一致）
+COST = 0.0010          # 单边 0.10%
+CASH_Y = 0.015         # 现金 1.5%/年（Sharpe 亦按此扣除空仓计息）
+CASH_ANNUAL = CASH_Y   # §11 判定口径别名
+SEG_SPLIT = (0.30, 0.30, 0.40)   # 前 30% / 中 30% / 后 40%
+PATH_A_FULL_DELTA = 0.10         # 全样本夏普绝对增幅 > 0.1
+PATH_B_MDD_GAIN_PP = 5.0         # 路径 B：MDD 改善 > 5pp
+MDD_WORSE_PP = 2.0               # 路径 A：MDD 恶化不超过 2pp
+EXPO_FLOOR = 0.20                # 平均仓位暴露 ≥ 20%
+
+# ------------------------------------------------------------------ 样本与标的池（透传 V14）
+A4 = ["000922", "H30269", "000824", "000825"]
+B5 = A4 + ["930914"]
+C7 = ["000922", "H30269", "930955", "000824", "000825", "931468", "930914"]
+SAMPLES = [
+    ("A股4指数（合成收益）", A4, "synth", "A 股价格收益 + 真实股息率/12；4 只全 A 股红利"),
+    ("含港股5指数（合成收益）", B5, "synth", "A 股价格收益 + 真实股息率/12；港股仅价格收益"),
+    ("7只基金净值", C7, "nav", "基金累计净值（含分红再投、已扣费用）"),
+]
+PRIMARY = "A股4指数（合成收益）"
+INDEXES = [
+    dict(index="000922", short="中证红利",       mkt="CN", fund="090010"),
+    dict(index="H30269", short="中证红利低波",   mkt="CN", fund="007467"),
+    dict(index="930955", short="红利低波100",    mkt="CN", fund="008115"),
+    dict(index="000824", short="国企红利",       mkt="CN", fund="561060"),
+    dict(index="000825", short="央企红利",       mkt="CN", fund="561580"),
+    dict(index="931468", short="红利质量",       mkt="CN", fund="016441"),
+    dict(index="930914", short="港股通高股息",   mkt="HK", fund="018388"),
+]
+CODES = [x["index"] for x in INDEXES]
+BY_INDEX = {x["index"]: x for x in INDEXES}
+FUND_OF = {x["index"]: x["fund"] for x in INDEXES}
+
+# ------------------------------------------------------------------ 路径
+DATA_DIR = os.path.join(V14, "data")                 # 复用 V14 缓存
+IDX_DIR = os.path.join(DATA_DIR, "_idx")
+BT_DIR = os.path.join(_DIR, "backtest")
+DAILY_DIR = os.path.join(_DIR, "daily")
+OUT_MD = os.path.join(BT_DIR, "_v1_report.md")
+OUT_JSON = os.path.join(BT_DIR, "_v1_results.json")
+OUT_SIGNAL_MD = os.path.join(DAILY_DIR, "_v1_signal.md")
+OUT_SIGNAL_JSON = os.path.join(DAILY_DIR, "_v1_signal.json")

@@ -22,7 +22,7 @@
 | 2 全期口径 | 🟡 无盘中源 | 研究产物 `_daily_positions.json`（全历史组合 + 上一收盘决策），不重算 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
 | 4 红利 V4/V9 | 🟡 无盘中源 | 场外累计净值 + 月度估值分位 |
-| 5 技术指标（最优策略三行前五） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（rule_full 今日/波动层/总仓位三个前五），预演不重算 |
+| 5 技术指标（最优策略三行前五 + 本周前五） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（rule_full 今日/波动层/总仓位三个前五 + weekly/_weekly_ops.md 本周前五），预演不重算 |
 
 > 2026-12-16 起板块2 只有一张「每日目标仓位」卡（全期），由收盘后研究产物直接算出，
 > 预演不重算它，也不再有 v14~v20 变种卡（目录已删除）、v2/v3 临时产物不再进看板。
@@ -432,11 +432,11 @@ def main():
             _mark(entries[key], "🟢", f"盘中价入信号（{t} 快照当收盘）")
     if "tech_indicators" in entries:
         _mark(entries["tech_indicators"], "🟡",
-              "无盘中源（板块5 为最优策略今日/波动层/总仓位三个前五，沿用上一收盘产物）")
+              "无盘中源（板块5 为最优策略今日/波动层/总仓位三个前五 + 本周前五，沿用上一收盘产物）")
         entries["tech_indicators"]["note"] += (
-            "\n\n> **本卡盘中口径（2026-12-22 起最优策略三行前五，已移除 V20）**："
-            "`data/digest/board5/_tech_board5_positions.json`（`rule_full/daily/_daily_ops.md`）"
-            "由收盘后生成，预演版**不重算**，沿用上一收盘仓位；"
+            "\n\n> **本卡盘中口径（2026-12-22 起最优策略三行前五 + 2026-12-23 加本周前五，已移除 V20）**："
+            "`data/digest/board5/_tech_board5_positions.json`（`rule_full/daily/_daily_ops.md` "
+            "与 `rule_full/weekly/_weekly_ops.md`）由收盘后生成，预演版**不重算**，沿用上一收盘/上周信号；"
             "V20 波动层与其余策略（V2/V3/V6/V7/V11/V17/V22）与旧 daily_top5 已按"
             "用户要求移出板块5。")
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，

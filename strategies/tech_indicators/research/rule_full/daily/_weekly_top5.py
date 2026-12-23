@@ -213,11 +213,55 @@ def main():
         L.append("| " + " | ".join([str(y), _pct(yr_sig[y]), _pct(yr_bh[y]),
                   _pct(yr_sig[y] - yr_bh[y]), _pct(yr_top[y])]) + " |")
     L.append("")
-    L.append("## 三、最近 8 周持仓")
+    # 频次统计：近 1 年 / 近 3 年 / 近半年并列，看集中度是长期还是短期
+    windows = [
+        ("近3年", 365 * 3),
+        ("近1年", 365),
+        ("近半年", 182),
+    ]
+    wsets = {}
+    for label, days in windows:
+        cut = idx[-1] - pd.Timedelta(days=days)
+        wsets[label] = [p for p in picks if p[0] >= cut]
+    freq = {}
+    for label, plist in wsets.items():
+        for _d, top, sigs in plist:
+            for c, s in zip(top, sigs):
+                acc = freq.setdefault(c, {})
+                a = acc.setdefault(label, [0, 0.0])
+                a[0] += 1
+                a[1] += s
+    # 排序按近3年入选周数（无则近1年）
+    def _sort_key(c):
+        a3 = freq[c].get("近3年", [0, 0.0])[0]
+        a1 = freq[c].get("近1年", [0, 0.0])[0]
+        return (-a3, -a1)
+
+    recent = wsets["近半年"]
+    L.append(f"## 三、持仓集中度（每周取前 5）")
+    L.append("")
+    L.append("### 入选频次：近3年 / 近1年 / 近半年")
+    L.append("")
+    L.append("| 标的 | 近3年(周/占比) | 近1年(周/占比) | 近半年(周/占比) | 近半年平均仓位 |")
+    L.append("|---|---|---|---|---|")
+    for c in sorted(freq, key=_sort_key):
+        cells = []
+        for label, _days in windows:
+            cnt = freq[c].get(label, [0, 0.0])[0]
+            cells.append(f"{cnt}/{_pct(cnt / len(wsets[label]), 0)}")
+        acc_h = freq[c].get("近半年", [0, 0.0])
+        avg_h = _pct(acc_h[1] / acc_h[0]) if acc_h[0] else "—"
+        L.append("| " + " | ".join([name_map[c]] + cells + [avg_h]) + " |")
+    L.append("")
+    L.append(f"> 窗口：近3年 {str(wsets['近3年'][0][0])[:10]} ~ {str(wsets['近3年'][-1][0])[:10]}"
+             f"（{len(wsets['近3年'])} 周）；近1年 {len(wsets['近1年'])} 周；"
+             f"近半年 {str(recent[0][0])[:10]} ~ {str(recent[-1][0])[:10]}（{len(recent)} 周）。")
+    L.append("")
+    L.append("### 逐周持仓（近半年）")
     L.append("")
     L.append("| 周末 | 前五标的（总仓位） |")
     L.append("|---|---|")
-    for d, top, sigs in picks[-8:]:
+    for d, top, sigs in recent:
         L.append(f"| {str(d)[:10]} | " + "、".join(
             f"{name_map[c]} {_pct(s)}" for c, s in zip(top, sigs)) + " |")
     L.append("")

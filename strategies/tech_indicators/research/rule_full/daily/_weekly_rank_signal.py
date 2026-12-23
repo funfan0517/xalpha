@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+"""解耦「选股信号」与「仓位权重」：按今日仓位排序选前五，权重仍按总仓位。
+
+背景：之前 weekly_top5 的选股与权重都用「总仓位」= 最优组合 × 波动层，
+入选标的长期集中在防御/消费主线；用户怀疑是波动层（压低高波动标的仓位）
+主导了排序。本脚本把两者拆开做对照：
+
+- 选股排序：用「今日仓位」= 最优组合策略逐日仓位（**不含**独立波动层叠加）；
+- 仓位权重：仍用「总仓位」= 含层策略直接取今日仓位、否则 今日仓位 × 波动层
+  （即收益计算口径与 weekly_top5 完全一致，只换「选哪五只」的依据）；
+- 对照：原口径（排序与权重都用总仓位）。
+
+筛选（夏普≥0.60）、共同日历、周末调仓、信号加权、基准全部与 weekly_top5 一致。
+重点输出入选频次（近3年/近1年/近半年）与两者差异，看集中度是否来自波动层排序。
+
+产物（相对本文件）：_weekly_rank_signal.md、_weekly_rank_signal.png。
+用法：python strategies/tech_indicators/research/rule_full/daily/_weekly_rank_signal.py
+模拟结果，非投资建议；研究产物，不进每日看板/调度。
+"""
+from __future__ import annotations
+
+import io
+import json
+import math
+import os
+import sys
+from datetime import date
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:  # noqa: BLE001
+    pass
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_RULE = os.path.dirname(_HERE)
+_RES = os.path.dirname(_RULE)
+for _p in (_HERE, _RULE, _RES, os.path.dirname(_RES)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+import _sig9 as S  # noqa: E402
+import _rule_compare as RC  # noqa: E402
+from _frozen_load_index import CUTOFF, index_load  # noqa: E402
+from _rule_plot import build_curves  # noqa: E402
+from _daily_ops import SHARPE_MIN, TOP_N, _has_vol_layer  # noqa: E402
+
+OUT_MD = os.path.join(_HERE, "_weekly_rank_signal.md")
+OUT_PNG = os.path.join(_HERE, "_weekly_rank_signal.png")
+WARMUP = RC.W
+CASH_D = RC.CASH_D
+
+
+def _pct(x, nd=1):
+    return "—" if x is None or not np.isfinite(x) else f"{x * 100:.{nd}f}%"
+
+
+def _num(x, nd=2):
+    return "—" if x is None or not np.isfinite(x) else f"{x:+.{nd}f}"
+
+
+def _metrics(r):
+    r = r.dropna()
+    nav = (1.0 + r).cumprod()
+    n = len(r)
+    ann = float(nav.iloc[-1] ** (252.0 / n) - 1.0)
+    vol = float(r.std(ddof=1) * math.sqrt(252.0))
+    mdd = float((nav / nav.cummax() - 1.0).min())
+    sharpe = (ann - RC.CASH_ANNUAL) / vol if vol > 0 else np.nan
+    return dict(nav=nav, ann=ann, vol=vol, mdd=mdd, sharpe=sharpe,
+                calmar=ann / abs(mdd) if mdd < 0 else np.nan,
+                total=float(nav.iloc[-1] - 1.0), n=n)
+
+
+def _yearly(r):
+    return {int(y): float((1.0 + g).prod() - 1.0) for y, g in r.groupby(r.index.year)}
+
+
+def _panel():
+    ind, lk, _meta = index_load()
+    with io.open(os.path.join(_RULE, "_rule_full.jsonl"), encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    s1 = [r for r in rows if r.get("stage") == 1]
+    s2 = [r for r in rows if r.get("stage") == 2]
+    adopt = {r["code"]: r for r in s2 if r.get("tier") == "采纳"}
+    names = S.names({x["code"]: x for x in S._pool.rows()})
+
+    calendar = sorted(set.intersection(*[set(lk[c]["dates"]) for c in ind]))
+    idx = pd.DatetimeIndex(pd.to_datetime(calendar))
+    codes = list(ind.keys())
+    pos = {c: k for k, c in enumerate(codes)}
+    px = pd.DataFrame(index=idx, columns=codes, dtype="float64")
+    hc = pd.DataFrame(index=idx, columns=codes, dtype="float64")     # 今日仓位
+    total = pd.DataFrame(index=idx, columns=codes, dtype="float64")  # 总仓位
+    shp_map, name_map = {}, {}
+    for code in codes:
+        b = build_curves(code, ind[code], lk, s1, s2)
+        px[code] = b["px"].reindex(idx).astype(float)
+        combo = b["roles"]["最优组合策略"]
+        shp = combo["metrics"]["sharpe"]
+        shp_map[code], name_map[code] = shp, names.get(code, code)
+        if shp is None or not np.isfinite(shp) or shp < SHARPE_MIN:
+            hc[code] = np.nan
+            total[code] = np.nan
+            continue
+        inherited = combo.get("inherited", False)
+        has_layer, _ = _has_vol_layer(
+            combo.get("short", ""), inherited,
+            None if inherited else adopt.get(code), code)
+        h = combo["h"].reindex(idx).fillna(0.0).clip(0, 1)
+        hv = b["roles"]["波动层策略"]["h"].reindex(idx).fillna(0.0).clip(0, 1)
+        hc[code] = h
+        total[code] = h if has_layer else h * hv
+    pool = [c for c in codes
+            if shp_map[c] is not None and np.isfinite(shp_map[c])
+            and shp_map[c] >= SHARPE_MIN]
+    ret = px.pct_change().fillna(0.0)
+    return idx, codes, pos, pool, hc, total, ret, name_map
+
+
+def _run(idx, codes, pos, pool, rank_panel, weight_panel, ret):
+    """按 rank_panel 选前五、按 weight_panel 定权重；返回 (metrics, picks, start, r)。"""
+    iso = [d.isocalendar()[:2] for d in idx]
+    all_rebal = [i for i in range(len(idx) - 1) if iso[i] != iso[i + 1]]
+    rebal = [i for i in all_rebal if i >= WARMUP]
+    start = rebal[0] + 1
+    w = pd.DataFrame(0.0, index=idx, columns=codes)
+    picks = []
+    for kk, i in enumerate(rebal):
+        j = rebal[kk + 1] if kk + 1 < len(rebal) else len(idx) - 1
+        sig = rank_panel.iloc[i][pool].dropna().sort_values(ascending=False)
+        top = list(sig.index[:TOP_N])
+        cols = [pos[c] for c in top]
+        w.iloc[i + 1:j + 1, cols] = [float(weight_panel.iloc[i][c]) / TOP_N for c in top]
+        picks.append((idx[i], top, [float(weight_panel.iloc[i][c]) for c in top]))
+    r = (w * ret).sum(axis=1) + (1.0 - w.sum(axis=1)) * CASH_D
+    return _metrics(r.iloc[start:]), picks, start, r.iloc[start:]
+
+
+def _freq(picks, idx, windows):
+    wsets = {lb: [p for p in picks if p[0] >= idx[-1] - pd.Timedelta(days=d)]
+             for lb, d in windows}
+    freq = {}
+    for lb, plist in wsets.items():
+        for _d, top, _s in plist:
+            for c in top:
+                freq.setdefault(c, {}).setdefault(lb, [0, 0.0])[0] += 1
+    return wsets, freq
+
+
+def main():
+    idx, codes, pos, pool, hc, total, ret, names = _panel()
+    # 两种选股排序，权重都用 total
+    m_today, picks_today, start, r_today = _run(idx, codes, pos, pool, hc, total, ret)
+    m_total, picks_total, _s2, r_total = _run(idx, codes, pos, pool, total, total, ret)
+    # 基准
+    nav_all = (1.0 + ret).cumprod()
+    r_bh = nav_all.mean(axis=1).pct_change().fillna(0.0)
+    m_bh = _metrics(r_bh.iloc[start:])
+
+    windows = [("近3年", 365 * 3), ("近1年", 365), ("近半年", 182)]
+    ws_today, fq_today = _freq(picks_today, idx, windows)
+    ws_total, fq_total = _freq(picks_total, idx, windows)
+
+    # 平均权益仓位（收益口径相同，两者应接近）
+    expo_today = float((1.0 - 0.0))  # placeholder, 下方用权重重算
+    # 近三年重合度：两种口径每周前五的 Jaccard
+    jac = []
+    for (d1, t1, _s1), (d2, t2, _s2) in zip(picks_today, picks_total):
+        if d1 == d2:
+            a, b = set(t1), set(t2)
+            jac.append(len(a & b) / len(a | b))
+    avg_jac = float(np.mean(jac)) if jac else float("nan")
+
+    L = []
+    L.append("# 选股信号解耦：按「今日仓位」选前五 vs 按「总仓位」选前五")
+    L.append("")
+    L.append(f"> 生成 {date.today()}；行情截至 {CUTOFF}（指数口径）；"
+             "筛选、共同日历、周末调仓、信号加权、基准全部与 `_weekly_top5.md` 一致。")
+    L.append("> **今日仓位** = 最优组合策略逐日仓位（不含独立波动层叠加）；"
+             "**总仓位** = 含层策略直接取今日仓位、否则 今日仓位 × 波动层。")
+    L.append("> 两个口径的**选股依据不同、但权重与收益计算完全相同**（都用总仓位）；"
+             "看集中度是否来自波动层对排序的影响。⚠ 含前视偏差（策略由全样本定稿），非样本外。")
+    L.append("")
+    L.append("## 口径说明")
+    L.append("")
+    L.append(f"1. **选股 A（今日仓位）**：每周末按 hc 降序取前 {TOP_N}；"
+             f"**选股 B（总仓位）**：按 total 降序取前 {TOP_N}（原口径）。")
+    L.append(f"2. **权重**：两者都用 total/5，其余货基；区间 "
+             f"{str(idx[start])[:10]} ~ {str(idx[-1])[:10]}（{m_today['n']} 交易日、{len(picks_today)} 次调仓）。")
+    L.append("")
+    L.append("![今日仓位选股 vs 总仓位选股](./_weekly_rank_signal.png)")
+    L.append("")
+    L.append("## 一、核心指标（收益口径相同，只换选股依据）")
+    L.append("")
+    L.append("| 口径 | 累计 | 年化 | 波动 | 夏普 | MDD |")
+    L.append("|---|---|---|---|---|---|")
+    for label, m in (("按今日仓位选前五", m_today), ("按总仓位选前五（原）", m_total),
+                     ("全标的等权恒持（基准）", m_bh)):
+        L.append("| " + " | ".join([label, _pct(m["total"]), _pct(m["ann"]),
+                  _pct(m["vol"]), _num(m["sharpe"]), _pct(m["mdd"])]) + " |")
+    L.append("")
+    L.append(f"- 两种选股口径每周前五的重合度（Jaccard）：{_pct(avg_jac, 0)}。")
+    L.append("")
+    L.append("## 二、入选频次对比（重点）")
+    L.append("")
+    L.append("| 标的 | 今日仓位选 近3年 | 总仓位选 近3年 | 今日 近1年 | 总仓位 近1年 | 今日 近半年 | 总仓位 近半年 |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|")
+    allc = sorted(set(fq_today) | set(fq_total),
+                  key=lambda c: -fq_total.get(c, {}).get("近3年", [0])[0])
+    for c in allc:
+        cells = []
+        for lb, _d in windows:
+            for fq in (fq_today, fq_total):
+                cnt = fq.get(c, {}).get(lb, [0])[0]
+                cells.append(str(cnt))
+        L.append("| " + " | ".join([names[c]] + cells) + " |")
+    L.append("")
+    L.append("> 窗口周数：近3年 "
+             f"{len(ws_today['近3年'])}、近1年 {len(ws_today['近1年'])}、"
+             f"近半年 {len(ws_today['近半年'])}（两口径相同）。")
+    L.append("")
+    L.append("## 三、最近 6 周选股差异")
+    L.append("")
+    L.append("| 周末 | 今日仓位选前五 | 总仓位选前五 |")
+    L.append("|---|---|---|")
+    for (d1, t1, s1), (d2, t2, s2) in zip(picks_today[-6:], picks_total[-6:]):
+        a = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t1, s1))
+        b = "、".join(f"{names[c]} {_pct(v,0)}" for c, v in zip(t2, s2))
+        L.append(f"| {str(d1)[:10]} | {a} | {b} |")
+    L.append("")
+    L.append("> 括号内为用于**权重**的总仓位（两口径相同）；选股名单的不同即波动层排序的影响。")
+    L.append("")
+
+    with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(L) + "\n")
+
+    _plot(idx[start:], m_today["nav"], m_total["nav"], m_bh["nav"])
+    print(f"[weekly_rank_signal] {str(idx[start])[:10]}~{str(idx[-1])[:10]} · "
+          f"今日仓位选股 {_pct(m_today['ann'])}/{_num(m_today['sharpe'])} vs "
+          f"总仓位选股 {_pct(m_total['ann'])}/{_num(m_total['sharpe'])} · "
+          f"前五重合 {_pct(avg_jac,0)} → {OUT_MD}")
+
+
+def _plot(idx, nav_a, nav_b, nav_bh):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+    fig, ax = plt.subplots(figsize=(12.5, 6.4))
+    ax.plot(idx, nav_a.to_numpy(), color="#7b52ab", lw=1.9, label="按今日仓位选前五")
+    ax.plot(idx, nav_b.to_numpy(), color="#2b7bba", lw=1.5, ls="--", label="按总仓位选前五（原口径）")
+    ax.plot(idx, nav_bh.to_numpy(), color="#8a8a8a", lw=1.3, ls=":", label="全标的等权恒持（基准）")
+    ax.axhline(1.0, color="#cccccc", lw=0.8, ls=":")
+    ax.set_title(f"选股信号解耦：今日仓位 vs 总仓位排序（收益口径相同 · 行情截至 {CUTOFF}）\n"
+                 "权重均按总仓位 · 夏普≥0.60 筛选 · 起点归 1 · 含前视偏差，非样本外",
+                 fontsize=12, loc="left", color="#1b2b3a")
+    ax.set_ylabel("净值（起点 = 1）", fontsize=9.5)
+    ax.grid(ls="--", lw=0.5, alpha=0.3)
+    ax.legend(fontsize=9.0, frameon=False, loc="upper left")
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    fig.text(0.012, 0.014,
+             "口径：今日仓位=最优组合策略仓位（不含波动层）；总仓位=含层或今日×波动层；"
+             "权重均按总仓位；模拟结果，非投资建议。",
+             fontsize=8.0, color="#5b6b7a")
+    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    fig.savefig(OUT_PNG, dpi=125, facecolor="white")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

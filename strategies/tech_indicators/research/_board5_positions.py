@@ -241,19 +241,14 @@ def run():
         raise ValueError("板块5 picks 表为空，无法生成目录")
     items, warns = [], []
     for name, key, rel, note in picks:
-        if key == "v20_vol_layer":
-            items.append(_v20_item(name, key, rel, note))
-        elif key == "rule_full_ops":
+        if key == "rule_full_ops":
             items.append(_rule_full_ops_item(name, key, rel, note))
         else:
             raise ValueError(f"未知板块5 策略 key：{key}")
 
     dates = [str(x["as_of"]) for x in items if x.get("as_of")]
     as_of = max(dates) if dates else None
-    data = " · ".join(
-        (f"V20 行情 {it.get('as_of')}" if it.get("key") == "v20_vol_layer"
-         else f"最优策略行情 {it.get('as_of')}")
-        for it in items if it.get("as_of"))
+    data = " · ".join(f"最优策略行情 {it.get('as_of')}" for it in items if it.get("as_of"))
     catalog = dict(
         generated=str(date.today()),
         as_of=as_of,
@@ -283,53 +278,28 @@ def render_md(catalog):
     """刷新 picks MD 的 AUTO-DATA 区块（可读镜像，勿手改）。"""
     L = ["<!-- AUTO-DATA:BEGIN 由 _board5_positions.py 生成，勿手改 -->"]
     for it in catalog["items"]:
-        if it.get("key") == "v20_vol_layer":
-            desc = f"{it['n_legs']} 只 ETF 逐标的仓位"
-        else:
-            desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
-                    f"保留 {it.get('n_kept')} 只）")
+        desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
+                f"保留 {it.get('n_kept')} 只）")
         L.append(f"> 自动生成 {catalog['generated']} · 行情截止 {it.get('as_of') or '—'} · "
                  f"数据源 `{it['data_source']}`（{it['name']}，{desc}）。")
     L.append("")
     for it in catalog["items"]:
-        if it.get("key") == "v20_vol_layer":
-            L.append(f"## 已解析仓位（{it['name']} · 按现仓从高到低）")
-            L.append("")
-            L.append("| 排名 | 标的 | leg | 现仓 | 目标 | 档位 | 今日动作 |")
-            L.append("|---:|---|---|---:|---:|---|---|")
-            for i, x in enumerate(it.get("legs") or []):
-                nm = x["name"]
-                if i < len(_TOP_MARKS):
-                    nm = f"{_TOP_MARKS[i]} ★ {nm}" if i < 5 else nm
-                L.append(f"| {i + 1} | {nm} | {x['leg']} | {_pct(x['state'] * 100)} | "
-                         f"{_pct(x['target'] * 100)} | {x.get('level') or '—'} | "
-                         f"{x.get('action') or '—'} |")
-            L.append("")
-            up, down = it.get("up") or [], it.get("down") or []
-            if up or down:
-                L.append(f"> 有动作：上调 {len(up)} 只 / 下调 {len(down)} 只"
-                         + (f"（下调：{', '.join(down)}）" if down else ""))
-            else:
-                L.append("> 今日无动作。")
-            L.append(f"> 组合观察：平均仓位 {it['avg_state']:.0%} / 平均目标 {it['avg_target']:.0%}"
-                     "（逐标的独立，无跨标的等权组合净值）。")
-        else:
-            L.append(f"## 已解析仓位（{it['name']} · 按总仓位从高到低）")
-            L.append("")
-            L.append("| 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
-            L.append("|---:|---|---|---|---:|---:|---:|---|---:|")
-            for x in it.get("legs") or []:
-                nm = x["name"]
-                if x.get("top5"):
-                    nm = f"★ {nm}"
-                L.append(f"| {x['rank']} | {nm} | {x.get('leg') or '—'} | "
-                         f"{x.get('strategy') or '—'} | {_num2(x.get('sharpe'))} | "
-                         f"{_pct1(x.get('today'))} | {_pct1(x.get('vol'))} | "
-                         f"{x.get('basis') or '—'} | {_pct1(x.get('total'))} |")
-            L.append("")
-            L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
-                     f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
-                     f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
+        L.append(f"## 已解析仓位（{it['name']} · 按总仓位从高到低）")
+        L.append("")
+        L.append("| 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
+        L.append("|---:|---|---|---|---:|---:|---:|---|---:|")
+        for x in it.get("legs") or []:
+            nm = x["name"]
+            if x.get("top5"):
+                nm = f"★ {nm}"
+            L.append(f"| {x['rank']} | {nm} | {x.get('leg') or '—'} | "
+                     f"{x.get('strategy') or '—'} | {_num2(x.get('sharpe'))} | "
+                     f"{_pct1(x.get('today'))} | {_pct1(x.get('vol'))} | "
+                     f"{x.get('basis') or '—'} | {_pct1(x.get('total'))} |")
+        L.append("")
+        L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
+                 f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
+                 f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
     for w in catalog.get("warns", []):
         L.append(f"> ⚠ {w}")
     L += ["", "<!-- AUTO-DATA:END -->"]

@@ -580,67 +580,47 @@ def parse_gd_v5(_cfg):
     )
 
 
-# 板块5「技术指标」卡（2026-12-21 用户要求：只保留 V20 波动层，其余策略全部删掉；
-# 另列 rule_full/daily/_daily_ops.md 的最优策略仓位前五，旧 research/daily_top5/ 已删除）。
+# 板块5「技术指标」卡（2026-12-22 用户要求：移除 V20，最优策略前五改为分三行展示
+# 「今日仓位前五 / 波动层仓位前五 / 总仓位前五」；旧 research/daily_top5/ 已删除）。
 # 人类维护表 = data/digest/board5/_tech_board5_picks.md；今日仓位目录 = `_TECH_BOARD5_POS`
-# （由 strategies/tech_indicators/research/_board5_positions.py 从 V20 每日产物与
-# rule_full 每日操作表生成），渲染期只读目录、不重算策略（与板块1/2 的 boardN 目录分工一致）。
+# （由 strategies/tech_indicators/research/_board5_positions.py 从 rule_full
+# 每日操作表生成），渲染期只读目录、不重算策略（与板块1/2 的 boardN 目录分工一致）。
 _TECH_BOARD5_POS = "data/digest/board5/_tech_board5_positions.json"
 _TECH_BOARD5_PICKS = "data/digest/board5/_tech_board5_picks.md"
-_V20_ROW_KEY = "V20 波动层 仓位前五"
-_RULE_OPS_ROW_KEY = "最优策略 仓位前五"
+_RULE_OPS_ROWS = (
+    ("今日仓位前五", "today", "今日仓位 = 最优组合策略末根信号（不含独立波动层叠加）"),
+    ("波动层仓位前五", "vol", "波动层仓位 = 波动层叠加基准末根信号（逐标 TV）"),
+    ("总仓位前五", "total", "总仓位 = 已含层直接取今日仓位，否则 今日仓位 × 波动层仓位"),
+)
 _TOP_MARKS = "①②③④⑤"
 
 
-def _v20_row_from_item(it):
-    """由 board5 目录的 V20 条目拼一行「仓位前五」（与旧版 _v20_top5_row 同格式）。"""
-    top = it.get("top5") or []
+def _rule_full_row(legs, label, field, field_desc, sharp, n, dropped):
+    """由 rule_full 的 legs（25 只保留标的）按字段降序拼一行「XXX 仓位前五」。"""
+    top = sorted(legs, key=lambda x: -float(x.get(field) or 0))[:5]
     items = []
-    for i, x in enumerate(top[:5]):
-        mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
-        nm = x.get("name") or x.get("leg") or "—"
-        code = x.get("leg") or x.get("code") or ""
-        st = float(x.get("state") or 0)
-        tgt = x.get("target")
-        txt = f"{mark} {nm}(`{code}`) **{st:.0%}**"
-        if tgt is not None and abs(float(tgt) - st) > 1e-9:
-            txt += f"→{float(tgt):.0%}"
-        items.append(txt)
-    avg = float(it.get("avg_state") or 0)
-    n = int(it.get("n_legs") or len(it.get("legs") or []))
-    detail = "\n".join(items) + f"\n{n} 只平均仓位 {avg:.0%}（按现仓从高到低）"
-    return _row(_V20_ROW_KEY, f"{n} 只 · 平均仓位 {avg:.0%}", "hold", "仓位前五", detail)
-
-
-def _rule_full_row_from_item(it):
-    """由 board5 目录的 rule_full 条目拼一行「最优策略 仓位前五」。"""
-    top = it.get("top5") or []
-    items = []
-    for i, x in enumerate(top[:5]):
+    for i, x in enumerate(top):
         mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
         nm = x.get("name") or "—"
         code = x.get("leg") or ""
         strat = x.get("strategy") or ""
-        total = float(x.get("total") or 0)
+        val = float(x.get(field) or 0)
         txt = f"{mark} {nm}" + (f"(`{code}`)" if code else "")
         if strat:
             txt += f" {strat}"
-        txt += f" **{total:.1%}**"
+        txt += f" **{val:.1%}**"
         items.append(txt)
-    avg = float(it.get("top5_avg_total") or 0)
-    n = int(it.get("n_kept") or len(it.get("legs") or []))
-    sharp = float(it.get("sharpe_min") or 0.6)
-    dropped = int(it.get("n_dropped") or 0)
+    avg = sum(float(x.get(field) or 0) for x in top) / len(top) if top else 0.0
     detail = ("\n".join(items)
-              + f"\n{n} 只（最优策略夏普≥{sharp:.2f}，剔除 {dropped} 只）按总仓位降序；"
-              + f"前五平均总仓位 {avg:.1%}")
-    return _row(_RULE_OPS_ROW_KEY, f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
-                "hold", "仓位前五", detail)
+              + f"\n{n} 只（最优策略夏普≥{sharp:.2f}，剔除 {dropped} 只）按{label.replace('前五', '')}降序；"
+              + f"前五平均 {avg:.1%} · {field_desc}")
+    return _row(f"最优策略 · {label}", f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
+                "hold", label, detail)
 
 
 def parse_tech_indicators(_cfg):
-    """板块5（技术指标）：2026-12-21 用户要求只保留 V20 波动层，其余策略全部删掉；
-    另列 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位（旧 daily_top5 已删）。
+    """板块5（技术指标）：2026-12-22 用户要求移除 V20，最优策略分三行展示
+    「今日仓位前五 / 波动层仓位前五 / 总仓位前五」。
 
     读 `data/digest/board5/_tech_board5_positions.json`（由
     `strategies/tech_indicators/research/_board5_positions.py` 生成）。
@@ -649,80 +629,46 @@ def parse_tech_indicators(_cfg):
     items = cat.get("items") or []
     if not items:
         raise ValueError(f"板块5 仓位目录为空：{_TECH_BOARD5_POS}")
-    rows, dates, by_key = [], [], {}
-    for it in items:
-        key = it.get("key")
-        by_key[key] = it
-        if key == "v20_vol_layer":
-            rows.append(_v20_row_from_item(it))
-        elif key == "rule_full_ops":
-            rows.append(_rule_full_row_from_item(it))
-        else:
-            raise KeyError(f"板块5 目录出现未知策略：{key}")
-        if it.get("as_of"):
-            dates.append(str(it["as_of"]))
-    v20 = by_key.get("v20_vol_layer") or {}
-    ops = by_key.get("rule_full_ops") or {}
-    as_of = max(dates) if dates else None
-    summ, stats, data_labels = [], [], []
+    ops = next((it for it in items if it.get("key") == "rule_full_ops"), None)
+    if not ops:
+        raise ValueError(f"板块5 仓位目录缺少 rule_full_ops：{_TECH_BOARD5_POS}")
+    legs = ops.get("legs") or []
+    as_of = ops.get("as_of")
+    sharp = float(ops.get("sharpe_min") or 0.6)
+    n = int(ops.get("n_kept") or len(legs))
+    dropped = int(ops.get("n_dropped") or 0)
 
-    if v20:
-        v_avg = float(v20.get("avg_state") or 0)
-        v_avg_t = float(v20.get("avg_target") or 0)
-        v_n = int(v20.get("n_legs") or len(v20.get("legs") or []))
-        v_top = v20.get("top5") or []
-        v_up, v_down = v20.get("up") or [], v20.get("down") or []
-        v_top_txt = "、".join(
-            f"{x.get('name')} {float(x.get('state') or 0):.0%}" for x in v_top[:5])
-        summ.append(
-            f"V20 波动层：全池 {v_n} 只 ETF · 平均仓位 {v_avg:.0%}（目标 {v_avg_t:.0%}）· "
-            f"今日动作 上调 {len(v_up)} / 下调 {len(v_down)} · 前五 {v_top_txt}")
-        stats += [["全池", str(v_n)],
-                  ["V20 平均仓位", f"{v_avg:.0%}"],
-                  ["V20 平均目标", f"{v_avg_t:.0%}"],
-                  ["V20 今日动作", f"上调 {len(v_up)} / 下调 {len(v_down)}"]]
-        if v20.get("as_of"):
-            data_labels.append(f"V20 行情 {v20['as_of']}")
-    else:
-        v_avg = 0.0
+    rows = [_rule_full_row(legs, label, field, desc, sharp, n, dropped)
+            for label, field, desc in _RULE_OPS_ROWS]
 
-    if ops:
-        o_top = ops.get("top5") or []
-        o_avg = float(ops.get("top5_avg_total") or 0)
-        o_n = int(ops.get("n_kept") or len(ops.get("legs") or []))
-        o_sharp = float(ops.get("sharpe_min") or 0.6)
-        o_top_txt = "、".join(
-            f"{x.get('name')} {float(x.get('total') or 0):.1%}" for x in o_top[:5])
-        summ.append(
-            f"最优策略：夏普≥{o_sharp:.2f} 保留 {o_n} 只 · 前五平均总仓位 {o_avg:.0%} · "
-            f"前五 {o_top_txt}")
-        stats += [["最优策略保留", f"{o_n} 只"],
-                  ["最优前五平均", f"{o_avg:.0%}"]]
-        if ops.get("as_of"):
-            data_labels.append(f"最优策略行情 {ops['as_of']}")
-    else:
-        o_avg = 0.0
-
-    badge = (f"V20 {v_avg:.0%} · 最优前五 {o_avg:.0%}" if v20 and ops
-             else (f"平均仓位 {v_avg:.0%}" if v20 else f"前五平均 {o_avg:.0%}"))
+    # summary / stats：三行各自的前五均值与领跑标的
+    summ, stats = [], []
+    for label, field, _desc in _RULE_OPS_ROWS:
+        top = sorted(legs, key=lambda x: -float(x.get(field) or 0))[:5]
+        avg = sum(float(x.get(field) or 0) for x in top) / len(top) if top else 0.0
+        txt = "、".join(f"{x.get('name')} {float(x.get(field) or 0):.1%}" for x in top)
+        summ.append(f"{label} 平均 {avg:.0%}：{txt}")
+        stats.append([label, f"平均 {avg:.0%}"])
+    o_avg = float(ops.get("top5_avg_total") or 0)
+    badge = f"夏普≥{sharp:.2f} · 总仓位前五 {o_avg:.0%}"
     summary = "；".join(summ)
     note = (
-        "**板块5 保留 V20 波动层 + 最优策略仓位前五**（2026-12-21 用户要求："
-        "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 全部删掉；"
-        "改为列入 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md` 的前五及仓位）。"
-        "V20 = ER 自适应波动层对全池 31 只 ETF 的逐标的仓位"
-        "（`仓位 = min(1, TV(ER)/vol20)`，不判涨跌方向、无买卖动作）：按现仓从高到低取前五并标 ①~⑤。"
-        "最优策略仓位前五 = 最优策略全历史夏普 ≥ 0.60 的标的按总仓位降序取前五"
-        "（总仓位 = 今日仓位 × 波动层仓位，最优策略已自带波动层时不重复叠乘）。"
-        "数据源：`strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.json`、"
-        "`strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`；"
+        "**板块5 最优策略仓位前五（分三行展示）**（2026-12-22 用户要求：移除 V20 波动层，"
+        "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 亦已删掉；"
+        "改列入 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md` 的三个前五）。"
+        "筛选：最优策略选择段绝对夏普 ≥ 0.60（31 只保留 25 只、剔除 6 只），"
+        "三行均在同一保留池内按各自仓位字段降序取前五并标 ①~⑤："
+        "**今日仓位** = 最优组合策略末根信号（不含独立波动层叠加）；"
+        "**波动层仓位** = 波动层叠加基准末根信号（逐标 TV）；"
+        "**总仓位** = 已自带波动层时取今日仓位（不重复叠乘），否则 今日仓位 × 波动层仓位。"
+        "数据源：`strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`；"
         "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
-        "tech_indicators", "技术指标 · V20 波动层 / 最优策略仓位前五", as_of, badge,
+        "tech_indicators", "技术指标 · 最优策略仓位前五（今日/波动层/总仓位）", as_of, badge,
         "hold", summary, rows, stats, note=note,
         src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
-        data=" · ".join(data_labels),
-        cols=["策略", "动作统计", "动作", "该策略的操作明细"],
+        data=(f"最优策略行情 {as_of}" if as_of else ""),
+        cols=["策略 / 排序口径", "筛选统计", "动作", "该排序的前五明细"],
         all_rows=True,
     )
 

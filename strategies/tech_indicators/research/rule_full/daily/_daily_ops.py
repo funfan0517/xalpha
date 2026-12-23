@@ -184,6 +184,42 @@ def main():
         L.append(f"| {nm} | {_num(shp)} |")
     L.append("")
 
+    # 附加展示：按「今日仓位」降序（仅展示，不影响主表排序与看板解析）
+    L.append("## 附：按今日仓位降序排序（仅展示）")
+    L.append("")
+    L.append("> 仅作展示对照，不改变上方主表的「总仓位降序」排序，也不影响每日看板前五。"
+             "「今日仓位」= 最优组合策略末根信号（不含独立波动层叠加）；"
+             "「总仓位」仍按口径说明第 3 条计算。")
+    L.append("")
+    L.append("| 展示序 | 标的 | 最优策略 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
+    L.append("|---|---|---|---|---|---|---|")
+    by_today = sorted(records, key=lambda r: -r["today"])
+    for i, r in enumerate(by_today, 1):
+        short = r["short"] + ("（沿用单体）" if r["inherited"] else "")
+        basis = "已含层·不叠" if r["has_layer"] else "今日×波动层"
+        cells = [str(i), r["name"], short, _pct(r["today"]), _pct(r["vol"]),
+                 basis, _pct(r["total"])]
+        L.append("| " + " | ".join(cells) + " |")
+    L.append("")
+
+    # 附加展示：按「波动层仓位」降序（仅展示，不影响主表排序与看板解析）
+    L.append("## 附：按波动层仓位降序排序（仅展示）")
+    L.append("")
+    L.append("> 仅作展示对照，不改变上方主表的「总仓位降序」排序，也不影响每日看板前五。"
+             "「波动层仓位」= 波动层叠加基准末根信号（逐标 TV），与主表同口径；"
+             "「总仓位」仍按口径说明第 3 条计算。")
+    L.append("")
+    L.append("| 展示序 | 标的 | 最优策略 | 波动层仓位 | 今日仓位 | 总仓位口径 | 总仓位 |")
+    L.append("|---|---|---|---|---|---|---|")
+    by_vol = sorted(records, key=lambda r: -r["vol"])
+    for i, r in enumerate(by_vol, 1):
+        short = r["short"] + ("（沿用单体）" if r["inherited"] else "")
+        basis = "已含层·不叠" if r["has_layer"] else "今日×波动层"
+        cells = [str(i), r["name"], short, _pct(r["vol"]), _pct(r["today"]),
+                 basis, _pct(r["total"])]
+        L.append("| " + " | ".join(cells) + " |")
+    L.append("")
+
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
     print(f"[daily_ops] 保留 {len(records)} / 剔除 {len(dropped)} 标的（夏普≥{SHARPE_MIN:.2f}）"

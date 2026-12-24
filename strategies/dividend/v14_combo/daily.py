@@ -2,9 +2,10 @@
 # -*- coding: utf-8 -*-
 """V14 · 流程第 7 步：优秀红利标的每日操作执行口径（独立信号文件，不上看板）。
 
-按 `research/target_reverse/_target_reverse.json` 固化的「逐标的最优策略」，
-用最新可得温度（含 is_latest 快照）计算每只标的的目标仓位系数、较上月末变化与
+按 `research/06_target_reverse/_target_reverse.json` 固化的「逐标的最优策略」，
+用本目录静态缓存的最新可得温度计算每只标的的目标仓位系数、较上一有效观测月末变化与
 操作文案；同时给出单因子前三与组合前三的逐标的仓位作为交叉核对。
+不联网、不刷新缓存，属于「快照口径」而非当日实时信号。
 
 数据来源仅为本目录缓存（`_factors.load_raw`），不联网、不写数据文件；
 产物仅 `daily/_v14_daily_signal.{md,json}`。按 AGENTS.md §9，本策略
@@ -25,8 +26,8 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _OUT = os.path.join(_HERE, "daily")
 _RES = os.path.join(_HERE, "research")
-for _p in (_HERE, os.path.join(_RES, "per_factor_table"),
-           os.path.join(_RES, "combo_opt"), os.path.join(_RES, "target_reverse")):
+for _p in (_HERE, os.path.join(_RES, "02_per_factor_table"),
+           os.path.join(_RES, "04_combo_opt"), os.path.join(_RES, "06_target_reverse")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -34,7 +35,7 @@ import _factors as CB  # noqa: E402
 import _per_factor_table as PFT  # noqa: E402
 import rule as R  # noqa: E402
 
-TARGET_JSON = os.path.join(_RES, "target_reverse", "_target_reverse.json")
+TARGET_JSON = os.path.join(_RES, "06_target_reverse", "_target_reverse.json")
 
 
 def _coef_of_temp(t: float, factor: str) -> float:
@@ -78,7 +79,7 @@ def main():
         tr = json.load(fh)
     singles = tr["single"]
     combos = {x["label"]: dict(kind="combo", **x) for x in
-              json.load(open(os.path.join(_RES, "combo_opt", "_combo_opt.json"),
+              json.load(open(os.path.join(_RES, "04_combo_opt", "_combo_opt.json"),
                              encoding="utf-8"))["top_combo"]}
     single_specs = {f: dict(kind="single", factor=f) for f in singles}
     specs = dict(single_specs, **combos)
@@ -130,21 +131,23 @@ def main():
     rows.sort(key=lambda x: x["rank"])
 
     L = ["# V14 · 流程第 7 步：优秀红利标的每日操作执行口径", ""]
-    L.append(f"> 生成 {date.today()} · 缓存截至 **{raw['asof'].date()}** · 最新温度 "
-             + "、".join(sorted(asof_dates)) + " · 各标的上月末对照 "
+    lag_days = (date.today() - raw["asof"].date()).days
+    L.append(f"> 生成 {date.today()} · 缓存截至 **{raw['asof'].date()}**"
+             + f"（快照口径，缓存滞后 {lag_days} 天，非当日信号）· 最新温度 "
+             + "、".join(sorted(asof_dates)) + " · 各标的上一有效观测月末对照 "
              + "、".join(sorted(prev_dates))
              + " · 脚本 `strategies/dividend/v14_combo/daily.py`。")
     L.append("> 独立信号文件（按 AGENTS.md §9，`daily.enabled=false`，不进每日操作报告 / 调度）；"
              "模拟结果，非投资建议。")
     L += ["", "## 0. 执行口径", ""]
-    L.append("标的与逐标的最优策略来自 `research/target_reverse/_target_reverse.md`（流程第 6 步），"
+    L.append("标的与逐标的最优策略来自 `research/06_target_reverse/_target_reverse.md`（流程第 6 步），"
              "单因子前三 = " + "、".join(f"`{f}`" for f in singles)
              + "，组合前三 = " + "、".join(f"`{k}`" for k in combos) + "。")
     L.append("每只标的用最新可得温度查该策略自身的换算公式与温度仓位表得目标仓位系数；"
-             "`Δ` = 最新 − 上月末，阈值 ±0.05 判加仓 / 减仓 / 维持；"
+             "`Δ` = 最新 − 上一有效观测月末（通常为上月末），阈值 ±0.05 判加仓 / 减仓 / 维持；"
              "操作文案按最优策略主因子（组合取最热因子）的 `rule.BANDS` 温度带给出。")
     L.append("")
-    L += ["", "## 1. 标的每日执行信号（★ 为第 6 步优秀标的：平均总夏普 >0 且平均超额 >0）", ""]
+    L += ["", "## 1. 标的快照执行信号（★ 为第 6 步优秀标的：平均总夏普 >0 且平均超额 >0）", ""]
     L.append(_md_table(
         ["排名", "标的", "最优策略", "主因子温度", "温度带", "最新目标仓位", "上月末", "Δ", "操作", "组合共识仓位"],
         [[f"{r['rank']}" + (" ★" if r["selected"] else ""),
@@ -173,7 +176,8 @@ def main():
     with open(os.path.join(_OUT, "_v14_daily_signal.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(L) + "\n")
-    out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
+    out = dict(asof=raw["asof"].strftime("%Y-%m-%d"), lag_days=lag_days,
+               snapshot=True,
                temp_dates=sorted(asof_dates), prev_dates=sorted(prev_dates),
                single=singles, combo=list(combos),
                rows=rows)

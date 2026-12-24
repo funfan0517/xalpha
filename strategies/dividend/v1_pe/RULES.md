@@ -9,7 +9,7 @@
 - **完全复用 v14_combo 自包含数据与因子校准**：`v14_combo/_data.py`、`_factors.py`、`_engine.py`，
   PE 温度读数 `T_pe` 与 `v14_combo` 的 k=1 单因子 `pe` 逐位一致，不复制缓存、不重定义刻度。
 - **动作表固定优化前 base**：`BANDS` / `POS_MULT` / 三样本 / 回测参数与 `v14_combo` 的 `base` 对照口径一致，
-  对应 `v14_combo/research/single_factor_opt/_single_factor_opt.md` 的 `pe|win36`（V14 默认已叠加 aggr）。
+  对应 `v14_combo/research/02_single_factor_opt/_single_factor_opt.md` 的 `pe|win36`（V14 默认已叠加 aggr）。
 - **不切换生产参数**：本策略只做单因子研究比较，不改生产执行信号（AGENTS.md §9 / §11）。
 
 ## 二、因子与规则
@@ -38,7 +38,7 @@ T_pe = calibrate_factor(PE, sign=+1)   # 36 月滚动窗、最少 24 月，自�
 
 判读：PE 单因子的作用仍是**防守型温和降风险**——三条样本的回撤均改善（平均 +3.95pp），
 但年化超额为负（−1.56pp），不是收益增强器；仅 A股4 样本通过 §11 路径 B。
-本策略口径对应 `v14_combo/research/single_factor_opt/` 的 `pe|win36`（V14 默认已叠加 aggr）。
+本策略口径对应 `v14_combo/research/02_single_factor_opt/` 的 `pe|win36`（V14 默认已叠加 aggr）。
 按 §9 项目纪律，不构成切换生产执行信号或上板的授权。
 （详见 `backtest/_v1_report.md`。）
 

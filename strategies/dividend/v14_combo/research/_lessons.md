@@ -1,8 +1,8 @@
 # V14 · 组合研究经验与教训（2026-12-24）
 
 > 归纳自 2026-12-24 一轮组合研究：`combo_opt` → `combo_robust` → `mechanism_check` → `production_audit`。
-> 后三个目录的脚本与产物已删除，关键结论保留在本文档；因果闸门已前置到
-> `research/per_factor_table/` 与 `research/combo_opt/`。研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。
+> 后三个目录的脚本与产物已删除，关键结论保留在本文档；因果闸门已独立为
+> `research/01_factor_gate/`，并由 `research/04_combo_opt/` 追加传导机制排除。研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。
 
 ## 0. 一句话教训
 
@@ -37,7 +37,7 @@ t 月末尚未公布的宏观变量必须先按真实公布日滞后，再谈选
 - **`cn_cpi_yoy`**：按真实公布时点重估后年际优势完全消失，不能作为生产候选。
 - **`us_cpi_yoy`**（即 `per_factor_table` 的 `cpi_yoy`）：全样本 lag1 仍 3/3，但年度胜率仅 4/13，
   且「美国通胀择时 A 股红利」缺少可辩护传导机制，一并排除。
-- **`real_dy`**（实际股息率）：由 `dy − cpi_yoy` 派生（`_per_factor_table.py` 的 `build_series`），
+- **`real_dy`**（实际股息率）：由 `dy − cpi_yoy` 派生（`_factor_gate.py` 的 `build_series`），
   继承同一条美国 CPI 前视；按名字只拉黑 `cpi_yoy` 会漏掉派生因子，故一并排除。
 
 **关键细节**：`per_factor_table` 加 `RELEASE_LAG` 把 CPI 滞后 1 月后，`cpi_yoy` 在 §11 数值上
@@ -46,8 +46,11 @@ t 月末尚未公布的宏观变量必须先按真实公布日滞后，再谈选
 
 ### 落地机制（已实施）
 
-1. `per_factor_table.RELEASE_LAG` 声明各变体的发布时滞（月），`build_series` 在转温度前先对齐：
-   `cpi_yoy` +1 月；`real_dy` 只让 CPI 分项滞后 1 月（`dy` 月末已知）；其余日频/月末可得序列为 0。
+1. `01_factor_gate/_factor_gate.py` 的 `MACRO_RELEASE_LAG` / `MACRO_SOURCE_NOTE` 登记全量外部宏观源
+   的发布时滞（月）与来源，`VARIANT_MACRO_DEPS` 声明变体依赖，`RELEASE_LAG` 汇总变体时滞；
+   `build_series` 在转温度前先对齐：`cpi_yoy` +1 月；`real_dy` 只让 CPI 分项滞后 1 月（`dy` 月末已知）；
+   其余日频/月末可得序列为 0，`check_macro_lag` 对未登记或滞后不足直接 fail-fast（`02_per_factor_table`
+   保留同名再导出以兼容既有调用）。
    **未来接入中国 CPI/PPI 等次月公布宏观序列时，必须先在此登记 ≥1 月时滞。**
 2. `combo_opt.screen_factors` 在硬门槛之前执行因果闸门，`CAUSAL_EXCLUDE_FAMILIES` /
    `CAUSAL_EXCLUDE_KEYS` 命中者直接排除并在报告「排除原因」列留痕，不进入 CORE/EXT 与组合搜索。
@@ -84,7 +87,7 @@ t 月末尚未公布的宏观变量必须先按真实公布日滞后，再谈选
   但测试段平均年化超额 +1.93pp 低于 `dev250` 的 +2.89pp；全样本最优 +0.635 含明显选择偏差。
 - 结论：候选组合数多、2024–2026 为红利上涨市，全样本 ΔSharpe 排序不能当准入依据。
 
-## 5. 候选池复验结论（`research/causal_verify/`）
+## 5. 候选池复验结论（`research/05_causal_verify/`）
 
 2026-12-24 按「全门槛优秀因子全进 ∪ 各维度放宽门槛最优补充」重构后，候选池 =
 `pb` / `dd` / `dev250` / `mom12`（CORE）+ `dy_chg` / `spread_chg`（估值、相对价值维度补充），
@@ -118,9 +121,10 @@ t 月末尚未公布的宏观变量必须先按真实公布日滞后，再谈选
 ## 7. 复现命令
 
 ```powershell
-python strategies/dividend/v14_combo/research/per_factor_table/_per_factor_table.py
-python strategies/dividend/v14_combo/research/combo_opt/_combo_opt.py
-python strategies/dividend/v14_combo/research/causal_verify/_causal_verify.py
-python strategies/dividend/v14_combo/research/target_reverse/_target_reverse.py
+python strategies/dividend/v14_combo/research/01_factor_gate/_factor_gate.py
+python strategies/dividend/v14_combo/research/02_per_factor_table/_per_factor_table.py
+python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py
+python strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py
+python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py
 python strategies/dividend/v14_combo/daily.py
 ```

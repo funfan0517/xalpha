@@ -1,15 +1,15 @@
 # V14 · 两阶段研究：初步筛选因子 → 组合优化
 
-> 生成 2026-12-24 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/combo_opt/_combo_opt.py`。
+> 生成 2026-12-24 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py`。
 > 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。
 
 ## 0. 研究设计与口径
 
-**阶段一（流程第 4 步 · 筛选）**：以 `research/per_factor_table/_per_factor_table.json` 的 23 个因子族代表参数为候选，两条输出各自服务后续步骤：
+**阶段一（流程第 4 步 · 筛选）**：以 `research/02_per_factor_table/_per_factor_table.json` 的 23 个因子族代表参数为候选，两条输出各自服务后续步骤：
 - **第 5 步组合候选池（两层并集，去重）**：①**全门槛优秀因子全进**——CORE（§11 3/3、ΔSharpe ≥ 0.15、年化超额 >0、仓位 ≥20%、非 `full` 回落）；②**各维度补充**——按 `RULES.md` §二 的 6 个维度各取放宽门槛后的最优因子（ΔSharpe ≥ 0.10、超额 > 0pp、§11 ≥ 2/3、仓位 ≥ 20%、非 `full` 回落），已在 CORE 的不重复加入，该维度全差才不补；见 §1.3。
 - **第 6 步记录用前三**：按全部因子平均 ΔSharpe 降序取前三（仅记录，不额外决定第 5 步候选池），见 §1.2；下方 EXT 为按 §11 2/3 且 ΔSharpe ≥ 0.20 的辅助分档（超额 >0、仓位 ≥20%、非 `full` 回落），不直接进候选池。
 
-**因果闸门（前置，先于筛选）**：`per_factor_table.RELEASE_LAG` 已把次月公布的宏观 CPI 同比与 `real_dy` 的 CPI 分项滞后 1 月到「t 月末已公布」信息集；再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、缺乏可辩护传导机制的 `cpi_yoy`、`real_dy`，不进入候选池与后续组合搜索（证据见 `research/_lessons.md`）。
+**因果闸门（前置，先于筛选）**：`01_factor_gate.RELEASE_LAG` 已把次月公布的宏观 CPI 同比与 `real_dy` 的 CPI 分项滞后 1 月到「t 月末已公布」信息集；再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、缺乏可辩护传导机制的 `cpi_yoy`、`real_dy`，不进入候选池与后续组合搜索（证据见 `research/_lessons.md`）。
 
 **阶段二（组合）**：入选因子先各按 `rule.CALIB_BY_FACTOR[f]` 转温度、再查 `rule.POS_MULT_BY_FACTOR[f]` 得逐标的仓位系数 `m_f`；组合系数按 `mean`（加权）/ `min`（最保守：任一因子过热即减仓）/ `max`（最激进）聚合，等权篮子月末再平衡、单边 0.10%、现金 1.5%/年，ΔSharpe 相对各样本等权恒持基准。
 **统一共同窗**：三样本上所有入选因子取同一个共同非空区间，使单因子与组合严格可比。
@@ -176,7 +176,7 @@
 | 2 | dd+dy_chg[min] | -0.01 | +0.367 | +0.19pp | +9.13pp | 25% | 3/3 | A+B/A+B/A+B |
 | 3 | pb+dd[min] | +0.38 | +0.362 | +0.81pp | +8.63pp | 32% | 3/3 | A+B/A+B/B |
 
-> 维度池已天然跨维度；上表「因子相关」列为两因子仓位系数相关系数。池内最低关联的 `min` 组合为 `dd+dy_chg[min]`（相关 -0.01，ΔSharpe +0.367）；所有前三组合的过拟合防线见 `research/causal_verify/_causal_verify.md`。
+> 维度池已天然跨维度；上表「因子相关」列为两因子仓位系数相关系数。池内最低关联的 `min` 组合为 `dd+dy_chg[min]`（相关 -0.01，ΔSharpe +0.367）；所有前三组合的过拟合防线见 `research/05_causal_verify/_causal_verify.md`。
 
 ## 3. 最优候选逐样本明细
 

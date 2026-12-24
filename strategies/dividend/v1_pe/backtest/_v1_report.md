@@ -28,7 +28,7 @@ PE（中证官网 `index-perf` 的 `peg`，加权静态，sign=+1，越高越贵
 ## 2. 三样本汇总
 
 - 平均年化超额 **-1.56pp**、平均回撤改善 **+3.95pp**、平均 ΔSharpe **+0.003**；§11 通过 **1/3** 样本（路径 B/—/—）。
-- 本策略采用 V14 的 36 月窗校准 + base 动作表（对照 `v14_combo/research/single_factor_opt/_single_factor_opt.md` 的 `pe|win36`）；V14 默认已叠加 aggr 动作表（`pe|stack`）。
+- 本策略采用 V14 的 36 月窗校准 + base 动作表（对照 `v14_combo/research/02_single_factor_opt/_single_factor_opt.md` 的 `pe|win36`）；V14 默认已叠加 aggr 动作表（`pe|stack`）。
 
 ## 3. 温度档位与操作
 
@@ -42,7 +42,7 @@ PE（中证官网 `index-perf` 的 `peg`，加权静态，sign=+1，越高越贵
 | 20–35 | 冷 | 分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15% |
 | <20 | 冰点 | 加快分批节奏、提高单批额度；仍不一次性满仓 |
 
-> 温度是纪律表，不是择时信号；每日读数见 `daily/_v1_signal.md`。单因子优化（aggr 动作表 / 36 月窗）见 `v14_combo/research/single_factor_opt/`；本策略固定采用 36 月窗校准 + base 动作表（V14 优化前基线），不切换生产参数（AGENTS.md §9 / §11）。
+> 温度是纪律表，不是择时信号；每日读数见 `daily/_v1_signal.md`。单因子优化（aggr 动作表 / 36 月窗）见 `v14_combo/research/02_single_factor_opt/`；本策略固定采用 36 月窗校准 + base 动作表（V14 优化前基线），不切换生产参数（AGENTS.md §9 / §11）。
 
 ## 4. 重跑
 

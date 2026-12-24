@@ -130,7 +130,7 @@ def build_report(raw, samples) -> str:
     L.append(f"- 平均年化超额 **{ex:+.2f}pp**、平均回撤改善 **{mk:+.2f}pp**、平均 ΔSharpe **{ds:+.3f}**；"
              f"§11 通过 **{nv}/3** 样本（路径 {'/'.join(s['path'] or '—' for s in samples)}）。")
     L.append("- 本策略采用 V14 的 36 月窗校准 + base 动作表（对照 "
-             "`v14_combo/research/single_factor_opt/_single_factor_opt.md` 的 `pe|win36`）；"
+             "`v14_combo/research/02_single_factor_opt/_single_factor_opt.md` 的 `pe|win36`）；"
              "V14 默认已叠加 aggr 动作表（`pe|stack`）。")
     L += ["", "## 3. 温度档位与操作", ""]
     L.append(_md_table(["温度", "状态", "建议操作"],
@@ -138,7 +138,7 @@ def build_report(raw, samples) -> str:
           nm, ac] for lo, nm, ac in R.BANDS]))
     L.append("")
     L.append("> 温度是纪律表，不是择时信号；每日读数见 `daily/_v1_signal.md`。"
-             "单因子优化（aggr 动作表 / 36 月窗）见 `v14_combo/research/single_factor_opt/`；"
+             "单因子优化（aggr 动作表 / 36 月窗）见 `v14_combo/research/02_single_factor_opt/`；"
              "本策略固定采用 36 月窗校准 + base 动作表（V14 优化前基线），不切换生产参数（AGENTS.md §9 / §11）。")
     L += ["", "## 4. 重跑", "", "```powershell",
           "python strategies/dividend/v1_pe/backtest.py", "```", ""]

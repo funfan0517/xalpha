@@ -6,21 +6,23 @@
 池 = 第三类「A股行业主题」31 只场内 ETF（价格 = `data/market/_long_klines.json` 前复权收盘）
  + 2026-12-24 按用户要求接入的第一/二类 21 条**真实指数**（价格 = `index_data.py` →
 `data/market/_universe_index_klines.json`，按 `_universe.md` 指数代码，详见 `rule.py`）。
-2026-12-16 用户授权后按 README §0.2 步骤 2 扫档，22 只通过档已写入 `TV_BY_LEG`，
-其余 9 只 ETF 与新增 21 只真实指数均用全局 20%/10%。
+2026-12-16 用户授权后按 README §0.2 步骤 2 扫档，22 只 ETF 通过档写入 `TV_BY_LEG`；
+2026-12-24 按 `research/probe_tv_grid_first2/` 首扫 + reopt 复扫并获用户授权，再写入
+第一/二类 18 条真实指数档（其中 4 只取 reopt B 路径回撤改善档）；共 40 只逐标的覆盖，
+其余 9 只 ETF + 3 条真实指数用全局 20%/10%。
 
 **回测只做逐标的，不做组合层**（`backtest.py` 无组合净值、无跨标的等权对照）。
 
 ## 1. 规则（一句话）
 `仓位 = min(1, TV(ER) / vol20)`：ER(20) 趋势态 TV=20%、震荡态 TV=10%（全池默认两档；
-本池 31 只 ETF 中 22 只已按 README §0.2 扫档后写入 `TV_BY_LEG` 逐标的覆盖，其余 9 只用全局两档）；
+40 只已写入 `TV_BY_LEG` 逐标的覆盖——22/31 ETF + 18/21 真实指数，其余 12 只用全局两档）；
 **没有涨跌方向判断** —— ER 只衡量「趋势走得干不干脆」，不预测上涨或下跌。
 
 | 环节 | 规则 |
 |---|---|
 | 信号价 | 原 31 只 = **场内 ETF 前复权收盘**（`_long_klines.json`）；新增 21 只 = **真实指数收盘**（`_universe_index_klines.json`，信号用真实指数计算） |
 | 波动率 | `vol20` = 20 日收益标准差 × √252（**每只标的各算各的**） |
-| 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；逐标的覆盖当前为空 |
+| 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；40 只有 `TV_BY_LEG` 逐标的覆盖 |
 | 状态门判据 | 默认门 = ER(20)：≥0.40 进、≤0.30 出、中间维持（滞回） |
 | 仓位 | `min(1, TV(ER) / vol20)`，不加杠杆、下限 0 |
 | 死区 | 幅度 `|Δ仓位| < 10pp` 不动手；时间距上次调仓 < 5 交易日不动手（暂定） |
@@ -30,7 +32,7 @@
 | 空仓计息 | 未投部分按货基 `rule.CASH_ANNUAL`（1.40%）逐日计息 |
 
 **「自适应」有两层**：①仓位随本标的 `vol20` 变；②TV 随 ER(20) 趋势纯度在两档间切换
-（全局 20%/10%，逐标的覆盖待标定）。其余参数冻结，全池共用。
+（全局 20%/10%，40 只逐标的覆盖见 `TV_BY_LEG`）。其余参数冻结，全池共用。
 
 **2026-12-14 改档（ER5/15）的依据** —— `research/probe_tv_level/`：
 - 九档网格显示 TV 存在**平台**：震荡 5~10% × 趋势 10~15% 内部随便选，七腿平均夏普差异 ≤0.02；
@@ -93,14 +95,18 @@ ADAPTIVE = True                 # ER 切逐腿两档；False = 固定 TV（对�
 TV = 0.20                       # 趋势态目标波动（年化）；2026-12-16 改回 20%（全池默认）
 TV_LOW = 0.10                   # 震荡态目标波动（年化）；2026-12-16 改回 10%（全池默认）
 
-# ---- 逐标的 TV 覆盖（2026-12-16 用户授权落地）------------------------------------
-# 来源：research/probe_tv_grid_303040/_probe_tv_grid_303040.md §2「最佳通过档」，以
+# ---- 逐标的 TV 覆盖（2026-12-16 ETF 22 只；2026-12-24 第一/二类 18 只，用户授权落地）----
+# ETF 来源：research/probe_tv_grid_303040/_probe_tv_grid_303040.md §2「最佳通过档」，以
 # ER10/20（20%/10%）为基准扫 35 对网格（趋势 0~40% × 震荡 0~20%，步长 5%，lo≤hi），
 # 按 AGENTS.md §11 双路径判定（A：三段全过 + 全样本增幅 >0.1；B：三段 >−0.1 +
 # MDD 改善 >5pp；两条路径均要求平均仓位暴露 ≥20%），取各标的通过档中全样本夏普
-# 增幅最大者。22/31 只有通过档，其余 9 只维持全局 20%/10%（见 README §0.1）。
+# 增幅最大者。22/31 只 ETF 通过，其余 9 只维持全局 20%/10%（见 README §0.1）；
 # 以新档为基准的复扫见 research/probe_tv_grid_303040_reopt/。
+# 第一/二类真实指数来源：research/probe_tv_grid_first2/_probe_tv_grid_first2.md
+# （首扫 + reopt 复扫；18/21 通过，用户指定 4 只取 reopt B 路径回撤改善档），
+# 0 通过的创业板50 / 英国富时100 / 恒生指数沿用全局 20%/10%。
 TV_BY_LEG = {
+    # 第三类 31 只 ETF：22 只通过（2026-12-16）
     "512070": (0.25, 0.00),  # 证券保险ETF易方达 7/35
     "512000": (0.25, 0.00),  # 券商ETF华宝 9/35
     "512200": (0.25, 0.00),  # 房地产ETF南方 8/35
@@ -123,6 +129,26 @@ TV_BY_LEG = {
     "516160": (0.20, 0.00),  # 新能源ETF南方 3/35
     "515790": (0.35, 0.00),  # 光伏ETF华泰柏瑞 12/35
     "159611": (0.15, 0.05),  # 电力ETF广发 3/35
+    # 第一类宽基指数 / 另类（13 条中 12 条通过；#110 创业板50 0 通过）
+    "000300.SH": (0.15, 0.00),  # #101 沪深 300 · reopt B 路径（用户指定）
+    "000510.CSI": (0.20, 0.00),  # #102 中证 A500 · 7/35
+    "000016.SH": (0.20, 0.00),  # #103 上证 50 · reopt B 路径（用户指定）
+    "000001.SH": (0.15, 0.00),  # #104 上证指数 · reopt B 路径（用户指定）
+    "000905.SH": (0.15, 0.00),  # #105 中证500 · reopt B 路径（用户指定）
+    "000906.SH": (0.25, 0.00),  # #106 中证 800 · 9/35
+    "000852.SH": (0.35, 0.00),  # #107 中证1000 · 9/35
+    "932000.CSI": (0.40, 0.00),  # #108 中证2000 · 10/35
+    "000688.SH": (0.10, 0.05),  # #109 科创 50 · 1/35
+    "399006.SZ": (0.25, 0.00),  # #111 创业板 · 11/35
+    "931643.CSI": (0.20, 0.05),  # #112 科创创业50 · 3/35
+    "899050.BJ": (0.35, 0.00),  # #113 北证50 · 2/35
+    # 第二类全球 / 跨境 QDII（8 条中 6 条通过；#205 英国富时100 / #208 恒生指数 0 通过）
+    "NDX.GI": (0.15, 0.05),    # #201 纳指 100 · 4/35
+    "SPX.GI": (0.05, 0.05),    # #202 标普 500 · 1/35
+    "GDAXI.GI": (0.35, 0.15),  # #206 德国 DAX · 5/35（短样本，约 4 年）
+    "N225.GI": (0.05, 0.05),   # #207 日经 225 · 2/35（短样本，约 4 年）
+    "HSTECH.HI": (0.25, 0.05), # #209 恒生科技 · 3/35
+    "930793.CSI": (0.15, 0.05), # #210 港股银行 · 3/35
 }                               # 标的 -> (趋势档 TV, 震荡档 TV_LOW)；未列者用全局两档
 ER_N = 20                       # Kaufman 效率比窗口
 ER_HI, ER_LO = 0.40, 0.30       # ER 阈值（带滞回，中间维持）
@@ -145,7 +171,7 @@ MOM_N = 20                      # mom 门：过去 N 日净变化 > 0
 MA_WIN = 200                    # ma200 门：收盘 > N 日均线
 REG_WIN = 756                   # volreg 门：vol 的 N 日滚动中位（3 年）
 FLOOR = 0.0                     # 仓位下限（0 = 极端波动时可以完全空仓）
-TRIGGER = "daily"               # "daily" = 逐日重算（默认）; "month" = 月末定仓（对照）
+TRIGGER = "daily"               # "daily" = 逐日重算（默认）; "week" = 周末定仓; "month" = 月末定仓
 SIGNAL = "mixed"                # 原 31 只 ETF 前复权收盘 + 新增 21 只真实指数收盘
 COST = 0.001                    # 单边成本（文档主口径 0.1%）
 CASH_ANNUAL = rule.CASH_ANNUAL  # 空仓计息（1.40%，与 v7/v8 同口径）
@@ -197,6 +223,16 @@ def month_ends(idx):
     idx = pd.DatetimeIndex(idx)
     out = [idx[i] for i in range(len(idx) - 1)
            if (idx[i].year, idx[i].month) != (idx[i + 1].year, idx[i + 1].month)]
+    if len(idx):
+        out.append(idx[-1])
+    return out
+
+
+def week_ends(idx):
+    """每周最后一个交易日（ISO 周，含样本末根，便于口径对齐）。"""
+    idx = pd.DatetimeIndex(idx)
+    keys = [(d.isocalendar()[0], d.isocalendar()[1]) for d in idx]
+    out = [idx[i] for i in range(len(idx) - 1) if keys[i] != keys[i + 1]]
     if len(idx):
         out.append(idx[-1])
     return out
@@ -358,19 +394,27 @@ def target_now(leg, p=None):
     return float(t.iloc[-1]) if len(t) else 1.0
 
 
-def decisions_month(leg, p=None):
-    """月末档：每月最后一个交易日收盘定仓，次一交易日成交。"""
+def decisions_month(leg, p=None, ends=month_ends):
+    """低频定仓档：默认每月最后一个交易日收盘定仓，次一交易日成交。
+
+    `ends` 可换 `week_ends` 得到周末定仓；两者都读 `raw_scale()`（不过日频死区）。
+    """
     p = p or params()
     sig = signal_of(leg, p)
     sc = raw_scale(leg, p).reindex(sig.index).ffill().fillna(1.0)
     out = []
-    for d in month_ends(sig.index):
+    for d in ends(sig.index):
         v = float(sc.loc[d])
         if not np.isfinite(v):
             continue
         out.append(dict(date=d, close=float(sig.loc[d]), vol=float(vol_series(leg, p).loc[d]),
                         target=float(np.clip(v, 0.0, 1.0))))
     return out
+
+
+def decisions_week(leg, p=None):
+    """周末档：每周最后一个交易日收盘定仓，次一交易日成交。"""
+    return decisions_month(leg, p, ends=week_ends)
 
 
 def state_daily(nav_index, leg, p=None, as_of=None):
@@ -400,12 +444,12 @@ def build(leg, **kw):
     """-> (nav, state, dec)。
 
     `TRIGGER="daily"`（默认）：日频状态，`dec` = **目标仓位的变化点**（信号日）；
-    `TRIGGER="month"`：月末定仓 + 次月生效（对照），`dec` = 月末决策。
+    `TRIGGER="week"` / `"month"`：周末 / 月末定仓 + 次一交易日成交（对照），`dec` = 决策点。
     """
     p = params(**kw)
     nav = load_nav(leg)
-    if str(p["TRIGGER"]) == "month":
-        dec = decisions_month(leg, p)
+    if str(p["TRIGGER"]) in ("week", "month"):
+        dec = decisions_week(leg, p) if str(p["TRIGGER"]) == "week" else decisions_month(leg, p)
         return nav, state_series(nav.index, dec, p), dec
     tgt = target_raw(leg, p)
     return nav, state_daily(nav.index, leg, p), actions(tgt, since=nav.index[0])

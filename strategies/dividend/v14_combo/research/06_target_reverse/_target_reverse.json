@@ -25,6 +25,11 @@
    "single_sh": 0.9365059325386292,
    "combo_sh": 0.8816403353909207,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dev250",
+    "pb+dd[min]"
+   ],
    "best_lab": "dev250",
    "best_sh": 1.0457513493181894,
    "best_ds": 0.40707131924480655,
@@ -45,6 +50,11 @@
    "single_sh": 0.7238004011903785,
    "combo_sh": 0.7114920555303305,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dev250",
+    "mom12"
+   ],
    "best_lab": "dev250",
    "best_sh": 0.7472198324120864,
    "best_ds": 0.3941635893626792,
@@ -65,6 +75,11 @@
    "single_sh": 0.7089343612600586,
    "combo_sh": 0.6578648603621783,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dev250",
+    "dd+dy_chg[min]"
+   ],
    "best_lab": "dd",
    "best_sh": 0.7156224074321456,
    "best_ds": 0.38663204903795045,
@@ -85,6 +100,11 @@
    "single_sh": 0.6128186446135778,
    "combo_sh": 0.6045875039940557,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dev250",
+    "mom12"
+   ],
    "best_lab": "pb+dd[min]",
    "best_sh": 0.667736798523546,
    "best_ds": 0.33918225258310675,
@@ -105,6 +125,11 @@
    "single_sh": 0.5647261254527424,
    "combo_sh": 0.6036280761312011,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dd+dy_chg[min]",
+    "mom12"
+   ],
    "best_lab": "mom12",
    "best_sh": 0.6829495168282982,
    "best_ds": 0.3360343506210873,
@@ -125,6 +150,11 @@
    "single_sh": 0.300301635429611,
    "combo_sh": 0.5754034469726914,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dev250+dy_chg[min]",
+    "dd"
+   ],
    "best_lab": "dev250+dy_chg[min]",
    "best_sh": 0.5987827039653313,
    "best_ds": 0.5652512214821175,
@@ -145,6 +175,11 @@
    "single_sh": 0.22921873559991793,
    "combo_sh": 0.22949037945979422,
    "win": 6,
+   "stable": false,
+   "half_best": [
+    "dd",
+    "dd+dy_chg[min]"
+   ],
    "best_lab": "dd",
    "best_sh": 0.2981225214208792,
    "best_ds": 0.2634628884015324,

@@ -12,11 +12,13 @@
 2. 对每只标的各算：ER(20) 状态（逐标的覆盖档，未列者用全局两档）、`vol20`、目标仓位 `min(1, TV(ER)/vol20)`、
    与现仓的差、**下一次会动的阈值**、数据新鲜度；
 3. 输出：今日是否有动作、逐标的读数、仓位阶梯、最近 8 次调仓。
-   **2026-12-16 用户要求**：标的按仓位（现仓 `state`）从大到小排序，仓位前五重点标注
-   （md 独立「仓位前五」表 + ★ 标记，JSON 带 `rank` / `top5` 与 `summary.top5`），
-   并把前五（连带仓位）挂进板块5 技术指标卡片（`pipeline/daily_digest.py` 读本产物）。
+   **2026-12-16 用户要求**：标的按仓位（现仓 `state`）从大到小排序，仓位前五重点标注；
+   **2026-12-24 用户要求**：选前五时按标的池三类（第一/二/三类）分开，各类按现仓从大到小
+   各排前五（md 三张「仓位前五」表 + ★ 标记，JSON 带 `cat_rank` / `top5` 与
+   `summary.top5_by_cat`），并把全池前五（连带仓位）挂进板块5 技术指标卡片
+   （`pipeline/daily_digest.py` 读本产物 `summary.top5`）。
 
-默认档 = `ER10/20 + 逐标的覆盖（TV_BY_LEG 22 只，未列用全局 20%/10%）+ 10pp 幅度死区 + 5 日时间死区`
+默认档 = `ER10/20 + 逐标的覆盖（TV_BY_LEG 40 只：22 ETF + 18 真实指数，未列 12 只用全局 20%/10%）+ 10pp 幅度死区 + 5 日时间死区`
 （覆盖档按 README §0.2 扫 35 对网格、§11 双路径判定后写入）。
 **没有涨跌方向判断**：ER 只判趋势纯度，不判多空；永远做多，只调露多少。
 
@@ -78,7 +80,7 @@ def leg_view(leg, refreshed, fails):
     ops = vl.actions(st)
     recent = ops[-RECENT:]
     return dict(
-        leg=leg, name=cfg["name"], band=float(cfg["band"]),
+        leg=leg, name=cfg["name"], cat=cfg.get("cat", ""), band=float(cfg["band"]),
         exec=cfg["exec"], exec_name=cfg["exec_name"], signal=cfg["idx"],
         signal_src=cfg.get("signal", "etf_close"), venue=cfg.get("venue", "场内"),
         nav_date=nav_date, sig_date=d_sig.date().isoformat(),
@@ -139,8 +141,18 @@ def main():
     rows.sort(key=lambda r: (-r["state"], -r["target"], r["leg"]))
     for _i, _r in enumerate(rows, 1):
         _r["rank"] = _i
-        _r["top5"] = _i <= TOP_N
-    top5 = rows[:TOP_N]
+        _r["cat_rank"] = None
+        _r["top5"] = False
+    # 按标的池三类分开，各类按现仓从高到低各取前 TOP_N（★ 标记 3×5 只）
+    top_groups = []
+    for cat in vl.rule.CAT_ORDER:
+        grp = [r for r in rows if r["cat"] == cat]
+        for j, r in enumerate(grp, 1):
+            r["cat_rank"] = j
+            r["top5"] = j <= TOP_N
+        top_groups.append(dict(cat=cat, title=vl.rule.CAT_TITLE[cat], n=len(grp),
+                               items=grp[:TOP_N]))
+    top5 = rows[:TOP_N]   # 全池前五：保持 summary.top5 供板块5 卡片读取，口径不变
     act = [r for r in rows if r["pending"] is not None]
     downs = [r for r in act if r["pending"] < r["state"]]
     ups = [r for r in act if r["pending"] > r["state"]]
@@ -149,30 +161,40 @@ def main():
     # 逐标的独立，没有组合层带位；读数组合层只给「平均仓位」以便横向看这一层的整体姿态。
     avg_state = sum(r["state"] for r in rows) / len(rows) if rows else 0.0
     avg_target = sum(r["target"] for r in rows) / len(rows) if rows else 0.0
+    cov_etf = sum(1 for k in vl.TV_BY_LEG if k in set(vl.rule.ETF_ORDER))
+    cov_idx = len(vl.TV_BY_LEG) - cov_etf
 
     L = [
         f"# 技术指标家族 · V20（ER 自适应波动层）· 每日操作（{last_date}）",
         f"> 池 = **第三类 {len(vl.rule.ETF_ORDER)} 只 ETF + 第一/二类 {len(vl.rule.INDEX_ORDER)} 条真实指数**"
         f" = {len(vl.POOL)} 只（`rule.py`）；{vl.vdata.us_signal_exec_desc()}。",
         f"> 规则：`仓位 = min(1, TV(ER) / vol{vl.VOL_WIN})`；ER(20) 趋势态 TV {vl.TV:.0%} / "
-        f"震荡态 TV {vl.TV_LOW:.0%}（{len(vl.TV_BY_LEG)} 只 ETF 逐标的覆盖，其余含新增 21 只用全局两档），**无涨跌方向判断**（永远做多，只调深度）；"
+        f"震荡态 TV {vl.TV_LOW:.0%}（{cov_etf}/{len(vl.rule.ETF_ORDER)} 只 ETF + "
+        f"{cov_idx}/{len(vl.rule.INDEX_ORDER)} 条真实指数逐标的覆盖，其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只"
+        f"用全局两档），**无涨跌方向判断**（永远做多，只调深度）；"
         f"日频 · 幅度死区 {vl.DEAD:.0%} + 时间死区 {vl.DEAD_DAYS} 日（暂定） · "
         f"单边成本 {vl.COST:.1%} · 空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。",
         "> 成交：信号日收盘决策 → **次一交易日收盘成交**。",
-        f"> 按现仓从高到低排序，前五以 ★ 标注并单列「仓位前五」一节；不单独出卡，"
-        "前五随板块5 技术指标卡展示。机械规则输出，**非投资建议**。",
+        f"> 按标的池三类（{' / '.join(vl.rule.CAT_TITLE[c] for c in vl.rule.CAT_ORDER)}）分开，"
+        f"各类按现仓从高到低各取前 {TOP_N}（以 ★ 标注，共 {TOP_N * len(top_groups)} 只）；"
+        "不单独出卡，全池前五随板块5 技术指标卡展示。机械规则输出，**非投资建议**。",
         "",
-        "## 仓位前五（重点标注 · 按现仓从高到低）",
+        f"## 仓位前五（重点标注 · 三类各排前 {TOP_N} · 按现仓从高到低）",
         "",
-        "| 排名 | 标的 | 现仓 | 目标 | ER | vol20 | 今日动作 |",
-        "|---:|---|---:|---:|---|---:|---|",
     ]
-    for _i, _r in enumerate(top5, 1):
-        L.append(f"| {_i} | **{_r['name']}** (`{_r['leg']}`) | **{_r['state']:.0%}** | "
-                 f"{_r['target']:.0%} | {'趋势态' if _r['er_fast'] else '震荡态'} | "
-                 f"{_r['vol']:.2%} | {_r['action']} |")
+    for g in top_groups:
+        L += [
+            f"### {g['title']}（{g['n']} 只 · 前 {len(g['items'])} 名）",
+            "",
+            "| 类内排名 | 标的 | 现仓 | 目标 | ER | vol20 | 今日动作 |",
+            "|---:|---|---:|---:|---|---:|---|",
+        ]
+        for _i, _r in enumerate(g["items"], 1):
+            L.append(f"| {_i} | **{_r['name']}** (`{_r['leg']}`) | **{_r['state']:.0%}** | "
+                     f"{_r['target']:.0%} | {'趋势态' if _r['er_fast'] else '震荡态'} | "
+                     f"{_r['vol']:.2%} | {_r['action']} |")
+        L.append("")
     L += [
-        "",
         "## 今日结论（明日成交）",
         "",
         "| 标的 | ER | TV | 现仓 | vol20 | TV/vol | 目标 | 今日动作 | vol 降到 | vol 升到 | 数据 |",
@@ -251,9 +273,9 @@ def main():
         "- **它治急跌**：波动率短期爆表时仓位自动降下来 —— 不需要判断涨跌方向。",
         "- **换手不低**：默认 D 档已用 5 日时间死区压过一轮，但仍高于固定 TV；"
         "0.6% 摩擦口径拖累见回测对应档位，怕摩擦就调宽幅度死区、关掉 ER。",
-        f"- **标定状态**：{len(vl.TV_BY_LEG)}/{len(vl.rule.ETF_ORDER)} 只 ETF 已按 README §0.2 "
-        f"写入逐标的覆盖，其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只"
-        f"（含新增 {len(vl.rule.INDEX_ORDER)} 只真实指数）沿用全局 {vl.TV:.0%}/{vl.TV_LOW:.0%}；"
+        f"- **标定状态**：ETF {cov_etf}/{len(vl.rule.ETF_ORDER)} 只按 README §0.2、"
+        f"第一/二类真实指数 {cov_idx}/{len(vl.rule.INDEX_ORDER)} 条按 `research/probe_tv_grid_first2/` "
+        f"写入逐标的覆盖，其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只沿用全局 {vl.TV:.0%}/{vl.TV_LOW:.0%}；"
         "覆盖档见 `vol_layer.TV_BY_LEG`，样本外有效性需自行判断。",
         "- 与主策略的关系：本变种只管**每只标的分析露多少**，不改变组合层仓位带。",
         "",
@@ -281,6 +303,14 @@ def main():
                                   "state": _r["state"], "target": _r["target"],
                                   "level": _r["level"], "action": _r["action"]}
                                  for _i, _r in enumerate(top5, 1)],
+                        "top5_by_cat": [
+                            {"cat": g["cat"], "title": g["title"], "n": g["n"],
+                             "items": [{"rank": r["cat_rank"], "global_rank": r["rank"],
+                                        "leg": r["leg"], "name": r["name"],
+                                        "state": r["state"], "target": r["target"],
+                                        "level": r["level"], "action": r["action"]}
+                                       for r in g["items"]]}
+                            for g in top_groups],
                         "refreshed": refreshed, "fail_index": list(fails)},
             "legs": [{k: v for k, v in r.items() if k != "ops"} for r in rows],
             "recent": [dict(date=d, leg=nm, kind=k, frm=a, to=b)
@@ -290,6 +320,9 @@ def main():
     print("报告:", OUT_MD)
     print("JSON:", OUT_JSON)
     print(f"信号日 {last_date} · 动作 {'有' if act else '无'} · 平均仓位 {avg_state:.0%} / 目标 {avg_target:.0%}")
+    for g in top_groups:
+        print(f"  {g['title']} 前 {len(g['items'])}: "
+              + "、".join(f"{r['name']} {r['state']:.0%}" for r in g["items"]))
     for r in rows:
         mark = "★" if r["top5"] else " "
         print(f"  {mark} #{r['rank']:2d} {r['name']:16s} 仓位 {r['state']:.0%} · vol20 {r['vol']:.2%} · "

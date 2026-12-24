@@ -1,100 +1,64 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V2 · 年线乖离单因子温度策略 —— 参数权威源
+"""V2 · dev250 年线乖离单指标红利策略 —— 参数权威源（`RULES.md` 是文字版）
 
-把 `v14_combo` 六个单因子积木中的 `dev250`（年线乖离）独立成策略：
-    T_dev250 = calibrate_factor(close / MA250 − 1, sign=+1)   # 36 月滚动窗、最少 24 月
-    温度统一进 BANDS / POS_MULT 动作表（≥85→0.25 / 75–85→0.50 / 65–75→0.75 / <65→1.00）
+完全按 `../v4_rsi/` 的执行口径，只把信号从 Wilder RSI14 换成 dev250：
 
-数据与因子校准完全复用 `v14_combo`（内化 `_data.py` / `_factors.py` / `_engine.py`），
-温度读数与 v14_combo 单因子 `dev250` 逐位一致；动作表固定 base（对应当前 V14 优化的
-`win36` 对照口径，V14 默认已叠加 aggr）。
+* 数据：基金**累计净值**（`pool.load_navs` 的 `totvalue`，含分红再投）；
+* 指标：`dev250 = close / MA250 − 1`（日频滚动、满 250 根才给值）；
+* 分数：`score = clip(50 + 200 × dev250, 0, 100)`（越高越热/越贵），
+  与 RSI 一样保留**绝对刻度、不做分位化**，不依赖 36 个月预热；
+* 贵度：`q = score / 100`（时间维度）与横截面 `score`（越低越便宜）；
+* 规则：板块分数均值 ≥70 清仓 / ≥50 减半；横截面取分数最低 2 只等权；
+* 执行：月末收盘算信号、**下月首个交易日**调仓，单边成本 0.03%（Σ|Δw|）；
+* 池：全池 10 只（`pool.TIMING_POOL_ALL`，与 V4 相同）—— 池 ≠ 持仓，
+  每期只持分数最低的 2 只，其余 8 只权重 0。
 
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9）。
 """
 from __future__ import annotations
 
 import os
+import sys
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
-_STRAT = os.path.dirname(_DIR)                       # strategies/dividend
-ROOT = os.path.dirname(os.path.dirname(_STRAT))      # 仓库根
-V14 = os.path.join(_STRAT, "v14_combo")              # 数据与因子校准、执行口径统一复用 V14
+_STRAT = os.path.dirname(_DIR)
+if _STRAT not in sys.path:
+    sys.path.insert(0, _STRAT)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_DIR)))
 
-SIGNAL = "div_dev250"
-TITLE = "V2 · 年线乖离单因子温度策略"
-FACTOR = "dev250"             # V14 FACTORS 中的因子键
-LABEL = "年线乖离"
-SRC_COL = "dev250"            # V14 面板原始列名（close / MA250 − 1）
-T_COL = "T_dev250"            # V14 校准温度列（0–100，越高越热）
-SIGN = +1                     # 年线乖离越高越热
+import pool  # noqa: E402  pylint: disable=wrong-import-position
 
-# ------------------------------------------------------------------ 温度档位与动作（透传 V14）
-BANDS = [
-    (85, "沸腾", "停止买入；分批减仓（分 4 次，每次 1/4 仓）；底仓吃息"),
-    (75, "过热", "停止加仓；可止盈 1/3；红利再投照常"),
-    (65, "偏热", "暂停新增买入；持有观望，红利再投照常"),
-    (45, "中性", "按计划定投 / 持有，不加码不减仓"),
-    (35, "偏冷", "正常定投；新资金可小幅加码（单批 ≤ 计划总资金 15%）"),
-    (20, "冷", "分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15%"),
-    (0, "冰点", "加快分批节奏、提高单批额度；仍不一次性满仓"),
+SIGNAL = "dev250"
+TITLE = "V2 · dev250 年线乖离单指标红利策略"
+TOP_K = 2
+Q_OUT, Q_HALF = 0.70, 0.50          # 板块分数均值 ≥70 清仓 / ≥50 减半（与 V4 相同）
+WINDOW = 250                        # 年线窗口
+MID = 50.0                          # dev250 = 0% → 50 分（中轴）
+SCALE = 200.0                       # +10% → 70 分；±25% → 100/0 分
+
+POOL_MODE = "all10"
+POOL = pool.TIMING_POOL_ALL
+CODES = [p["code"] for p in POOL]
+NAME = {p["code"]: p["name"] for p in POOL}
+BASE_LABEL = f"基准：{len(CODES)} 只等权"
+
+UNIT = "分"
+
+SUBTITLE = [
+    "指标：dev250 = close / MA250 − 1（基金累计净值，日频滚动、满 250 根）→ "
+    "分数 = clip(50 + 200 × dev250, 0, 100)（绝对刻度，不做分位化）",
+    f"样本 2020-01 起 · {len(CODES)} 只基金（全池，与 V4 相同）"
+    " · 月末信号下月生效 · 成本单边 0.03%",
+    f"规则：板块分数均值 ≥70 清仓 / ≥50 减半；横截面在 {len(CODES)} 只里选分数最低 "
+    f"{TOP_K} 只等权（**只持这 {TOP_K} 只，其余 {len(CODES) - TOP_K} 只权重 0**）",
 ]
-POS_MULT = [(85, 0.25), (75, 0.50), (65, 0.75), (0, 1.00)]
 
+NOTE = ("dev250 测的是**位置**（价格离年线多远），与 V4 的 RSI（速度）不冗余；"
+        "线性标定把「0% 乖离」放在 50 分、「+10%」放在 70 分，保留绝对刻度且不依赖"
+        "长期分位预热。与 RSI 一样，它在强单边趋势里会钝化：红利慢牛中净值长期高于"
+        "年线，分数持续在 50–70 之间意味着「长期半仓」，这是本策略的已知代价。"
+        f"池是全池 {len(CODES)} 只，但**每个时点只持分数最低的 {TOP_K} 只**，"
+        "池子大小只影响候选广度，不是持仓数量。")
 
-def pos_mult(temp: float) -> float:
-    for lo, m in POS_MULT:
-        if temp >= lo:
-            return m
-    return 1.0
-
-
-def band_of(temp: float):
-    for lo, name, act in BANDS:
-        if temp >= lo:
-            return name, act
-    return BANDS[-1][1], BANDS[-1][2]
-
-
-# ------------------------------------------------------------------ 回测口径（与 V14 一致）
-COST = 0.0010          # 单边 0.10%
-CASH_Y = 0.015         # 现金 1.5%/年（Sharpe 亦按此扣除空仓计息）
-CASH_ANNUAL = CASH_Y   # §11 判定口径别名
-SEG_SPLIT = (0.30, 0.30, 0.40)   # 前 30% / 中 30% / 后 40%
-PATH_A_FULL_DELTA = 0.10         # 全样本夏普绝对增幅 > 0.1
-PATH_B_MDD_GAIN_PP = 5.0         # 路径 B：MDD 改善 > 5pp
-MDD_WORSE_PP = 2.0               # 路径 A：MDD 恶化不超过 2pp
-EXPO_FLOOR = 0.20                # 平均仓位暴露 ≥ 20%
-
-# ------------------------------------------------------------------ 样本与标的池（透传 V14）
-A4 = ["000922", "H30269", "000824", "000825"]
-B5 = A4 + ["930914"]
-C7 = ["000922", "H30269", "930955", "000824", "000825", "931468", "930914"]
-SAMPLES = [
-    ("A股4指数（合成收益）", A4, "synth", "A 股价格收益 + 真实股息率/12；4 只全 A 股红利"),
-    ("含港股5指数（合成收益）", B5, "synth", "A 股价格收益 + 真实股息率/12；港股仅价格收益"),
-    ("7只基金净值", C7, "nav", "基金累计净值（含分红再投、已扣费用）"),
-]
-PRIMARY = "A股4指数（合成收益）"
-INDEXES = [
-    dict(index="000922", short="中证红利",       mkt="CN", fund="090010"),
-    dict(index="H30269", short="中证红利低波",   mkt="CN", fund="007467"),
-    dict(index="930955", short="红利低波100",    mkt="CN", fund="008115"),
-    dict(index="000824", short="国企红利",       mkt="CN", fund="561060"),
-    dict(index="000825", short="央企红利",       mkt="CN", fund="561580"),
-    dict(index="931468", short="红利质量",       mkt="CN", fund="016441"),
-    dict(index="930914", short="港股通高股息",   mkt="HK", fund="018388"),
-]
-CODES = [x["index"] for x in INDEXES]
-BY_INDEX = {x["index"]: x for x in INDEXES}
-FUND_OF = {x["index"]: x["fund"] for x in INDEXES}
-
-# ------------------------------------------------------------------ 路径
-DATA_DIR = os.path.join(V14, "data")                 # 复用 V14 缓存
-IDX_DIR = os.path.join(DATA_DIR, "_idx")
-BT_DIR = os.path.join(_DIR, "backtest")
-DAILY_DIR = os.path.join(_DIR, "daily")
-OUT_MD = os.path.join(BT_DIR, "_v2_report.md")
-OUT_JSON = os.path.join(BT_DIR, "_v2_results.json")
-OUT_SIGNAL_MD = os.path.join(DAILY_DIR, "_v2_signal.md")
-OUT_SIGNAL_JSON = os.path.join(DAILY_DIR, "_v2_signal.json")
+OUT_MD = os.path.join(_DIR, "backtest", "_v2_report.md")

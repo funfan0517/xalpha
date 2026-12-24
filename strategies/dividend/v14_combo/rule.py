@@ -19,7 +19,7 @@
   * 校准窗 60 → 36 月（最少 24 月），贴合近期 regime、缓解估值中枢漂移；
   * 全局默认动作表仍为 aggr（沸腾清仓 0 / 过热 0.25 / 偏热 0.50 / <65→1.00）；
   * 最优单因子 = dev250（年线乖离），T20 + aggr_deep 下 §11 3/3 通过；
-  * 每因子最佳（换算公式 + 仓位表）由 research/per_factor_table/ 在 3×12 组合上按 §11 选型，
+  * 每因子最佳（校准窗 + 换算公式 + 仓位表）由 research/02_per_factor_table/ 在 3×3×12 组合上按 §11 选型（研究产物，未同步本文件静态表）；
     无有效正增益组合的因子回落 T65 + full（恒 1.00，不做温度操作）。
 
 保留 `POS_MULT_BASE` / `pos_mult_base` 与 `TABLES` 供优化前后对照；`POS_MULT` / `pos_mult`
@@ -113,7 +113,7 @@ POS_MULT = TABLES["aggr"]
 POS_MULT_BASE = TABLES["base"]
 
 # 每个单因子策略的最佳换算公式：键 = 参数变体代码（与 RULES.md §5.2 / 研究 JSON 一致），
-# 值 = CALIBS 中的换算公式名。由 research/per_factor_table/_per_factor_table.py
+# 值 = CALIBS 中的换算公式名。由 research/02_per_factor_table/_per_factor_table.py
 # 在「3 换算公式 × 12 候选表」组合上按三样本 §11 选型（先 n_valid、再 ΔSharpe、再年化超额）；
 # 无有效正增益组合回落 DEFAULT_CALIB + full（不做温度操作）。
 BEST_CALIB = {

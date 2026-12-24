@@ -2,12 +2,13 @@
 # -*- coding: utf-8 -*-
 """V14 · 流程第 6 步：按优秀单因子前三 + 组合前三反向筛选红利标的。
 
-读取 `research/combo_opt/_combo_opt.json` 固化的「优秀单因子前三」（按平均 ΔSharpe）
+读取 `research/04_combo_opt/_combo_opt.json` 固化的「优秀单因子前三」（按平均 ΔSharpe）
 与「优秀组合前三」（按 §11 通过数 → ΔSharpe → 年化超额），对 7 类红利标的逐一做
 单标的回测（同一标的自身等权恒持为基准，口径与前向研究一致，因果对齐）：
 
   - 逐标的 × 6 个选定策略（3 单因子 + 3 组合）算 ΔSharpe / 年化超额 / 回撤改善 / 仓位；
-  - 按「6 策略平均总夏普（绝对 Sharpe）」降序排列标的，记录前三与逐标的最优策略；
+  - 按「6 策略平均总夏普（绝对 Sharpe）」降序排列标的，记录前三与逐标的最优策略，
+    并给出 70/30 前后段最优策略一致性作为样本内稳健性提示；
   - 结果作为第 7 步每日操作执行口径的标的与策略映射。
 
 注意：7 只标的本身就是前向三样本（合成面板）的构成成分，本步是「哪类标的更适配
@@ -16,7 +17,7 @@
 产物（相对本文件）：_target_reverse.md · _target_reverse.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
 
-用法：python strategies/dividend/v14_combo/research/target_reverse/_target_reverse.py
+用法：python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py
 """
 from __future__ import annotations
 
@@ -31,8 +32,8 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _RES = os.path.dirname(_HERE)
 _V14 = os.path.dirname(_RES)
-_COMBO = os.path.join(_RES, "combo_opt")
-_PFT = os.path.join(_RES, "per_factor_table")
+_COMBO = os.path.join(_RES, "04_combo_opt")
+_PFT = os.path.join(_RES, "02_per_factor_table")
 for _p in (_HERE, _COMBO, _PFT, _RES, _V14):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -117,6 +118,17 @@ def main():
         all_ds = [recs[s["label"]]["d_sharpe"] for s in specs]
         best_lab = max(recs, key=lambda k: (recs[k]["sharpe"], recs[k]["excess_cagr"]))
         best = recs[best_lab]
+        # 70/30 前后段最优策略一致性：提示样本内策略映射的稳健性
+        cut = int(round(len(common) * 0.70))
+        half_best = []
+        for part in (common[:cut], common[cut:]):
+            if len(part) < 12:
+                half_best.append(None)
+                continue
+            hrecs = {s["label"]: eval_one(Rdf.loc[part], tmap, c, s) for s in specs}
+            half_best.append(max(hrecs, key=lambda k: (hrecs[k]["sharpe"],
+                                                       hrecs[k]["excess_cagr"])))
+        stable = all(x == best_lab for x in half_best if x is not None)
         rows.append(dict(code=c, short=R.BY_INDEX[c]["short"], mkt=R.BY_INDEX[c]["mkt"],
                          start=str(common[0].date()), end=str(common[-1].date()),
                          n=len(common),
@@ -127,6 +139,7 @@ def main():
                          mean_mdd_gain=float(np.mean([recs[s["label"]]["mdd_gain"] for s in specs])),
                          single_sh=float(np.mean(s3)), combo_sh=float(np.mean(c3)),
                          win=int(sum(1 for v in all_ds if v > 0)),
+                         stable=stable, half_best=half_best,
                          best_lab=best_lab, best_sh=best["sharpe"],
                          best_ds=best["d_sharpe"], best_ex=best["excess_cagr"]))
         details[c] = recs
@@ -137,7 +150,7 @@ def main():
 
     L = ["# V14 · 流程第 6 步：优秀单因子与组合反向筛选红利标的", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
-             "`strategies/dividend/v14_combo/research/target_reverse/_target_reverse.py`。")
+             "`strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py`。")
     L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
     L += ["", "## 0. 筛选口径", ""]
     L.append("输入 = `combo_opt` 固化的优秀单因子前三（按平均 ΔSharpe）："
@@ -152,6 +165,9 @@ def main():
              "总夏普取第一。「优秀标的」需平均总夏普 > 0 且平均年化超额 > 0，"
              "ΔSharpe 仅作辅助诊断列。")
     L.append("")
+    L.append("「前后段最优一致」= 共同月区间按 70/30 切分，两段各自按总夏普选出的最优策略是否"
+             "都等于全样本最优策略；用于提示样本内「标的 × 策略」映射的稳健性（否 = 存在切分敏感）。")
+    L.append("")
     short = [f"`{r['code']} {r['short']}`（{r['n']} 月）" for r in rows if r["n"] < 60]
     L.append("> **口径提醒**：这 7 类标的正是前向合成面板的构成成分，本步是相对适配度筛选"
              "（不是独立样本外选标的）。样本不足 60 月的标的排名稳定性较弱，需下调权重："
@@ -160,19 +176,21 @@ def main():
     L.append(_md_table(
         ["排名", "标的", "市场", "共同月区间", "月数", "6策略均值总夏普", "6策略均值超额",
          "单因子均值总夏普", "组合均值总夏普", "6策略均值ΔSharpe", "正增益策略数",
-         "最优策略", "最优总夏普"],
+         "最优策略", "最优总夏普", "前后段最优一致"],
         [[r["rank"], f"{r['code']} {r['short']}", r["mkt"],
           f"{r['start']}~{r['end']}", r["n"],
           _fmt(r["mean_sh"], 3), _fmt(r["mean_ex"], 2, True) + "pp",
           _fmt(r["single_sh"], 3), _fmt(r["combo_sh"], 3),
           _fmt(r["mean_ds"], 3, True), f"{r['win']}/6",
-          f"`{r['best_lab']}`", _fmt(r["best_sh"], 3)]
+          f"`{r['best_lab']}`", _fmt(r["best_sh"], 3),
+          "是" if r["stable"] else "否（" + "/".join(str(x) for x in r["half_best"]) + "）"]
          for r in rows]))
     L.append("")
-    L.append("**优秀类型红利标的（"
+    L.append("**优秀标的（共 "
+             + f"{len(selected)}/7 只，满足 6 策略平均总夏普 > 0 且平均超额 > 0）**："
+             + "按均值总夏普前三为 "
              + ("、".join(f"`{r['code']} {r['short']}`" for r in selected[:3]) if selected else "无")
-             + "）**：满足 6 策略平均总夏普 > 0 且平均超额 > 0 的标的共 "
-             + f"{len(selected)}/7 只，前三见排名表。")
+             + "；完整名单见排名表与 `daily/_v14_daily_signal.md` 的 ★ 标注。")
     L += ["", "## 2. 逐标的 × 策略明细（总夏普 / ΔSharpe / 年化超额 / 仓位）", ""]
     labs = [s["label"] for s in specs]
     for r in rows:

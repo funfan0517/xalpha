@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """V14 · 因果候选池稳健性验证：逐年滚动 / 邻域扰动 / 置换配对 / 同仓位恒定对照。
 
-承接 `research/combo_opt` 因果闸门后的筛选结果，对领先候选补做四道过拟合防线：
+承接 `research/04_combo_opt` 因果闸门后的筛选结果，对领先候选补做四道过拟合防线：
   1. 逐年滚动前推：扩展窗训练、下一年测试，固定候选与「训练段重选」分别记录；
   2. 参数邻域扰动：3 换算公式 × 4 邻近仓位表 × 3 × 4 = 144 组，区分平台与尖峰；
   3. 增量贡献置换（循环平移 200 次）+ 因果池随机配对基线（100 组）；
@@ -14,7 +14,7 @@
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
 
-用法：python strategies/dividend/v14_combo/research/causal_verify/_causal_verify.py
+用法：python strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py
 """
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _RES = os.path.dirname(_HERE)
 _V14 = os.path.dirname(_RES)
-_COMBO = os.path.join(_RES, "combo_opt")
-_PFT = os.path.join(_RES, "per_factor_table")
+_COMBO = os.path.join(_RES, "04_combo_opt")
+_PFT = os.path.join(_RES, "02_per_factor_table")
 for _p in (_HERE, _COMBO, _PFT, _RES, _V14):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -57,12 +57,18 @@ def _neighbor_tables(f: str) -> list[str]:
 
 
 def load_specs() -> tuple[list[tuple], list[str], dict[str, dict], dict[str, str]]:
-    """从 combo_opt 固化的组合前三动态生成候选、邻域与置换配置。"""
+    """从 combo_opt 固化的组合前三与单因子前三动态生成候选、邻域与置换配置。
+
+    单因子前三中 `dev250` 已是锚定基准，其余单因子与组合前三一并纳入四道防线，
+    以覆盖第 6 步反向筛选的全部输入策略。
+    """
     with open(COMBO_JSON, encoding="utf-8") as fh:
         co = json.load(fh)
     cands = [("dev250", ("dev250",), "mean", None)]
     cands += [(x["label"], tuple(x["factors"]), x["mode"], x.get("weights"))
               for x in co["top_combo"]]
+    cands += [(x["key"], (x["key"],), "mean", None)
+              for x in co["top_single"] if x["key"] != "dev250"]
     pert, perm_shift = {}, {}
     for lab, fs, mode, weights in cands[1:]:
         if len(fs) == 2:
@@ -72,11 +78,17 @@ def load_specs() -> tuple[list[tuple], list[str], dict[str, dict], dict[str, str
                              c1=list(R.CALIBS), t1=_neighbor_tables(f1),
                              c2=list(R.CALIBS), t2=_neighbor_tables(f2))
             perm_shift[lab] = f1
+        elif len(fs) == 1:
+            f1 = fs[0]
+            pert[lab] = dict(pair=(f1,), mode=mode, weights={f1: 1.0},
+                             c1=list(R.CALIBS), t1=_neighbor_tables(f1))
+            perm_shift[lab] = f1
     control_labs = [c[0] for c in cands[1:]]
     return cands, control_labs, pert, perm_shift
 
 
-def build_all(raw: dict, res: dict, series: dict) -> tuple[dict, dict]:
+def build_all(raw: dict, res: dict, series: dict,
+              calib_name: dict[int, str]) -> tuple[dict, dict]:
     """构造 23 个代表因子的温度面板（统一共同窗，已按 RELEASE_LAG 因果对齐）。"""
     pool = [PFT.REP[fam] for fam in PFT.FAMILY_ORDER]
     tcache = {}
@@ -87,7 +99,7 @@ def build_all(raw: dict, res: dict, series: dict) -> tuple[dict, dict]:
     samples = {}
     for name, codes, knd, _desc in R.SAMPLES:
         Rdf = S.synthetic_tr(res, codes) if knd == "synth" else S.fund_nav(codes)
-        panels = {f: pd.DataFrame({c: tcache[(f, R.CALIB_BY_FACTOR[f]["name"])][c]
+        panels = {f: pd.DataFrame({c: tcache[(f, calib_name[id(R.CALIB_BY_FACTOR[f])])][c]
                                    for c in codes}) for f in pool}
         common = Rdf.dropna(how="any").index
         for f in pool:
@@ -185,33 +197,38 @@ def rolling_wf(samples: dict, cands: dict, wf_cands: list[dict]) -> dict:
 
 
 def perturbation(samples: dict, tcache: dict, pert_cfg: dict[str, dict]) -> dict:
-    """参数邻域扰动：3 公式 × 4 表 × 3 公式 × 4 表 = 144 组/候选。"""
+    """参数邻域扰动：两因子 3×4×3×4=144 组、单因子 3×4=12 组。"""
     out = {}
     for lab, cfg in pert_cfg.items():
-        f1, f2 = cfg["pair"]
+        pair = cfg["pair"]
+        f1 = pair[0]
+        grids = [(c1, t1) for c1 in cfg["c1"] for t1 in cfg["t1"]]
+        if len(pair) == 2:
+            f2 = pair[1]
+            grids = [(c1, t1, c2, t2) for c1, t1 in grids
+                     for c2 in cfg["c2"] for t2 in cfg["t2"]]
         recs = []
-        for c1 in cfg["c1"]:
-            for t1 in cfg["t1"]:
-                for c2 in cfg["c2"]:
-                    for t2 in cfg["t2"]:
-                        srecs = []
-                        for _name, v in samples.items():
-                            Ts = dict(v["T"])
-                            Ts[f1] = pd.DataFrame({c: tcache[(f1, c1)][c]
-                                                   for c in v["codes"]}).loc[v["R"].index]
-                            Ts[f2] = pd.DataFrame({c: tcache[(f2, c2)][c]
-                                                   for c in v["codes"]}).loc[v["R"].index]
-                            srecs.append(eval_custom(v["R"], Ts, v["codes"], (f1, f2),
-                                                     {f1: R.TABLES[t1], f2: R.TABLES[t2]},
-                                                     cfg["mode"], cfg["weights"]))
-                        recs.append(dict(c1=c1, t1=t1, c2=c2, t2=t2, agg=PFT.agg_of(srecs)))
+        for g in grids:
+            srecs = []
+            for _name, v in samples.items():
+                Ts = dict(v["T"])
+                Ts[f1] = pd.DataFrame({c: tcache[(f1, g[0])][c]
+                                       for c in v["codes"]}).loc[v["R"].index]
+                tables = {f1: R.TABLES[g[1]]}
+                if len(pair) == 2:
+                    Ts[f2] = pd.DataFrame({c: tcache[(f2, g[2])][c]
+                                           for c in v["codes"]}).loc[v["R"].index]
+                    tables[f2] = R.TABLES[g[3]]
+                srecs.append(eval_custom(v["R"], Ts, v["codes"], pair, tables,
+                                         cfg["mode"], cfg["weights"]))
+            recs.append(dict(grid=g, agg=PFT.agg_of(srecs)))
         out[lab] = recs
     return out
 
 
 def permutation(samples: dict, cands: dict, rng: np.random.Generator,
                 perm_shift: dict[str, str]) -> dict:
-    """循环平移第二因子温度序列，检验其相对锚定 dev250 的增量贡献。"""
+    """循环平移温度序列：组合平移第二因子检验增量贡献，单因子平移自身检验择时价值。"""
     out = {}
     for lab, shifted in perm_shift.items():
         c = cands[lab]
@@ -318,14 +335,16 @@ def _md_table(headers, rows) -> str:
 
 def build_report(raw: dict, samples: dict, cands: dict, base: dict,
                  wf: dict, pert: dict, perm: dict, rand: list[dict],
-                 ctrl: dict, pool: list[str], control_labs: list[str]) -> str:
+                 ctrl: dict, pool: list[str], control_labs: list[str],
+                 calib_name: dict[int, str]) -> str:
     lines = ["# V14 · 因果候选池稳健性验证（滚动 / 邻域 / 置换 / 同仓位对照）", ""]
     lines.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
-             "`strategies/dividend/v14_combo/research/causal_verify/_causal_verify.py`。")
+             "`strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`。")
     lines.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
     lines += ["", "## 0. 检验设计与候选", ""]
-    lines.append("承接 `research/combo_opt` 因果闸门后的候选池（发布时滞 0 月、不含 `cpi_yoy` / "
-             "`real_dy`），对领先候选做四道过拟合防线；全部指标在 23 个代表因子统一共同窗上"
+    lines.append("承接 `research/04_combo_opt` 因果闸门后的候选池（发布时滞 0 月、不含 `cpi_yoy` / "
+             "`real_dy`），对组合前三与第 6 步用到的单因子前三（`dev250` 为锚定，另含 `mom12` / "
+             "`dd`）一并做四道过拟合防线；全部指标在 23 个代表因子统一共同窗上"
              "计算，与 `combo_opt` 口径一致。随机配对基线也仅从因果池 "
              f"{len(pool)} 因子中抽取。")
     lines.append("")
@@ -336,7 +355,7 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append("")
     lines.append(_md_table(["配置", "换算/表", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11"],
                        [[lab,
-                         " + ".join(f"{f}:{R.CALIB_BY_FACTOR[f]['name']}/{R.BEST_TABLE[f]}"
+                         " + ".join(f"{f}:{calib_name[id(R.CALIB_BY_FACTOR[f])]}/{R.BEST_TABLE[f]}"
                                     for f in c["factors"]),
                          _fmt(base[lab]["d_sharpe"], 3, True),
                          _fmt(base[lab]["excess_cagr"], 2, True) + "pp",
@@ -382,8 +401,9 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
         lines.append(_md_table(["训练截至→测试年", "测试月数", "训练段选中", "dev250"] + show, rows))
         lines.append("")
     lines += ["## 2. 参数邻域扰动（平台还是尖峰）", ""]
-    lines.append("对每个候选，在其两因子的换算公式（3 种）× 邻近仓位表（4 张）上枚举 "
-             "3×4×3×4 = 144 组，统计量均取三样本平均；锚定 `dev250` 基线 "
+    lines.append("两因子候选在两因子的换算公式（3 种）× 邻近仓位表（4 张）上枚举 "
+             "3×4×3×4 = 144 组；单因子候选（`mom12` / `dd`）枚举 3×4 = 12 组。"
+             "统计量均取三样本平均；锚定 `dev250` 基线 "
              f"ΔSharpe {base['dev250']['d_sharpe']:+.3f}、超额 {base['dev250']['excess_cagr']:+.2f}pp。")
     lines.append("")
     rows = []
@@ -404,7 +424,7 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append("> 排位靠前（≈1/144）且邻域中位明显低于选中值 ⇒ 尖峰；"
              "排位居中但邻域大面积压过锚定 ⇒ 平台型稳健。")
     lines += ["", "## 3. 置换与随机配对检验", ""]
-    lines.append(f"### 3.1 增量贡献置换检验（循环平移第二因子温度 {N_PERM} 次）")
+    lines.append(f"### 3.1 置换检验（循环平移温度 {N_PERM} 次：组合平移第二因子 / 单因子平移自身）")
     lines.append("")
     rows = []
     for lab, d in perm.items():
@@ -417,12 +437,14 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append("")
     n_uniq = len(list(itertools.combinations(pool, 2)))
     lines.append(f"### 3.2 随机配对基线（候选池 {len(pool)} 因子的全部 {n_uniq} 种两两组合，"
-                 f"min 聚合，重复抽样 {N_PAIRS} 组）")
+                 f"min 聚合，重复抽样 {N_PAIRS} 组；仅对照两因子组合候选）")
     lines.append("")
     rand_ds = np.array([r["agg"]["d_sharpe"] for r in rand])
     rand_ex = np.array([r["agg"]["excess_cagr"] for r in rand])
     rows = []
     for lab in control_labs:
+        if len(cands[lab]["factors"]) < 2:
+            continue
         a = base[lab]
         pct = float(np.mean(rand_ds >= a["d_sharpe"]))
         rows.append([lab, _fmt(a["d_sharpe"], 3, True),
@@ -500,7 +522,7 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
              "随机配对超越比例 / 置换 p）：")
     lines.append("")
     lines.append(_md_table(
-        ["候选", "144邻域排位", "同时压过锚定", "随机配对超越比例", "置换p"],
+        ["候选", "邻域排位(144/12)", "同时压过锚定", "随机配对超越比例", "置换p"],
         [[lab,
           f"{int(np.sum(np.array([r['agg']['d_sharpe'] for r in recs]) >= base[lab]['d_sharpe']))}/{len(recs)}",
           f"{int(np.sum((np.array([r['agg']['d_sharpe'] for r in recs]) > base['dev250']['d_sharpe']) & (np.array([r['agg']['excess_cagr'] for r in recs]) > base['dev250']['excess_cagr'])))}/{len(recs)}",
@@ -510,7 +532,8 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append("")
     lines.append(f"   因果池随机配对中位 ΔSharpe {np.median(rand_ds):+.3f}（P95 "
              f"{np.quantile(rand_ds, 0.95):+.3f}）；候选池内 `min`/`max`/加权组合需要"
-             "同时通过邻域平台、置换显著与随机配对校准才算稳健。")
+             "同时通过邻域平台、置换显著与随机配对校准才算稳健；"
+             "单因子候选（`mom12` / `dd`）按 12 组邻域与自身温度置换检验，不与两因子随机配对直接比较。")
     ann = ctrl["annual"]
     lines.append("3. **择时是真实的，但未必值得换仓**："
              + "；".join(f"`{lab}` 13 块胜出恒定基准 {d['win']}/{d['n']}、择时超额差 {d['mean_gain_ex']:+.2f}pp"
@@ -538,9 +561,7 @@ def main():
     raw, res = CB.load_raw()
     series = PFT.build_series(raw, res)
     calib_name = {id(v): k for k, v in R.CALIBS.items()}
-    for f in [PFT.REP[fam] for fam in PFT.FAMILY_ORDER]:
-        R.CALIB_BY_FACTOR[f]["name"] = calib_name[id(R.CALIB_BY_FACTOR[f])]
-    samples, tcache = build_all(raw, res, series)
+    samples, tcache = build_all(raw, res, series, calib_name)
     cand_specs, control_labs, pert_cfg, perm_shift = load_specs()
     cands = {lab: CO.make_cand(fs, mode=mode, weights=w)
              for lab, fs, mode, w in cand_specs}
@@ -566,7 +587,7 @@ def main():
     with open(os.path.join(_HERE, "_causal_verify.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, samples, cands, base, wf, pert, perm, rand, ctrl,
-                              pool, control_labs))
+                              pool, control_labs, calib_name))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"), pool=pool,
                samples={k: dict(start=v["start"], end=v["end"], n=v["n"]) for k, v in samples.items()},
                base=base,

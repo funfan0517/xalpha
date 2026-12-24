@@ -54,7 +54,7 @@ NAMES = dict(rule.NAMES)
 
 
 # ---------------------------------------------------------------- 读取
-_LIB_CACHE = None       # 进程内缓存：52 只 × 17 档回测会读库数百次，避免每次 json.load 整库
+_LIB_CACHE = None       # 进程内缓存：52 只 × 4 档回测会读库多次，避免每次 json.load 整库
 
 
 def _read_lib():

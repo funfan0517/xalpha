@@ -15,8 +15,9 @@
   日频历史源；为严格保持「信号 = 真实指数」，用户决定仅接入 21 只，不引入 ETF 代理。
   若将来接入，需同时更新 `EXCLUDE` 与 `index_data.SOURCES`。
 
-逐标的 TV 覆盖 `vol_layer.TV_BY_LEG` 仅覆盖原 31 只 ETF；新增 21 只一律先沿用全局
-20%/10%（未标定，按 AGENTS.md §9 不上板，不进每日操作报告）。
+逐标的 TV 覆盖 `vol_layer.TV_BY_LEG`：2026-12-16 落地 22 只 ETF，2026-12-24 按
+`research/probe_tv_grid_first2/` 落地第一/二类 18 条真实指数；其余 9 只 ETF + 3 条指数
+沿用全局 20%/10%。按 AGENTS.md §9 本变种不上板，不单独出卡。
 
 机械规则输出，非投资建议。
 """
@@ -55,11 +56,19 @@ LEG_ORDER = ETF_ORDER + INDEX_ORDER                         # 52 条，key = ETF
 NAMES = {r["code"]: (r.get("inner_name") or r.get("off_name") or r["code"]) for r in ROWS}
 NAMES.update({r["index_code"]: r["theme"] for r in NEW_ROWS})
 
+# 标的池三类（派生自 _universe.md / pipeline.universe.LABEL 的前三类），供每日前五分类排序
+CAT_ORDER = [label for _keys, label in universe.LABEL[:3]]
+CAT_TITLE = {
+    "宽基/另类": "第一类 宽基指数 / 另类",
+    "全球/QDII": "第二类 全球 / 跨境 QDII",
+    "A股行业": "第三类 A 股行业主题",
+}
+
 # LEGS 保持 V10 的形状：leg -> {name, idx, ...}；key 就是 ETF 代码或真实指数代码。
 # band 在 V10 是组合层目标带，本变种只做逐标的回测、不叠加组合带位，留 0 兼容字段读取。
 LEGS = {r["code"]: dict(name=NAMES[r["code"]], idx=r["code"], band=0.0, exec=r["code"],
                         exec_name=NAMES[r["code"]], venue="场内", signal="etf_close",
-                        num=r["idx"])
+                        cat=r["cat"], num=r["idx"])
         for r in ROWS}
 for _r in NEW_ROWS:
     _c = _r["index_code"]
@@ -67,7 +76,7 @@ for _r in NEW_ROWS:
         name=NAMES[_c], idx=_c, band=0.0,
         exec=_r["off_code"], exec_name=_r["off_name"],
         inner=_r["inner_code"], inner_name=_r["inner_name"],
-        num=_r["num"], theme=_r["theme"],
+        cat=_r["cat"], num=_r["num"], theme=_r["theme"],
         venue="场外" + ("/场内" if _r["inner_code"] else ""),
         signal="index",
     )

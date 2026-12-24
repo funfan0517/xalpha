@@ -2,13 +2,13 @@
 # -*- coding: utf-8 -*-
 """V14 · 两阶段研究：初步筛选因子 -> 组合优化探索更优策略。
 
-阶段一（筛选，口径沿用 research/per_factor_table，流程第 4 步）：
+阶段一（筛选，口径沿用 research/02_per_factor_table，流程第 4 步）：
   - 给第 5 步的组合候选池（两层并集、去重）：①全门槛优秀因子（CORE：§11 3/3、
     ΔSharpe≥0.15、超额>0、仓位≥20%）全进；②再按 RULES.md §二 的 6 个维度各取
     放宽门槛（ΔSharpe≥0.10 / 超额>0 / §11≥2/3 / 仓位≥20%）下的最优因子补充进池；
   - 给第 6 步的记录：按全部因子平均 ΔSharpe 取前三（仅记录，不额外决定候选池）；
   - EXT（§11 2/3 且 ΔSharpe≥0.20）为辅助分档；输出候选池相关性矩阵。
-  因果闸门：`per_factor_table.RELEASE_LAG` 已把次月公布的宏观 CPI（及 `real_dy` 的
+  因果闸门：`01_factor_gate.RELEASE_LAG` 已把次月公布的宏观 CPI（及 `real_dy` 的
   CPI 分项）滞后到「t 月末已公布」；再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、
   缺少可辩护传导机制的 CPI 族与派生因子（详见 research/_lessons.md）。
 
@@ -22,7 +22,7 @@
 产物（相对本文件）：_combo_opt.md · _combo_opt.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
 
-用法：python strategies/dividend/v14_combo/research/combo_opt/_combo_opt.py
+用法：python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ import pandas as pd
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _RES = os.path.dirname(_HERE)
 _V14 = os.path.dirname(_RES)
-_PFT = os.path.join(_RES, "per_factor_table")
+_PFT = os.path.join(_RES, "02_per_factor_table")
 for _p in (_HERE, _PFT, _RES, _V14):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -58,7 +58,7 @@ EXPO_FLOOR = 0.20
 WF_TRAIN = 0.70
 
 # 因果性 / 经济可解释性排除清单（2026-12-24）：
-#   per_factor_table.RELEASE_LAG 已把 CPI 对齐到 t 月末已公布信息，但滞后 1 月后
+#   01_factor_gate.RELEASE_LAG 已把 CPI 对齐到 t 月末已公布信息，但滞后 1 月后
 #   cpi_yoy 在 §11 数值上仍可能过 CORE；其逐年 13 块胜率由 8/13 崩到 1/13（cn 侧）、
 #   us 侧仅 4/13，且「用 CPI 同比择时 A 股红利」缺少可辩护传导机制，
 #   故将 CPI 族与其派生因子整体排除出组合候选池（证据见 research/_lessons.md）。
@@ -78,6 +78,26 @@ FAMILY_DIM = {f: d for d, fs in DIMENSIONS.items() for f in fs}
 # 维度「全都很差」判据（先定后看）：该维度最优因子需同时满足以下底线，否则整维度不入选
 DIM_GATE = dict(d_sharpe=0.10, n_valid=2, excess_cagr=0.0, exposure=0.20)
 CAUSAL_TAG = "发布时滞"
+
+
+def check_param_sync(pft: dict) -> None:
+    """fail-fast：rule.py 静态最佳表必须与 per_factor_table 因果重算结果一致。
+
+    被因果闸门排除的 CPI 族与派生因子不参与后续温度面板，允许不同；其余变体
+    一旦错配，下游会「用新结果筛选、用旧参数回测」且无任何报错，必须直接中断。
+    """
+    mism = []
+    for key, b in pft["best"].items():
+        fam = b["family"]
+        if fam in CAUSAL_EXCLUDE_FAMILIES or key in CAUSAL_EXCLUDE_KEYS:
+            continue
+        rc, rt = R.BEST_CALIB.get(key), R.BEST_TABLE.get(key)
+        if rc != b["calib"] or rt != b["table"]:
+            mism.append(f"{key}: rule=({rc},{rt}) vs pft=({b['calib']},{b['table']})")
+    if mism:
+        raise RuntimeError("rule.py 与 _per_factor_table.json 参数不同步：\n  "
+                           + "\n  ".join(mism)
+                           + "\n请同步 rule.BEST_CALIB / BEST_TABLE 或重跑 per_factor_table")
 
 
 def causal_exclude_reason(fam: str, key: str, pft: dict) -> str | None:
@@ -310,10 +330,10 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  top_single: list[dict], cands: dict) -> str:
     L = ["# V14 · 两阶段研究：初步筛选因子 → 组合优化", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
-             "`strategies/dividend/v14_combo/research/combo_opt/_combo_opt.py`。")
+             "`strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py`。")
     L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
     L += ["", "## 0. 研究设计与口径", ""]
-    L.append("**阶段一（流程第 4 步 · 筛选）**：以 `research/per_factor_table/_per_factor_table.json`"
+    L.append("**阶段一（流程第 4 步 · 筛选）**：以 `research/02_per_factor_table/_per_factor_table.json`"
              " 的 23 个因子族代表参数为候选，两条输出各自服务后续步骤：")
     L.append(f"- **第 5 步组合候选池（两层并集，去重）**：①**全门槛优秀因子全进**——"
              "CORE（§11 3/3、ΔSharpe ≥ 0.15、年化超额 >0、仓位 ≥20%、非 `full` 回落）；"
@@ -325,7 +345,7 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
              "第 5 步候选池），见 §1.2；下方 EXT 为按 §11 2/3 且 ΔSharpe ≥ 0.20 的辅助分档"
              "（超额 >0、仓位 ≥20%、非 `full` 回落），不直接进候选池。")
     L.append("")
-    L.append("**因果闸门（前置，先于筛选）**：`per_factor_table.RELEASE_LAG` 已把次月公布的"
+    L.append("**因果闸门（前置，先于筛选）**：`01_factor_gate.RELEASE_LAG` 已把次月公布的"
              "宏观 CPI 同比与 `real_dy` 的 CPI 分项滞后 1 月到「t 月末已公布」信息集；"
              "再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、缺乏可辩护传导机制的 "
              + "、".join(f"`{k}`" for k in sorted(CAUSAL_EXCLUDE_KEYS | CAUSAL_EXCLUDE_FAMILIES))
@@ -450,10 +470,10 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
         L.append("> 维度池已天然跨维度；上表「因子相关」列为两因子仓位系数相关系数。"
                  f"池内最低关联的 `min` 组合为 `{lc}`（相关 {corr.loc[f1, f2]:+.2f}，ΔSharpe "
                  f"{_fmt(results[lc]['agg']['d_sharpe'], 3, True)}）；"
-                 "所有前三组合的过拟合防线见 `research/causal_verify/_causal_verify.md`。")
+                 "所有前三组合的过拟合防线见 `research/05_causal_verify/_causal_verify.md`。")
     else:
         L.append("> 上表「因子相关」列为两因子仓位系数相关系数；"
-                 "前三组合的过拟合防线见 `research/causal_verify/_causal_verify.md`。")
+                 "前三组合的过拟合防线见 `research/05_causal_verify/_causal_verify.md`。")
     L += ["", "## 3. 最优候选逐样本明细", ""]
     L.append("以下为全样本排序 Top 3 与锚定单因子 `dev250` 的逐样本对比（相同统一共同窗）：")
     L.append("")
@@ -541,6 +561,7 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
 def main():
     with open(PFT_JSON, encoding="utf-8") as fh:
         pft = json.load(fh)
+    check_param_sync(pft)
     assert set(FAMILY_DIM) == set(PFT.FAMILY_ORDER), "维度映射与因子族清单不一致"
     screen, core, ext = screen_factors(pft)
     pool, dims = select_dimension_pool(screen, core)

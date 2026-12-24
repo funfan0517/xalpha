@@ -9,12 +9,12 @@
 
 口径（沿用 V10，与家族其余变种不同，见 README §6）：
 - 信号与回测 = 原 31 只 ETF 前复权收盘 / 新增 21 只真实指数收盘；T+1 收盘成交；
-- 成本 = 单边 0.1%（另给 0.6% 摩擦压力口径）；
+- 成本 = 单边 0.1%（买入持有基准为零费）；
 - 空仓按货基 `CASH_ANNUAL`（1.40%）计息，年化按 252 交易日（vol20 用 √252）；
 - 起点口径：首日目标仓位照算，不另计建仓费。
 
-**不做组合回测、不做跨标的等权净值** —— 只逐标的给结果与档位敏感性。
-`ADAPTIVE=False` 档保留固定 TV 作为对照。
+**不做组合回测、不做跨标的等权净值** —— 只逐标的给结果与档位对照。
+2026-12-24 用户要求档位：**买入持有基准 / V20 默认（含 `TV_BY_LEG` 40 只覆盖）/ 周末定仓 / 月末定仓**。
 
 产物（相对本文件）：`backtest/_v20_vol_layer_bt.md` / `_v20_vol_layer_bt.jsonl`。
 
@@ -43,25 +43,12 @@ OUT_MD = os.path.join(OUTDIR, "_v20_vol_layer_bt.md")
 OUT_JSONL = os.path.join(OUTDIR, "_v20_vol_layer_bt.jsonl")
 
 # 逐标的档位：以「**」开头的行会被报告正文引用。
-# V20 已落地 22 只逐标的档（TV_BY_LEG）；对照档显式清空 TV_BY_LEG 避免误带覆盖。
+# 2026-12-24 用户要求保留四档；V20 默认 / 周末定仓 / 月末定仓均读取现行 TV_BY_LEG（40 只覆盖）。
 VARIANTS = [
     ("买入持有", dict(ADAPTIVE=False, FLOOR=1.0, DEAD=0.0)),
-    ("**V20 默认：ER10/20 逐标的覆盖（22 只）+ 5日死区**", dict()),
-    ("全池 ER5/15（无覆盖 · 对照）", dict(TV=0.15, TV_LOW=0.05, TV_BY_LEG={})),
-    ("全池 ER10/20 无覆盖（扫描基准 · 对照）", dict(TV=0.20, TV_LOW=0.10, TV_BY_LEG={})),
-    ("ER5/10 + 5日死区（保守档）", dict(TV=0.10, TV_LOW=0.05, TV_BY_LEG={})),
-    ("ER5/20 全池（非对称 · 对照）", dict(TV=0.20, TV_LOW=0.05, TV_BY_LEG={})),
-    ("固定 TV20（无 ER）", dict(ADAPTIVE=False, TV=0.20, TV_BY_LEG={})),
-    ("固定 TV15（无 ER）", dict(ADAPTIVE=False, TV=0.15, TV_BY_LEG={})),
-    ("固定 TV10（无 ER · 对照）", dict(ADAPTIVE=False, TV=0.10, TV_BY_LEG={})),
-    ("ER10/20 原生死区（无5日）", dict(DEAD_DAYS=0)),
-    ("ER10/20 + 10日死区", dict(DEAD_DAYS=10)),
-    ("ER10/20 + 20pp幅度死区", dict(DEAD=0.20, DEAD_DAYS=0)),
-    ("ER10/20 + 5pp幅度死区", dict(DEAD=0.05)),
-    ("ER10/20 + vol10（更快）", dict(VOL_WIN=10)),
-    ("ER10/20 + vol60（更慢）", dict(VOL_WIN=60)),
+    (f"**V20 默认：ER10/20 逐标的覆盖（{len(vl.TV_BY_LEG)} 只）+ 5日死区**", dict()),
+    ("周末定仓", dict(TRIGGER="week")),
     ("月末定仓", dict(TRIGGER="month")),
-    ("成本 0.6%（摩擦压力）", dict(COST=0.006)),
 ]
 
 
@@ -169,7 +156,7 @@ def check_all():
             ok, note = False, f"{leg} 最大偏差 {err:.2e}"
             break
     out.append((f"缩仓日恒有 仓位 × vol20 == TV(ER)（全局 {vl.TV_LOW:.0%}/{vl.TV:.0%}"
-                f"，逐标的覆盖 {vl.TV_BY_LEG or '无'}），误差 < 1e-9", ok,
+                f"，逐标的覆盖 {len(vl.TV_BY_LEG)} 只），误差 < 1e-9", ok,
                 note or "全池均通过"))
     return out
 
@@ -177,12 +164,23 @@ def check_all():
 def main():
     os.makedirs(OUTDIR, exist_ok=True)
     p0 = vl.params()
+    cov_etf = sum(1 for k in vl.TV_BY_LEG if k in set(vl.rule.ETF_ORDER))
+    cov_idx = len(vl.TV_BY_LEG) - cov_etf
     if str(p0["TRIGGER"]) != "daily":
         raise RuntimeError("本脚本的硬断言只覆盖 daily 默认档；请把 vol_layer.TRIGGER 改回 daily")
 
-    legs = leg_rows()
+    legs = leg_rows()   # 同标的 4 档连续排列（按 rule.LEG_ORDER / VARIANTS 顺序）
     checks = check_all()
     base_rows = [r for r in legs if r["variant"].startswith("**V20 默认")]
+    var_order = {name: i for i, (name, _kw) in enumerate(VARIANTS)}
+    best_by_leg = []
+    for leg in vl.POOL:
+        cand = [r for r in legs if r["leg"] == leg]
+        if cand:
+            best_by_leg.append(min(cand, key=lambda r: (
+                -r["sharpe"], 0 if r["variant"].startswith("**") else 1,
+                var_order[r["variant"]])))
+    best_by_leg.sort(key=lambda r: (-r["sharpe"], r["leg"]))
 
     with open(OUT_JSONL, "w", encoding="utf-8") as f:
         for r in legs:
@@ -206,7 +204,7 @@ def main():
         "",
         f"> **默认档 = `ER10/20 + 逐标的覆盖（{len(vl.TV_BY_LEG)} 只，未列用全局 {p0['TV']:.0%}/{p0['TV_LOW']:.0%}）"
         "+ 10pp 幅度死区 + 5 日时间死区`**。覆盖档来自 README §0.2 的 35 对网格扫描"
-        "（§11 双路径判定）；对照档显式清空 TV_BY_LEG。",
+        "（§11 双路径判定）；周末 / 月末定仓沿用同一逐标的覆盖。",
         "",
         "## 1. 规则（可执行版）",
         "",
@@ -227,16 +225,32 @@ def main():
         "",
         "## 2. 逐标的（各档位均含 0.1% 单边成本）",
         "",
+        f"### 2.1 全档位明细（{len(vl.POOL)} × {len(VARIANTS)} = {len(legs)} 行 · 同标的放一起）",
+        "",
         "| 标的 | 样本 | 档位 | 年化 | 波动 | 回撤·日频 | 回撤·月末 | Calmar(月末) | 夏普 | 仓位 | 最低 | 调仓 | vs 买入持有 |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for leg in vl.POOL:
-        for r in [x for x in legs if x["leg"] == leg]:
-            L.append(f"| {r['name']} | {r['start']}~{r['end']}（{r['years']:.1f}y） | {r['variant']} | "
-                     f"{vl.fmt_pct(r['ann'])} | {r['vol'] * 100:.2f}% | {vl.fmt_pct(r['mdd'])} | "
-                     f"{vl.fmt_pct(r['mdd_me'])} | {r['calmar_me']:.2f} | {r['sharpe']:.2f} | "
-                     f"{r['expo']:.0%} | {r['st_min']:.0%} | {r['trades']} | "
-                     f"{r['d_ann']:+.2f}pp / {r['d_mdd']:+.2f}pp |")
+    for r in legs:
+        L.append(f"| {r['name']} | {r['start']}~{r['end']}（{r['years']:.1f}y） | {r['variant']} | "
+                 f"{vl.fmt_pct(r['ann'])} | {r['vol'] * 100:.2f}% | {vl.fmt_pct(r['mdd'])} | "
+                 f"{vl.fmt_pct(r['mdd_me'])} | {r['calmar_me']:.2f} | {r['sharpe']:.2f} | "
+                 f"{r['expo']:.0%} | {r['st_min']:.0%} | {r['trades']} | "
+                 f"{r['d_ann']:+.2f}pp / {r['d_mdd']:+.2f}pp |")
+    L += [
+        "",
+        f"### 2.2 各标的最优档按夏普降序（{len(vl.POOL)} 只 · {len(VARIANTS)} 档中取夏普最高）",
+        "",
+        f"> 最优档 = 该标的全部 {len(VARIANTS)} 档（买入持有 / V20 默认 / 周末定仓 / 月末定仓）中夏普最高的一档"
+        "（同夏普优先默认档）；按最优档夏普降序排列。",
+        "",
+        "| 排名 | 标的 | 最优档位 | 样本 | 年化 | 回撤·日频 | 夏普 | 仓位 | 调仓 | vs 买入持有 |",
+        "|---:|---|---|---|---|---:|---:|---:|---:|---|",
+    ]
+    for i, r in enumerate(best_by_leg, 1):
+        L.append(f"| {i} | {r['name']}（`{r['leg']}`） | {r['variant']} | "
+                 f"{r['start']}~{r['end']}（{r['years']:.1f}y） | "
+                 f"{vl.fmt_pct(r['ann'])} | {vl.fmt_pct(r['mdd'])} | {r['sharpe']:.2f} | "
+                 f"{r['expo']:.0%} | {r['trades']} | {r['d_ann']:+.2f}pp / {r['d_mdd']:+.2f}pp |")
 
     anns = [r["ann"] for r in base_rows]
     mdds = [r["mdd"] for r in base_rows]
@@ -272,7 +286,7 @@ def main():
         "",
         f"> 第 5 条（`仓位 × vol20 == TV(ER)`）是这一支的**定义式断言**：波动层实现正确时，"
         f"缩仓日必须满足当日 TV 状态（全局趋势态 {p0['TV']:.0%} / 震荡态 {p0['TV_LOW']:.0%}，"
-        f"逐标的覆盖 {vl.TV_BY_LEG or '无'}）。",
+        f"逐标的覆盖 {len(vl.TV_BY_LEG)} 只）。",
         "",
         "## 4. 口径与已知边界",
         "",
@@ -283,10 +297,13 @@ def main():
         "3. **日频换手不低**：默认 D 档已用 5 日时间死区压过一轮；逐标的调仓次数见 §2，"
         "0.6% 摩擦口径拖累见对应档位。怕摩擦就调宽死区或关掉 ER。",
         "4. **逐标的独立**：每只各算各的 ER、波动、仓位与最低仓位；不存在「一个组合一个仓位」。",
-        f"5. **标定与过拟合边界**：{len(vl.TV_BY_LEG)}/31 只 ETF 已按 README §0.2 扫档写入逐标的覆盖，"
-        f"其余 {len(vl.rule.ETF_ORDER) - len(vl.TV_BY_LEG)} 只 ETF + 新增 {len(vl.rule.INDEX_ORDER)} 只真实指数沿用全局 20%/10%；"
-        "复扫新增通过 0 对仅证明 35 对网格内局部最优，"
-        "行业 ETF 样本参差（卫星仅 1.6 年），不等于样本外有效；本报告为机械研究输出，不构成生产建议。",
+        f"5. **标定与过拟合边界**：ETF {cov_etf}/{len(vl.rule.ETF_ORDER)} 只按 README §0.2、"
+        f"第一/二类真实指数 {cov_idx}/{len(vl.rule.INDEX_ORDER)} 条按 `research/probe_tv_grid_first2/` "
+        f"扫档写入逐标的覆盖（共 {len(vl.TV_BY_LEG)} 只），其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只"
+        "沿用全局 20%/10%；ETF 复扫新增通过 0 对、真实指数复扫新增 4 对 B 路径档"
+        "（用户指定 4 只取回撤改善档），仅证明 35 对网格内局部最优；"
+        "行业 ETF 样本参差（卫星仅 1.6 年）、英/德/日指数仅约 4 年，不等于样本外有效；"
+        "本报告为机械研究输出，不构成生产建议。",
         "6. **口径与家族不同**：沿用 V10 的 252 交易日年化 + 夏普扣 1.40% + 单边 0.1%，"
         "与家族 `_cost.py`（365 日历日、rf=0、5bp）不同，不与其它 tech_indicators 变种横比。",
         "",

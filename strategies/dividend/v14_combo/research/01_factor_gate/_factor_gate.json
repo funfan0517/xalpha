@@ -1,0 +1,946 @@
+{
+ "asof": "2026-12-11",
+ "macro_release_lag": {
+  "us_cpi_yoy": 1,
+  "cn_cpi_yoy": 1,
+  "cn_ppi_yoy": 1,
+  "cn_cpi_ppi_gap": 1,
+  "ust_term_spread": 0,
+  "dfii10": 0,
+  "vix": 0,
+  "breadth": 0,
+  "hs300_pe": 0
+ },
+ "macro_source_note": {
+  "us_cpi_yoy": "data/macro/_cpi.csv · 美国 CPI-U 同比，下月中旬公布，滞后 1 月",
+  "cn_cpi_yoy": "data/macro/_cn_cpi.csv · 中国 CPI 同比，下月 9–12 日公布，滞后 1 月",
+  "cn_ppi_yoy": "data/macro/_cn_ppi.csv · 中国 PPI 同比，下月公布，滞后 1 月",
+  "cn_cpi_ppi_gap": "中国 CPI − PPI 剪刀差，同属次月公布，滞后 1 月",
+  "ust_term_spread": "data/macro/_ust_yields.csv · FRED 日频；t 月末已公布 t−1 日值，月末当日值存在半日前视，月度口径按 0 月登记",
+  "dfii10": "data/macro/_dfii10.csv · FRED DFII10 日频，半日前视同 ust_term_spread",
+  "vix": "data/macro/_us_vix.csv · FRED VIX 日频，半日前视同 ust_term_spread",
+  "breadth": "data/valuation/_breadth_daily.json · A 股日频收盘涨跌家数，月末收盘可得",
+  "hs300_pe": "data/caches/bt/csi_000300.csv · 中证官网沪深 300 PE，月末收盘可得"
+ },
+ "variant_macro_deps": {
+  "cpi_yoy": [
+   "us_cpi_yoy"
+  ],
+  "real_dy": [
+   "us_cpi_yoy"
+  ]
+ },
+ "release_lag": {
+  "pe": 0,
+  "pe_chg": 0,
+  "pb": 0,
+  "dy": 0,
+  "dy_chg": 0,
+  "real_dy": 1,
+  "spread": 0,
+  "spread_chg": 0,
+  "ratio": 0,
+  "hs300_pe": 0,
+  "rel_pe": 0,
+  "cpi_yoy": 1,
+  "payout": 0,
+  "payout_chg": 0,
+  "payout_lo": 0,
+  "vol20": 0,
+  "dvol": 0,
+  "vol20_lo": 0,
+  "crowd": 0,
+  "amt_chg": 0,
+  "crowd_lo": 0,
+  "dd": 0,
+  "mdd250": 0,
+  "dd_lo": 0,
+  "beta": 0,
+  "boll20": 0,
+  "breadth": 0,
+  "breadth_hi": 0,
+  "dev60": 0,
+  "dev250": 0,
+  "rsi6": 0,
+  "rsi14": 0,
+  "rsi24": 0,
+  "rsi6_lo": 0,
+  "mom12": 0,
+  "mom12_1": 0,
+  "pos52": 0,
+  "y10": 0,
+  "y10_chg": 0,
+  "y10_lo": 0,
+  "dfii10": 0,
+  "dfii10_hi": 0,
+  "term_spread": 0,
+  "term_spread_hi": 0,
+  "vix": 0,
+  "vix_lo": 0
+ },
+ "variants": {
+  "pe": {
+   "family": "pe",
+   "label": "PE 水平",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "pe_chg": {
+   "family": "pe",
+   "label": "PE 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "pb": {
+   "family": "pb",
+   "label": "PB 水平（等权 TTM）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "dy": {
+   "family": "dy",
+   "label": "股息率水平",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "dy_chg": {
+   "family": "dy",
+   "label": "股息率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "real_dy": {
+   "family": "real_dy",
+   "label": "实际股息率 = dy − 美国 CPI 同比",
+   "sign": -1,
+   "release_lag": 1
+  },
+  "spread": {
+   "family": "spread",
+   "label": "股债利差水平 dy − y10",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "spread_chg": {
+   "family": "spread",
+   "label": "股债利差 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "ratio": {
+   "family": "ratio",
+   "label": "股债收益比 dy ÷ y10",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "hs300_pe": {
+   "family": "hs300_pe",
+   "label": "沪深 300 PE 水平",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "rel_pe": {
+   "family": "hs300_pe",
+   "label": "红利 / 沪深 300 相对 PE",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "cpi_yoy": {
+   "family": "cpi_yoy",
+   "label": "美国 CPI-U 12 月同比",
+   "sign": 1,
+   "release_lag": 1
+  },
+  "payout": {
+   "family": "payout",
+   "label": "分红率水平 dy×pe",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "payout_chg": {
+   "family": "payout",
+   "label": "分红率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "payout_lo": {
+   "family": "payout",
+   "label": "分红率水平（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "vol20": {
+   "family": "vol",
+   "label": "20 日年化波动率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "dvol": {
+   "family": "vol",
+   "label": "120 日下行波动率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "vol20_lo": {
+   "family": "vol",
+   "label": "20 日年化波动率（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "crowd": {
+   "family": "crowd",
+   "label": "成交额拥挤度 amt/250 日均",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "amt_chg": {
+   "family": "crowd",
+   "label": "成交额 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "crowd_lo": {
+   "family": "crowd",
+   "label": "成交额拥挤度（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "dd": {
+   "family": "mdd",
+   "label": "距 12 月高点 dd",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "mdd250": {
+   "family": "mdd",
+   "label": "250 日滚动最大回撤",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "dd_lo": {
+   "family": "mdd",
+   "label": "距 12 月高点（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "beta": {
+   "family": "beta",
+   "label": "对沪深 300 滚动 12 月 Beta",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "boll20": {
+   "family": "boll",
+   "label": "布林位置 (close−MA20)/(2σ20)",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "breadth": {
+   "family": "breadth",
+   "label": "市场广度 adv/(adv+dec)（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "breadth_hi": {
+   "family": "breadth",
+   "label": "市场广度 adv/(adv+dec)（正向）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "dev60": {
+   "family": "dev",
+   "label": "60 日乖离",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "dev250": {
+   "family": "dev",
+   "label": "250 日乖离（年线乖离）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "rsi6": {
+   "family": "rsi",
+   "label": "RSI6",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "rsi14": {
+   "family": "rsi",
+   "label": "RSI14",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "rsi24": {
+   "family": "rsi",
+   "label": "RSI24",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "rsi6_lo": {
+   "family": "rsi",
+   "label": "RSI6（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "mom12": {
+   "family": "mom",
+   "label": "12 月动量",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "mom12_1": {
+   "family": "mom",
+   "label": "12-1 动量",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "pos52": {
+   "family": "pos52",
+   "label": "52 周价格位置",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "y10": {
+   "family": "y10",
+   "label": "10Y 国债收益率水平",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "y10_chg": {
+   "family": "y10",
+   "label": "10Y 国债收益率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "y10_lo": {
+   "family": "y10",
+   "label": "10Y 国债收益率水平（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "dfii10": {
+   "family": "dfii10",
+   "label": "美债实际利率 DFII10（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "dfii10_hi": {
+   "family": "dfii10",
+   "label": "美债实际利率 DFII10（正向）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "term_spread": {
+   "family": "term_spread",
+   "label": "美债期限利差 10Y−2Y（反向）",
+   "sign": -1,
+   "release_lag": 0
+  },
+  "term_spread_hi": {
+   "family": "term_spread",
+   "label": "美债期限利差 10Y−2Y（正向）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "vix": {
+   "family": "vix",
+   "label": "VIX 水平（正向）",
+   "sign": 1,
+   "release_lag": 0
+  },
+  "vix_lo": {
+   "family": "vix",
+   "label": "VIX 水平（反向）",
+   "sign": -1,
+   "release_lag": 0
+  }
+ },
+ "family_order": [
+  "pe",
+  "pb",
+  "dy",
+  "real_dy",
+  "spread",
+  "ratio",
+  "hs300_pe",
+  "cpi_yoy",
+  "payout",
+  "vol",
+  "crowd",
+  "mdd",
+  "beta",
+  "boll",
+  "breadth",
+  "dev",
+  "rsi",
+  "mom",
+  "pos52",
+  "y10",
+  "dfii10",
+  "term_spread",
+  "vix"
+ ],
+ "family_label": {
+  "pe": "PE",
+  "pb": "PB",
+  "dy": "股息率",
+  "real_dy": "实际股息率",
+  "spread": "股债利差",
+  "ratio": "股债收益比",
+  "hs300_pe": "沪深 300 PE",
+  "cpi_yoy": "通胀同比",
+  "payout": "分红率",
+  "vol": "波动率",
+  "crowd": "成交额拥挤度",
+  "mdd": "最大回撤",
+  "beta": "Beta",
+  "boll": "布林位置",
+  "breadth": "市场广度",
+  "dev": "乖离率",
+  "rsi": "RSI",
+  "mom": "动量",
+  "pos52": "52 周价格位置",
+  "y10": "10Y 国债收益率",
+  "dfii10": "美债实际利率",
+  "term_spread": "美债期限利差",
+  "vix": "VIX"
+ },
+ "rep": {
+  "pe": "pe_chg",
+  "pb": "pb",
+  "dy": "dy_chg",
+  "real_dy": "real_dy",
+  "spread": "spread_chg",
+  "ratio": "ratio",
+  "hs300_pe": "hs300_pe",
+  "cpi_yoy": "cpi_yoy",
+  "payout": "payout_chg",
+  "vol": "vol20",
+  "crowd": "amt_chg",
+  "mdd": "dd",
+  "beta": "beta",
+  "boll": "boll20",
+  "breadth": "breadth",
+  "dev": "dev250",
+  "rsi": "rsi6",
+  "mom": "mom12",
+  "pos52": "pos52",
+  "y10": "y10",
+  "dfii10": "dfii10",
+  "term_spread": "term_spread",
+  "vix": "vix"
+ },
+ "coverage": [
+  {
+   "key": "pe",
+   "family": "pe",
+   "label": "PE 水平",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "pe_chg",
+   "family": "pe",
+   "label": "PE 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "pb",
+   "family": "pb",
+   "label": "PB 水平（等权 TTM）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 6,
+   "min_n": 0,
+   "max_n": 143
+  },
+  {
+   "key": "dy",
+   "family": "dy",
+   "label": "股息率水平",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dy_chg",
+   "family": "dy",
+   "label": "股息率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "real_dy",
+   "family": "real_dy",
+   "label": "实际股息率 = dy − 美国 CPI 同比",
+   "sign": -1,
+   "release_lag": 1,
+   "macro_deps": [
+    "us_cpi_yoy"
+   ],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "spread",
+   "family": "spread",
+   "label": "股债利差水平 dy − y10",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "spread_chg",
+   "family": "spread",
+   "label": "股债利差 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "ratio",
+   "family": "ratio",
+   "label": "股债收益比 dy ÷ y10",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "hs300_pe",
+   "family": "hs300_pe",
+   "label": "沪深 300 PE 水平",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "rel_pe",
+   "family": "hs300_pe",
+   "label": "红利 / 沪深 300 相对 PE",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "cpi_yoy",
+   "family": "cpi_yoy",
+   "label": "美国 CPI-U 12 月同比",
+   "sign": 1,
+   "release_lag": 1,
+   "macro_deps": [
+    "us_cpi_yoy"
+   ],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "payout",
+   "family": "payout",
+   "label": "分红率水平 dy×pe",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "payout_chg",
+   "family": "payout",
+   "label": "分红率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "payout_lo",
+   "family": "payout",
+   "label": "分红率水平（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "vol20",
+   "family": "vol",
+   "label": "20 日年化波动率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dvol",
+   "family": "vol",
+   "label": "120 日下行波动率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "vol20_lo",
+   "family": "vol",
+   "label": "20 日年化波动率（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "crowd",
+   "family": "crowd",
+   "label": "成交额拥挤度 amt/250 日均",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "amt_chg",
+   "family": "crowd",
+   "label": "成交额 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "crowd_lo",
+   "family": "crowd",
+   "label": "成交额拥挤度（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dd",
+   "family": "mdd",
+   "label": "距 12 月高点 dd",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 74,
+   "max_n": 138
+  },
+  {
+   "key": "mdd250",
+   "family": "mdd",
+   "label": "250 日滚动最大回撤",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "dd_lo",
+   "family": "mdd",
+   "label": "距 12 月高点（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 74,
+   "max_n": 138
+  },
+  {
+   "key": "beta",
+   "family": "beta",
+   "label": "对沪深 300 滚动 12 月 Beta",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "boll20",
+   "family": "boll",
+   "label": "布林位置 (close−MA20)/(2σ20)",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "breadth",
+   "family": "breadth",
+   "label": "市场广度 adv/(adv+dec)（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "breadth_hi",
+   "family": "breadth",
+   "label": "市场广度 adv/(adv+dec)（正向）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dev60",
+   "family": "dev",
+   "label": "60 日乖离",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dev250",
+   "family": "dev",
+   "label": "250 日乖离（年线乖离）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "rsi6",
+   "family": "rsi",
+   "label": "RSI6",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "rsi14",
+   "family": "rsi",
+   "label": "RSI14",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "rsi24",
+   "family": "rsi",
+   "label": "RSI24",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "rsi6_lo",
+   "family": "rsi",
+   "label": "RSI6（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "mom12",
+   "family": "mom",
+   "label": "12 月动量",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "mom12_1",
+   "family": "mom",
+   "label": "12-1 动量",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "pos52",
+   "family": "pos52",
+   "label": "52 周价格位置",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 78,
+   "max_n": 142
+  },
+  {
+   "key": "y10",
+   "family": "y10",
+   "label": "10Y 国债收益率水平",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "y10_chg",
+   "family": "y10",
+   "label": "10Y 国债收益率 12 月变化率",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 67,
+   "max_n": 131
+  },
+  {
+   "key": "y10_lo",
+   "family": "y10",
+   "label": "10Y 国债收益率水平（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dfii10",
+   "family": "dfii10",
+   "label": "美债实际利率 DFII10（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "dfii10_hi",
+   "family": "dfii10",
+   "label": "美债实际利率 DFII10（正向）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "term_spread",
+   "family": "term_spread",
+   "label": "美债期限利差 10Y−2Y（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "term_spread_hi",
+   "family": "term_spread",
+   "label": "美债期限利差 10Y−2Y（正向）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "vix",
+   "family": "vix",
+   "label": "VIX 水平（正向）",
+   "sign": 1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  },
+  {
+   "key": "vix_lo",
+   "family": "vix",
+   "label": "VIX 水平（反向）",
+   "sign": -1,
+   "release_lag": 0,
+   "macro_deps": [],
+   "n_codes": 7,
+   "min_n": 79,
+   "max_n": 143
+  }
+ ]
+}

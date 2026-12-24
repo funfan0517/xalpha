@@ -3,7 +3,7 @@
 
 口径（完全复用 v20_vol_layer/vol_layer.py，与该家族 daily 报告同源）：
 - 价格：场内 ETF 前复权收盘（data/market/_long_klines.json，已收盘 bar）；
-- 仓位：V20 state = min(1, TV(ER)/vol20)，ER(20) 趋势 20%/震荡 10%（22 只逐标覆盖），
+- 仓位：V20 state = min(1, TV(ER)/vol20)，ER(20) 趋势 20%/震荡 10%（40 只逐标覆盖：22 ETF + 18 真实指数），
   幅度死区 10pp + 5 日时间死区；d 日收盘决策 → d+1 收盘成交 → 收益自 d+2 起（state 再 shift1）；
 - 现仓 = `vl.build(leg)` 的 state 末值，即该家族每日报告「仓位前五」的排序依据；
 - 成本：单边 0.1%（组合层换手），空仓按 1.40% 货基计息（与 vl 单腿口径一致）；

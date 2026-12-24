@@ -265,6 +265,15 @@ def _row(code, name, act, label, detail="", cells=None):
     return r
 
 
+def _hi_row(code, name, act, label, detail=""):
+    """重点标注行（板块5 的「总仓位前五」「本周前五」）：保留老 4 列语义，加琥珀底强调。"""
+    return _row(code, name, act, label, detail,
+                cells=[{"v": code or "—", "cls": "hi c"},
+                       {"v": name or "—", "cls": "hi n"},
+                       {"v": act if act in ACT else "none", "cls": f"hi a {act if act in ACT else 'none'}"},
+                       {"v": detail or "", "cls": "hi d"}])
+
+
 # ---------------------------------------------------------------- 各策略解析
 # 板块4「稳健红利」仓位目录 / 维护表（strategies/dividend/research/_board4_positions.py 生成）
 _DIV_BOARD4_POS = "data/digest/board4/_div_board4_positions.json"
@@ -595,7 +604,7 @@ _RULE_OPS_ROWS = (
 _TOP_MARKS = "①②③④⑤"
 
 
-def _rule_full_row(legs, label, field, field_desc, sharp, n, dropped):
+def _rule_full_row(legs, label, field, field_desc, sharp, n, dropped, hi=False):
     """由 rule_full 的 legs（25 只保留标的）按字段降序拼一行「XXX 仓位前五」。"""
     top = sorted(legs, key=lambda x: -float(x.get(field) or 0))[:5]
     items = []
@@ -614,8 +623,10 @@ def _rule_full_row(legs, label, field, field_desc, sharp, n, dropped):
     detail = ("\n".join(items)
               + f"\n{n} 只（最优策略夏普≥{sharp:.2f}，剔除 {dropped} 只）按{label.replace('前五', '')}降序；"
               + f"前五平均 {avg:.1%} · {field_desc}")
-    return _row(f"最优策略 · {label}", f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
-                "hold", label, detail)
+    row_fn = _hi_row if hi else _row
+    return row_fn(f"最优策略 · {'★ ' if hi else ''}{label}",
+                  f"夏普≥{sharp:.2f} · {n} 只 · 前五平均 {avg:.0%}",
+                  "hold", label, detail)
 
 
 def parse_tech_indicators(_cfg):
@@ -638,7 +649,8 @@ def parse_tech_indicators(_cfg):
     n = int(ops.get("n_kept") or len(legs))
     dropped = int(ops.get("n_dropped") or 0)
 
-    rows = [_rule_full_row(legs, label, field, desc, sharp, n, dropped)
+    rows = [_rule_full_row(legs, label, field, desc, sharp, n, dropped,
+                           hi=(label == "总仓位前五"))
             for label, field, desc in _RULE_OPS_ROWS]
 
     # 第四行（2026-12-23 用户要求）：本周前五（波动层排序、总仓位定权），
@@ -662,8 +674,8 @@ def parse_tech_indicators(_cfg):
                   + f"\n{wo.get('decision')} 收盘决策→{wo.get('effective')} T+2 起算收益（T+1 成交）；"
                   + f"按波动层仓位降序选前五、每只实际买入 20%×总仓位；"
                   + f"合计买入 {wo_buy:.1%}、现金 {wo_cash:.1%}（1.40% 货基）")
-        rows.append(_row(
-            "最优策略 · 本周前五",
+        rows.append(_hi_row(
+            "最优策略 · ★ 本周前五",
             f"{wo.get('decision')} 信号 · 买入 {wo_buy:.0%}",
             "hold", "本周前五", detail))
 
@@ -693,6 +705,7 @@ def parse_tech_indicators(_cfg):
         "**今日仓位** = 最优组合策略末根信号（不含独立波动层叠加）；"
         "**波动层仓位** = 波动层叠加基准末根信号（逐标 TV）；"
         "**总仓位** = 已自带波动层时取今日仓位（不重复叠乘），否则 今日仓位 × 波动层仓位。"
+        "**★ 重点标注（琥珀底）** = 「总仓位前五」与「本周前五」两行，为实际执行口径。"
         "**本周前五**：每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、"
         "T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），"
         "总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。"
@@ -2170,6 +2183,10 @@ td.a.buy{color:var(--buy)} td.a.sell{color:var(--sell)} td.a.hold{color:var(--ho
 td.a.watch{color:var(--watch)} td.a.avoid{color:var(--avoid)} td.a.none{color:var(--none)}
 /* pre-line：明细里带 \n 的行（板块5 V17 四行）按行显示，单行文本不受影响 */
 td.d{color:#5f6b80;font-size:12.5px;white-space:pre-line}
+/* 板块5 重点标注行（★ 总仓位前五 / 本周前五）：琥珀底 + 左侧强调条 */
+tbody td.hi{background:var(--watch-bg)}
+tbody td.hi:first-child{box-shadow:inset 3px 0 0 var(--watch);font-weight:800;color:#8a5a00}
+tbody td.hi.d{color:#4a5568;font-weight:400}
 /* 数字列（entry["col_cls"] 指定）：右对齐 + 等宽数字，方便纵向对账 */
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.num.buy{color:var(--buy);font-weight:600}

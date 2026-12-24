@@ -1326,12 +1326,18 @@ def parse_vol_full(_cfg):
                 vtxt = f"**★ {vtxt}**"
             aux_bits.append(vtxt)
         aux_cell = " · ".join(aux_bits) if aux_bits else "—"
-        detail = f"`{as_of}` 收盘 · 主 {main_cell} {pos_cell}" + (" · 辅 " + aux_cell if aux_bits else "")
+        # 上次调仓：最近一次实际成交（已含 7 日 FIFO 锁仓 + 10pp 幅度阈值）的日期与调到的仓位。
+        # last_change 之后仓位未再变动，故「调到的仓位」即今日仓位 today。
+        lc = str(md.get("last_change") or "—")
+        chg_cell = f"调至 {today:.0%}\n{lc}" if lc != "—" else "—"
+        detail = (f"`{as_of}` 收盘 · 主 {main_cell} {pos_cell} · 上次调仓 {lc}"
+                  + (" · 辅 " + aux_cell if aux_bits else ""))
         rows.append(_row(
             label, f"★ {main_spec} {today:.0%}", act, alab, detail,
             cells=[{"v": label, "cls": "c"},
                    {"v": main_cell, "cls": "n"},
                    {"v": pos_cell, "cls": "num"},
+                   {"v": chg_cell, "cls": "d"},
                    {"v": alab, "cls": f"a {act}"},
                    {"v": aux_cell, "cls": "d"}],
         ))
@@ -1351,7 +1357,9 @@ def parse_vol_full(_cfg):
             "维护表在 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`（唯一执行口径，人类可读源）；"
             "今日仓位由 `_board2_positions.py` 生成的 `strategies/vol_legs/research/specified_strategy/_vol_board2_positions.json` 提供"
             "（每次运行同步纯展示副本到 `data/digest/board2/`，看板读该展示副本），"
-            "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%。"
+            "同尺 = 7 日锁仓 + 10pp 阈值 + 300 根预热 + 空仓 1.40%；"
+            "「上次调仓」列给出最近一次实际成交的日期与调至仓位（已含 7 日 FIFO 锁仓 + 10pp 幅度阈值，"
+            "买入未满 7 日的份额不可卖、卖单按 FIFO 顺延至满期，故实际调仓日可能晚于信号日）。"
             "数据由 `_board2_positions.py` 按人工指定策略每日独立计算（不再每日重跑全量对比；"
             "七腿含 A股/港股/美股，无统一盘中源），对比报告见 "
             "`research/leg_rank_v2/comparison/_comparison_report.md`。"
@@ -1367,8 +1375,8 @@ def parse_vol_full(_cfg):
         note=note,
         src=_rel(os.path.join(_ROOT, _VOL_PICKS_MD)),
         data=f"行情 {as_of or '—'}（每日重算）",
-        cols=["标的", "主策略（★执行）", "仓位", "动作", "辅策略（参考）"],
-        col_cls=["", "", "num", "", "h-d"],
+        cols=["标的", "主策略（★执行）", "仓位", "上次调仓", "动作", "辅策略（参考）"],
+        col_cls=["", "", "num", "d", "", "h-d"],
         img=(_VOL_GRID_IMG if os.path.exists(os.path.join(_ROOT, _VOL_GRID_IMG)) else ""),
         img_cap="板块2 七腿指定策略对比总览（恒持基准 / 自适应波动层 / 辅策略 / 主策略 ★，各腿起点归 1）"
                 "· 每日随 `_plot_curves.py` 重画",

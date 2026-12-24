@@ -3,14 +3,18 @@
 
 按 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`
 指定清单逐腿绘制同尺净值曲线，包含：
-- 恒持基准（满仓买入持有，两口径共用，灰虚线）
-- 自适应波动层（叠加基准，两口径共用）
+- 恒持基准（满仓买入持有，灰线）
+- 自适应波动层（叠加基准，灰蓝线）
 - 辅策略（观察，按表内顺序）
-- 主策略 ★（执行，加粗红线）
+- 主策略 ★（执行，紫线加粗）
+
+版式与配色参考 `strategies/vol_legs/_plot_leg_core.py` 的单腿图（即看板
+`data/digest/assets/vol_variants___v14_a500.png`）：上下两格共享 x 轴，上格 =
+累计净值（起点归 1）+ 顶部图例 + 右下角最新日期/仓位标注，下格 = 主策略实际仓位
+（蓝线 + 面积，右轴 σ20 年化），底部图注；**不绘制买卖点标记**（用户要求）。
 
 口径完全复用 `_board2_positions.py`（`resolve_spec` + `C.nav_series`）：
 7 日 FIFO 锁仓 + 10pp 幅度阈值 + 300 根预热 + 空仓 1.40% 货基计息，起点归 1。
-曲线风格参考 `kc50_v2v12v23_combo/_plot_compare.py` 与 `combo_v10_v12/_curves_ndx.png`。
 
 产物（相对脚本自身）：`../charts/_curves_{leg}.png`（七腿共 7 张）+
 `../charts/_curves_grid.png`（七腿整体总览图；板块2 卡片引用）。
@@ -35,14 +39,17 @@ for _p in (_HERE, _LR, _VL):
 import _board2_positions as BP  # noqa: E402
 import _combo as C  # noqa: E402
 import _leg_rank_v2 as M  # noqa: E402
+import data as vdata  # noqa: E402
 
 CHART_DIR = os.path.join(_SPEC, "charts")
 
-# 颜色语义：基准=灰虚线，波动层=steel，辅=蓝/橙/绿…，主=红加粗
-_C_BENCH = "#8a8a8a"
+# 颜色语义（对齐 _plot_leg_core.py 单腿图）：基准=灰、波动层=灰蓝、辅=蓝/橙/绿…，主=紫加粗
+_C_BENCH = "#555555"
 _C_VOL = "#5b6b7a"
-_AUX_COLORS = ["#2b7bba", "#d98c00", "#1f7a5a", "#7b52ab", "#6a9fb5", "#b8860b"]
-_C_MAIN = "#c0392b"
+_AUX_COLORS = ["#2b7bba", "#d98c00", "#1f7a5a", "#6a9fb5", "#b8860b", "#8c564b"]
+_C_MAIN = "#7b52ab"
+_C_POS = "#2c6fbb"
+_C_SIG = "#e07b39"
 
 
 def _today(h, px):
@@ -52,9 +59,9 @@ def _today(h, px):
 def _curves_for_leg(leg, pk, ctx_on, ctx_off, rows_on, rows_off):
     """返回 [(role, name, series, color, ls, lw)]，顺序：基准/波动层/辅策略/主策略。"""
     px = ctx_on["px"]
-    out = [(("基准", "恒持基准", ctx_on["use"]["bh"], _C_BENCH, "--", 1.2))]
+    out = [(("基准", "恒持基准", ctx_on["use"]["bh"], _C_BENCH, "-", 1.15))]
     vol_name = "自适应波动层" + (" ★" if pk.get("vol_star") else "")
-    out.append(("辅（基准）", vol_name, ctx_on["vol_layer_px"], _C_VOL, "-", 1.4))
+    out.append(("辅（基准）", vol_name, ctx_on["vol_layer_px"], _C_VOL, "-", 1.3))
 
     aux = [s for s in pk.get("aux", []) if s not in (BP._BH_KEY, BP._VOL_KEY)]
     for i, spec in enumerate(aux):
@@ -62,51 +69,155 @@ def _curves_for_leg(leg, pk, ctx_on, ctx_off, rows_on, rows_off):
         if res is None:
             continue
         series, _ctx, _layer, _kind, _label = res
-        out.append(("辅策略", spec, series, _AUX_COLORS[i % len(_AUX_COLORS)], "-", 1.4))
+        out.append(("辅策略", spec, series, _AUX_COLORS[i % len(_AUX_COLORS)], "-", 1.3))
 
     main_spec = pk.get("main")
     if main_spec and main_spec not in (BP._BH_KEY, BP._VOL_KEY):
         res = BP.resolve_spec(leg, main_spec, ctx_on, ctx_off, rows_on, rows_off)
         if res is not None:
             series, _ctx, _layer, _kind, _label = res
-            out.append(("主策略 ★", main_spec, series, _C_MAIN, "-", 2.0))
+            out.append(("主策略 ★", main_spec, series, _C_MAIN, "-", 1.8))
     return out, px
 
 
-def _draw(ax, curves, px, legend_font=9):
+def _line_label(role, name, h, px):
+    """图例标签：名称 + 年化/回撤/夏普（主/辅策略再补曝光、往返/年）。"""
+    m = M.mblock(pd.Series(h).reindex(px.index).fillna(0.0), px, 0, len(px))
+    if not m:
+        return name
+    base = (f"{name}  {m['ann']:+.1%}/年 · 回撤 {m['mdd']:.1%} · 夏普 {m['sharpe']:.2f}")
+    if role == "基准":
+        return f"{base}（买入持有）"
+    d = pd.Series(h).reindex(px.index).diff().fillna(0.0).to_numpy()
+    yrs = (px.index[-1] - px.index[0]).days / 365.25
+    n_round = ((d > 1e-9).sum() + (d < -1e-9).sum()) / 2.0 / max(yrs, 1e-9)
+    return f"{base} · 曝光 {m['expo']:.0%} · {n_round:.1f} 往返/年"
+
+
+def _draw(ax, curves, px, legend_font=8.6, show_legend=True, legend_ncol=2,
+          legend_above=True):
     """在 ax 上画一组曲线并设图例（返回标签列表）。"""
     labels = []
     for role, name, h, color, ls, lw in curves:
         nav = C.nav_series(h, px)
         nav = (nav / nav.iloc[0]).clip(lower=1e-6)
-        ax.plot(nav.index, nav.values, lw=lw, color=color, ls=ls, label=name, alpha=0.95)
-        t = _today(h, px)
-        if role == "基准":
-            labels.append(f"恒持基准（今日 {t:.0%}）")
-        elif role == "辅（基准）":
-            labels.append(f"{name}（今日 {t:.0%}）")
+        ax.plot(nav.index, nav.values, lw=lw, color=color, ls=ls, alpha=0.95, zorder=3)
+        labels.append(_line_label(role, name, h, px))
+    if show_legend:
+        if legend_above:
+            ax.legend(labels, loc="lower left", bbox_to_anchor=(0.0, 1.01, 1.0, 0.10),
+                      ncol=legend_ncol, mode="expand", fontsize=legend_font, frameon=False,
+                      columnspacing=1.0, handletextpad=0.4)
         else:
-            labels.append(f"{role} {name}（今日 {t:.0%}）")
-    ax.legend(labels, loc="upper left", fontsize=legend_font, frameon=True)
-    ax.set_ylabel("净值（起点归 1）")
-    ax.grid(alpha=0.25)
+            ax.legend(labels, loc="upper left", fontsize=legend_font, frameon=True)
     return labels
 
 
-def _plot_leg(plt, leg, curves, px):
-    fig, ax = plt.subplots(figsize=(12, 6.4))
-    _draw(ax, curves, px)
-    cut = str(px.index[-1].date())
-    ax.set_title(f"{M.NAMES[leg]}（{C.CODES[leg]}）指定策略对比 · 数据截止 {cut}")
-    ax.text(0.01, 0.02,
-            "7 日 FIFO 锁仓 + 10pp 幅度阈值 + 空仓 1.40% 货基；起点归 1；模拟结果非投资建议。"
-            "主策略 ★ 执行，辅策略与自适应波动层仅参考；来源 _vol_board2_picks.md。",
-            transform=ax.transAxes, fontsize=8, color="#555555")
-    fig.autofmt_xdate()
-    fig.tight_layout()
+def ctx_vol_layer(curves):
+    return next((c[2] for c in curves if c[0] == "辅（基准）"), None)
+
+
+def _plot_leg(plt, leg, pk, curves, px):
+    import matplotlib.dates as mdates
+    import numpy as np
+
+    fig = plt.figure(figsize=(13.5, 9.0))
+    gs = fig.add_gridspec(2, 1, height_ratios=[3.55, 1.25], hspace=0.09)
+    ax = fig.add_subplot(gs[0])
+    axp = fig.add_subplot(gs[1], sharex=ax)
+    _draw(ax, curves, px, legend_font=8.2, legend_ncol=2)
+    ax.axhline(1.0, color="#aaa", lw=0.8, ls=":")
+    ax.set_ylabel("累计净值（起点 = 1）", fontsize=10)
+    ax.grid(ls="--", lw=0.6, alpha=0.4)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    yrs = (px.index[-1] - px.index[0]).days / 365.25
+    if yrs < 3:
+        ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1, 4, 7, 10)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    else:
+        ax.xaxis.set_major_locator(mdates.YearLocator())
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.tick_params(labelbottom=False)
+
+    # ---- 下格：主策略实际仓位（左轴）+ σ20 年化（右轴）
+    main = next((c for c in curves if c[0] == "主策略 ★"), None)
+    pos_h = main[2] if main else ctx_vol_layer(curves)
+    pos = (pd.Series(pos_h).reindex(px.index).fillna(0.0).clip(0.0, 1.0)
+           if pos_h is not None else pd.Series(0.0, index=px.index))
+    x = px.index
+    pe_v = pos.to_numpy() * 100.0
+    axp.fill_between(x, 0.0, pe_v, color=_C_POS, alpha=0.13, lw=0, zorder=1)
+    axp.plot(x, pe_v, color=_C_POS, lw=1.25, zorder=4)
+    axp.set_ylim(-6.0, 112.0)
+    axp.set_yticks([0, 25, 50, 75, 100])
+    axp.set_yticklabels([f"{t}%" for t in (0, 25, 50, 75, 100)], fontsize=8.2, color=_C_POS)
+    axp.set_ylabel("实际仓位", fontsize=9, color=_C_POS)
+    axp.grid(ls="--", lw=0.55, alpha=0.28)
+    axp.set_axisbelow(True)
+    axp.tick_params(axis="y", length=2)
+    axp.spines["top"].set_visible(False)
+    axp.set_xlabel("成交日 = 信号次日（T+1 净值）｜下格蓝线/面积 = 主策略实际仓位"
+                   "（7 日 FIFO 锁仓 + 10pp 幅度阈值）", fontsize=9, color="#5b6b7a")
+
+    vol = (px.astype(float).pct_change().rolling(20, min_periods=20).std()
+           * float(np.sqrt(252.0)))
+    axv = axp.twinx()
+    vol_v = vol.to_numpy(dtype=float) * 100.0
+    axv.plot(x, vol_v, color=_C_SIG, lw=0.95, alpha=0.85, zorder=3)
+    _vmax = float(np.nanmax(vol_v)) if np.isfinite(vol_v).any() else 70.0
+    axv.set_ylim(0.0, max(70.0, _vmax * 1.05))
+    axv.set_ylabel("σ20（年化）", fontsize=9, color=_C_SIG)
+    axv.tick_params(axis="y", colors=_C_SIG, labelsize=8.2, length=2)
+    axv.spines["top"].set_visible(False)
+
+    # ---- 最新一根 bar：日期 + 主策略实际仓位（右下角白底红字标注）
+    _last_d = px.index[-1]
+    _last_pos = float(pos.iloc[-1])
+    for _a in (ax, axp):
+        _a.axvline(_last_d, color="#c62828", lw=0.9, ls=":", alpha=0.5, zorder=3)
+    axp.plot([_last_d], [_last_pos * 100.0], marker="o", ms=5.0, color="#c62828",
+             mec="white", mew=0.8, zorder=7)
+    _chg = M._pos_info(pos)["last_change"]
+    _m = M.mblock(pos, px, 0, len(px))
+    _tag = f"最新 {_last_d.date()}　实际仓位 {_last_pos:.0%}"
+    if _chg:
+        _tag += f"\n最近调仓 {_chg}"
+    if _m:
+        _tag += f"　平均仓位 {_m['expo']:.0%}"
+    ax.annotate(_tag, xy=(1.0, 0.0), xycoords="axes fraction", xytext=(-8, 8),
+                textcoords="offset points", ha="right", va="bottom",
+                fontsize=9.5, color="#c62828", weight="bold", zorder=8,
+                linespacing=1.5,
+                bbox=dict(fc="white", ec="#f0c0bc", lw=0.9, alpha=0.93,
+                          boxstyle="round,pad=0.35"))
+
+    _code = vdata.IDX[leg][1]
+    fig.suptitle(f"{pk['name']}（{_code}, {vdata.price_short(leg=leg)}）· "
+                 f"指定策略（主 {pk['main']}）择时 vs 买入持有"
+                 f"    |    {px.index[0].date()} ~ {px.index[-1].date()}",
+                 x=0.055, ha="left", y=0.965, fontsize=14, color="#1b2b3a", weight="bold")
+    note = [
+        f"两条线同起点归 1：灰 = {vdata.price_desc_plain()}，其余 = 指定策略的组合净值；"
+        "成交日 = 信号次日（T+1），空仓按货基 1.40% 计息。",
+        "执行层另有 10pp 幅度阈值（`leg_rank_v2/_combo.py::step`）+ 7 日 FIFO 锁仓："
+        "与当前持仓偏离不足阈值不改仓、锁仓未满份额不卖，故仓位台阶比裸信号更粗。",
+        "下格：蓝线/面积 = 主策略实际生效仓位，右轴橙线 = σ20 年化；"
+        "指定清单与今日仓位见 `strategies/vol_legs/research/specified_strategy/_vol_board2_picks.md`。",
+        "模拟结果，非投资建议。",
+    ]
+    txt = fig.text(0.055, 0.012, "\n".join(note), fontsize=8.6, color="#5b6b7a",
+                   linespacing=1.55, va="bottom")
+    gs.update(left=0.065, right=0.945, top=0.855, bottom=0.12)
+    fig.canvas.draw()
+    bb = txt.get_window_extent(fig.canvas.get_renderer()).transformed(
+        fig.transFigure.inverted())
+    gs.update(left=0.065, right=0.945, top=0.855, bottom=bb.y1 + 0.045)
+
     os.makedirs(CHART_DIR, exist_ok=True)
     out = os.path.join(CHART_DIR, f"_curves_{leg}.png")
-    fig.savefig(out, dpi=150)
+    fig.savefig(out, dpi=130, facecolor="white")
     plt.close(fig)
     return out
 
@@ -121,7 +232,7 @@ def _plot_grid(plt, items):
     axes = np.atleast_1d(axes).ravel()
     main_lines = ["主策略（★ 执行）今日仓位", ""]
     for ax, (leg, curves, px) in zip(axes, items):
-        _draw(ax, curves, px, legend_font=6.2)
+        _draw(ax, curves, px, legend_font=6.2, legend_above=False)
         cut = str(px.index[-1].date())
         ax.set_title(f"{M.NAMES[leg]}（{C.CODES[leg]}）· 数据截止 {cut}", fontsize=9.2, loc="left")
         ax.tick_params(labelsize=7.4)
@@ -154,6 +265,8 @@ def _plot_grid(plt, items):
 
 def build():
     plt = C._plt()
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
     picks = BP.parse_picks()
     eng = C.Engines()
     outs, items = [], []
@@ -162,7 +275,7 @@ def build():
         ctx_on = M.evaluate_leg(leg, eng, rows_on, layer_on=True)
         ctx_off = M.evaluate_leg(leg, eng, rows_off, layer_on=False)
         curves, px = _curves_for_leg(leg, pk, ctx_on, ctx_off, rows_on, rows_off)
-        out = _plot_leg(plt, leg, curves, px)
+        out = _plot_leg(plt, leg, pk, curves, px)
         outs.append(out)
         items.append((leg, curves, px))
         print(f"[specified_curves] {leg} -> {out}", flush=True)

@@ -9,16 +9,21 @@
 
 规则（2026-12-23）：
   * 前提规则：每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位
-    转温度（第 1 层 `calibrate_factor`），再查这张因子自己的表（第 2 层
-    `POS_MULT_BY_FACTOR` / `pos_mult(temp, factor=...)`）；同一因子下所有标的共用一张表；
+    转温度（第 1 层换算公式，逐因子可不同，见 `CALIBS` / `BEST_CALIB`），
+    再查这张因子自己的表（第 2 层 `POS_MULT_BY_FACTOR` / `pos_mult(temp, factor=...)`）；
+    同一因子下所有标的共用一张表；
+  * 第 1 层候选换算公式：`T65`（65/75/85 分位锚点，原口径）/ `T20`
+    （20/40/60/80 分位锚点，配套均分 5 档）/ `TPCT`（纯滚动百分位）；
+  * 第 2 层候选表：12 张（9 张 65/75/85 阶梯表 + 3 张均分 5 档表 `uniform5*`，
+    `uniform5` = 0–20→1.00 / 20–40→0.75 / 40–60→0.50 / 60–80→0.25 / 80–100→0.00）；
   * 校准窗 60 → 36 月（最少 24 月），贴合近期 regime、缓解估值中枢漂移；
   * 全局默认动作表仍为 aggr（沸腾清仓 0 / 过热 0.25 / 偏热 0.50 / <65→1.00）；
-  * 最优单因子 = dev250（年线乖离），36 月窗 + 对照 aggr 下 §11 3/3 通过；
-  * 每因子最佳表由 research/per_factor_table/ 在 9 张阶梯候选表上按 §11 选型，
-    无有效正增益表的因子回落 full（恒 1.00，不做温度操作）。
+  * 最优单因子 = dev250（年线乖离），T20 + aggr_deep 下 §11 3/3 通过；
+  * 每因子最佳（换算公式 + 仓位表）由 research/per_factor_table/ 在 3×12 组合上按 §11 选型，
+    无有效正增益组合的因子回落 T65 + full（恒 1.00，不做温度操作）。
 
 保留 `POS_MULT_BASE` / `pos_mult_base` 与 `TABLES` 供优化前后对照；`POS_MULT` / `pos_mult`
-为全局默认（aggr），`POS_MULT_BY_FACTOR` 为逐因子最佳表。
+为全局默认（aggr），`POS_MULT_BY_FACTOR` / `CALIB_BY_FACTOR` 为逐因子最佳表与换算公式。
 本策略为研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。
 """
 from __future__ import annotations
@@ -64,7 +69,20 @@ PCT_WIN_BASE = 60
 PCT_MIN_N_BASE = 36
 CALIB_MIN_N_BASE = 36
 
-# ------------------------------------------------------------------ 温度档位与仓位动作（优化后：aggr）
+# ------------------------------------------------------------------ 温度校准（第 1 层）候选换算公式
+# 每个单因子策略可配置自己的换算公式（rule.CALIBS 键）：
+#   * targets 为分位锚点元组 -> calibrate_factor 按该锚点映射到同刻度（端点 1.5·span 外推）；
+#   * targets=None -> 纯滚动百分位（等频 0–100）。
+CALIBS = {
+    "T65": dict(targets=CALIB_T,
+                desc="65/75/85 分位 → 刻度 65/75/85（端点 1.5·span）"),
+    "T20": dict(targets=(20, 40, 60, 80),
+                desc="20/40/60/80 分位 → 刻度 20/40/60/80（端点 1.5·span）"),
+    "TPCT": dict(targets=None, desc="纯滚动百分位（等频 0–100）"),
+}
+DEFAULT_CALIB = "T65"
+
+# ------------------------------------------------------------------ 温度档位与仓位动作
 BANDS = [
     (85, "沸腾", "停止买入；分批清仓（分 4 次，每次 1/4 仓）；不留底仓"),
     (75, "过热", "停止加仓；可止盈 1/3；红利再投照常"),
@@ -85,20 +103,74 @@ TABLES = {
     "no_boil": [(85, 0.25), (75, 0.25), (65, 0.50), (0, 1.00)],      # 沸腾不清仓
     "step_up": [(90, 0.00), (80, 0.25), (70, 0.50), (0, 1.00)],      # 阈值上移 +5
     "step_dn": [(80, 0.00), (70, 0.25), (60, 0.50), (0, 1.00)],      # 阈值下移 −5
+    # 均分 5 档：0–20→100% / 20–40→75% / 40–60→50% / 60–80→25% / 80–100→0%
+    "uniform5": [(80, 0.00), (60, 0.25), (40, 0.50), (20, 0.75), (0, 1.00)],
+    "uniform5_hi": [(80, 0.00), (60, 0.00), (40, 0.50), (20, 0.75), (0, 1.00)],
+    "uniform5_lo": [(80, 0.25), (60, 0.50), (40, 0.75), (20, 1.00), (0, 1.00)],
 }
 # 全局默认（优化后 aggr）与优化前基线（保留供对照）
 POS_MULT = TABLES["aggr"]
 POS_MULT_BASE = TABLES["base"]
 
-# 每个单因子策略的最佳温度仓位表：键 = 参数变体代码（与 RULES.md §5.2 / 研究 JSON 一致），
-# 值 = TABLES 中的表名。由 research/per_factor_table/_per_factor_table.py 三样本 §11 选型：
-# 先取 §11 通过样本数最多、再取平均 ΔSharpe 最高；无有效正增益表回落 full（不做温度操作）。
+# 每个单因子策略的最佳换算公式：键 = 参数变体代码（与 RULES.md §5.2 / 研究 JSON 一致），
+# 值 = CALIBS 中的换算公式名。由 research/per_factor_table/_per_factor_table.py
+# 在「3 换算公式 × 12 候选表」组合上按三样本 §11 选型（先 n_valid、再 ΔSharpe、再年化超额）；
+# 无有效正增益组合回落 DEFAULT_CALIB + full（不做温度操作）。
+BEST_CALIB = {
+    "pe": "T20",
+    "pe_chg": "T20",
+    "pb": "T65",
+    "dy": "T65",
+    "dy_chg": "T65",
+    "real_dy": "T65",
+    "spread": "T65",
+    "spread_chg": "T20",
+    "ratio": "T65",
+    "hs300_pe": "T65",
+    "rel_pe": "T65",
+    "cpi_yoy": "T65",
+    "payout": "T20",
+    "payout_chg": "T65",
+    "payout_lo": "T65",
+    "vol20": "T65",
+    "dvol": "T20",
+    "vol20_lo": "T65",
+    "crowd": "T20",
+    "amt_chg": "T20",
+    "crowd_lo": "T65",
+    "dd": "TPCT",
+    "mdd250": "T20",
+    "dd_lo": "T65",
+    "beta": "TPCT",
+    "boll20": "TPCT",
+    "breadth": "T65",
+    "breadth_hi": "T20",
+    "dev60": "TPCT",
+    "dev250": "T20",
+    "rsi6": "T65",
+    "rsi14": "T20",
+    "rsi24": "T65",
+    "rsi6_lo": "T65",
+    "mom12": "TPCT",
+    "mom12_1": "T65",
+    "pos52": "T20",
+    "y10": "T65",
+    "y10_chg": "TPCT",
+    "y10_lo": "TPCT",
+    "dfii10": "T20",
+    "dfii10_hi": "T20",
+    "term_spread": "T65",
+    "term_spread_hi": "T65",
+    "vix": "T65",
+    "vix_lo": "T65",
+}
+# 每个单因子策略的最佳温度仓位表：键同上，值 = TABLES 中的表名。
 BEST_TABLE = {
-    "pe": "no_boil",
-    "pe_chg": "full",
-    "pb": "aggr_deep",
+    "pe": "step_up",
+    "pe_chg": "boil_only",
+    "pb": "uniform5_hi",
     "dy": "full",
-    "dy_chg": "aggr_deep",
+    "dy_chg": "uniform5_hi",
     "real_dy": "aggr_soft",
     "spread": "full",
     "spread_chg": "aggr",
@@ -107,41 +179,42 @@ BEST_TABLE = {
     "rel_pe": "full",
     "cpi_yoy": "step_dn",
     "payout": "boil_only",
-    "payout_chg": "aggr",
+    "payout_chg": "uniform5",
     "payout_lo": "full",
     "vol20": "full",
-    "dvol": "full",
+    "dvol": "uniform5",
     "vol20_lo": "full",
-    "crowd": "step_dn",
-    "amt_chg": "step_dn",
+    "crowd": "uniform5_lo",
+    "amt_chg": "uniform5_hi",
     "crowd_lo": "full",
-    "dd": "aggr_deep",
+    "dd": "uniform5",
     "mdd250": "boil_only",
     "dd_lo": "full",
     "beta": "no_boil",
-    "boll20": "step_up",
+    "boll20": "step_dn",
     "breadth": "no_boil",
-    "breadth_hi": "full",
-    "dev60": "step_dn",
+    "breadth_hi": "boil_only",
+    "dev60": "uniform5",
     "dev250": "aggr_deep",
     "rsi6": "boil_only",
-    "rsi14": "step_dn",
+    "rsi14": "aggr_deep",
     "rsi24": "boil_only",
     "rsi6_lo": "full",
-    "mom12": "boil_only",
-    "mom12_1": "full",
-    "pos52": "step_dn",
+    "mom12": "uniform5",
+    "mom12_1": "uniform5",
+    "pos52": "boil_only",
     "y10": "step_up",
-    "y10_chg": "full",
+    "y10_chg": "uniform5",
     "y10_lo": "no_boil",
-    "dfii10": "full",
-    "dfii10_hi": "full",
-    "term_spread": "step_dn",
+    "dfii10": "uniform5_lo",
+    "dfii10_hi": "boil_only",
+    "term_spread": "uniform5_hi",
     "term_spread_hi": "full",
     "vix": "full",
     "vix_lo": "full",
 }
 POS_MULT_BY_FACTOR = {k: TABLES[v] for k, v in BEST_TABLE.items()}
+CALIB_BY_FACTOR = {k: CALIBS[v] for k, v in BEST_CALIB.items()}
 
 
 def pos_mult(temp: float, factor: str | None = None) -> float:

@@ -189,6 +189,17 @@ def calibrate_factor(s: pd.Series, sign: float = 1.0,
     return pd.Series(out, index=s.index, dtype=float)
 
 
+def calibrate_by(s: pd.Series, sign: float = 1.0, calib: str = rule.DEFAULT_CALIB,
+                 win: int = rule.PCT_WIN, min_n: int = rule.PCT_MIN_N) -> pd.Series:
+    """按命名换算公式（rule.CALIBS）把因子原始值 -> 0–100 温度（第 1 层，逐因子可不同）。"""
+    if calib not in rule.CALIBS:
+        raise KeyError(f"未知换算公式 {calib!r}；可选键见 rule.CALIBS")
+    targets = rule.CALIBS[calib]["targets"]
+    if targets is None:
+        return rolling_pct(s.astype(float) * sign, win, min_n)
+    return calibrate_factor(s, sign, targets=targets, win=win, min_n=min_n)
+
+
 def score_panel(panel: pd.DataFrame, win: int = rule.PCT_WIN, min_n: int = rule.PCT_MIN_N) -> pd.DataFrame:
     """加 PE/PB 温度与旁证分位（越高越热）。
 

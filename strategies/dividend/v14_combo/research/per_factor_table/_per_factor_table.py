@@ -5,15 +5,18 @@
 前提规则（2026-12-23）：
   「每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位转温度再查这张表」
 
-第 1 层 `calibrate_factor` 已是逐（标的 × 因子）转 0–100 温度；本脚本把第 2 层
-从「全因子共用一张 aggr 表」拆成「每个因子自己一张统一表」：
-  - 候选表：9 张阶梯温度→仓位表（full/base/aggr/aggr_deep/aggr_soft/boil_only/
-    no_boil/step_up/step_dn），与 `rule.POS_MULT` 同口径（温度档位→仓位系数）；
+两层都可逐因子配置（每个单因子策略选适合自己的组合）：
+  - 第 1 层换算公式（`rule.CALIBS`）：T65（65/75/85 分位锚点）、T20（20/40/60/80
+    分位锚点，配套均分 5 档）、TPCT（纯滚动百分位）——不再是全因子硬固定 T65；
+  - 第 2 层候选表（`rule.TABLES`，12 张）：9 张 65/75/85 阶梯表 + 3 张均分 5 档表
+    （uniform5：0–20→100% / 20–40→75% / 40–60→50% / 60–80→25% / 80–100→0%，
+    及 uniform5_hi / uniform5_lo 邻近变体）；
   - 覆盖 RULES.md §二 的 23 个因子族、46 个参数变体（与 §5.2 一一对应），
     复用 `_factors` / `_engine` 与 36 月窗校准、三样本回测口径；
-  - 选型规则：先取 §11 路径 A/B 通过样本数最多，再取三样本平均 ΔSharpe 最高，
-    再取年化超额最高；若无「§11 有效且平均 ΔSharpe > 0」的表，回落 `full`
-    （恒 1.00，不做温度操作），不把负增益表当作「最佳」。
+  - 选型规则：对每个变体在「3 换算公式 × 12 候选表」的 36 个组合上按 §11 路径 A/B
+    判定；先取 §11 通过样本数最多，再取三样本平均 ΔSharpe 最高，再取年化超额最高；
+    若无「§11 有效且平均 ΔSharpe > 0」的组合，回落 T65 + full（恒 1.00，不做温度操作），
+    不把负增益表当作「最佳」。
 
 产物（相对本文件）：_per_factor_table.md · _per_factor_table.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。
@@ -43,19 +46,10 @@ import _engine as S  # noqa: E402
 R = CB.R14
 F13 = CB.F13
 
-# ------------------------------------------------------------------ 候选温度仓位表
-# 与 rule.POS_MULT 同结构：[(温度下界, 仓位系数), ...] 降序；第 2 层阶梯表。
-TABLES = {
-    "full": [(0, 1.00)],
-    "base": [(85, 0.25), (75, 0.50), (65, 0.75), (0, 1.00)],
-    "aggr": [(85, 0.00), (75, 0.25), (65, 0.50), (0, 1.00)],
-    "aggr_deep": [(85, 0.00), (75, 0.15), (65, 0.35), (0, 1.00)],
-    "aggr_soft": [(85, 0.10), (75, 0.35), (65, 0.65), (0, 1.00)],
-    "boil_only": [(85, 0.00), (0, 1.00)],
-    "no_boil": [(85, 0.25), (75, 0.25), (65, 0.50), (0, 1.00)],
-    "step_up": [(90, 0.00), (80, 0.25), (70, 0.50), (0, 1.00)],
-    "step_dn": [(80, 0.00), (70, 0.25), (60, 0.50), (0, 1.00)],
-}
+# ------------------------------------------------------------------ 候选温度仓位表 / 换算公式
+# 候选表与换算公式的权威定义在 rule.py（TABLES / CALIBS），此处只补报告说明。
+TABLES = R.TABLES
+CALIBS = R.CALIBS
 TABLE_DESC = {
     "full": "对照：恒 1.00，不做温度操作（纯等权恒持再平衡）",
     "base": "优化前基线：≥85→0.25 / 75–85→0.50 / 65–75→0.75 / <65→1.00",
@@ -66,6 +60,9 @@ TABLE_DESC = {
     "no_boil": "沸腾不清仓：≥85→0.25 / 75–85→0.25 / 65–75→0.50 / <65→1.00",
     "step_up": "阈值上移 +5：≥90→0.00 / 80–90→0.25 / 70–80→0.50 / <70→1.00",
     "step_dn": "阈值下移 −5：≥80→0.00 / 70–80→0.25 / 60–70→0.50 / <60→1.00",
+    "uniform5": "均分 5 档：0–20→1.00 / 20–40→0.75 / 40–60→0.50 / 60–80→0.25 / 80–100→0.00",
+    "uniform5_hi": "均分 5 档·更激进：0–20→1.00 / 20–40→0.75 / 40–60→0.50 / 60–80→0.00 / 80–100→0.00",
+    "uniform5_lo": "均分 5 档·更温和：0–20→1.00 / 20–40→1.00 / 40–60→0.75 / 60–80→0.50 / 80–100→0.25",
 }
 
 # ------------------------------------------------------------------ 23 因子族 × 46 参数变体
@@ -254,15 +251,16 @@ def build_series(raw: dict, res: dict) -> dict[str, dict[str, pd.Series]]:
     return out
 
 
-def temp_map(series_map: dict[str, pd.Series], sign: int, key: str, res: dict) -> dict[str, pd.Series]:
-    """单因子原始月度值 × sign -> 0–100 统一温度（36 月窗、最少 24 月）。"""
+def temp_map(series_map: dict[str, pd.Series], sign: int, key: str, res: dict,
+             calib: str = R.DEFAULT_CALIB) -> dict[str, pd.Series]:
+    """单因子原始月度值 × sign -> 0–100 温度（按命名换算公式 calib，36 月窗、最少 24 月）。"""
     out = {}
     for c in R.CODES:
-        v = series_map[c].astype(float) * sign
-        t = F13.calibrate_factor(v, +1, win=R.PCT_WIN, min_n=R.PCT_MIN_N)
+        v = series_map[c].astype(float)
+        t = F13.calibrate_by(v, sign, calib=calib, win=R.PCT_WIN, min_n=R.PCT_MIN_N)
         if key == "pb":
-            t = t.fillna(F13.calibrate_factor(res[c]["pe"].astype(float), +1,
-                                              win=R.PCT_WIN, min_n=R.PCT_MIN_N))
+            t = t.fillna(F13.calibrate_by(res[c]["pe"].astype(float), +1, calib=calib,
+                                          win=R.PCT_WIN, min_n=R.PCT_MIN_N))
         out[c] = t
     return out
 
@@ -275,25 +273,43 @@ def _step(t: float, table) -> float:
     return table[-1][1]
 
 
+def _coef_matrix(Tarr: np.ndarray, table) -> np.ndarray:
+    """温度矩阵 -> 仓位系数矩阵（逐元素等价 _step）。"""
+    los = np.array([lo for lo, _ in table], dtype=float)
+    ms = np.array([m for _, m in table], dtype=float)
+    order = np.argsort(los)
+    los_s, ms_s = los[order], ms[order]
+    idx = np.searchsorted(los_s, Tarr, side="right") - 1
+    return ms_s[np.clip(idx, 0, len(los_s) - 1)]
+
+
 def simulate_table(Rdf: pd.DataFrame, T: pd.DataFrame, table,
                    cost: float = R.COST, cash_y: float = R.CASH_Y) -> pd.Series:
     idx = Rdf.index.intersection(T.index).sort_values()
-    w_prev = pd.Series(0.0, index=Rdf.columns)
+    n = len(idx)
+    if n < 2:
+        s = pd.Series([1.0] * n, index=idx)
+        s.attrs.update(turnover=np.nan, exposure=np.nan)
+        return s
+    Rm = Rdf.loc[idx].to_numpy(dtype=float)
+    coef = _coef_matrix(T.loc[idx].to_numpy(dtype=float), table) / float(T.shape[1])
+    W = pd.DataFrame(coef, index=idx, columns=T.columns).reindex(
+        columns=Rdf.columns).fillna(0.0).to_numpy(dtype=float)
+    r = Rm[1:] / Rm[:-1] - 1.0
+    w_prev = np.zeros(Rdf.shape[1])
     eq = 1.0
-    curve, tos, exps = [(idx[0], 1.0)], [], []
-    for i in range(len(idx) - 1):
-        t, t2 = idx[i], idx[i + 1]
-        m = np.array([_step(float(x), table) for x in T.loc[t].values], dtype=float)
-        w = pd.Series(m / len(m), index=T.columns).reindex(Rdf.columns).fillna(0.0)
-        r = Rdf.loc[t2] / Rdf.loc[t] - 1.0
+    eqs = [1.0]
+    tos, exps = [], []
+    for i in range(n - 1):
+        w = W[i]
         cash_w = 1.0 - float(w.sum())
-        to = 0.5 * float((w - w_prev).abs().sum())
-        eq *= (1.0 - cost * to) * (1.0 + float((w * r).sum()) + cash_w * cash_y / 12.0)
+        to = 0.5 * float(np.abs(w - w_prev).sum())
+        eq *= (1.0 - cost * to) * (1.0 + float(np.dot(w, r[i])) + cash_w * cash_y / 12.0)
         w_prev = w
-        curve.append((t2, eq))
+        eqs.append(eq)
         tos.append(to)
         exps.append(float(w.sum()))
-    s = pd.Series(dict(curve)).sort_index()
+    s = pd.Series(eqs, index=idx)
     s.attrs.update(turnover=float(np.mean(tos)), exposure=float(np.mean(exps)))
     return s
 
@@ -384,21 +400,27 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
     L += ["", "## 0. 前提规则与选型口径", ""]
     L.append("**前提规则（2026-12-23）**：「每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位转温度再查这张表」")
     L.append("")
-    L.append("- 第 1 层 `calibrate_factor`：逐（标的 × 因子）按自身 36 月分位 → 0–100 统一温度（现状已具备）；")
-    L.append("- 第 2 层：每个因子族一张自己的温度→仓位表（`rule.POS_MULT_BY_FACTOR`），"
+    L.append("- 第 1 层换算公式（`rule.CALIBS`，逐因子可不同）：把因子原始值按 `sign` 翻向后转 0–100 温度；")
+    L.append("- 第 2 层温度→仓位表（`rule.TABLES` / `rule.POS_MULT_BY_FACTOR`）：每个因子选一张自己的表，"
              "策略内所有标的共用该表；第 1 层产物 `T_f` 查该表得仓位系数。")
     L.append("")
-    L.append("候选表（9 张阶梯表，与 `rule.POS_MULT` 同结构）：")
+    L.append("候选换算公式（第 1 层，兼容原 RULES.md:55-57 口径并扩展，均 36 月窗、最少 24 月）：")
+    L.append("")
+    L.append(_md_table(["换算公式", "说明"],
+                       [[k, v["desc"]] for k, v in CALIBS.items()]))
+    L.append("")
+    L.append("候选表（第 2 层，12 张：9 张 65/75/85 阶梯表 + 3 张均分 5 档表，与 `rule.TABLES` 一致）：")
     L.append("")
     L.append(_md_table(["表名", "温度→仓位", "说明"],
                        [[k, _fmt_table(TABLES[k]), TABLE_DESC[k]] for k in TABLES]))
     L.append("")
-    L.append("**选型规则**：对每个参数变体在 9 张候选表上按三样本 §11 路径 A/B 判定；"
+    L.append(f"**选型规则**：对每个参数变体在「{len(CALIBS)} 换算公式 × {len(TABLES)} 候选表」"
+             f"的 {len(CALIBS) * len(TABLES)} 个组合上按三样本 §11 路径 A/B 判定；"
              "先取 §11 通过样本数最多，再取三样本平均 ΔSharpe 最高，再取平均年化超额最高；"
-             "若无「§11 有效且平均 ΔSharpe > 0」的表，回落 `full`（恒 1.00），"
-             "即该因子没有可用的温度仓位表，不做温度操作。")
+             f"若无「§11 有效且平均 ΔSharpe > 0」的组合，回落 `{R.DEFAULT_CALIB}` + `full`（恒 1.00），"
+             "即该因子没有可用的温度换算/仓位表，不做温度操作。")
     L.append("")
-    L += ["", "## 1. 23 个因子族最佳温度仓位表（按代表参数选型）", ""]
+    L += ["", "## 1. 23 个因子族最佳组合（按代表参数选型）", ""]
     L.append("代表参数与 RULES.md §5.1 一致（按 aggr 口径 ΔSharpe 最高者）；"
              "路径顺序 A股4 / 含港股5 / 基金7。")
     L.append("")
@@ -408,7 +430,7 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
         a = b["agg"]
         rep = b["rep"]
         rows.append([
-            f"{FAMILY_LABEL[fam]} `{fam}`", f"`{rep}`",
+            f"{FAMILY_LABEL[fam]} `{fam}`", f"`{rep}`", f"`{b['calib']}`",
             b["table"] if b["table"] != "full" else "full（回落）",
             _fmt_table(b["table_def"]),
             _fmt(a["excess_cagr"], 2, True) + "pp",
@@ -417,12 +439,12 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
             f"{a['exposure']*100:.0f}%",
             f"{a['n_valid']}/3", a["paths"],
         ])
-    L.append(_md_table(["因子族", "代表参数", "最佳表", "温度→仓位", "平均年化超额",
+    L.append(_md_table(["因子族", "代表参数", "换算公式", "最佳表", "温度→仓位", "平均年化超额",
                         "平均ΔSharpe", "平均回撤改善", "平均仓位", "§11", "路径"], rows))
     L.append("")
-    L.append("> `full（回落）` 表示该因子在所有候选表上都没有 §11 有效且正增益的方案，"
-             "最佳温度仓位表即「恒 1.00、不做温度操作」。")
-    L += ["", "## 2. 当前代码 6 个面板因子的最佳温度仓位表", ""]
+    L.append("> `full（回落）` 表示该因子在所有换算公式 × 候选表组合上都没有 §11 有效且正增益的方案，"
+             "最佳组合即「T65 + 恒 1.00、不做温度操作」。")
+    L += ["", "## 2. 当前代码 6 个面板因子的最佳组合", ""]
     L.append("`rule.FACTORS` 实际使用 6 个面板因子参数；它们与 §1「代表参数」可能不同"
              "（如股息率族代表为 `dy_chg`，面板用 `dy` 水平），因此单列对照：")
     L.append("")
@@ -431,7 +453,8 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
         b = panel_best[f]
         a = b["agg"]
         rows.append([
-            f"{R.LABEL[f]} `{f}`", b["table"] if b["table"] != "full" else "full（回落）",
+            f"{R.LABEL[f]} `{f}`", f"`{b['calib']}`",
+            b["table"] if b["table"] != "full" else "full（回落）",
             _fmt_table(b["table_def"]),
             _fmt(a["excess_cagr"], 2, True) + "pp",
             _fmt(a["d_sharpe"], 3, True),
@@ -439,9 +462,9 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
             f"{a['exposure']*100:.0f}%",
             f"{a['n_valid']}/3", a["paths"],
         ])
-    L.append(_md_table(["面板因子", "最佳表", "温度→仓位", "平均年化超额", "平均ΔSharpe",
+    L.append(_md_table(["面板因子", "换算公式", "最佳表", "温度→仓位", "平均年化超额", "平均ΔSharpe",
                         "平均回撤改善", "平均仓位", "§11", "路径"], rows))
-    L += ["", "## 3. 全部 46 个参数变体的最佳温度仓位表", ""]
+    L += ["", "## 3. 全部 46 个参数变体的最佳组合", ""]
     L.append("按三样本平均 ΔSharpe 降序；`★` 为因子族代表参数。")
     L.append("")
     ranked = sorted(VARIANTS, key=lambda x: -(best[x[0]]["agg"]["d_sharpe"]))
@@ -452,42 +475,57 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
         star = "★" if REP[fam] == key else ""
         rows.append([
             f"{star}`{key}`", f"{FAMILY_LABEL[fam]}", sign and ("+1" if sign > 0 else "−1"),
-            b["table"] if b["table"] != "full" else "full（回落）",
+            f"`{b['calib']}`", b["table"] if b["table"] != "full" else "full（回落）",
             _fmt(a["excess_cagr"], 2, True) + "pp",
             _fmt(a["d_sharpe"], 3, True),
             _fmt(a["mdd_gain"], 2, True) + "pp",
             f"{a['exposure']*100:.0f}%",
             f"{a['n_valid']}/3", a["paths"],
         ])
-    L.append(_md_table(["变体", "因子族", "方向", "最佳表", "平均年化超额", "平均ΔSharpe",
+    L.append(_md_table(["变体", "因子族", "方向", "换算公式", "最佳表", "平均年化超额", "平均ΔSharpe",
                         "平均回撤改善", "平均仓位", "§11", "路径"], rows))
-    L += ["", "## 4. 各因子族代表参数的 9 张候选表 ΔSharpe 网格", ""]
-    L.append("三样本平均 ΔSharpe；括号为该表 §11 通过数。用于核对「最佳表」是否显著优于 aggr/其它表。")
-    L.append("")
-    headers = ["因子族（代表参数）"] + list(TABLES)
-    rows = []
-    for fam in FAMILY_ORDER:
-        rep = REP[fam]
-        cells = [f"{FAMILY_LABEL[fam]} (`{rep}`)"]
-        for tn in TABLES:
-            a = grid[rep][tn]
-            cells.append(f"{_fmt(a['d_sharpe'], 3, True)} ({a['n_valid']}/3)")
-        rows.append(cells)
-    L.append(_md_table(headers, rows))
+    L += ["", "## 4. 各因子族代表参数的 12 张候选表 ΔSharpe 网格（按换算公式）", ""]
+    L.append("三样本平均 ΔSharpe；括号为该组合 §11 通过数。用于核对「最佳组合」是否显著优于其它组合。")
+    for calib in CALIBS:
+        L += ["", f"### 4.{list(CALIBS).index(calib) + 1} 换算公式 `{calib}`", ""]
+        headers = ["因子族（代表参数）"] + list(TABLES)
+        rows = []
+        for fam in FAMILY_ORDER:
+            rep = REP[fam]
+            cells = [f"{FAMILY_LABEL[fam]} (`{rep}`)"]
+            for tn in TABLES:
+                a = grid[rep][calib][tn]
+                cells.append(f"{_fmt(a['d_sharpe'], 3, True)} ({a['n_valid']}/3)")
+            rows.append(cells)
+        L.append(_md_table(headers, rows))
+
+    calib_cnt = {c: sum(1 for b in best.values() if b["calib"] == c) for c in CALIBS}
+    table_cnt = {t: sum(1 for b in best.values() if b["table"] == t) for t in TABLES}
+    non_default = [f"`{k}`={b['calib']}+{b['table']}" for k, b in best.items()
+                   if b["calib"] != R.DEFAULT_CALIB]
+    uni_used = [f"{FAMILY_LABEL[b['family']]}(`{k}`)" for k, b in best.items()
+                if b["table"].startswith("uniform5")]
     L += ["", "## 5. 结论与纪律", ""]
-    L.append("1. **按因子分档确实比全局一张表更合理**：强动量/趋势类（`mom12`、`dev250`、`cpi_yoy`、"
-             "`rsi6`、`dy_chg`、`pos52`、`amt_chg`）在较重减仓表（`aggr_deep` / `boil_only` / "
-             "`step_dn`）上最优或同平台；弱/负增益因子（`vol20`、`vix`、`dy` 水平、`spread` 水平、"
-             "`ratio`、`pe_chg`、`dfii10`）无 §11 有效正增益表，最佳表回落 `full`（不做温度操作），"
-             "避免其在全局 aggr 下凭空付出踏空/换手成本。")
-    L.append("2. **最佳表多为平台内差异**：多个因子族上 `aggr` / `aggr_deep` / `step_dn` / `boil_only` "
-             "的 ΔSharpe 差距在 0.01 量级（如 `dev250` 的 3/3 表里 `aggr_deep` +0.280 vs `aggr` +0.279），"
-             "属于平台噪声；选型规则先看 §11 通过样本数再看 ΔSharpe，未追求小数点后的最优。")
-    L.append("3. **落地方式**：`rule.py` 新增 `TABLES` 与 `POS_MULT_BY_FACTOR`（键=参数变体），"
-             "`rule.pos_mult(temp, factor=...)` 查该因子自己的表；`_engine.mult/target_weights/simulate` "
-             "支持 `factor` 参数；未传 `factor` 时仍走全局 `POS_MULT`（aggr），旧调用不受影响。")
-    L.append("4. **纪律**：2024–2026 为红利上涨市，且逐因子选表存在多重比较/过拟合风险；"
-             "按 AGENTS.md §9 / §11，以上为研究结论，不构成上板、每日调度或替代手动授权的依据。")
+    L.append("1. **换算公式确实逐因子不同**：46 个参数变体中共 "
+             + "、".join(f"`{c}` {n} 个" for c, n in calib_cnt.items())
+             + "；非默认 `T65` 的变体："
+             + ("、".join(non_default) if non_default else "无") + "。"
+             "换算公式与仓位表是两层独立解码，同一套 65/75/85 刻度并非所有因子的最优解。")
+    L.append("2. **均分 5 档表已纳入候选**：`uniform5`（0–20→1.00 / 20–40→0.75 / "
+             "40–60→0.50 / 60–80→0.25 / 80–100→0.00）及 `uniform5_hi` / `uniform5_lo` 与 9 张阶梯表"
+             "同台选型；被选中的变体："
+             + ("、".join(uni_used) if uni_used else "无") + "。"
+             "表选择分布：" + "、".join(f"`{t}` {n}" for t, n in table_cnt.items() if n) + "。")
+    L.append("3. **平台噪声与过拟合提醒**：多个组合的 ΔSharpe 差距在 0.01 量级，"
+             "选型规则先看 §11 通过样本数、再看 ΔSharpe / 年化超额，未追求小数点后的最优；"
+             f"候选组合共 {len(CALIBS) * len(TABLES)} 个/变体，2024–2026 为红利上涨市，"
+             "存在多重比较风险。")
+    L.append("4. **落地方式**：`rule.py` 的 `TABLES`（12 张，含 `uniform5*`）与 `CALIBS`（3 种换算公式）"
+             "为权威定义，`BEST_CALIB` / `BEST_TABLE` / `POS_MULT_BY_FACTOR` / `CALIB_BY_FACTOR`"
+             "记录每个变体选中的组合；`_factors.calibrate_by(series, sign, calib)` 按命名换算公式算温度、"
+             "`rule.pos_mult(temp, factor=...)` 查该因子自己的表；未传 `factor` 时仍走全局 `POS_MULT`（aggr），"
+             "旧调用不受影响。")
+    L.append("5. **纪律**：按 AGENTS.md §9 / §11，以上为研究结论，不构成上板、每日调度或替代手动授权的依据。")
     return "\n".join(L) + "\n"
 
 
@@ -501,29 +539,37 @@ def main():
 
     grid, recs_cache, best = {}, {}, {}
     for key, fam, _lab, sign in VARIANTS:
-        Tmap = temp_map(series_all[key], sign, key, res)
-        for tn, table in TABLES.items():
-            recs = []
+        grid[key] = {}
+        for calib in CALIBS:
+            grid[key][calib] = {}
+            Tmap = temp_map(series_all[key], sign, key, res, calib=calib)
+            sample_T = []
             for name, codes, _knd, _desc in R.SAMPLES:
                 Rdf = sample_R[name]
                 T = pd.DataFrame({c: Tmap[c] for c in codes})
                 common = T.dropna(how="any").index.intersection(
                     Rdf.dropna(how="any").index).sort_values()
-                recs.append(eval_table(Rdf.loc[common], T.loc[common], table))
-            grid.setdefault(key, {})[tn] = agg_of(recs)
-            recs_cache[(key, tn)] = recs
-        cands = [(tn, grid[key][tn]) for tn in TABLES
-                 if grid[key][tn]["n_valid"] >= 1 and grid[key][tn]["d_sharpe"] > 0]
+                sample_T.append((Rdf.loc[common], T.loc[common]))
+            for tn, table in TABLES.items():
+                recs = [eval_table(Rdf_s, T_s, table) for Rdf_s, T_s in sample_T]
+                grid[key][calib][tn] = agg_of(recs)
+                recs_cache[(key, calib, tn)] = recs
+        cands = [(calib, tn, grid[key][calib][tn])
+                 for calib in CALIBS for tn in TABLES
+                 if grid[key][calib][tn]["n_valid"] >= 1
+                 and grid[key][calib][tn]["d_sharpe"] > 0]
         if cands:
-            bname, bagg = max(cands, key=lambda x: (x[1]["n_valid"], x[1]["d_sharpe"],
-                                                    x[1]["excess_cagr"]))
+            bcal, bname, bagg = max(cands, key=lambda x: (x[2]["n_valid"], x[2]["d_sharpe"],
+                                                          x[2]["excess_cagr"]))
             reason = "§11 有效且平均 ΔSharpe > 0"
         else:
-            bname, bagg = "full", grid[key]["full"]
-            reason = "无 §11 有效正增益表，回落 full（不做温度操作）"
-        best[key] = dict(family=fam, label=_lab, sign=sign, table=bname,
+            bcal, bname = R.DEFAULT_CALIB, "full"
+            bagg = grid[key][bcal][bname]
+            reason = "无 §11 有效正增益组合，回落 T65 + full（不做温度操作）"
+        best[key] = dict(family=fam, label=_lab, sign=sign, calib=bcal,
+                         calib_desc=CALIBS[bcal]["desc"], table=bname,
                          table_def=TABLES[bname], agg=bagg, reason=reason,
-                         samples=recs_cache[(key, bname)])
+                         samples=recs_cache[(key, bcal, bname)])
 
     family_best = {}
     for fam in FAMILY_ORDER:
@@ -537,7 +583,11 @@ def main():
         fh.write(build_report(raw, best, family_best, panel_best, grid))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
                rule="每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位转温度再查这张表",
-               selection="§11 n_valid -> avg d_sharpe -> excess_cagr; 无有效正增益表回落 full",
+               selection="逐因子联合选型：3 换算公式 × 12 候选表；§11 n_valid -> avg d_sharpe -> "
+                         "excess_cagr；无有效正增益组合回落 T65 + full",
+               calibs={k: dict(desc=v["desc"],
+                               targets=list(v["targets"]) if v["targets"] else None)
+                       for k, v in CALIBS.items()},
                candidates={k: dict(table=v, desc=TABLE_DESC[k]) for k, v in TABLES.items()},
                variants={k: VARIANT_META[k] for k, _, _, _ in VARIANTS},
                rep=REP, family_order=FAMILY_ORDER,
@@ -553,11 +603,12 @@ def main():
               encoding="utf-8", newline="\n") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1, default=float)
 
-    print("[per_factor_table] 23 因子族 / 46 参数变体 × 9 候选表 × 3 样本 -> _per_factor_table.md")
+    print(f"[per_factor_table] 23 因子族 / 46 参数变体 × {len(CALIBS)} 换算公式 × "
+          f"{len(TABLES)} 候选表 × 3 样本 -> _per_factor_table.md")
     for fam in FAMILY_ORDER:
         b = family_best[fam]
         a = b["agg"]
-        print(f"  {fam:12s} rep={b['rep']:12s} best={b['table']:9s} "
+        print(f"  {fam:12s} rep={b['rep']:12s} calib={b['calib']:4s} best={b['table']:11s} "
               f"dS={a['d_sharpe']:+.3f} ex={a['excess_cagr']:+.2f}pp "
               f"§11 {a['n_valid']}/3 {a['paths']}")
 

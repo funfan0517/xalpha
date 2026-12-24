@@ -1,4 +1,4 @@
-# V20 · ER 自适应波动层（第三类 A 股行业主题 31 只 ETF · 日频 · 无涨跌方向 · 连续仓位）
+# V20 · ER 自适应波动层（31 只行业 ETF + 21 条真实指数 · 日频 · 无涨跌方向 · 连续仓位）
 
 > **来源**：`strategies/vol_legs/v10_vol_layer/` 的整套副本，2026-12-16 按用户要求复制进
 > `tech_indicators` 家族，编号 V20。**唯一改动是标的池与数据来源**（规则、阈值、死区、时序、
@@ -6,10 +6,17 @@
 >
 > | 项 | v10_vol_layer（源） | v20_vol_layer（本变种） |
 > |---|---|---|
-> | 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/reference/_universe.md` **第三类「A股行业主题」31 只场内 ETF** |
-> | 价格 | 真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
-> | 刷新 | `_idxcache` / `refresh_global_index` | 家族 `data/tools/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
-> | 逐标的 TV 覆盖 | 七腿已标定 | 2026-12-16 用户授权落地 22 只通过档（见 `vol_layer.TV_BY_LEG` 与 §0.1），其余 9 只用全局 20%/10% |
+> | 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `rule.LEG_ORDER` = 第三类 **31 只场内 ETF** + 2026-12-24 接入的第一/二类 **21 条真实指数** = **52 只**（派生自 `data/reference/_universe.md`） |
+> | 价格 | 真实指数收盘（美元指数 / 黄金 518880） | 原 31 只 = **场内 ETF 前复权收盘**（`_long_klines.json`）；新增 21 只 = **真实指数收盘**（`index_data.py` → `data/market/_universe_index_klines.json`，**信号用真实指数计算**） |
+> | 刷新 | `_idxcache` / `refresh_global_index` | 两路：ETF 走家族 `_refresh_data.py::ensure_fresh()`；真实指数走 `index_data.py::refresh()`；均按 `_market_clock.py` 只写已收盘 bar |
+> | 逐标的 TV 覆盖 | 七腿已标定 | 2026-12-16 用户授权落地 22 只 ETF 通过档（见 `vol_layer.TV_BY_LEG` 与 §0.1），其余 9 只 ETF + 新增 21 只真实指数用全局 20%/10% |
+>
+> **2026-12-24 新标的接入（用户指令）**：第一大类 101–113（13 只）与第二大类 201–210
+> 除去 211–213（主动无跟踪指数）、203/204（标普等权总回报指数无免费直连日频历史源，
+> 用户决定严格保持真实指数口径、不引入 ETF 代理）共 **21 只**，按 `_universe.md`「指数代码」
+> 列取真实指数算 ER/vol 信号，执行走场外基金 `off_code`（有场内代理者另记 `inner`）。
+> 数据源：中证指数官网（12 条）、新浪 A 股/港股/环球指数（7 条）、腾讯 fqkline + 东财回退（2 条，
+> 首次由 `_idxcache` 真实指数库播种历史）；详细代码映射见 `index_data.SOURCES`。
 >
 > **本变种只做逐标的回测，不做组合层**（无组合净值、无跨标的等权对照）。读数以
 > `backtest/_v20_vol_layer_bt.md` 的逐标的表为准。按 §9 本变种 `daily.enabled=false`，
@@ -26,7 +33,7 @@
 ### 0.1 设计
 
 **核心公式：`仓位 = min(1, TV(ER) / vol20)`** —— 不判涨跌，只决定露多少。参数权威源
-`vol_layer.py` 顶部常量（`params()` 打包）；`POOL = rule.LEG_ORDER`（本池 = 31 只 ETF），逐标的独立。
+`vol_layer.py` 顶部常量（`params()` 打包）；`POOL = rule.LEG_ORDER`（本池 = 31 只 ETF + 21 条真实指数 = 52 只），逐标的独立。
 
 "自适应"只有两处：
 
@@ -69,9 +76,9 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 ### 0.2 应用到新标的的步骤
 
 **1. 接入数据**（唯一的硬性代码改动）
-- 池来自 `../_pool.py`（`data/reference/_universe.md` 第三类），改池只改 `_universe.md`，代码不放硬编码。
-- 价格走 `data.py::series_for_leg()` 读家族 `_long_klines.json`；新标的须在该库有前复权收盘
-  （跑 `python data/tools/_refresh_data.py --full` 或本目录 `data.py --refresh`）。
+- 池来自 `rule.py`（由 `_pool.py` 第三类 + `_universe.md` 第一/二类真实指数派生），改池只改 `_universe.md`，代码不放硬编码。
+- 价格走 `data.py::series_for_leg()` 分派：第三类 ETF 读家族 `_long_klines.json`；第一/二类 21 只读
+  `index_data.py` → `data/market/_universe_index_klines.json`（真实指数收盘，跑 `index_data.py --refresh` 或 `data.py --refresh`）。
 - 核心 `vol_layer.py` 无需改：`POOL = rule.LEG_ORDER` 自动纳入回测与日报。自检 `python vol_layer.py`。
 
 **2. 标定两档 TV**（唯一的研究工作）
@@ -93,7 +100,7 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 | 环节 | 规则 |
 |---|---|
 | 涨跌方向 | **没有** —— ER 只判路径效率，不判多空 |
-| 风险预算 TV | ER(20) ≥ 0.40 → 趋势态；≤ 0.30 → 震荡态；中间维持（滞回）。全局 **20% / 10%**，`TV_BY_LEG` 待标定 |
+| 风险预算 TV | ER(20) ≥ 0.40 → 趋势态；≤ 0.30 → 震荡态；中间维持（滞回）。全局 **20% / 10%**，22 只 ETF 逐标的覆盖见 `vol_layer.TV_BY_LEG` |
 | 仓位 | `min(1, TV(ER) / vol20)`，不加杠杆、下限 0 |
 | 波动率 | 20 日收益标准差 × √252，**每只标的各算各的** |
 | 死区 | 幅度 `|Δ仓位| < 10pp` 不动手；时间距上次调仓 < 5 交易日不动手（暂定） |
@@ -105,7 +112,7 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 
 ## 2. 回测结果
 
-`backtest/_v20_vol_layer_bt.md` / `.jsonl`：31 只 ETF × 17 档（默认 ER10/20 + 固定 TV / ER5/15 /
+`backtest/_v20_vol_layer_bt.md` / `.jsonl`：52 只（31 ETF + 21 真实指数）× 17 档（默认 ER10/20 + 固定 TV / ER5/15 /
 死区与 vol 窗口敏感性 / 月末 / 0.6% 摩擦）逐标的表，含 5 条硬断言。当前 **5/5 通过**：
 
 | 检查 | 结果 |
@@ -116,8 +123,9 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 | 只用「当日之前」的信号重算，仓位不变（抽样 12 点 · 无前视） | ✅ |
 | 缩仓日恒有 仓位 × vol20 == TV(ER)（全局 20%/10%，逐标的覆盖空，误差 < 1e-9） | ✅ |
 
-> 样本起点按每只 ETF 自身最长可用历史（行业主题 ETF 普遍晚于宽基，卫星 ETF 仅约 1.6 年）；
-> 跨标的绝对值不可直接比。默认档是照搬 V10 的**未标定起点**，不是本池最优。
+> 样本起点按每只标的自身最长可用历史（行业主题 ETF 普遍晚于宽基，卫星 ETF 仅约 1.6 年；
+> 新增真实指数中英国富时100 / 德国DAX / 日经225 免费日频源仅约 4 年）；跨标的绝对值不可直接比。
+> 22 只 ETF 默认档已按 §0.2 标定，其余 9 只 ETF + 新增 21 只真实指数沿用全局 20%/10%。
 
 ## 3. 每日操作
 
@@ -141,18 +149,20 @@ python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refres
    而家族其余变种统一 `_cost.py`（365 日历日、夏普 rf=0、单边 5bp）。**数字不与其它
    tech_indicators 变种横比**；若要并入家族横比，需单独重算成本/年化口径。
 7. **标定与过拟合边界**：22 只逐标的档来自 §0.2 网格内样本（全样本夏普差最大者），
-   9 只未通过者维持全局 20%/10%。行业 ETF 样本起点参差（卫星仅 1.6 年），
+   9 只未通过 ETF + 新增 21 只真实指数维持全局 20%/10%。行业 ETF 样本起点参差（卫星仅 1.6 年），
    短样本标的的档位稳定性低；`reopt` 复扫新增 0 对仅证明**这 35 对网格内**局部最优，
    不等于样本外有效。本变种不单独出卡（仅前五挂入板块5 卡片），产物为机械研究输出，非投资建议。
 
 ## 5. 运行
 
 ```powershell
-python strategies/tech_indicators/v20_vol_layer/vol_layer.py                        # 自检（31 只逐标的）
+python strategies/tech_indicators/v20_vol_layer/rule.py                             # 池自检（31 ETF + 21 真实指数）
+python strategies/tech_indicators/v20_vol_layer/index_data.py --refresh             # 刷新 21 条真实指数
+python strategies/tech_indicators/v20_vol_layer/vol_layer.py                        # 自检（52 只逐标的）
 python strategies/tech_indicators/v20_vol_layer/backtest.py                         # 逐标的回测 + 5 断言
-python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py                # 每日（刷新）
+python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py                # 每日（刷新两路）
 python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refresh   # 每日（离线）
-python strategies/tech_indicators/v20_vol_layer/data.py --refresh                   # 刷新行情库
+python strategies/tech_indicators/v20_vol_layer/data.py --refresh                   # 刷新两路行情库
 python strategies/tech_indicators/v20_vol_layer/research/plot/_plot_vl.py           # 图（全池 / --leg 指定）
 ```
 

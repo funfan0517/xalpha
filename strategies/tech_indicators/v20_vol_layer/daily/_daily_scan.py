@@ -2,8 +2,9 @@
 """技术指标家族 · V20（ER 自适应波动层）· 每日操作。
 
 **来源**：`strategies/vol_legs/v10_vol_layer/daily/_daily_scan.py` 的副本
-（2026-12-16 复制进家族）。池 = `../_pool.py` 第三类 A 股行业主题 31 只 ETF，
-价格 = 家族共享 `data/market/_long_klines.json` 前复权收盘。
+（2026-12-16 复制进家族）。池 = 第三类 31 只 ETF（`_long_klines.json` 前复权收盘）
+ + 2026-12-24 接入的第一/二类 21 条真实指数（`index_data.py` →
+`_universe_index_klines.json`，信号用真实指数计算，执行走场外基金）。
 
 流程：
 1. **先刷新数据**：走家族 `data/tools/_refresh_data.py::ensure_fresh()`（只写已收盘 bar）；
@@ -79,6 +80,7 @@ def leg_view(leg, refreshed, fails):
     return dict(
         leg=leg, name=cfg["name"], band=float(cfg["band"]),
         exec=cfg["exec"], exec_name=cfg["exec_name"], signal=cfg["idx"],
+        signal_src=cfg.get("signal", "etf_close"), venue=cfg.get("venue", "场内"),
         nav_date=nav_date, sig_date=d_sig.date().isoformat(),
         nav=float(nav.iloc[-1]), close=float(sig.iloc[-1]),
         vol=v, tv=tv_now, er_fast=er_now, gate=gate_now, scale=tv_now / v,
@@ -103,8 +105,12 @@ def _fresh(leg, refreshed, fails, data_date=None):
         return f"⚠️行情刷新失败({leg})，用缓存"
     if not refreshed:
         return "·未刷新(本地缓存)"
-    import _refresh_data  # noqa: PLC0415  data/tools 已在 sys.path（vl.vdata 引入）
-    exp = _refresh_data.expected_closed()
+    if leg in vl.rule.INDEX_ORDER:
+        import index_data  # noqa: PLC0415  真实指数按所属市场的收盘时刻判新鲜度
+        exp = index_data.expected_closed(leg)
+    else:
+        import _refresh_data  # noqa: PLC0415  data/tools 已在 sys.path（vl.vdata 引入）
+        exp = _refresh_data.expected_closed()
     if data_date and data_date < exp:
         return f"⚠️陈旧({data_date}，基准 {exp})"
     return "✅已刷新"
@@ -146,10 +152,10 @@ def main():
 
     L = [
         f"# 技术指标家族 · V20（ER 自适应波动层）· 每日操作（{last_date}）",
-        f"> 池 = **第三类 A 股行业主题 {len(vl.POOL)} 只 ETF**（`../_pool.py`）；"
-        f"{vl.vdata.us_signal_exec_desc()}。",
+        f"> 池 = **第三类 {len(vl.rule.ETF_ORDER)} 只 ETF + 第一/二类 {len(vl.rule.INDEX_ORDER)} 条真实指数**"
+        f" = {len(vl.POOL)} 只（`rule.py`）；{vl.vdata.us_signal_exec_desc()}。",
         f"> 规则：`仓位 = min(1, TV(ER) / vol{vl.VOL_WIN})`；ER(20) 趋势态 TV {vl.TV:.0%} / "
-        f"震荡态 TV {vl.TV_LOW:.0%}（{len(vl.TV_BY_LEG)} 只逐标的覆盖，未列用全局两档），**无涨跌方向判断**（永远做多，只调深度）；"
+        f"震荡态 TV {vl.TV_LOW:.0%}（{len(vl.TV_BY_LEG)} 只 ETF 逐标的覆盖，其余含新增 21 只用全局两档），**无涨跌方向判断**（永远做多，只调深度）；"
         f"日频 · 幅度死区 {vl.DEAD:.0%} + 时间死区 {vl.DEAD_DAYS} 日（暂定） · "
         f"单边成本 {vl.COST:.1%} · 空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。",
         "> 成交：信号日收盘决策 → **次一交易日收盘成交**。",
@@ -210,13 +216,14 @@ def main():
         "",
         "## 逐标的读数",
         "",
-        "| 标的 | 执行代码 | 数据日 | 价格 | 信号代码 | 信号日 | 信号收盘 | 目标带 | 折合 pp |",
-        "|---|---|---|---:|---|---|---:|---:|---:|",
+        "| 标的 | 执行代码 | 数据日 | 价格 | 信号源 | 信号代码 | 信号日 | 信号收盘 | 目标带 | 折合 pp |",
+        "|---|---|---|---:|---|---|---|---:|---:|---:|",
     ]
     for r in rows:
         nm = f"**★ {r['name']}**" if r["top5"] else r["name"]
+        src = "真实指数" if r["signal_src"] == "index" else "ETF收盘"
         L.append(f"| {nm} | `{r['exec']}` {r['exec_name']} | {r['nav_date']} | "
-                 f"{r['nav']:.4f} | `{r['signal']}` | {r['sig_date']} | {r['close']:.3f} | "
+                 f"{r['nav']:.4f} | {src} | `{r['signal']}` | {r['sig_date']} | {r['close']:.3f} | "
                  f"{r['band']:g}pp | {r['state'] * r['band']:.2f} |")
     L += [
         "",
@@ -244,8 +251,9 @@ def main():
         "- **它治急跌**：波动率短期爆表时仓位自动降下来 —— 不需要判断涨跌方向。",
         "- **换手不低**：默认 D 档已用 5 日时间死区压过一轮，但仍高于固定 TV；"
         "0.6% 摩擦口径拖累见回测对应档位，怕摩擦就调宽幅度死区、关掉 ER。",
-        f"- **标定状态**：{len(vl.TV_BY_LEG)}/31 只已按 README §0.2 写入逐标的覆盖，"
-        f"其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只沿用全局 {vl.TV:.0%}/{vl.TV_LOW:.0%}；"
+        f"- **标定状态**：{len(vl.TV_BY_LEG)}/{len(vl.rule.ETF_ORDER)} 只 ETF 已按 README §0.2 "
+        f"写入逐标的覆盖，其余 {len(vl.POOL) - len(vl.TV_BY_LEG)} 只"
+        f"（含新增 {len(vl.rule.INDEX_ORDER)} 只真实指数）沿用全局 {vl.TV:.0%}/{vl.TV_LOW:.0%}；"
         "覆盖档见 `vol_layer.TV_BY_LEG`，样本外有效性需自行判断。",
         "- 与主策略的关系：本变种只管**每只标的分析露多少**，不改变组合层仓位带。",
         "",
@@ -262,7 +270,8 @@ def main():
                      "tv_by_leg": {k: list(v) for k, v in (vl.TV_BY_LEG or {}).items()},
                      "er_n": vl.ER_N, "er_hi": vl.ER_HI, "er_lo": vl.ER_LO,
                      "vol_win": vl.VOL_WIN, "dead": vl.DEAD, "dead_days": vl.DEAD_DAYS,
-                     "floor": vl.FLOOR, "trigger": vl.TRIGGER, "signal": "etf_close",
+                     "floor": vl.FLOOR, "trigger": vl.TRIGGER, "signal": "mixed",
+                     "n_etf": len(vl.rule.ETF_ORDER), "n_index": len(vl.rule.INDEX_ORDER),
                      "trade_at": "T+1 收盘", "cost": vl.COST,
                      "cash_annual": vl.CASH_ANNUAL, "gate": None},
             "summary": {"action": bool(act), "down": [r["leg"] for r in downs],

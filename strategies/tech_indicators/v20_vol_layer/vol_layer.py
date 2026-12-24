@@ -3,9 +3,11 @@
 
 **来源**：`strategies/vol_legs/v10_vol_layer/vol_layer.py` 的副本（2026-12-16 按用户要求
 复制进本家族，编号 V20）。规则本体逐字照搬 V10，**唯一改动是标的池与数据来源**：
-池 = `../_pool.py` 的第三类「A股行业主题」31 只场内 ETF，价格 = 家族共享
-`data/market/_long_klines.json` 的前复权收盘。2026-12-16 用户授权后按 README §0.2 步骤 2
-扫档，22 只通过档已写入 `TV_BY_LEG`，其余 9 只用全局 20%/10%。
+池 = 第三类「A股行业主题」31 只场内 ETF（价格 = `data/market/_long_klines.json` 前复权收盘）
+ + 2026-12-24 按用户要求接入的第一/二类 21 条**真实指数**（价格 = `index_data.py` →
+`data/market/_universe_index_klines.json`，按 `_universe.md` 指数代码，详见 `rule.py`）。
+2026-12-16 用户授权后按 README §0.2 步骤 2 扫档，22 只通过档已写入 `TV_BY_LEG`，
+其余 9 只 ETF 与新增 21 只真实指数均用全局 20%/10%。
 
 **回测只做逐标的，不做组合层**（`backtest.py` 无组合净值、无跨标的等权对照）。
 
@@ -16,7 +18,7 @@
 
 | 环节 | 规则 |
 |---|---|
-| 信号价 | 该标的**场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
+| 信号价 | 原 31 只 = **场内 ETF 前复权收盘**（`_long_klines.json`）；新增 21 只 = **真实指数收盘**（`_universe_index_klines.json`，信号用真实指数计算） |
 | 波动率 | `vol20` = 20 日收益标准差 × √252（**每只标的各算各的**） |
 | 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；逐标的覆盖当前为空 |
 | 状态门判据 | 默认门 = ER(20)：≥0.40 进、≤0.30 出、中间维持（滞回） |
@@ -83,10 +85,10 @@ if os.path.dirname(os.path.abspath(vdata.__file__)) != _HERE:
         f"请把本目录插到 sys.path[0]（或清 sys.modules 里的 'data'）再跑。")
 
 
-LABEL = "V20 ER 自适应波动层（第三类31只ETF · 逐标的两档 + 5日死区）"
+LABEL = "V20 ER 自适应波动层（31只ETF + 21条真实指数 · 逐标的两档 + 5日死区）"
 
 # ---------------------------------------------------------------- 1. 参数（唯一权威源）
-POOL = tuple(rule.LEG_ORDER)    # 策略标的池：家族第三类 A 股行业主题 31 只 ETF
+POOL = tuple(rule.LEG_ORDER)    # 策略标的池：第三类 31 只 ETF + 第一/二类 21 条真实指数
 ADAPTIVE = True                 # ER 切逐腿两档；False = 固定 TV（对照）
 TV = 0.20                       # 趋势态目标波动（年化）；2026-12-16 改回 20%（全池默认）
 TV_LOW = 0.10                   # 震荡态目标波动（年化）；2026-12-16 改回 10%（全池默认）
@@ -144,7 +146,7 @@ MA_WIN = 200                    # ma200 门：收盘 > N 日均线
 REG_WIN = 756                   # volreg 门：vol 的 N 日滚动中位（3 年）
 FLOOR = 0.0                     # 仓位下限（0 = 极端波动时可以完全空仓）
 TRIGGER = "daily"               # "daily" = 逐日重算（默认）; "month" = 月末定仓（对照）
-SIGNAL = "index"                # 唯一口径：真实指数（保留字段名以兼容 params()）
+SIGNAL = "mixed"                # 原 31 只 ETF 前复权收盘 + 新增 21 只真实指数收盘
 COST = 0.001                    # 单边成本（文档主口径 0.1%）
 CASH_ANNUAL = rule.CASH_ANNUAL  # 空仓计息（1.40%，与 v7/v8 同口径）
 
@@ -166,14 +168,15 @@ def params(**kw):
 
 # ---------------------------------------------------------------- 2. 数据
 def load_nav(leg, mode=None):
-    """该标的的价格序列：**场内 ETF 前复权收盘**（家族共享 `_long_klines.json`）。"""
+    """该标的的价格序列：31 只 ETF 前复权收盘 / 21 条真实指数收盘（`vdata.series_for_leg`）。"""
     return vdata.series_for_leg(leg).dropna()
 
 
 def load_signal(leg, as_of=None):
-    """信号口径：**场内 ETF 前复权收盘**，与 `load_nav()` 同源、同起点。
+    """信号口径：原 31 只 = ETF 前复权收盘；新增 21 只 = **真实指数收盘**，与 `load_nav()` 同源。
 
-    ⚠ 必须走 `vdata.series_for_leg()`（家族 `data/market/_long_klines.json`，15:05 前不写当日半成品 bar）。
+    ⚠ 统一走 `vdata.series_for_leg()` 分派（ETF 走 `_long_klines.json`，真实指数走
+    `index_data.py` → `_universe_index_klines.json`；两者都只写已收盘 bar）。
     缺库就报错，不降级到别的口径（AGENTS.md §7 fail-fast）。
 
     `as_of` 只保留 `<= as_of` 的观测 —— 前视检验靠它把「当时能看到的数据」真的截断掉。
@@ -185,7 +188,7 @@ def load_signal(leg, as_of=None):
 
 
 def signal_of(leg, p=None, as_of=None):
-    """信号价恒为该标的场内 ETF 前复权收盘（与回测价格同源），缺数据就报错。"""
+    """信号价 = 该标的真实指数收盘（新增 21 只）或 ETF 前复权收盘（原 31 只），缺数据就报错。"""
     return load_signal(leg, as_of=as_of)
 
 
@@ -553,7 +556,8 @@ def _self_check():
         kind = STATE_BY_LEG.get(k, STATE)
         hi_p, lo_p = tv_pair(k)
         tv_tag = f"TV{hi_p:.0%}/{lo_p:.0%}" + ("*" if k in (TV_BY_LEG or {}) else "")
-        print(f"{k} {rule.LEGS[k]['name']}: 净值 {nav.index[0].date()}~{nav.index[-1].date()} "
+        src = "IDX " if rule.LEGS[k].get("signal") == "index" else "ETF "
+        print(f"{src} {k} {rule.LEGS[k]['name']}: 净值 {nav.index[0].date()}~{nav.index[-1].date()} "
               f"n={len(nav)} · 当前 {st.iloc[-1]:.0%}（月末档 {st_m.iloc[-1]:.0%}）· "
               f"目标 {target_now(k):.0%} = min(1, {tv_now:.0%}/{v:.0%}) · "
               f"{kind} {'趋势态' if fast_now else '震荡态'} · {tv_tag} · "

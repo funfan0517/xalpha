@@ -1,20 +1,22 @@
 # -*- coding: utf-8 -*-
-"""V20 · 自适应波动层（参数权威源）· 标的 = tech_indicators 家族第三类 A 股行业主题 31 只 ETF。
+"""V20 · 自适应波动层（参数权威源）· 标的 = 第三类 31 只行业 ETF + 第一/二类 21 只真实指数。
 
 **来源**：`strategies/vol_legs/v10_vol_layer/` 的整套副本（2026-12-16 按用户要求复制进
-技术指标家族，编号 V20）。**唯一改动是标的池与数据来源**（其余规则、阈值、死区、时序、
-成本口径一律照搬 V10，见本目录 README §0）：
+技术指标家族，编号 V20）。规则、阈值、死区、时序、成本口径一律照搬 V10；标的池与数据来源：
 
-| 项 | v10_vol_layer（源） | v20_vol_layer（本变种） |
-|---|---|---|
-| 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `../_pool.py` = `data/reference/_universe.md` 第三类「A股行业主题」**31 只场内 ETF** |
-| 价格 | 各腿真实指数收盘（美元指数 / 黄金 518880） | **场内 ETF 前复权收盘**（家族共享 `data/market/_long_klines.json`） |
-| 刷新 | `refresh_global_index()` 走 `_idxcache` | 走家族 `data/tools/_refresh_data.py::ensure_fresh()`（15:05 前不写当日半成品 bar） |
-| 逐腿两档 | 七腿已标定（`TV_BY_LEG`） | **清空**：31 只新标的未标定，全部用全局 `TV`/`TV_LOW`；按 §0.2 步骤 2 扫档后才写覆盖 |
+| 段 | 标的 | 信号价 | 执行通道 |
+|---|---|---|---|
+| ① 第三类「A 股行业主题」31 只 | `../_pool.py` = `_universe.md` 第三类场内 ETF | 场内 ETF 前复权收盘（`data/market/_long_klines.json`） | 场内 ETF 本身 |
+| ② 第一类「宽基/另类」13 只 + 第二类「全球/QDII」8 只（2026-12-24 用户要求接入） | `_universe.md`「指数代码」列解析出的 **21 条真实指数** | 真实指数收盘（`index_data.py` → `data/market/_universe_index_klines.json`） | 场外基金 `off_code`（有场内代理的行另记 `inner`） |
 
-⚠ 本变种是**未标定**副本：全局 20%/10% 是 V10 的默认起点，不是 31 只 ETF 的最优档。
-正式启用前按 README §0.2 跑 `research/probe_tv_grid_303040/` 逐标的标定并写入 `vol_layer.TV_BY_LEG`。
-按 AGENTS.md §9，新变种 `daily.enabled=false`，不进每日操作报告。
+**排除说明（2026-12-24 用户决定）**：
+- `#211–#213` 为主动 QDII，无跟踪指数，不参与「信号用真实指数」口径；
+- `#203 SP500EWTR.SPI` / `#204 SPOEXEUT.SPI` 两条标普等权总回报指数无免费可直连的
+  日频历史源；为严格保持「信号 = 真实指数」，用户决定仅接入 21 只，不引入 ETF 代理。
+  若将来接入，需同时更新 `EXCLUDE` 与 `index_data.SOURCES`。
+
+逐标的 TV 覆盖 `vol_layer.TV_BY_LEG` 仅覆盖原 31 只 ETF；新增 21 只一律先沿用全局
+20%/10%（未标定，按 AGENTS.md §9 不上板，不进每日操作报告）。
 
 机械规则输出，非投资建议。
 """
@@ -30,27 +32,63 @@ for _p in (_STRAT, _ROOT, _PARENT, _HERE):
         sys.path.insert(0, _p)
 
 import _pool  # noqa: E402  家族唯一池定义（data/reference/_universe.md 第三类）
+from pipeline import universe  # noqa: E402
+
+EXCLUDE = {203, 204, 211, 212, 213}   # 主动无跟踪指数 + 无免费真实指数日频历史源（见模块说明）
 
 # ---------------------------------------------------------------- 标的（家族池，31 只 ETF）
 ROWS = _pool.rows()
-LEG_ORDER = [r["code"] for r in ROWS]                        # 31 只场内代码
+ETF_ORDER = [r["code"] for r in ROWS]                        # 31 只场内代码
+
+# ---------------------------------------------------------------- 新标的（21 条真实指数）
+NEW_ROWS = []
+for _r in universe.parse():
+    if str(_r["num"])[0] not in ("1", "2") or _r["num"] in EXCLUDE:
+        continue
+    _codes = universe.index_codes(_r["index_code"])
+    if len(_codes) != 1:
+        raise ValueError(f"#{_r['num']} {_r['theme']} 指数代码列应恰有 1 条真实指数，实际 {_codes}")
+    NEW_ROWS.append(dict(_r, index_code=_codes[0]))
+INDEX_ORDER = [r["index_code"] for r in NEW_ROWS]            # 21 条真实指数（_universe.md 行序）
+
+LEG_ORDER = ETF_ORDER + INDEX_ORDER                         # 52 条，key = ETF 代码或真实指数代码
 NAMES = {r["code"]: (r.get("inner_name") or r.get("off_name") or r["code"]) for r in ROWS}
-# LEGS 保持 V10 的形状：leg -> {name, ...}；key 就是 ETF 代码本身（一行一个标的）。
+NAMES.update({r["index_code"]: r["theme"] for r in NEW_ROWS})
+
+# LEGS 保持 V10 的形状：leg -> {name, idx, ...}；key 就是 ETF 代码或真实指数代码。
 # band 在 V10 是组合层目标带，本变种只做逐标的回测、不叠加组合带位，留 0 兼容字段读取。
-LEGS = {c: dict(name=NAMES[c], idx=c, band=0.0, exec=c,
-                exec_name=NAMES[c], venue="场内") for c in LEG_ORDER}
+LEGS = {r["code"]: dict(name=NAMES[r["code"]], idx=r["code"], band=0.0, exec=r["code"],
+                        exec_name=NAMES[r["code"]], venue="场内", signal="etf_close",
+                        num=r["idx"])
+        for r in ROWS}
+for _r in NEW_ROWS:
+    _c = _r["index_code"]
+    LEGS[_c] = dict(
+        name=NAMES[_c], idx=_c, band=0.0,
+        exec=_r["off_code"], exec_name=_r["off_name"],
+        inner=_r["inner_code"], inner_name=_r["inner_name"],
+        num=_r["num"], theme=_r["theme"],
+        venue="场外" + ("/场内" if _r["inner_code"] else ""),
+        signal="index",
+    )
 
 # ---------------------------------------------------------------- 冻结参数（照搬 V10）
 CASH_ANNUAL = 0.014         # 空仓计息（货基 1.40%，与 vol_legs / 家族同口径）
-PRICE_SOURCE = "etf_close"  # 场内 ETF 前复权收盘（data/market/_long_klines.json）
+PRICE_SOURCE = "mixed"      # 原 31 只 ETF 前复权收盘 + 新 21 只真实指数收盘
 VOL_METRIC_PERIODS = 252    # V10 的 vol20 年化系数（√252），本变种沿用 V10 规则口径
 
 
 def _self_check():
     assert len(LEG_ORDER) == len(set(LEG_ORDER)), "池内有重复代码"
-    print(f"V20 池 = 家族第三类 A 股行业主题 {len(LEG_ORDER)} 只 ETF（来源 ../_pool.py / data/reference/_universe.md）")
-    for c in LEG_ORDER:
-        print(f"  {c}  {NAMES[c]}")
+    assert len(INDEX_ORDER) == len(set(INDEX_ORDER)), "真实指数有重复代码"
+    print(f"V20 池 = 第三类 {len(ETF_ORDER)} 只 ETF（ETF 前复权收盘）"
+          f" + 第一/二类 {len(INDEX_ORDER)} 条真实指数 = {len(LEG_ORDER)} 只")
+    for c in ETF_ORDER:
+        print(f"  ETF   {c:8s} {NAMES[c]}")
+    for r in NEW_ROWS:
+        c = r["index_code"]
+        print(f"  INDEX #{r['num']:3d} {c:12s} {NAMES[c]:14s} 执行 {r['off_code']} {r['off_name']}"
+              + (f" / 场内 {r['inner_code']}" if r["inner_code"] else ""))
     print(f"空仓 {CASH_ANNUAL:.2%} · 价格 {PRICE_SOURCE} · vol 年化 √{VOL_METRIC_PERIODS}")
 
 

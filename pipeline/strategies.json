@@ -32,8 +32,8 @@
       "no": 5,
       "key": "tech",
       "title": "技术指标 · V20 波动层 + 最优策略仓位前五",
-      "desc": "**人工指定策略**（2026-12-21 用户要求）按 `data/digest/board5/_tech_board5_picks.md`：板块5 保留 **V20 波动层**（`v20_vol_layer`），对全池场内 ETF（`_pool.py` = `data/reference/_universe.md` 第三类行业主题，2026-12-11 起 31 只）逐标的给出 0~100% 仓位（`仓位 = min(1, TV(ER)/vol20)`，不判涨跌方向、无买卖动作），按现仓从高到低取前五标 ①~⑤；另列 `rule_full/daily/_daily_ops.md` 的**最优策略仓位前五**（最优策略夏普 ≥ 0.60 的标的按总仓位降序，取前五的今日仓位 / 波动层仓位 / 总仓位）。",
-      "note": "**2026-12-21 改版（用户要求：板块5 只保留 V20，其余都删掉）**：V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌) 与旧研究目录 daily_top5 的看板展示与每日汇总全部移除（各自回测/研究产物原样保留，可手动重跑）；同日删除 `strategies/tech_indicators/research/daily_top5/`，改为把 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位列入板块5。今日仓位由 `strategies/tech_indicators/research/_board5_positions.py` 生成目录 `data/digest/board5/_tech_board5_positions.json`，渲染期只读目录不重算。**执行口径（2026-12-10 全家族统一）：T 日收盘出信号、T+1 日收盘成交**。"
+      "desc": "**人工指定策略**（2026-12-21 用户要求）按 `data/digest/board5/_tech_board5_picks.md`：板块5 保留 **V20 波动层**（`v20_vol_layer`；2026-12-24 用户要求重新加入并重点标注），对全池 52 只（31 只场内行业 ETF + 21 条真实指数，第一/二类新增信号用真实指数计算）逐标的给出 0~100% 仓位（`仓位 = min(1, TV(ER)/vol20)`，不判涨跌方向、无买卖动作），按现仓从高到低取前五标 ①~⑤；另列 `rule_full/daily/_daily_ops.md` 的**最优策略仓位前五**（最优策略夏普 ≥ 0.60 的标的按总仓位降序，取前五的今日仓位 / 波动层仓位 / 总仓位）+ `weekly/_weekly_ops.md` 的本周前五。",
+      "note": "**2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注（琥珀底 ★）**：V20 池已扩至 52 只（31 只行业 ETF + 21 条真实指数，信号用真实指数计算；执行走场外基金），`run_daily_tech_indicators.ps1` 第 1 步刷新 `_v20_vol_layer_daily.json`，板块5 行顺序 = V20 波动层前五（重点标注）+ 最优策略今日/波动层/总仓位三行 + 本周前五。**2026-12-21 改版（用户要求：板块5 只保留 V20，其余都删掉）**：V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌) 与旧研究目录 daily_top5 的看板展示与每日汇总全部移除（各自回测/研究产物原样保留，可手动重跑）；同日删除 `strategies/tech_indicators/research/daily_top5/`，改为把 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位列入板块5。今日仓位由 `strategies/tech_indicators/research/_board5_positions.py` 生成目录 `data/digest/board5/_tech_board5_positions.json`，渲染期只读目录不重算。**执行口径（2026-12-10 全家族统一）：T 日收盘出信号、T+1 日收盘成交**。"
     },
     {
       "no": 6,
@@ -1159,15 +1159,15 @@
     },
     "tech_indicators": {
       "name": "技术指标（板块5 · V20 波动层 + 最优策略仓位前五）",
-      "source_methodology": "strategies/tech_indicators/README.md；板块5 保留 V20 波动层 + rule_full 最优策略仓位前五（2026-12-21 用户要求），其余 V2/V3/V6/V7/V11/V17/V22 与旧 daily_top5 目录已删除/移除",
+      "source_methodology": "strategies/tech_indicators/README.md；板块5 保留 V20 波动层（2026-12-24 重新加入并重点标注；池 52 只 = 31 ETF + 21 真实指数）+ rule_full 最优策略仓位前五（2026-12-21 用户要求），其余 V2/V3/V6/V7/V11/V17/V22 与旧 daily_top5 目录已删除/移除",
       "universe": {
         "offshore_pool": "data/reference/_universe.md",
-        "inner_mapping": "data/reference/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py)",
-        "note": "全池场内 ETF（当前 31 只）全部出信号, 不做 A/B 分级（见 select.criteria）"
+        "inner_mapping": "data/reference/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py; V20 2026-12-24 起另含第一/二类 21 条真实指数)",
+        "note": "V20 全池 = 31 只行业 ETF + 21 条真实指数（第一类 101-113 与第二类 201-210 除 203/204/211-213），真实指数信号用指数收盘计算；其余家族策略仍为第三类 31 只"
       },
       "rules": [
-        "V20 波动层: 读 v20_vol_layer/daily/_v20_vol_layer_daily.json, 逐标的仓位 0~100%（不判涨跌方向、无买卖动作）, 按现仓降序取前五 ①~⑤",
-        "最优策略仓位前五: 读 research/rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60 的标的按总仓位降序），取前五的今日仓位/波动层仓位/总仓位；旧 research/daily_top5/ 已删除",
+        "V20 波动层: 读 v20_vol_layer/daily/_v20_vol_layer_daily.json, 全池 52 只（31 ETF + 21 真实指数）逐标的仓位 0~100%（不判涨跌方向、无买卖动作）, 按现仓降序取前五 ①~⑤，板块5 卡片中重点标注（琥珀底 ★）",
+        "最优策略仓位前五: 读 research/rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60 的标的按总仓位降序），取前五的今日仓位/波动层仓位/总仓位；另加本周前五（weekly/_weekly_ops.md）；旧 research/daily_top5/ 已删除",
         "增删板块5 保留策略只改 data/digest/board5/_tech_board5_picks.md 并重跑 strategies/tech_indicators/research/_board5_positions.py；V17/V22 等其余策略已退出每日操作与看板（回测/研究产物保留，可手动跑）",
         "V16 TRIN（市场广度择时, 不进每日表）: 全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日开盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%"
       ],
@@ -1196,7 +1196,7 @@
       },
       "daily": {
         "enabled": true,
-        "enabled_note": "2026-11-19 已在看板（规则生效前上板，追认历史状态）；2026-12-21 用户要求板块5 只保留 V20 波动层，其余策略删掉",
+        "enabled_note": "2026-11-19 已在看板（规则生效前上板，追认历史状态）；2026-12-21 用户要求板块5 只保留 V20 波动层，其余策略删掉；2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注",
         "block": "tech",
         "codes": [],
         "strategies": [
@@ -1207,7 +1207,7 @@
         "signal_json": "data/digest/board5/_tech_board5_positions.json",
         "automation": "(未创建)"
       },
-      "note": "2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/tools/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。 **2026-12-11 每日操作改版（用户指令, 原话「每日操作改为v2/3/4/5/6/7/11/13/15/17/22等策略的每日操作汇总（只显示各策略有效标的即可（带星号））」）**: 六策略全池表改为 11 策略汇总, 每个策略只列 ★ 有效标的（全历史策略年化 > 买入持有年化, 附 Δpp）; V2~V7/V11/V13/V15 用当日行情现算, V17/V22 读各自每日产物与回测年化差（状态机型不重算）。v9/v10 不再进每日表与 runner。 **2026-12-11 再次改版（用户指令, 原话「@strategies/tech_indicators/daily/_daily_recommend.md 每日操作和看板中移除v4/5/13/15」）**: 每日表与看板改为 7 策略 V2/V3/V6/V7/V11/V17/V22; V4/V5/V13/V15 退出每日操作与看板（从 daily.strategies 与生成器 STRATS/STRAT_DIR 删除, 不再写逐策略 daily md）, 各自回测/研究产物原样保留, 仍可手动跑。 **2026-12-21 再次改版（用户要求「板块5 只保留 v20，其他都删掉」）**: 板块5 只保留 V20 波动层，V2/V3/V6/V7/V11/V17/V22 与最终目标仓位 daily_top5 从看板与每日操作移除（回测/研究产物保留）；卡片改读 `data/digest/board5/_tech_board5_positions.json`（由 `research/_board5_positions.py` 生成）。 **2026-12-21 补充（用户要求）**: 删除旧研究目录 `research/daily_top5/`，板块5 新增一行「最优策略 仓位前五」——读 `research/rule_full/daily/_daily_ops.md`（最优策略夏普 ≥ 0.60 的标的按总仓位降序，列前五的今日仓位/波动层仓位/总仓位），由 `research/_board5_positions.py` 解析进 board5 目录，runner 增加 `_daily_ops.py` 步骤。",
+      "note": "**2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注（琥珀底 ★）**：V20 池已扩至 52 只（31 只行业 ETF + 21 条真实指数，信号用真实指数计算，执行走场外基金），`run_daily_tech_indicators.ps1` 第 1 步刷新 `_v20_vol_layer_daily.json`。2026-09-28 接入 pipeline: 每日操作固定为 MACD/V3/V6/V7 四策略各跑一遍, 唯一入口 strategies/tech_indicators/daily/_daily_recommend.py（先刷新行情 data/tools/_refresh_data.py, 再基于最新一根 K 线出动作: 买入/卖出/持有/空仓 + 四策略共振名单, 陈旧/失败数据标注）。pipeline_mode=full_pool 表示全池出信号、不做逐码分级。V6 于 2026-09-28 由 7 票改为 4 票（去掉「价触及/跌破 BOLL 下轨」票, 该项与「价>MA20且>MA60」天然互斥导致曝光仅 9%）, 阈值由参数网格取最优 4/2。 2026-10-28 并入两策略成为变种: v9 = 原 right_side（五票确认右侧买点）, v10 = 原 lights（门槛+灯评分）, 两者池统一为全池 55 只、随本族每日一起跑; 看板解析按 daily.strategies 动态取列。 **2026-12-10 执行口径统一（用户指令）**: 全部场内策略改为「T 日收盘出信号 → T+1 日收盘成交」—— backtest.py::EXEC_LAG=1（MA/VOL/MACD/KDJ/BOLL/v2/v3/v4/v5/v6/v7/compare 全部复用同一函数）、v10 engine exec_at=\"close\"、v17 engine w.shift(2)、v9 原本即 T+1 收盘不动; 全部回测产物已重算。连锁结论: V7 路由由「无增量」翻转为有增量（OOS 0.45 vs MACD 0.37）、V6 全样本网格最优由 4/2 迁到 4/3（DEFAULT_PARAM 暂未同步, 待定）。同日修 v7/compare/_daily_recommend 的 style 列解析 —— 原硬编码 f[9] 取到新增的「备注」列, 导致 V7 训练期映射退化为 {}、路由静默变成全池 MACD。 **2026-12-10 二次统一（用户指令）**: 全家族回测口径改为单边 5bp + 空仓货基 1.40% + 仓位比例 0%~100% + 年化/波动/夏普按 365 日历日; 权威源 `strategies/tech_indicators/_cost.py`, v9/v10/v16/v17/v18/v22 的 rule/engine 同步, 样本起点仍按各标的最长可用历史不强行统一; 全部回测产物已重算。 **2026-12-11 每日操作改版（用户指令, 原话「每日操作改为v2/3/4/5/6/7/11/13/15/17/22等策略的每日操作汇总（只显示各策略有效标的即可（带星号））」）**: 六策略全池表改为 11 策略汇总, 每个策略只列 ★ 有效标的（全历史策略年化 > 买入持有年化, 附 Δpp）; V2~V7/V11/V13/V15 用当日行情现算, V17/V22 读各自每日产物与回测年化差（状态机型不重算）。v9/v10 不再进每日表与 runner。 **2026-12-11 再次改版（用户指令, 原话「@strategies/tech_indicators/daily/_daily_recommend.md 每日操作和看板中移除v4/5/13/15」）**: 每日表与看板改为 7 策略 V2/V3/V6/V7/V11/V17/V22; V4/V5/V13/V15 退出每日操作与看板（从 daily.strategies 与生成器 STRATS/STRAT_DIR 删除, 不再写逐策略 daily md）, 各自回测/研究产物原样保留, 仍可手动跑。 **2026-12-21 再次改版（用户要求「板块5 只保留 v20，其他都删掉」）**: 板块5 只保留 V20 波动层，V2/V3/V6/V7/V11/V17/V22 与最终目标仓位 daily_top5 从看板与每日操作移除（回测/研究产物保留）；卡片改读 `data/digest/board5/_tech_board5_positions.json`（由 `research/_board5_positions.py` 生成）。 **2026-12-21 补充（用户要求）**: 删除旧研究目录 `research/daily_top5/`，板块5 新增一行「最优策略 仓位前五」——读 `research/rule_full/daily/_daily_ops.md`（最优策略夏普 ≥ 0.60 的标的按总仓位降序，列前五的今日仓位/波动层仓位/总仓位），由 `research/_board5_positions.py` 解析进 board5 目录，runner 增加 `_daily_ops.py` 步骤。",
       "pipeline_mode": "full_pool"
     },
     "v17_octo_trend": {

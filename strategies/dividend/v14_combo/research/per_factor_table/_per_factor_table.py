@@ -16,7 +16,9 @@
   - 选型规则：对每个变体在「3 换算公式 × 12 候选表」的 36 个组合上按 §11 路径 A/B
     判定；先取 §11 通过样本数最多，再取三样本平均 ΔSharpe 最高，再取年化超额最高；
     若无「§11 有效且平均 ΔSharpe > 0」的组合，回落 T65 + full（恒 1.00，不做温度操作），
-    不把负增益表当作「最佳」。
+    不把负增益表当作「最佳」；
+  - 因果性闸门（2026-12-24）：原始序列先按 `RELEASE_LAG` 对齐到「t 月末已公布」信息集，
+    次月公布的宏观 CPI 同比（及依赖它的 `real_dy`）滞后 1 月后才可进入选型，杜绝前视。
 
 产物（相对本文件）：_per_factor_table.md · _per_factor_table.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。
@@ -115,7 +117,43 @@ VARIANTS = [
     ("vix", "vix", "VIX 水平（正向）", +1),
     ("vix_lo", "vix", "VIX 水平（反向）", -1),
 ]
-VARIANT_META = {k: dict(family=fam, label=lab, sign=sign) for k, fam, lab, sign in VARIANTS}
+# 数据源级发布时滞登记（单位：月）：t 月末决策只能用 t 月末已公布的信息。
+# 新增任何次月公布的月度宏观序列，必须先在 MACRO_RELEASE_LAG 登记，
+# 并由 VARIANT_MACRO_DEPS 声明依赖；check_macro_lag 对未登记或滞后不足直接报错（fail-fast）。
+MACRO_RELEASE_LAG = {
+    "us_cpi_yoy": 1,       # 美国 CPI-U，下月中旬公布
+    "cn_cpi_yoy": 1,       # 中国 CPI（data/macro/_cn_cpi.csv），下月 9–12 日公布
+    "cn_ppi_yoy": 1,       # 中国 PPI，下月公布
+    "cn_cpi_ppi_gap": 1,   # 中国 CPI − PPI 剪刀差，同属次月公布
+}
+VARIANT_MACRO_DEPS = {
+    "cpi_yoy": ("us_cpi_yoy",),
+    "real_dy": ("us_cpi_yoy",),   # 仅 CPI 分项滞后；dy 月末已知
+}
+
+
+def check_macro_lag(series_name: str, lag: int) -> None:
+    """月度宏观序列接入前必须显式登记发布时滞，且实际滞后不得短于登记值。"""
+    if series_name not in MACRO_RELEASE_LAG:
+        raise RuntimeError(f"未登记发布时滞的月度宏观序列：{series_name}，"
+                           "请先在 per_factor_table.MACRO_RELEASE_LAG 声明")
+    need = MACRO_RELEASE_LAG[series_name]
+    if lag < need:
+        raise RuntimeError(f"{series_name} 发布时滞为 {need} 月，当前仅滞后 {lag} 月，存在前视")
+
+
+def release_lag(key: str) -> int:
+    """参数变体的发布时滞（月）= 其依赖宏观序列时滞的最大值；其余为 0。"""
+    return max((MACRO_RELEASE_LAG[m] for m in VARIANT_MACRO_DEPS.get(key, ())), default=0)
+
+
+RELEASE_LAG = {k: release_lag(k) for k, *_ in VARIANTS}
+for _key, _deps in VARIANT_MACRO_DEPS.items():
+    for _m in _deps:
+        check_macro_lag(_m, release_lag(_key))
+
+VARIANT_META = {k: dict(family=fam, label=lab, sign=sign, release_lag=release_lag(k))
+                for k, fam, lab, sign in VARIANTS}
 
 # RULES.md §5.1 各因子族的代表参数（按 aggr 口径 ΔSharpe 最高者）
 FAMILY_ORDER = ["pe", "pb", "dy", "real_dy", "spread", "ratio", "hs300_pe",
@@ -211,7 +249,9 @@ def build_series(raw: dict, res: dict) -> dict[str, dict[str, pd.Series]]:
     cpi = pd.read_csv(os.path.join(R.ROOT, "data/macro/_cpi.csv"))
     cpi["month"] = pd.to_datetime(cpi["month"])
     cpi_s = cpi.set_index("month")["cpi"].sort_index()
-    cpi_yoy = cpi_s.pct_change(12) * 100.0
+    us_lag = release_lag("cpi_yoy")
+    check_macro_lag("us_cpi_yoy", us_lag)
+    cpi_yoy = (cpi_s.pct_change(12) * 100.0).shift(us_lag)
     hs300 = _rd_csv("data/caches/bt/csi_000300.csv")
     hs300_close = hs300["close"].astype(float)
     hs300_pe = hs300["peg"].dropna()
@@ -420,6 +460,14 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
              f"若无「§11 有效且平均 ΔSharpe > 0」的组合，回落 `{R.DEFAULT_CALIB}` + `full`（恒 1.00），"
              "即该因子没有可用的温度换算/仓位表，不做温度操作。")
     L.append("")
+    L.append("**因果性闸门（2026-12-24）**：`t` 月末定仓吃 `t→t+1` 月收益，信息集只能是 `t` 月末"
+             "已公布的数据。`RELEASE_LAG` 声明各变体的发布时滞（月），原始序列在转温度前先对齐："
+             + "、".join(f"`{k}` +{v} 月" for k, v in RELEASE_LAG.items())
+             + "；其余变体为 0 月（`real_dy` 仅 CPI 分项滞后，`dy` 月末已知）。美国 CPI-U 当月同比"
+             "在下月中旬公布，滞后 1 月后才进入选型，避免「当月 CPI 月末已知」的前视"
+             "（详见 `research/_lessons.md`）；新增宏观序列须在 `MACRO_RELEASE_LAG` 登记，"
+             "未登记或滞后不足时 `check_macro_lag` 直接报错。")
+    L.append("")
     L += ["", "## 1. 23 个因子族最佳组合（按代表参数选型）", ""]
     L.append("代表参数与 RULES.md §5.1 一致（按 aggr 口径 ΔSharpe 最高者）；"
              "路径顺序 A股4 / 含港股5 / 基金7。")
@@ -437,10 +485,10 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
             _fmt(a["d_sharpe"], 3, True),
             _fmt(a["mdd_gain"], 2, True) + "pp",
             f"{a['exposure']*100:.0f}%",
-            f"{a['n_valid']}/3", a["paths"],
+            f"{a['n_valid']}/3", a["paths"], f"+{release_lag(rep)}月" if release_lag(rep) else "0",
         ])
     L.append(_md_table(["因子族", "代表参数", "换算公式", "最佳表", "温度→仓位", "平均年化超额",
-                        "平均ΔSharpe", "平均回撤改善", "平均仓位", "§11", "路径"], rows))
+                        "平均ΔSharpe", "平均回撤改善", "平均仓位", "§11", "路径", "发布时滞"], rows))
     L.append("")
     L.append("> `full（回落）` 表示该因子在所有换算公式 × 候选表组合上都没有 §11 有效且正增益的方案，"
              "最佳组合即「T65 + 恒 1.00、不做温度操作」。")
@@ -480,10 +528,10 @@ def build_report(raw, best, family_best, panel_best, grid) -> str:
             _fmt(a["d_sharpe"], 3, True),
             _fmt(a["mdd_gain"], 2, True) + "pp",
             f"{a['exposure']*100:.0f}%",
-            f"{a['n_valid']}/3", a["paths"],
+            f"{a['n_valid']}/3", a["paths"], f"+{release_lag(key)}月" if release_lag(key) else "0",
         ])
     L.append(_md_table(["变体", "因子族", "方向", "换算公式", "最佳表", "平均年化超额", "平均ΔSharpe",
-                        "平均回撤改善", "平均仓位", "§11", "路径"], rows))
+                        "平均回撤改善", "平均仓位", "§11", "路径", "发布时滞"], rows))
     L += ["", "## 4. 各因子族代表参数的 12 张候选表 ΔSharpe 网格（按换算公式）", ""]
     L.append("三样本平均 ΔSharpe；括号为该组合 §11 通过数。用于核对「最佳组合」是否显著优于其它组合。")
     for calib in CALIBS:
@@ -566,8 +614,8 @@ def main():
             bcal, bname = R.DEFAULT_CALIB, "full"
             bagg = grid[key][bcal][bname]
             reason = "无 §11 有效正增益组合，回落 T65 + full（不做温度操作）"
-        best[key] = dict(family=fam, label=_lab, sign=sign, calib=bcal,
-                         calib_desc=CALIBS[bcal]["desc"], table=bname,
+        best[key] = dict(family=fam, label=_lab, sign=sign, release_lag=release_lag(key),
+                         calib=bcal, calib_desc=CALIBS[bcal]["desc"], table=bname,
                          table_def=TABLES[bname], agg=bagg, reason=reason,
                          samples=recs_cache[(key, bcal, bname)])
 
@@ -590,6 +638,9 @@ def main():
                        for k, v in CALIBS.items()},
                candidates={k: dict(table=v, desc=TABLE_DESC[k]) for k, v in TABLES.items()},
                variants={k: VARIANT_META[k] for k, _, _, _ in VARIANTS},
+               release_lag=RELEASE_LAG,
+               macro_release_lag=MACRO_RELEASE_LAG,
+               variant_macro_deps=VARIANT_MACRO_DEPS,
                rep=REP, family_order=FAMILY_ORDER,
                grid=grid,
                best={k: {kk: vv for kk, vv in v.items() if kk != "samples"}

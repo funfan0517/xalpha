@@ -7,8 +7,8 @@ data/digest/board5/_tech_board5_positions.json，供 pipeline/daily_digest.py::p
 渲染期直接读取（不重算策略，保持看板轻量），与板块1 `_board1_positions.py`、
 板块2 `_board2_positions.py` 的分工一致。
 
-板块5 自 2026-12-21 起保留两行：
-- V20 波动层（v20_vol_layer）：全池 31 只 ETF 逐标的仓位，取前五；
+板块5 自 2026-12-21 起保留两行（2026-12-24 用户要求重新加入 V20 并重点标注）：
+- V20 波动层（v20_vol_layer）：全池 52 只（31 只行业 ETF + 21 条真实指数）逐标的仓位，取前五；
 - 最优策略前五（rule_full_ops）：读 rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60
   的标的按总仓位降序），取前五及今日仓位/波动层仓位/总仓位。
 其余策略（V2/V3/V6/V7/V11/V17/V22）与旧研究目录 daily_top5 全部删掉。
@@ -143,6 +143,7 @@ def _v20_item(name, key, rel, note):
             "action": x.get("action") or "",
         })
 
+    rule = d.get("rule") or {}
     return {
         "key": key,
         "name": name,
@@ -151,6 +152,9 @@ def _v20_item(name, key, rel, note):
         "data_source": rel,
         "as_of": as_of,
         "n_legs": len(clean_legs),
+        "n_etf": int(rule.get("n_etf") or 0),
+        "n_index": int(rule.get("n_index") or 0),
+        "signal": rule.get("signal") or "",
         "avg_state": float(avg_state or 0),
         "avg_target": float(avg_target or 0),
         "up": [str(x) for x in (summary.get("up") or [])],
@@ -291,15 +295,21 @@ def run():
         raise ValueError("板块5 picks 表为空，无法生成目录")
     items, warns = [], []
     for name, key, rel, note in picks:
-        if key == "rule_full_ops":
+        if key == "v20_vol_layer":
+            items.append(_v20_item(name, key, rel, note))
+        elif key == "rule_full_ops":
             items.append(_rule_full_ops_item(name, key, rel, note))
         else:
             raise ValueError(f"未知板块5 策略 key：{key}")
+
     weekly_ops = _weekly_ops_item()
 
     dates = [str(x["as_of"]) for x in items if x.get("as_of")]
     as_of = max(dates) if dates else None
-    data = " · ".join(f"最优策略行情 {it.get('as_of')}" for it in items if it.get("as_of"))
+    data = " · ".join(
+        (f"V20 行情 {it.get('as_of')}" if it.get("key") == "v20_vol_layer"
+         else f"最优策略行情 {it.get('as_of')}")
+        for it in items if it.get("as_of"))
     data += f" · 周度前五信号 {weekly_ops['decision']}"
     catalog = dict(
         generated=str(date.today()),
@@ -331,28 +341,55 @@ def render_md(catalog):
     """刷新 picks MD 的 AUTO-DATA 区块（可读镜像，勿手改）。"""
     L = ["<!-- AUTO-DATA:BEGIN 由 _board5_positions.py 生成，勿手改 -->"]
     for it in catalog["items"]:
-        desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
-                f"保留 {it.get('n_kept')} 只）")
+        if it.get("key") == "v20_vol_layer":
+            n_etf, n_idx = int(it.get("n_etf") or 0), int(it.get("n_index") or 0)
+            desc = (f"{it['n_legs']} 只逐标的仓位"
+                    + (f"（{n_etf} 只 ETF + {n_idx} 条真实指数）" if n_etf or n_idx else ""))
+        else:
+            desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
+                    f"保留 {it.get('n_kept')} 只）")
         L.append(f"> 自动生成 {catalog['generated']} · 行情截止 {it.get('as_of') or '—'} · "
                  f"数据源 `{it['data_source']}`（{it['name']}，{desc}）。")
     L.append("")
     for it in catalog["items"]:
-        L.append(f"## 已解析仓位（{it['name']} · 按总仓位从高到低）")
-        L.append("")
-        L.append("| 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
-        L.append("|---:|---|---|---|---:|---:|---:|---|---:|")
-        for x in it.get("legs") or []:
-            nm = x["name"]
-            if x.get("top5"):
-                nm = f"★ {nm}"
-            L.append(f"| {x['rank']} | {nm} | {x.get('leg') or '—'} | "
-                     f"{x.get('strategy') or '—'} | {_num2(x.get('sharpe'))} | "
-                     f"{_pct1(x.get('today'))} | {_pct1(x.get('vol'))} | "
-                     f"{x.get('basis') or '—'} | {_pct1(x.get('total'))} |")
-        L.append("")
-        L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
-                 f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
-                 f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
+        if it.get("key") == "v20_vol_layer":
+            L.append(f"## 已解析仓位（{it['name']} · 按现仓从高到低）")
+            L.append("")
+            L.append("| 排名 | 标的 | leg | 现仓 | 目标 | 档位 | 今日动作 |")
+            L.append("|---:|---|---|---:|---:|---|---|")
+            for i, x in enumerate(it.get("legs") or []):
+                nm = x["name"]
+                if i < 5:
+                    nm = f"{_TOP_MARKS[i]} ★ {nm}"
+                L.append(f"| {i + 1} | {nm} | {x['leg']} | {_pct(x['state'] * 100)} | "
+                         f"{_pct(x['target'] * 100)} | {x.get('level') or '—'} | "
+                         f"{x.get('action') or '—'} |")
+            L.append("")
+            up, down = it.get("up") or [], it.get("down") or []
+            if up or down:
+                L.append(f"> 有动作：上调 {len(up)} 只 / 下调 {len(down)} 只"
+                         + (f"（下调：{', '.join(down)}）" if down else ""))
+            else:
+                L.append("> 今日无动作。")
+            L.append(f"> 全池观察：平均仓位 {it['avg_state']:.0%} / 平均目标 {it['avg_target']:.0%}"
+                     "（逐标的独立，无跨标的等权组合净值）。")
+        else:
+            L.append(f"## 已解析仓位（{it['name']} · 按总仓位从高到低）")
+            L.append("")
+            L.append("| 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |")
+            L.append("|---:|---|---|---|---:|---:|---:|---|---:|")
+            for x in it.get("legs") or []:
+                nm = x["name"]
+                if x.get("top5"):
+                    nm = f"★ {nm}"
+                L.append(f"| {x['rank']} | {nm} | {x.get('leg') or '—'} | "
+                         f"{x.get('strategy') or '—'} | {_num2(x.get('sharpe'))} | "
+                         f"{_pct1(x.get('today'))} | {_pct1(x.get('vol'))} | "
+                         f"{x.get('basis') or '—'} | {_pct1(x.get('total'))} |")
+            L.append("")
+            L.append(f"> 保留 {it.get('n_kept')} 只 / 剔除 {it.get('n_dropped')} 只"
+                     f"（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}）；"
+                     f"前五平均总仓位 {float(it.get('top5_avg_total') or 0):.1%}。")
     wo = catalog.get("weekly_ops") or {}
     if wo.get("rows"):
         L.append("")

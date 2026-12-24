@@ -20,7 +20,7 @@
 | V7 门派风险预算 | bond_cash_v7 | strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json | 四门派 ERC + 波动层，债腿 30pp + 现金腿 10pp |
 
 <!-- AUTO-DATA:BEGIN 由 _board6_positions.py 生成，勿手改 -->
-> 自动生成 2026-12-23 · 信号日 2026-12-22 · 数据源 `strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json`（V7 门派风险预算）。
+> 自动生成 2026-12-24 · 信号日 2026-12-23 · 数据源 `strategies/bond_cash/v7_risk_budget/daily/_v7_daily.json`（V7 门派风险预算）。
 
 ## 已解析仓位（V7 门派风险预算 · 四门派 ERC + 现金腿）
 

@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-23",
-  "as_of": "2026-12-22",
+  "generated": "2026-12-24",
+  "as_of": "2026-12-23",
   "source_md": "data/digest/board3/_gd_board3_picks.md",
-  "data": "指数日线 2026-12-22",
+  "data": "指数日线 2026-12-23",
   "warns": [],
   "items": [
     {
@@ -11,16 +11,16 @@
       "source": "gd_v5",
       "strat": "成长/红利轮动 v5",
       "data_source": "strategies/growth_div_rotation/v5_vol_target/daily/_gd_v5_signal.json",
-      "as_of": "2026-12-22",
-      "generated": "2026-12-23 14:37",
+      "as_of": "2026-12-23",
+      "generated": "2026-12-24 14:40",
       "signal": {
         "strategy": "growth_div_rotation/v5_vol_target",
-        "as_of": "2026-12-22",
-        "generated": "2026-12-23 14:37",
-        "bars": 4022,
+        "as_of": "2026-12-23",
+        "generated": "2026-12-24 14:40",
+        "bars": 4023,
         "start": "2010-06-01",
-        "R": 0.4106,
-        "R_prev": 0.4278,
+        "R": 0.3982,
+        "R_prev": 0.4106,
         "low": 0.35,
         "high": 0.65,
         "weights": {
@@ -47,20 +47,20 @@
           },
           "scale": 0.985,
           "throttled": false,
-          "gap": 13,
+          "gap": 14,
           "wait": 0
         },
         "scale": 0.985,
-        "vol": 0.0965,
+        "vol": 0.0955,
         "target_vol": 0.18,
         "deadband": 0.15,
         "trend": {
           "growth_broken": true,
-          "div_broken": true,
-          "ma_growth": 3311.49,
-          "ma_div": 5573.1,
-          "growth_close": 2284.84,
-          "div_close": 5564.41
+          "div_broken": false,
+          "ma_growth": 3306.58,
+          "ma_div": 5571.3,
+          "growth_close": 2227.33,
+          "div_close": 5593.15
         },
         "action": "不动",
         "reason": "三层目标与当前权重一致，无需调仓",

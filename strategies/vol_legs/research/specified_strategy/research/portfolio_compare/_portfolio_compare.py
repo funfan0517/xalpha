@@ -11,7 +11,7 @@
       跨市场按交易日历并集对齐：某腿当日不开盘时维持前日仓位并计货基利息。
 权重：直接取 rule.LEGS[leg]['band'] / rule.SLEEVE_PP（40pp → 100%），不写死数字。
 
-用法：python strategies/vol_legs/research/specified_strategy/_portfolio_compare.py
+用法：python strategies/vol_legs/research/specified_strategy/research/portfolio_compare/_portfolio_compare.py
 产物：同目录 _portfolio_compare.md
 """
 from __future__ import annotations
@@ -24,11 +24,12 @@ import numpy as np
 import pandas as pd
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_DAILY = os.path.join(_HERE, "daily")
-_RES = os.path.dirname(_HERE)
+_SPEC = os.path.dirname(os.path.dirname(_HERE))
+_DAILY = os.path.join(_SPEC, "daily")
+_RES = os.path.dirname(_SPEC)
 _LR = os.path.join(_RES, "leg_rank_v2")
 _VL = os.path.dirname(_RES)
-for _p in (_HERE, _DAILY, _LR, _VL):
+for _p in (_HERE, _SPEC, _DAILY, _LR, _VL):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -103,7 +104,8 @@ def _num(x, d=3):
     return "—" if x is None or not np.isfinite(x) else f"{x:+.{d}f}" if x != 0 else f"{0:.{d}f}"
 
 
-def main():
+def build_ctx():
+    """构建七腿同尺上下文（画图与权重研究共用，避免重复回测）。"""
     picks = B.parse_picks()
     eng = C.Engines()
     ctx = {}
@@ -115,7 +117,7 @@ def main():
         res = B.resolve_spec(leg, main_spec, co, cf, rows_on, rows_off)
         if res is None:
             raise RuntimeError(f"{leg} 主策略 {main_spec} 解析失败")
-        h_spec, ctx_spec, layer, kind, label = res
+        h_spec, _ctx_spec, layer, _kind, label = res
         ctx[leg] = dict(
             name=rule.LEGS[leg]["name"], spec=main_spec, layer=layer, label=label,
             px=co["px"],
@@ -123,8 +125,11 @@ def main():
             main=h_spec,
             vol=co["vol_layer_px"],
         )
+    return ctx
 
-    # 共同样本窗口：最晚就绪腿的预热后起点 ~ 最早终点（与 leg_rank_v2 共同样本一致）
+
+def build_dates(ctx):
+    """共同样本窗口：并集日历 dates + 七腿共同交易日 common。"""
     start = max(v["px"].index[0] for v in ctx.values())
     end = min(v["px"].index[-1] for v in ctx.values())
     dates = sorted(set().union(*[set(v["px"].index) for v in ctx.values()]))
@@ -132,16 +137,32 @@ def main():
     common = dates
     for v in ctx.values():
         common = common.intersection(v["px"].index)
+    return dates, common
+
+
+def sleeve_frames(ctx, hfield):
+    """按 hfield（bh / main / vol）返回各腿日收益与生效仓位字典。"""
+    r_by_leg, h_by_leg = {}, {}
+    for leg, v in ctx.items():
+        r_by_leg[leg], h_by_leg[leg] = sleeve_return(v[hfield], v["px"])
+    return r_by_leg, h_by_leg
+
+
+def port_returns(r_by_leg, h_by_leg, dates, weights):
+    """按给定权重合成组合日收益与加权仓位。"""
+    r_df, h_df = align_returns(r_by_leg, h_by_leg, dates, weights)
+    w_s = pd.Series(weights)
+    return r_df.mul(w_s, axis=1).sum(axis=1), h_df.mul(w_s, axis=1).sum(axis=1)
+
+
+def main():
+    ctx = build_ctx()
+    dates, common = build_dates(ctx)
 
     results = {}
     for key, hfield in zip(STRATS, ("bh", "main", "vol")):
-        r_by_leg, h_by_leg = {}, {}
-        for leg, v in ctx.items():
-            r_by_leg[leg], h_by_leg[leg] = sleeve_return(v[hfield], v["px"])
-        r_df, h_df = align_returns(r_by_leg, h_by_leg, dates, W)
-        w_s = pd.Series(W)
-        r_port = r_df.mul(w_s, axis=1).sum(axis=1)
-        h_port = h_df.mul(w_s, axis=1).sum(axis=1)
+        r_by_leg, h_by_leg = sleeve_frames(ctx, hfield)
+        r_port, h_port = port_returns(r_by_leg, h_by_leg, dates, W)
         tpy = sum(W[leg] * C.metrics(ctx[leg][hfield], ctx[leg]["px"], locked=True)["tpy"]
                   for leg in W)
         m = perf(r_port)

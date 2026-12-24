@@ -1,23 +1,32 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V14 · 两阶段研究：初步筛选因子 -> 组合优化探索更优策略。
+"""V14 · 流程第 4 步（重启）：单因子口径冻结后的组合层机制研究。
 
-阶段一（筛选，口径沿用 research/02_per_factor_table，流程第 4 步）：
-  - 给第 5 步的组合候选池（两层并集、去重）：①全门槛优秀因子（CORE：§11 3/3、
-    ΔSharpe≥0.15、超额>0、仓位≥20%）全进；②再按 RULES.md §二 的 6 个维度各取
-    放宽门槛（ΔSharpe≥0.10 / 超额>0 / §11≥2/3 / 仓位≥20%）下的最优因子补充进池；
-  - 给第 6 步的记录：按全部因子平均 ΔSharpe 取前三（仅记录，不额外决定候选池）；
-  - EXT（§11 2/3 且 ΔSharpe≥0.20）为辅助分档；输出候选池相关性矩阵。
-  因果闸门：`01_factor_gate.RELEASE_LAG` 已把次月公布的宏观 CPI（及 `real_dy` 的
-  CPI 分项）滞后到「t 月末已公布」；再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、
-  缺少可辩护传导机制的 CPI 族与派生因子（详见 research/_lessons.md）。
+重启前提（2026-12-24）：
+  第 3 步 `03_single_factor_opt` 在 46 个变体上检验了 ma3 / ewm3 / lag1 / hyst5
+  四个与校准口径正交的优化方向，四方向平均 Sharpe 增量全为负、§11 有效提升 ≥2/3
+  为 0/46，结论是**各单因子策略已无改进空间**。因此本步不再做任何单因子后处理
+  或重新选型，直接冻结第 2 步 `02_per_factor_table/_per_factor_table.json` 的
+  「校准窗 × 换算公式 × 温度仓位表」三件套为唯一校准源，把全部搜索预算放到
+  **组合层机制**上。
 
-阶段二（组合优化，统一共同窗、逐因子公式+表）：
-  每个因子先按 rule.CALIB_BY_FACTOR[f] 转温度，再查 rule.POS_MULT_BY_FACTOR[f]
-  得逐标的仓位系数 m_f；组合仓位系数按 mean（加权）/ min（最保守）/ max（最激进）
-  聚合，再按等权篮子扣费再平衡回测。搜索等权 2–3 因子组合、CORE 4–5 因子、
-  CORE 组合的 min/max 对照，以及 Top 组合权重网格；并做 70/30 样本外前推验证，
-  以 dev250 单因子与全样本最优组合为对照。
+阶段一（筛选，沿用第 4 步职责）：
+  因果闸门（排除 `cpi_yoy` 族与派生 `real_dy`）→ CORE（§11 3/3、ΔSharpe≥0.15、
+  超额>0、仓位≥20%、非 `full` 回落）∪ 6 维度放宽门槛最优补充 → 组合候选池；
+  单因子前三仅记录（供后续步骤）。
+
+阶段二（组合机制，本步重启的核心）：
+  固定生产锚定 `dev250`，在候选池上穷举 4 种两因子仓位系数聚合机制
+  （`mean` / `min` / `max` / `geo` 几何平均），并测试 3 类「锚定主导」叠加机制：
+    * `veto`：m = m_anchor × (1 − λ(1 − m_gate))，λ∈{0.5, 1.0}（辅因子只否决/压降）
+    * `blend`：m = (1−λ)·m_anchor + λ·m_gate，λ∈{0.20, 0.35}（锚定主导加权）
+    * `Tblend`：先按 λ 融合温度、再查锚定自己的仓位表（温度层非线性融合）
+  另附 `rule.py` 生产单因子 `dev250`（T20/aggr_deep）作同窗对照；不改生产参数。
+
+过拟合防线（本步内置）：
+  同平均仓位恒定基准（分离「真实择时」与「降仓位」）、多重比较分布基线
+  （144 组两两组合的中位/P90/超越最强单因子数、机制族中位数）、
+  70/30 样本外前推验证。
 
 产物（相对本文件）：_combo_opt.md · _combo_opt.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -49,6 +58,8 @@ import _per_factor_table as PFT  # noqa: E402
 
 R = CB.R14
 PFT_JSON = os.path.join(_PFT, "_per_factor_table.json")
+ANCHOR = "dev250"
+PROD_ANCHOR_KEY = "dev250@prod"
 
 # 筛选门槛（先定型，再看结果；避免按结果反推阈值）
 GATE_CORE = dict(n_valid=3, d_sharpe=0.15)
@@ -57,15 +68,17 @@ EXCESS_FLOOR = 0.0
 EXPO_FLOOR = 0.20
 WF_TRAIN = 0.70
 
-# 因果性 / 经济可解释性排除清单（2026-12-24）：
-#   01_factor_gate.RELEASE_LAG 已把 CPI 对齐到 t 月末已公布信息，但滞后 1 月后
-#   cpi_yoy 在 §11 数值上仍可能过 CORE；其逐年 13 块胜率由 8/13 崩到 1/13（cn 侧）、
-#   us 侧仅 4/13，且「用 CPI 同比择时 A 股红利」缺少可辩护传导机制，
-#   故将 CPI 族与其派生因子整体排除出组合候选池（证据见 research/_lessons.md）。
+# 组合层机制网格（先定型，再看结果）
+PAIR_MODES = ("mean", "min", "max", "geo")
+VETO_LAM = (0.5, 1.0)
+BLEND_LAM = (0.20, 0.35)
+TBLEND_LAM = (0.20, 0.35)
+
+# 因果性 / 经济可解释性排除清单（沿用 research/_lessons.md）
 CAUSAL_EXCLUDE_FAMILIES = {"cpi_yoy"}
 CAUSAL_EXCLUDE_KEYS = {"real_dy"}
 
-# 因子维度（大类）划分，与 RULES.md §二 一致；每维度取一个最优因子进入第 5 步组合候选池。
+# 因子维度（大类）划分，与 RULES.md §二 一致
 DIMENSIONS = {
     "估值/安全边际": ["pe", "pb", "dy", "real_dy"],
     "相对价值/机会成本": ["spread", "ratio", "hs300_pe"],
@@ -75,29 +88,48 @@ DIMENSIONS = {
     "宏观/利率": ["cpi_yoy", "y10", "dfii10", "term_spread", "vix"],
 }
 FAMILY_DIM = {f: d for d, fs in DIMENSIONS.items() for f in fs}
-# 维度「全都很差」判据（先定后看）：该维度最优因子需同时满足以下底线，否则整维度不入选
 DIM_GATE = dict(d_sharpe=0.10, n_valid=2, excess_cagr=0.0, exposure=0.20)
 CAUSAL_TAG = "发布时滞"
 
+# 第 2 步最佳三件套（唯一校准源）：由 check_calib_source 在 main() 中填充
+BEST_OF: dict[str, dict] = {}
+TAB_OF: dict[str, list] = {}
+SIGN_OF: dict[str, float] = {}
 
-def check_param_sync(pft: dict) -> None:
-    """fail-fast：rule.py 静态最佳表必须与 per_factor_table 因果重算结果一致。
 
-    被因果闸门排除的 CPI 族与派生因子不参与后续温度面板，允许不同；其余变体
-    一旦错配，下游会「用新结果筛选、用旧参数回测」且无任何报错，必须直接中断。
+def check_calib_source(pft: dict) -> None:
+    """fail-fast：第 2 步最佳三件套必须完整、合法，且候选池已过因果闸门。
+
+    第 2 步加入校准窗维度后，rule.py 静态 BEST_CALIB / BEST_TABLE 与
+    _per_factor_table.json 存在 27 个变体不同步。按 AGENTS.md §9 / §11
+    本步不修改生产参数，因此研究口径一律以第 2 步 JSON 为准，
+    仅把 rule.py 生产 dev250 作为同窗对照（PROD_ANCHOR_KEY）。
     """
-    mism = []
+    req = ("win", "min_n", "calib", "table", "sign", "family")
     for key, b in pft["best"].items():
-        fam = b["family"]
-        if fam in CAUSAL_EXCLUDE_FAMILIES or key in CAUSAL_EXCLUDE_KEYS:
-            continue
-        rc, rt = R.BEST_CALIB.get(key), R.BEST_TABLE.get(key)
-        if rc != b["calib"] or rt != b["table"]:
-            mism.append(f"{key}: rule=({rc},{rt}) vs pft=({b['calib']},{b['table']})")
-    if mism:
-        raise RuntimeError("rule.py 与 _per_factor_table.json 参数不同步：\n  "
-                           + "\n  ".join(mism)
-                           + "\n请同步 rule.BEST_CALIB / BEST_TABLE 或重跑 per_factor_table")
+        miss = [k for k in req if k not in b]
+        if miss:
+            raise RuntimeError(f"第 2 步 best[{key!r}] 缺少字段 {miss}，无法冻结校准口径")
+        if b["calib"] not in R.CALIBS or b["table"] not in R.TABLES:
+            raise RuntimeError(f"第 2 步 best[{key!r}] 含未知校准公式/仓位表")
+    BEST_OF.clear()
+    TAB_OF.clear()
+    SIGN_OF.clear()
+    for key, b in pft["best"].items():
+        BEST_OF[key] = {k: b[k] for k in ("win_key", "win", "min_n", "calib", "table", "sign", "release_lag")}
+        TAB_OF[key] = R.TABLES[b["table"]]
+        SIGN_OF[key] = float(b["sign"])
+    # 生产锚定对照（rule.py 静态口径，仅作参照，不参与组合搜索）
+    BEST_OF[PROD_ANCHOR_KEY] = dict(win_key="W36", win=R.PCT_WIN, min_n=R.PCT_MIN_N,
+                                    calib=R.BEST_CALIB[ANCHOR], table=R.BEST_TABLE[ANCHOR],
+                                    sign=+1, release_lag=0)
+    TAB_OF[PROD_ANCHOR_KEY] = R.POS_MULT_BY_FACTOR[ANCHOR]
+    SIGN_OF[PROD_ANCHOR_KEY] = +1.0
+    # 因果排除项允许存在于第 2 步全量结果中，但必须在阶段一筛选被显式拦截
+    for fam in pft["family_order"]:
+        key = pft["rep"][fam]
+        if (fam in CAUSAL_EXCLUDE_FAMILIES or key in CAUSAL_EXCLUDE_KEYS) and not causal_exclude_reason(fam, key, pft):
+            raise RuntimeError(f"因果闸门未覆盖 {fam}/{key}")
 
 
 def causal_exclude_reason(fam: str, key: str, pft: dict) -> str | None:
@@ -140,7 +172,7 @@ def screen_factors(pft: dict) -> tuple[list[dict], list[str], list[str]]:
                 reasons.append(f"§11 仅{a['n_valid']}/3")
             elif a["d_sharpe"] < GATE_EXT["d_sharpe"]:
                 reasons.append("ΔSharpe<0.20")
-        rows.append(dict(family=fam, key=key, calib=b["calib"], table=b["table"],
+        rows.append(dict(family=fam, key=key, win_key=b["win_key"], calib=b["calib"], table=b["table"],
                          release_lag=b.get("release_lag", 0),
                          d_sharpe=a["d_sharpe"], excess_cagr=a["excess_cagr"],
                          mdd_gain=a["mdd_gain"], exposure=a["exposure"],
@@ -151,8 +183,7 @@ def screen_factors(pft: dict) -> tuple[list[dict], list[str], list[str]]:
 
 
 def select_dimension_pool(screen: list[dict], core: list[str]) -> tuple[list[str], list[dict]]:
-    """第 4 步：全门槛优秀因子全进 + 各维度放宽门槛的最优因子补充（去重）。"""
-    # 第一层：CORE——全门槛通过且 ΔSharpe 较大，全部进入第 5 步候选池
+    """第 4 步阶段一：全门槛 CORE + 各维度放宽门槛的最优因子补充（去重）。"""
     keys = list(core)
     by_dim: dict[str, list[dict]] = {}
     for x in screen:
@@ -231,12 +262,12 @@ def _simulate_coef(Rdf: pd.DataFrame, coef: np.ndarray, columns) -> pd.Series:
 
 
 def _coef_of(T: pd.DataFrame, factor: str) -> np.ndarray:
-    """单因子温度 -> 仓位系数（已除以标的数量，得到组合权重）。"""
-    return PFT._coef_matrix(T.to_numpy(dtype=float), R.POS_MULT_BY_FACTOR[factor]) / float(T.shape[1])
+    """单因子温度 -> 仓位系数（已除以标的数量，得到组合权重）；查第 2 步最佳表。"""
+    return PFT._coef_matrix(T.to_numpy(dtype=float), TAB_OF[factor]) / float(T.shape[1])
 
 
 def combo_coef(Ts: dict, codes, factors, weights: dict, mode: str) -> np.ndarray:
-    """多因子仓位系数聚合：mean 加权 / min 最保守 / max 最激进。"""
+    """多因子仓位系数聚合：mean 加权 / min 最保守 / max 最激进 / geo 几何平均。"""
     mats = np.stack([_coef_of(Ts[f], f) for f in factors])
     if mode == "mean":
         w = np.array([weights[f] for f in factors], dtype=float)
@@ -245,13 +276,13 @@ def combo_coef(Ts: dict, codes, factors, weights: dict, mode: str) -> np.ndarray
         return mats.min(axis=0)
     if mode == "max":
         return mats.max(axis=0)
+    if mode == "geo":
+        return np.exp(np.mean(np.log(np.clip(mats, 1e-9, None)), axis=0))
     raise ValueError(mode)
 
 
-def eval_combo(Rdf: pd.DataFrame, Ts: dict, codes, factors, weights: dict,
-               mode: str = "mean") -> dict:
-    """单样本回测 + §11 路径 A/B 判定。"""
-    coef = combo_coef(Ts, codes, factors, weights, mode)
+def eval_coef(Rdf: pd.DataFrame, coef: np.ndarray, codes) -> dict:
+    """单样本回测 + §11 路径 A/B 判定 + 同平均仓位恒定基准择时差。"""
     bp = S.perf(S.bench_ew_bh(Rdf), cash_y=R.CASH_Y)
     p = S.perf(_simulate_coef(Rdf, coef, codes), cash_y=R.CASH_Y)
     ds = p["sharpe"] - bp["sharpe"]
@@ -268,12 +299,23 @@ def eval_combo(Rdf: pd.DataFrame, Ts: dict, codes, factors, weights: dict,
                 and p["mdd"] >= bp["mdd"] - R.MDD_WORSE_PP and expo)
     b_ok = bool(fine and all(x > -0.1 for x in seg_ds) and ds > -0.1
                 and p["mdd"] > bp["mdd"] + R.PATH_B_MDD_GAIN_PP and expo)
+    # 同平均仓位恒定基准（_lessons.md §3）：分离「真实择时」与「降仓位」
+    e = p["exposure"] or 0.0
+    w_const = np.full((len(Rdf), len(Rdf.columns)), e / float(len(Rdf.columns)))
+    cp = S.perf(_simulate_coef(Rdf, w_const, codes), cash_y=R.CASH_Y)
     return dict(cagr=p["cagr"], mdd=p["mdd"], calmar=p["calmar"], sharpe=p["sharpe"],
                 exposure=p["exposure"], turnover=p["turnover"],
                 d_sharpe=ds, excess_cagr=p["cagr"] - bp["cagr"],
                 mdd_gain=p["mdd"] - bp["mdd"], seg_ds=seg_ds,
+                timing=ds - (cp["sharpe"] - bp["sharpe"]),
                 valid=a_ok or b_ok,
                 path="A+B" if (a_ok and b_ok) else ("A" if a_ok else ("B" if b_ok else "")))
+
+
+def eval_combo(Rdf: pd.DataFrame, Ts: dict, codes, factors, weights: dict,
+               mode: str = "mean") -> dict:
+    """单样本回测 + §11 路径 A/B 判定（兼容既有调用）。"""
+    return eval_coef(Rdf, combo_coef(Ts, codes, factors, weights, mode), codes)
 
 
 def evaluate(samples: dict, factors, weights: dict | None = None,
@@ -282,7 +324,8 @@ def evaluate(samples: dict, factors, weights: dict | None = None,
     w = {f: 1.0 / len(factors) for f in factors} if weights is None else dict(weights)
     recs = [eval_combo(v["R"], v["T"], v["codes"], factors, w, mode)
             for v in samples.values()]
-    return dict(agg=PFT.agg_of(recs), samples=recs)
+    return dict(agg=PFT.agg_of(recs) | dict(timing=float(np.mean([r["timing"] for r in recs]))),
+                samples=recs)
 
 
 def make_cand(factors, mode: str = "mean", weights: dict | None = None) -> dict:
@@ -300,11 +343,67 @@ def corr_matrix(samples: dict, pool: list[str]) -> pd.DataFrame:
     for f in pool:
         parts = []
         for v in samples.values():
-            m = PFT._coef_matrix(v["T"][f].to_numpy(dtype=float),
-                                 R.POS_MULT_BY_FACTOR[f])
+            m = PFT._coef_matrix(v["T"][f].to_numpy(dtype=float), TAB_OF[f])
             parts.append(m.ravel())
         cols[f] = np.concatenate(parts)
     return pd.DataFrame(cols).corr()
+
+
+# ------------------------------------------------------------------ 组合机制候选生成
+def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tuple[dict, dict]:
+    """返回 (cands, results)：cands[label] = 机制元信息 + coef_fn，results[label] = 三样本聚合。
+
+    所有机制都是「组合层」操作，不触碰任何单因子的校准窗 / 换算公式 / 仓位表。
+    """
+    cands: dict[str, dict] = {}
+
+    def add(label: str, kind: str, factors: tuple, coef_fn) -> None:
+        cands[label] = dict(label=label, kind=kind, factors=factors, coef_fn=coef_fn)
+
+    # 单因子（含生产锚定对照）
+    for f in pool + [anchor]:
+        add(f"S_{f}", "single", (f,), lambda v, f=f: _coef_of(v["T"][f], f))
+    add(f"P_{anchor}", "prod_anchor", (PROD_ANCHOR_KEY,),
+        lambda v: _coef_of(v["T"][PROD_ANCHOR_KEY], PROD_ANCHOR_KEY))
+
+    # 两因子 × 4 种聚合机制（全网格，事后如实统计多重比较规模）
+    for f, g in itertools.combinations(pool, 2):
+        for mode in PAIR_MODES:
+            def pair_fn(v, f=f, g=g, mode=mode):
+                a, b = _coef_of(v["T"][f], f), _coef_of(v["T"][g], g)
+                if mode == "mean":
+                    return 0.5 * (a + b)
+                if mode == "min":
+                    return np.minimum(a, b)
+                if mode == "max":
+                    return np.maximum(a, b)
+                return np.sqrt(a * b)   # geo：几何平均（min 与 mean 之间的平滑保守）
+            add(f"{f}+{g}[{mode}]", f"pair_{mode}", (f, g), pair_fn)
+
+    # 锚定主导叠加机制：辅因子只做否决 / 温和加权 / 温度层融合
+    for g in pool:
+        if g == anchor:
+            continue
+        for lam in VETO_LAM:
+            add(f"{anchor}*veto({g},{lam:.2f})", "anchor_veto", (anchor, g),
+                lambda v, g=g, lam=lam: _coef_of(v["T"][anchor], anchor)
+                * (1.0 - lam * (1.0 - _coef_of(v["T"][g], g))))
+        for lam in BLEND_LAM:
+            add(f"{anchor}~blend({g},{lam:.2f})", "anchor_blend", (anchor, g),
+                lambda v, g=g, lam=lam: (1.0 - lam) * _coef_of(v["T"][anchor], anchor)
+                + lam * _coef_of(v["T"][g], g))
+        for lam in TBLEND_LAM:
+            add(f"{anchor}~Tblend({g},{lam:.2f})", "anchor_Tblend", (anchor, g),
+                lambda v, g=g, lam=lam: PFT._coef_matrix(
+                    ((1.0 - lam) * v["T"][anchor] + lam * v["T"][g]).to_numpy(dtype=float),
+                    TAB_OF[anchor]) / float(len(v["codes"])))
+
+    results = {}
+    for lab, c in cands.items():
+        recs = [eval_coef(v["R"], c["coef_fn"](v), v["codes"]) for v in samples.values()]
+        results[lab] = dict(agg=PFT.agg_of(recs) | dict(
+            timing=float(np.mean([r["timing"] for r in recs]))), samples=recs)
+    return cands, results
 
 
 def _fmt(v, nd=2, plus=False) -> str:
@@ -324,47 +423,48 @@ def _rank_key(a: dict) -> tuple:
 
 
 def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
-                 pool: list[str], dims: list[dict],
-                 samples: dict, corr: pd.DataFrame, results: dict,
+                 pool: list[str], dims: list[dict], samples: dict, corr: pd.DataFrame,
+                 cands: dict, results: dict, fam_sum: dict, mc: dict,
                  wf: dict, top: list[dict], causal_top: list[str],
-                 top_single: list[dict], cands: dict) -> str:
-    L = ["# V14 · 两阶段研究：初步筛选因子 → 组合优化", ""]
+                 top_single: list[dict]) -> str:
+    L = ["# V14 · 流程第 4 步（重启）：单因子口径冻结后的组合层机制研究", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py`。")
     L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
-    L += ["", "## 0. 研究设计与口径", ""]
-    L.append("**阶段一（流程第 4 步 · 筛选）**：以 `research/02_per_factor_table/_per_factor_table.json`"
-             " 的 23 个因子族代表参数为候选，两条输出各自服务后续步骤：")
-    L.append(f"- **第 5 步组合候选池（两层并集，去重）**：①**全门槛优秀因子全进**——"
-             "CORE（§11 3/3、ΔSharpe ≥ 0.15、年化超额 >0、仓位 ≥20%、非 `full` 回落）；"
-             f"②**各维度补充**——按 `RULES.md` §二 的 {len(DIMENSIONS)} 个维度各取放宽门槛后的最优因子"
-             f"（ΔSharpe ≥ {DIM_GATE['d_sharpe']:.2f}、超额 > {DIM_GATE['excess_cagr']:.0f}pp、"
-             f"§11 ≥ {DIM_GATE['n_valid']}/3、仓位 ≥ {DIM_GATE['exposure']*100:.0f}%、非 `full` 回落），"
-             "已在 CORE 的不重复加入，该维度全差才不补；见 §1.3。")
-    L.append("- **第 6 步记录用前三**：按全部因子平均 ΔSharpe 降序取前三（仅记录，不额外决定"
-             "第 5 步候选池），见 §1.2；下方 EXT 为按 §11 2/3 且 ΔSharpe ≥ 0.20 的辅助分档"
-             "（超额 >0、仓位 ≥20%、非 `full` 回落），不直接进候选池。")
+    L += ["", "## 0. 重启定位、冻结口径与搜索规模", ""]
+    L.append("**重启前提**：第 3 步 `03_single_factor_opt` 在 46 个变体上检验了 `ma3` / `ewm3` / "
+             "`lag1` / `hyst5` 四个正交优化方向，四方向平均 Sharpe 增量全为负、"
+             "§11 有效提升 ≥2/3 为 0/46，即**各单因子策略已无改进空间**。"
+             "本步因此不做任何单因子后处理或重新选型，全部搜索预算转向**组合层机制**。")
+    L.append("")
+    L.append("**唯一校准源**：`research/02_per_factor_table/_per_factor_table.json` 的逐因子最佳"
+             "「校准窗 × 换算公式 × 温度仓位表」三件套，与第 3 步基线完全一致；"
+             "`rule.py` 静态参数未同步（27 个变体差异），按 §9 / §11 不改生产参数，"
+             "仅把生产 `dev250`（T20 / aggr_deep）作为同窗对照 `P_dev250`。")
     L.append("")
     L.append("**因果闸门（前置，先于筛选）**：`01_factor_gate.RELEASE_LAG` 已把次月公布的"
              "宏观 CPI 同比与 `real_dy` 的 CPI 分项滞后 1 月到「t 月末已公布」信息集；"
              "再显式排除发布时滞 ≥1 月且滞后后年度胜率崩塌、缺乏可辩护传导机制的 "
              + "、".join(f"`{k}`" for k in sorted(CAUSAL_EXCLUDE_KEYS | CAUSAL_EXCLUDE_FAMILIES))
-             + "，不进入候选池与后续组合搜索（证据见 `research/_lessons.md`）。")
+             + "，不进入候选池与组合搜索（证据见 `research/_lessons.md`）。")
     L.append("")
-    L.append("**阶段二（组合）**：入选因子先各按 `rule.CALIB_BY_FACTOR[f]` 转温度、"
-             "再查 `rule.POS_MULT_BY_FACTOR[f]` 得逐标的仓位系数 `m_f`；组合系数按"
-             " `mean`（加权）/ `min`（最保守：任一因子过热即减仓）/ `max`（最激进）聚合，"
-             "等权篮子月末再平衡、单边 0.10%、现金 1.5%/年，ΔSharpe 相对各样本等权恒持基准。")
-    L.append("**统一共同窗**：三样本上所有入选因子取同一个共同非空区间，使单因子与组合严格可比。")
+    L.append("**组合层机制（先定型、后看结果）**：以生产锚定 `dev250` 为参照，"
+             "①候选池两两组合 × 4 种系数聚合：`mean` / `min` / `max` / `geo`（几何平均）；"
+             "②锚定主导叠加 × 8 个辅因子 × 3 类机制：`veto`（λ=0.50/1.00，辅因子只否决/压降）、"
+             "`blend`（λ=0.20/0.35，锚定主导加权）、`Tblend`（λ=0.20/0.35，先融合温度再查锚定表）。"
+             f"共 **{len(cands)} 个配置 × 3 样本**（含 {len(pool)} 个单因子与生产锚定对照）。")
+    L.append("**回测口径**：月末再平衡、单边 0.10%、现金 1.5%/年；ΔSharpe 相对各样本等权恒持基准；"
+             "§11 路径 A/B 判定要求平均仓位 ≥20%；统一共同窗上所有因子严格可比。")
     L += ["", _md_table(["样本", "共同月区间", "月数"],
                         [[k, f"{v['start']}~{v['end']}", v["n"]] for k, v in samples.items()]), ""]
-    L.append("**样本外验证**：每样本按时间前 70% / 后 30% 切分，在前 70% 上从候选集中选最优，"
-             "后 30% 完全不参与选型，与 `dev250` 单因子、全样本最优组合对照。")
+    L.append("**过拟合防线**：同平均仓位恒定基准（分离真实择时与降仓位）、多重比较分布基线、"
+             "每样本 70% / 30% 前推样本外验证。")
     L += ["", "## 1. 阶段一：因子筛选结果", ""]
     L.append(_md_table(
-        ["因子族", "变体键", "公式", "最佳表", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11", "档位", "发布时滞", "排除原因"],
+        ["因子族", "变体键", "第2步三件套", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11",
+         "档位", "发布时滞", "排除原因"],
         [[f"{PFT.FAMILY_LABEL[x['family']]} `{x['family']}`", f"`{x['key']}`",
-          f"`{x['calib']}`", x["table"],
+          f"`{x['win_key']}/{x['calib']}/{x['table']}`",
           _fmt(x["d_sharpe"], 3, True), _fmt(x["excess_cagr"], 2, True) + "pp",
           _fmt(x["mdd_gain"], 2, True) + "pp", f"{x['exposure']*100:.0f}%",
           f"{x['n_valid']}/3", x["tier"],
@@ -381,31 +481,32 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     L.append("> 候选池由全门槛 CORE 与每维度补充代表并集构成；同维度可能同时存在 CORE 因子与"
              "补充代表，组合时需核对相关系数，避免重复下注同一风险源。")
     L.append("")
-    L.append("### 1.2 优秀单因子前三（按平均 ΔSharpe，仅记录供第 6 步使用）")
+    L.append("### 1.2 优秀单因子前三（按平均 ΔSharpe，仅记录供后续步骤使用）")
     L.append("")
     L.append(_md_table(
-        ["排名", "变体键", "因子族", "换算公式", "最佳表", "ΔSharpe", "年化超额", "仓位", "§11", "发布时滞"],
-        [[i, f"`{x['key']}`", PFT.FAMILY_LABEL[x["family"]], f"`{x['calib']}`", x["table"],
+        ["排名", "变体键", "因子族", "第2步三件套", "ΔSharpe", "年化超额", "仓位", "§11", "发布时滞"],
+        [[i, f"`{x['key']}`", PFT.FAMILY_LABEL[x["family"]],
+          f"`{x['win_key']}/{x['calib']}/{x['table']}`",
           _fmt(x["d_sharpe"], 3, True), _fmt(x["excess_cagr"], 2, True) + "pp",
           f"{x['exposure']*100:.0f}%", f"{x['n_valid']}/3",
           f"+{x['release_lag']}月" if x.get("release_lag") else "0"]
          for i, x in enumerate(top_single, 1)]))
-    L.append("")
     s3 = [x["key"] for x in top_single]
+    L.append("")
     L.append("> 前三：" + "、".join(f"`{f}`" for f in s3)
-             + "只作为第 6 步反向筛选的记录口径；它们同属价格趋势/回撤族，"
-             "两两仓位系数相关 "
+             + "仅作记录口径；两两仓位系数相关 "
              + "、".join(f"`{a}`–`{b}` {corr.loc[a, b]:+.2f}"
                         for i, a in enumerate(s3) for b in s3[i + 1:])
-             + "，仅作第 6 步记录；第 5 步候选池见 §1.3。")
+             + "；第 5 步候选池见 §1.3。")
     L.append("")
-    L.append("### 1.3 第 5 步组合候选池：全门槛 CORE + 每维度放宽门槛补充")
+    L.append("### 1.3 组合候选池：全门槛 CORE + 每维度放宽门槛补充")
     L.append("")
     L.append(_md_table(
-        ["维度", "入选因子", "因子族", "换算/表", "ΔSharpe", "年化超额", "§11", "判定"],
+        ["维度", "入选因子", "因子族", "第2步三件套", "ΔSharpe", "年化超额", "§11", "判定"],
         [[d["dim"], f"`{d['key']}`" if d.get("key") else "—",
           PFT.FAMILY_LABEL[d["family"]] if d.get("family") else "—",
-          f"`{d['calib']}` / {d['table']}" if d.get("key") else "—",
+          f"`{BEST_OF[d['key']]['win_key']}/{BEST_OF[d['key']]['calib']}/{BEST_OF[d['key']]['table']}`"
+          if d.get("key") else "—",
           _fmt(d["d_sharpe"], 3, True) if d.get("key") else "—",
           _fmt(d["excess_cagr"], 2, True) + "pp" if d.get("key") else "—",
           f"{d['n_valid']}/3" if d.get("key") else "—",
@@ -414,167 +515,163 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     L.append(f"**候选池（{len(pool)}）**：" + "、".join(f"`{f}`" for f in pool)
              + "（CORE " + "、".join(f"`{f}`" for f in core)
              + " + 维度补充 " + "、".join(f"`{f}`" for f in pool if f not in core) + "）。")
-    L += ["", "## 2. 阶段二：组合搜索总览", ""]
-    n_ge4 = sum(len(list(itertools.combinations(pool, k))) for k in range(4, len(pool) + 1))
-    L.append(f"候选：候选池 {len(pool)} 因子的等权 2–{max(2, min(3, len(pool)))} 因子组合（"
-             f"{len(list(itertools.combinations(pool, 2)))} + {len(list(itertools.combinations(pool, 3)))}）、"
-             f"4 因子及以上组合 {n_ge4} 个、候选池两两组合的 min/max 对照、Top 组合权重网格；"
-             f"共 {len(results)} 个配置 × 3 样本。")
+    L += ["", "## 2. 阶段二：组合层机制总览", ""]
+    L.append("### 2.1 机制族聚合对照（哪一类组合机制真正带来增量）")
     L.append("")
-    L.append("### 2.1 按 §11 通过数与平均ΔSharpe 排序的 Top 20")
+    L.append("单元格按该机制族全部配置的三样本平均指标统计；「择时差」= 相对同平均仓位恒定基准的"
+             " ΔSharpe 增量（`_lessons.md` §3）。")
+    L.append("")
+    L.append(_md_table(
+        ["机制族", "配置数", "平均ΔSharpe", "中位ΔSharpe", "最高ΔSharpe", "平均择时差",
+         "平均年化超额", "平均仓位", "三样本全过§11数"],
+        [[lab, v["n"], _fmt(v["mean_d"], 3, True), _fmt(v["med_d"], 3, True),
+          _fmt(v["max_d"], 3, True), _fmt(v["mean_timing"], 3, True),
+          _fmt(v["mean_ex"], 2, True) + "pp", f"{v['mean_expo']*100:.0f}%",
+          f"{v['n_3of3']}/{v['n']}"] for lab, v in fam_sum.items()]))
+    L.append("")
+    L.append("### 2.2 按 §11 通过数与平均ΔSharpe 排序的 Top 20")
     L.append("")
     ranked = sorted(results.items(), key=lambda kv: _rank_key(kv[1]["agg"]), reverse=True)[:20]
     L.append(_md_table(
-        ["排名", "组合配置", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11", "路径"],
-        [[i, lab, _fmt(a["agg"]["d_sharpe"], 3, True),
+        ["排名", "组合配置", "机制族", "ΔSharpe", "择时差", "年化超额", "回撤改善", "仓位", "§11", "路径"],
+        [[i, lab, cands[lab]["kind"], _fmt(a["agg"]["d_sharpe"], 3, True),
+          _fmt(a["agg"]["timing"], 3, True),
           _fmt(a["agg"]["excess_cagr"], 2, True) + "pp",
           _fmt(a["agg"]["mdd_gain"], 2, True) + "pp",
           f"{a['agg']['exposure']*100:.0f}%", f"{a['agg']['n_valid']}/3", a["agg"]["paths"]]
          for i, (lab, a) in enumerate(ranked, 1)]))
     L.append("")
-    L.append("### 2.2 聚合方式对照（维度池两两组合：mean / min / max）")
+    L.append("### 2.3 优秀组合前三（按 §11 通过数 → 平均ΔSharpe → 年化超额）")
     L.append("")
-    rows = []
-    for fs in itertools.combinations(pool, 2):
-        for mode in ("mean", "min", "max"):
-            lab = "+".join(fs) + ("" if mode == "mean" else f"[{mode}]")
-            a = results[lab]["agg"]
-            rows.append([lab, _fmt(a["d_sharpe"], 3, True),
-                         _fmt(a["excess_cagr"], 2, True) + "pp",
-                         _fmt(a["mdd_gain"], 2, True) + "pp",
-                         f"{a['exposure']*100:.0f}%", f"{a['n_valid']}/3"])
-    L.append(_md_table(["维度池两两组合", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11"], rows))
-    L.append("")
-    L.append("### 2.3 优秀组合前三（按 §11 通过数 → 平均ΔSharpe → 年化超额，流程第 5 步口径）")
-    L.append("")
-    rows = []
-    for i, rec in enumerate(top[:3], 1):
-        lab, a = rec["label"], rec["agg"]
-        fs = rec["cand"]["factors"]
-        cr = (f"{corr.loc[fs[0], fs[1]]:+.2f}" if len(fs) == 2
-              else "/".join(f"{corr.loc[fs[j], fs[j+1]]:+.2f}"
-                            for j in range(len(fs) - 1)))
-        rows.append([i, lab, cr, _fmt(a["d_sharpe"], 3, True),
-                     _fmt(a["excess_cagr"], 2, True) + "pp",
-                     _fmt(a["mdd_gain"], 2, True) + "pp",
-                     f"{a['exposure']*100:.0f}%", f"{a['n_valid']}/3", a["paths"]])
-    L.append(_md_table(["排名", "组合配置", "因子相关", "ΔSharpe", "年化超额", "回撤改善",
-                        "仓位", "§11", "路径"], rows))
-    L.append("")
-    low_corr = sorted(
-        [lab for lab, c in cands.items() if len(c["factors"]) == 2 and c["mode"] == "min"],
-        key=lambda lab: abs(corr.loc[cands[lab]["factors"][0], cands[lab]["factors"][1]]))[:1]
-    if low_corr:
-        lc = low_corr[0]
-        f1, f2 = cands[lc]["factors"]
-        L.append("> 维度池已天然跨维度；上表「因子相关」列为两因子仓位系数相关系数。"
-                 f"池内最低关联的 `min` 组合为 `{lc}`（相关 {corr.loc[f1, f2]:+.2f}，ΔSharpe "
-                 f"{_fmt(results[lc]['agg']['d_sharpe'], 3, True)}）；"
-                 "所有前三组合的过拟合防线见 `research/05_causal_verify/_causal_verify.md`。")
-    else:
-        L.append("> 上表「因子相关」列为两因子仓位系数相关系数；"
-                 "前三组合的过拟合防线见 `research/05_causal_verify/_causal_verify.md`。")
+    L.append(_md_table(
+        ["排名", "组合配置", "机制族", "因子相关", "ΔSharpe", "择时差", "年化超额",
+         "回撤改善", "仓位", "§11", "路径"],
+        [[i, rec["label"], cands[rec["label"]]["kind"],
+          f"{corr.loc[rec['cand']['factors'][0], rec['cand']['factors'][1]]:+.2f}"
+          if len(rec["cand"]["factors"]) == 2 else "—",
+          _fmt(rec["agg"]["d_sharpe"], 3, True), _fmt(rec["agg"]["timing"], 3, True),
+          _fmt(rec["agg"]["excess_cagr"], 2, True) + "pp",
+          _fmt(rec["agg"]["mdd_gain"], 2, True) + "pp",
+          f"{rec['agg']['exposure']*100:.0f}%", f"{rec['agg']['n_valid']}/3", rec["agg"]["paths"]]
+         for i, rec in enumerate(top[:3], 1)]))
     L += ["", "## 3. 最优候选逐样本明细", ""]
-    L.append("以下为全样本排序 Top 3 与锚定单因子 `dev250` 的逐样本对比（相同统一共同窗）：")
+    L.append("以下为全样本排序 Top 3、锚定 `dev250`、最强单因子与生产锚定对照的同窗对比：")
     L.append("")
+    best_single = max((k for k in cands if cands[k]["kind"] == "single"),
+                      key=lambda k: results[k]["agg"]["d_sharpe"])
+    comp_labs = [x["label"] for x in top[:3]] + [f"S_{ANCHOR}", best_single, f"P_{ANCHOR}"]
     rows = []
-    for lab in [x["label"] for x in top[:3]] + ["dev250"]:
+    for lab in comp_labs:
         a = results[lab]
         for r, name in zip(a["samples"], samples.keys()):
             rows.append([lab, name, f"{r['cagr']:.2f}%", f"{r['mdd']:.1f}%",
-                         _fmt(r["d_sharpe"], 3, True), _fmt(r["excess_cagr"], 2, True) + "pp",
+                         _fmt(r["d_sharpe"], 3, True), _fmt(r["timing"], 3, True),
+                         _fmt(r["excess_cagr"], 2, True) + "pp",
                          f"{(r['exposure'] or 0)*100:.0f}%", r["path"] or "—"])
-    L.append(_md_table(["配置", "样本", "年化", "回撤", "ΔSharpe", "年化超额", "仓位", "§11"], rows))
-    L += ["", "## 4. 样本外前推验证（70% 选 / 30% 验）", ""]
-    n_eq = (len(list(itertools.combinations(pool, 2)))
-            + len(list(itertools.combinations(pool, 3)))
-            + len(list(itertools.combinations(pool, 4))) + 1)
-    L.append(f"候选集 = {len(pool)} 个单因子 + {n_eq} 个等权组合；训练段筛选条件："
-             "平均仓位 ≥20%、年化超额 >0，按训练段 ΔSharpe 取第一。测试段完全不参与选型。")
+    L.append(_md_table(["配置", "样本", "年化", "回撤", "ΔSharpe", "择时差",
+                        "年化超额", "仓位", "§11"], rows))
+    L += ["", "## 4. 过拟合防线", ""]
+    L.append("### 4.1 多重比较基线（144 组两两组合分布）")
     L.append("")
-    rows = []
-    for name, d in wf.items():
-        rows.append([name, d["train_start"] + "~" + d["train_end"], d["test_start"] + "~" + d["test_end"],
-                     d["picked"], _fmt(d["test"]["d_sharpe"], 3, True),
-                     _fmt(d["test"]["excess_cagr"], 2, True) + "pp",
-                     _fmt(d["dev250"]["d_sharpe"], 3, True),
-                     _fmt(d["full_best"]["d_sharpe"], 3, True)])
-    L.append(_md_table(["样本", "训练段", "测试段", "训练段选中", "测试ΔSharpe", "测试超额",
-                        "dev250测试ΔSharpe", "全样本最优测试ΔSharpe"], rows))
+    L.append(f"- 两两组合 {mc['pair_n']} 组（{len(pool)} 因子 × {len(PAIR_MODES)} 聚合方式）："
+             f"ΔSharpe 中位 {mc['pair_med']:+.3f} / P90 {mc['pair_p90']:+.3f} / "
+             f"P95 {mc['pair_p95']:+.3f} / 最高 {mc['pair_max']:+.3f}；"
+             f"超过最强单因子 `{mc['best_single']}`（{mc['best_single_d']:+.3f}）的有 "
+             f"{mc['n_beat_best_single']}/{mc['pair_n']} 组，§11 3/3 的有 {mc['pair_n_3of3']}/{mc['pair_n']} 组。")
+    L.append("- 锚定主导机制族逐族中位数（相对锚定 `S_dev250` "
+             f"{mc['anchor_d']:+.3f}）："
+             + "；".join(f"`{k}` 中位 {v['median']:+.3f} / 最高 {v['max']:+.3f}"
+                        for k, v in mc["anchor_families"].items()) + "。")
     L.append("")
-    t_pick = float(np.mean([d["test"]["d_sharpe"] for d in wf.values()]))
-    t_dev = float(np.mean([d["dev250"]["d_sharpe"] for d in wf.values()]))
-    t_best = float(np.mean([d["full_best"]["d_sharpe"] for d in wf.values()]))
-    ex_pick = float(np.mean([d["test"]["excess_cagr"] for d in wf.values()]))
-    ex_dev = float(np.mean([d["dev250"]["excess_cagr"] for d in wf.values()]))
-    L.append(f"三样本测试段平均：训练段选中组合 ΔSharpe {t_pick:+.3f} / 超额 {ex_pick:+.2f}pp；"
-             f"`dev250` 单因子 ΔSharpe {t_dev:+.3f} / 超额 {ex_dev:+.2f}pp；"
-             f"全样本最优（含选择偏差）{t_best:+.3f}。")
+    L.append("### 4.2 70/30 样本外前推验证")
     L.append("")
-    L.append("### 4.1 因果候选池 Top 10 配置")
-    L.append("")
-    L.append("以下配置全部由通过因果闸门（发布时滞 0 月、无非因果宏观派生）的因子构成，"
-             "用于替代此前「剔除 `cpi_yoy` 的稳健性对照」。")
+    L.append("候选集 = 本步全部配置；训练段筛选条件：平均仓位 ≥20%、年化超额 >0，"
+             "按训练段 ΔSharpe 取第一（同分取因子更少者）；测试段完全不参与选型。")
     L.append("")
     L.append(_md_table(
-        ["配置", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11", "路径"],
-        [[lab, _fmt(results[lab]["agg"]["d_sharpe"], 3, True),
+        ["样本", "训练段", "测试段", "训练段选中", "测试ΔSharpe", "测试择时差",
+         "测试超额", "锚定ΔSharpe", "全样本最优测试ΔSharpe"],
+        [[name, d["train_start"] + "~" + d["train_end"], d["test_start"] + "~" + d["test_end"],
+          d["picked"], _fmt(d["test"]["d_sharpe"], 3, True),
+          _fmt(d["test"]["timing"], 3, True),
+          _fmt(d["test"]["excess_cagr"], 2, True) + "pp",
+          _fmt(d["anchor"]["d_sharpe"], 3, True),
+          _fmt(d["full_best"]["d_sharpe"], 3, True)]
+         for name, d in wf.items()]))
+    L.append("")
+    t_pick = float(np.mean([d["test"]["d_sharpe"] for d in wf.values()]))
+    t_anc = float(np.mean([d["anchor"]["d_sharpe"] for d in wf.values()]))
+    t_best = float(np.mean([d["full_best"]["d_sharpe"] for d in wf.values()]))
+    ex_pick = float(np.mean([d["test"]["excess_cagr"] for d in wf.values()]))
+    ex_anc = float(np.mean([d["anchor"]["excess_cagr"] for d in wf.values()]))
+    L.append(f"三样本测试段平均：训练段选中组合 ΔSharpe {t_pick:+.3f} / 超额 {ex_pick:+.2f}pp；"
+             f"锚定 `dev250` ΔSharpe {t_anc:+.3f} / 超额 {ex_anc:+.2f}pp；"
+             f"全样本最优（含选择偏差）{t_best:+.3f}。")
+    L.append("")
+    L.append("### 4.3 因果候选池 Top 10 配置")
+    L.append("")
+    L.append(_md_table(
+        ["配置", "机制族", "ΔSharpe", "择时差", "年化超额", "回撤改善", "仓位", "§11", "路径"],
+        [[lab, cands[lab]["kind"], _fmt(results[lab]["agg"]["d_sharpe"], 3, True),
+          _fmt(results[lab]["agg"]["timing"], 3, True),
           _fmt(results[lab]["agg"]["excess_cagr"], 2, True) + "pp",
           _fmt(results[lab]["agg"]["mdd_gain"], 2, True) + "pp",
           f"{results[lab]['agg']['exposure']*100:.0f}%",
           f"{results[lab]['agg']['n_valid']}/3", results[lab]["agg"]["paths"]]
          for lab in causal_top[:10]]))
     L += ["", "## 5. 结论与纪律", ""]
-    b = results["dev250"]["agg"]
+    a = results[f"S_{ANCHOR}"]["agg"]
+    p = results[f"P_{ANCHOR}"]["agg"]
+    b = results[best_single]["agg"]
     best_lab, best_rec = top[0]["label"], top[0]
-    L.append("1. **因果闸门与两层候选池**：`cpi_yoy` 与 `real_dy` 在发布时滞 +1 月对齐后，"
-             "仍因年度胜率崩塌与传导机制缺失被排除；第 5 步候选池 = 全门槛 CORE（"
-             + "、".join(f"`{f}`" for f in core)
-             + "）∪ 各维度放宽门槛最优（"
-             + ("、".join(f"`{f}`" for f in pool if f not in core) or "无新增")
-             + "）；前三单因子仅记录供第 6 步使用。")
-    L.append(f"2. **单因子锚定**：在统一共同窗下 `dev250`（T20 + aggr_deep）平均 ΔSharpe "
-             f"{_fmt(b['d_sharpe'], 3, True)}、年化超额 {_fmt(b['excess_cagr'], 2, True)}pp、"
-             f"仓位 {b['exposure']*100:.0f}%、§11 {b['n_valid']}/3。")
-    L.append(f"3. **全样本最优组合**：`{best_lab}` 平均 ΔSharpe "
-             f"{_fmt(best_rec['agg']['d_sharpe'], 3, True)}、年化超额 "
+    L.append("1. **重启口径**：第 3 步判定单因子后处理无改进空间后，本步冻结第 2 步全部三件套、"
+             f"只在组合层检验 {len(cands)} 个配置；候选池 = CORE（{'、'.join(f'`{f}`' for f in core)}）"
+             "∪ 各维度放宽门槛最优（"
+             + ("、".join(f"`{f}`" for f in pool if f not in core) or "无新增") + "）。")
+    L.append(f"2. **单因子锚定**：冻结口径下 `dev250`（"
+             f"{BEST_OF[ANCHOR]['win_key']}/{BEST_OF[ANCHOR]['calib']}/{BEST_OF[ANCHOR]['table']}）"
+             f"平均 ΔSharpe {_fmt(a['d_sharpe'], 3, True)}、择时差 {_fmt(a['timing'], 3, True)}、"
+             f"年化超额 {_fmt(a['excess_cagr'], 2, True)}pp、仓位 {a['exposure']*100:.0f}%、"
+             f"§11 {a['n_valid']}/3；`rule.py` 生产口径 `P_dev250` 同窗 ΔSharpe "
+             f"{_fmt(p['d_sharpe'], 3, True)}、§11 {p['n_valid']}/3；最强单因子 `{best_single}` "
+             f"ΔSharpe {_fmt(b['d_sharpe'], 3, True)}、§11 {b['n_valid']}/3。")
+    L.append(f"3. **组合层最优**：`{best_lab}` 平均 ΔSharpe "
+             f"{_fmt(best_rec['agg']['d_sharpe'], 3, True)}、择时差 "
+             f"{_fmt(best_rec['agg']['timing'], 3, True)}、年化超额 "
              f"{_fmt(best_rec['agg']['excess_cagr'], 2, True)}pp、回撤改善 "
              f"{_fmt(best_rec['agg']['mdd_gain'], 2, True)}pp、仓位 "
              f"{best_rec['agg']['exposure']*100:.0f}%、§11 {best_rec['agg']['n_valid']}/3；"
-             f"相对锚定提升 ΔSharpe {_fmt(best_rec['agg']['d_sharpe'] - b['d_sharpe'], 3, True)}"
-             "（含全样本选择偏差；因果池 Top 10 见 §4.1）。")
-    both_win = t_pick > t_dev and ex_pick > ex_dev
+             f"相对锚定提升 ΔSharpe {_fmt(best_rec['agg']['d_sharpe'] - a['d_sharpe'], 3, True)}、"
+             f"相对最强单因子提升 {_fmt(best_rec['agg']['d_sharpe'] - b['d_sharpe'], 3, True)}"
+             "（含全样本选择偏差，须结合 §4 判断）。")
     L.append(f"4. **样本外判定**：训练段选中组合的测试段平均 ΔSharpe 为 {t_pick:+.3f}"
-             f"（{'高于' if t_pick > t_dev else '未超过'} `dev250` 的 {t_dev:+.3f}），"
+             f"（{'高于' if t_pick > t_anc else '未超过'}锚定 {t_anc:+.3f}），"
              f"平均年化超额 {ex_pick:+.2f}pp"
-             f"（{'高于' if ex_pick > ex_dev else '低于'} `dev250` 的 {ex_dev:+.2f}pp）；"
-             f"全样本最优（含选择偏差）ΔSharpe {t_best:+.3f}，两者差距即多重比较的代价。"
-             + ("虽在 70/30 切分上同时胜出夏普与超额，但须经 `causal_verify` 四道防线再判定；"
-                if both_win else
-                "尚无组合在 70/30 样本外同时胜出夏普与超额，")
-             + "维持 `dev250` 锚定，不切换生产口径。")
+             f"（{'高于' if ex_pick > ex_anc else '低于'}锚定 {ex_anc:+.2f}pp）；"
+             f"全样本最优（含选择偏差）{t_best:+.3f}。"
+             "组合层是否具备稳定增量须以 §4 多重比较与样本外结果为准，不据全样本排序切换生产口径。")
     L.append("5. **纪律**：按 AGENTS.md §9 / §11，本研究不修改生产参数、不上板、不进每日调度；"
-             "任何落地须经用户明确授权。")
+             "后续步骤（第 5~7 步）本轮未改动，任何落地须经用户明确授权。")
     return "\n".join(L) + "\n"
 
 
 def main():
     with open(PFT_JSON, encoding="utf-8") as fh:
         pft = json.load(fh)
-    check_param_sync(pft)
+    check_calib_source(pft)
     assert set(FAMILY_DIM) == set(PFT.FAMILY_ORDER), "维度映射与因子族清单不一致"
     screen, core, ext = screen_factors(pft)
     pool, dims = select_dimension_pool(screen, core)
     raw, res = CB.load_raw()
     series = PFT.build_series(raw, res)
 
-    # 换算公式键：由 rule.CALIB_BY_FACTOR[f] 反查 CALIBS 名称
-    # dev250 为生产锚定对照，始终进温度面板但不进维度池搜索
-    calc_keys = sorted(set(pool) | {"dev250"})
-    calib_name = {id(v): k for k, v in R.CALIBS.items()}
-    tmap = {f: PFT.temp_map(series[f], PFT.VARIANT_META[f]["sign"], f, res,
-                            calib=calib_name[id(R.CALIB_BY_FACTOR[f])])
-            for f in calc_keys}
+    calc_keys = sorted(set(pool) | {ANCHOR, PROD_ANCHOR_KEY})
+    tmap = {}
+    for f in calc_keys:
+        b = BEST_OF[f]
+        tmap[f] = PFT.temp_map(series[ANCHOR if f == PROD_ANCHOR_KEY else f],
+                               SIGN_OF[f], ANCHOR if f == PROD_ANCHOR_KEY else f, res,
+                               calib=b["calib"], win=b["win"], min_n=b["min_n"])
     samples = {}
     for name, codes, knd, _desc in R.SAMPLES:
         Rdf = S.synthetic_tr(res, codes) if knd == "synth" else S.fund_nav(codes)
@@ -588,114 +685,121 @@ def main():
                              start=str(common[0].date()), end=str(common[-1].date()),
                              n=len(common))
 
-    # 一致性自检：单因子 mean 模式必须精确复现 per_factor_table 的仓位表回测
+    # 一致性自检：单因子 mean 模式必须精确复现第 2 步最佳表的仓位表回测
     for f in pool:
         ref = PFT.simulate_table(samples[R.SAMPLES[0][0]]["R"],
-                                 samples[R.SAMPLES[0][0]]["T"][f],
-                                 R.POS_MULT_BY_FACTOR[f])
+                                 samples[R.SAMPLES[0][0]]["T"][f], TAB_OF[f])
         got = _simulate_coef(samples[R.SAMPLES[0][0]]["R"],
                              _coef_of(samples[R.SAMPLES[0][0]]["T"][f], f),
                              samples[R.SAMPLES[0][0]]["codes"])
         assert np.allclose(ref.to_numpy(), got.to_numpy()), f"模拟口径不一致: {f}"
 
-    corr = corr_matrix(samples, calc_keys)
-    cands, results = {}, {}
+    corr = corr_matrix(samples, pool + [ANCHOR])
+    cands, results = build_mechanisms(samples, pool, ANCHOR)
 
-    def add(cand: dict):
-        cands[cand["label"]] = cand
-        results[cand["label"]] = evaluate(samples, cand["factors"],
-                                          cand["weights"], cand["mode"])
+    # 机制族聚合
+    order = ["single", "prod_anchor"] + [f"pair_{m}" for m in PAIR_MODES] + [
+        "anchor_veto", "anchor_blend", "anchor_Tblend"]
+    fam_sum = {}
+    for kind in order:
+        labs = [lab for lab, c in cands.items() if c["kind"] == kind]
+        if not labs:
+            continue
+        ds = [results[lab]["agg"]["d_sharpe"] for lab in labs]
+        fam_sum[kind] = dict(
+            n=len(labs), mean_d=float(np.mean(ds)), med_d=float(np.median(ds)),
+            max_d=float(max(ds)),
+            mean_timing=float(np.mean([results[lab]["agg"]["timing"] for lab in labs])),
+            mean_ex=float(np.mean([results[lab]["agg"]["excess_cagr"] for lab in labs])),
+            mean_expo=float(np.mean([results[lab]["agg"]["exposure"] for lab in labs])),
+            n_3of3=sum(1 for lab in labs if results[lab]["agg"]["n_valid"] == 3))
 
-    for f in pool:
-        add(make_cand([f]))
-    add(make_cand(["dev250"]))   # 生产锚定对照，不参与维度池组合搜索
-    eq_cands = [make_cand(c) for c in itertools.combinations(pool, 2)]
-    eq_cands += [make_cand(c) for c in itertools.combinations(pool, 3)]
-    eq_cands += [make_cand(c) for c in itertools.combinations(pool, 4)]
-    eq_cands += [make_cand(pool)]
-    for c in eq_cands:
-        add(c)
-    for fs in itertools.combinations(pool, 2):
-        for mode in ("min", "max"):
-            add(make_cand(fs, mode=mode))
-
-    # 权重网格：只针对等权搜索中靠前的 3 个两两组合与 2 个三三组合
-    pairs = sorted([c for c in eq_cands if len(c["factors"]) == 2],
-                   key=lambda c: _rank_key(results[c["label"]]["agg"]), reverse=True)[:3]
-    for c in pairs:
-        f1, f2 = c["factors"]
-        for w1 in (0.20, 0.35, 0.65, 0.80):
-            add(make_cand((f1, f2), weights={f1: w1, f2: 1.0 - w1}))
-    triples = sorted([c for c in eq_cands if len(c["factors"]) == 3],
-                     key=lambda c: _rank_key(results[c["label"]]["agg"]), reverse=True)[:2]
-    for c in triples:
-        f1, f2, f3 = c["factors"]
-        for hi in (f1, f2, f3):
-            ws = {f: 0.50 if f == hi else 0.25 for f in (f1, f2, f3)}
-            add(make_cand((f1, f2, f3), weights=ws))
+    # 多重比较基线
+    pair_labs = [lab for lab, c in cands.items() if c["kind"].startswith("pair_")]
+    pair_ds = [results[lab]["agg"]["d_sharpe"] for lab in pair_labs]
+    best_single = max((lab for lab, c in cands.items() if c["kind"] == "single"),
+                      key=lambda lab: results[lab]["agg"]["d_sharpe"])
+    mc = dict(
+        pair_n=len(pair_labs), pair_med=float(np.median(pair_ds)),
+        pair_p90=float(np.percentile(pair_ds, 90)),
+        pair_p95=float(np.percentile(pair_ds, 95)), pair_max=float(max(pair_ds)),
+        best_single=best_single.replace("S_", ""),
+        best_single_d=float(results[best_single]["agg"]["d_sharpe"]),
+        n_beat_best_single=sum(1 for d in pair_ds if d > results[best_single]["agg"]["d_sharpe"]),
+        pair_n_3of3=sum(1 for lab in pair_labs if results[lab]["agg"]["n_valid"] == 3),
+        anchor_d=float(results[f"S_{ANCHOR}"]["agg"]["d_sharpe"]),
+        anchor_families={k: dict(median=float(v["med_d"]), max=float(v["max_d"]))
+                         for k, v in fam_sum.items() if k.startswith("anchor_")})
 
     ranked = sorted(results.items(), key=lambda kv: _rank_key(kv[1]["agg"]), reverse=True)
     top = [dict(label=lab, cand=cands[lab], agg=rec["agg"]) for lab, rec in ranked[:5]]
-    causal_top = [lab for lab, _rec in ranked][:10]
+    causal_top = [lab for lab, _rec in ranked if cands[lab]["kind"] != "prod_anchor"][:10]
     top_single = sorted(screen, key=lambda x: -x["d_sharpe"])[:3]
 
-    # 样本外前推：候选集 = 单因子 + 等权组合（全部已过因果闸门）
-    wf_cands = [make_cand([f]) for f in pool] + eq_cands
+    # 70/30 样本外前推：全候选集
     wf = {}
     for name, v in samples.items():
         cut = int(round(v["n"] * WF_TRAIN))
-        if cut < 24 or v["n"] - cut < 6:
+        if cut < 12 or v["n"] - cut < 6:
             continue
         tr = dict(R=v["R"].iloc[:cut], T={f: d.iloc[:cut] for f, d in v["T"].items()},
                   codes=v["codes"])
         te = dict(R=v["R"].iloc[cut:], T={f: d.iloc[cut:] for f, d in v["T"].items()},
                   codes=v["codes"])
         tr_scores = {}
-        for c in wf_cands:
-            r = eval_combo(tr["R"], tr["T"], tr["codes"], c["factors"], c["weights"], c["mode"])
+        for lab, c in cands.items():
+            r = eval_coef(tr["R"], c["coef_fn"](tr), tr["codes"])
             if r["exposure"] >= EXPO_FLOOR and r["excess_cagr"] > EXCESS_FLOOR:
-                tr_scores[c["label"]] = (r["d_sharpe"], -len(c["factors"]), r["excess_cagr"])
+                tr_scores[lab] = (r["d_sharpe"], -len(c["factors"]), r["excess_cagr"])
         picked = max(tr_scores, key=tr_scores.get)
-        pc, bc = cands[picked], cands[top[0]["label"]]
+        pc, bc, ac = cands[picked], cands[top[0]["label"]], cands[f"S_{ANCHOR}"]
         wf[name] = dict(
             train_start=str(tr["R"].index[0].date()), train_end=str(tr["R"].index[-1].date()),
             test_start=str(te["R"].index[0].date()), test_end=str(te["R"].index[-1].date()),
             picked=picked,
-            test=eval_combo(te["R"], te["T"], te["codes"], pc["factors"], pc["weights"], pc["mode"]),
-            dev250=eval_combo(te["R"], te["T"], te["codes"], ("dev250",),
-                              {"dev250": 1.0}, "mean"),
-            full_best=eval_combo(te["R"], te["T"], te["codes"],
-                                 bc["factors"], bc["weights"], bc["mode"]))
+            test=eval_coef(te["R"], pc["coef_fn"](te), te["codes"]),
+            anchor=eval_coef(te["R"], ac["coef_fn"](te), te["codes"]),
+            full_best=eval_coef(te["R"], bc["coef_fn"](te), te["codes"]))
 
     os.makedirs(_HERE, exist_ok=True)
     with open(os.path.join(_HERE, "_combo_opt.md"), "w",
               encoding="utf-8", newline="\n") as fh:
-        fh.write(build_report(raw, screen, core, ext, pool, dims,
-                              samples, corr, results, wf, top, causal_top, top_single, cands))
-    out = dict(asof=raw["asof"].strftime("%Y-%m-%d"), screen=screen, core=core, ext=ext,
+        fh.write(build_report(raw, screen, core, ext, pool, dims, samples, corr,
+                              cands, results, fam_sum, mc, wf, top, causal_top, top_single))
+    out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
+               premise="第3步结论：单因子策略无改进空间；第4步冻结第2步最佳三件套，只做组合层机制研究",
+               calib_source="research/02_per_factor_table/_per_factor_table.json::best",
+               anchor=ANCHOR, prod_anchor=PROD_ANCHOR_KEY,
+               screen=screen, core=core, ext=ext,
                candidate_pool=pool, dimension_pool=pool, dimension_select=dims,
-               top_single=top_single,
-               top_combo=[dict(label=x["label"], factors=list(x["cand"]["factors"]),
-                               mode=x["cand"]["mode"], weights=dict(x["cand"]["weights"]),
-                               agg=x["agg"]) for x in top[:3]],
+               top_single=top_single, best_calib={k: BEST_OF[k] for k in pool + [ANCHOR, PROD_ANCHOR_KEY]},
+               top_combo=[dict(label=top[0]["label"], kind=cands[top[0]["label"]]["kind"],
+                               factors=list(top[0]["cand"]["factors"]), agg=top[0]["agg"])]
+               + [dict(label=x["label"], kind=cands[x["label"]]["kind"],
+                       factors=list(x["cand"]["factors"]), agg=x["agg"]) for x in top[1:4]],
                release_lag=PFT.RELEASE_LAG,
                causal_exclude=dict(families=sorted(CAUSAL_EXCLUDE_FAMILIES),
                                    keys=sorted(CAUSAL_EXCLUDE_KEYS)),
                samples={k: dict(start=v["start"], end=v["end"], n=v["n"]) for k, v in samples.items()},
-               corr={f: {g: float(corr.loc[f, g]) for g in calc_keys} for f in calc_keys},
-               results=results, top=top, causal_top=causal_top, walkforward=wf)
+               corr={f: {g: float(corr.loc[f, g]) for g in pool + [ANCHOR]} for f in pool + [ANCHOR]},
+               mechanism_families=fam_sum, multiple_comparison=mc,
+               candidates={k: dict(kind=c["kind"], factors=list(c["factors"])) for k, c in cands.items()},
+               results=results,
+               top=[dict(label=x["label"], kind=cands[x["label"]]["kind"],
+                         factors=list(x["cand"]["factors"]), agg=x["agg"]) for x in top],
+               causal_top=causal_top, walkforward=wf)
     with open(os.path.join(_HERE, "_combo_opt.json"), "w",
               encoding="utf-8", newline="\n") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1, default=float)
-    print(f"[combo_opt] 候选池={pool}（CORE={core} + 维度补充={[f for f in pool if f not in core]}；"
-          f"EXT={ext}） · {len(results)} 个配置 × 3 样本")
-    for i, (lab, rec) in enumerate(ranked[:8], 1):
+    print(f"[combo_opt] 重启口径：单因子冻结于第2步三件套，候选池={pool}（CORE={core} + 维度补充="
+          f"{[f for f in pool if f not in core]}） · {len(cands)} 个配置 × 3 样本")
+    for i, (lab, rec) in enumerate(ranked[:10], 1):
         a = rec["agg"]
-        print(f"  {i}. {lab:45s} dS={a['d_sharpe']:+.3f} ex={a['excess_cagr']:+.2f}pp "
-              f"mdd={a['mdd_gain']:+.2f}pp exp={a['exposure']*100:.0f}% §11={a['n_valid']}/3")
+        print(f"  {i}. {lab:42s} dS={a['d_sharpe']:+.3f} timing={a['timing']:+.3f} "
+              f"ex={a['excess_cagr']:+.2f}pp exp={a['exposure']*100:.0f}% §11={a['n_valid']}/3")
     for name, d in wf.items():
         print(f"  WF {name[:6]}: picked={d['picked']} test dS={d['test']['d_sharpe']:+.3f} "
-              f"vs dev250 {d['dev250']['d_sharpe']:+.3f}")
+              f"vs anchor {d['anchor']['d_sharpe']:+.3f}")
 
 
 if __name__ == "__main__":

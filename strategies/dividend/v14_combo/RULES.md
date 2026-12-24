@@ -131,7 +131,7 @@ T_f=\text{interp}\big(v,[\theta_0,\theta_{65},\theta_{75},\theta_{85},\theta_{10
 
 由 `research/02_per_factor_table/_per_factor_table.py` 对 23 个因子族 / 46 个参数变体、在 **3 校准窗（`W24`/`W36`/`W60`）× 3 种换算公式（`T65` / `T20` / `TPCT`）× 12 张候选表** 的 108 个组合上做三样本回测并按 §11 选型：**先取 §11 通过样本数最多，再取平均 ΔSharpe 最高，再取年化超额最高**；若无「§11 有效且平均 ΔSharpe > 0」的组合，回落 `W36` + `T65` + `full`（恒 1.00，不做温度操作）。键 = 参数变体代码（与 `rule.BEST_CALIB` / `rule.BEST_TABLE` / `rule.POS_MULT_BY_FACTOR` 一致）；路径顺序 A股4 / 含港股5 / 基金7。
 
-> **因果性闸门（2026-12-24）**：全量外部宏观源在 `01_factor_gate/_factor_gate.py` 的 `MACRO_RELEASE_LAG` 登记发布时滞、`MACRO_SOURCE_NOTE` 登记来源，`build_series` 遍历校验、未登记或滞后不足即 fail-fast（`02_per_factor_table` 保留同名再导出）；`cpi_yoy` 与其派生 `real_dy` 的 CPI 分项滞后 1 月，`research/04_combo_opt` 进一步将两者排除出组合候选池（发布时滞后年度胜率崩塌、缺因果传导）。详见 `research/_lessons.md`。下表已按滞后口径重算；2026-12-24 第 2 步加入校准窗维度后，逐因子最佳三件套与 `rule.py` 现有静态表存在 27 个变体差异（见 `02_per_factor_table/_per_factor_table.md` §5），**本轮未同步 `rule.py` 生产参数**，`combo_opt.check_param_sync` 对不同步直接 fail-fast，后续步骤重跑前须先由用户授权同步（生产锚定 `dev250`，任何参数变更须用户明确授权）。
+> **因果性闸门（2026-12-24）**：全量外部宏观源在 `01_factor_gate/_factor_gate.py` 的 `MACRO_RELEASE_LAG` 登记发布时滞、`MACRO_SOURCE_NOTE` 登记来源，`build_series` 遍历校验、未登记或滞后不足即 fail-fast（`02_per_factor_table` 保留同名再导出）；`cpi_yoy` 与其派生 `real_dy` 的 CPI 分项滞后 1 月，`research/04_combo_opt` 进一步将两者排除出组合候选池（发布时滞后年度胜率崩塌、缺因果传导）。详见 `research/_lessons.md`。下表已按滞后口径重算；2026-12-24 第 2 步加入校准窗维度后，逐因子最佳三件套与 `rule.py` 现有静态表存在 27 个变体差异（见 `02_per_factor_table/_per_factor_table.md` §5），**本轮未同步 `rule.py` 生产参数**；第 3 步与重启后的第 4 步统一以 `_per_factor_table.json` 的「校准窗 × 换算公式 × 仓位表」三件套为唯一研究校准源，`04_combo_opt` 已取消 `check_param_sync` fail-fast，仅把 `rule.py` 生产 `dev250` 作为同窗对照（任何生产参数变更须用户明确授权）。
 
 **23 个因子族（按 §5.1 代表参数选型，按平均 ΔSharpe 降序；同值按平均年化超额降序）**
 
@@ -317,7 +317,7 @@ strategies/dividend/v14_combo/
     01_factor_gate/       流程第 1 步：23 因子族 / 46 变体全景 + 全量宏观源 MACRO_RELEASE_LAG / MACRO_SOURCE_NOTE 登记 + 因果对齐与 fail-fast 守门
     02_per_factor_table/  流程第 2 步：逐因子校准口径选型（校准窗 × 换算公式 × 温度仓位表；导入 01_factor_gate 权威源）
     03_single_factor_opt/ 流程第 3 步：基于第 2 步最佳口径的单因子优化方向探究
-    04_combo_opt/         流程第 4/5 步：因果排除 + check_param_sync 同步校验 + CORE ∪ 各维度补充的两层候选池 + 组合搜索与 70/30 样本外
+    04_combo_opt/         流程第 4 步（2026-12-24 重启）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
     05_causal_verify/     流程第 5 步：组合前三与单因子前三四道过拟合防线（逐年滚动 / 144 或 12 邻域 / 置换与随机配对 / 同仓位恒定对照）
     06_target_reverse/    流程第 6 步：按优秀单因子/组合前三反向筛选 7 类红利标的（含 70/30 前后段最优策略一致性）
   daily.py       流程第 7 步：优秀标的每日操作执行口径（静态缓存快照，只写 daily/_v14_daily_signal.{md,json}，不上看板）
@@ -338,7 +338,7 @@ strategies/dividend/v14_combo/
 
 基线常量 `POS_MULT_BASE` / `pos_mult_base`、`PCT_WIN_BASE` 保留在 `rule.py` 供优化前后对照；`_engine.mult("base")` 走基线、`mult("opt")` 未指定 `factor` 时走全局默认 aggr、指定 `factor` 时走 `rule.POS_MULT_BY_FACTOR` 的每因子表。前提规则「每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位转温度再查这张表」及逐因子最佳表选型见 §3.1 / `research/02_per_factor_table/`。
 
-**七步流程（2026-12-24 口径，与 §七 运行顺序一致）**：①因子全景与发布时滞闸门（`01_factor_gate`：23 因子族 / 46 变体 + 全量宏观源 `MACRO_RELEASE_LAG` / `MACRO_SOURCE_NOTE` + `build_series` 因果对齐与 fail-fast 守门）→ ②逐因子校准口径选型（`02_per_factor_table`：校准窗 × 换算公式 × 温度仓位表联合选型，产出每个变体的最佳三件套）→ ③单因子优化方向探究（`03_single_factor_opt`：在②最佳口径基线上探究温度平滑 / 信号滞后 / 温度带迟滞 / 变化率与方向等优化方向）→ ④候选池 = 全门槛优秀因子（CORE）全进 ∪ 各维度放宽门槛的最优因子补充（去重），单因子前三仅记录供第 6 步用（`combo_opt` §1.2/§1.3，先做 `check_param_sync` 防参数双源错配）→ ⑤组合优化与组合前三（`combo_opt` §2.3 + `causal_verify` 四道防线，防线覆盖组合前三与第 6 步单因子前三）→ ⑥按 6 个选定策略的**平均总夏普**（绝对 Sharpe，非 ΔSharpe）反向筛选优秀红利标的，并给出 70/30 前后段最优策略一致性（`target_reverse`）→ ⑦逐标的最优策略决定每日操作执行口径（`daily.py`，静态缓存快照信号，独立信号文件，按 §9 不上看板）。
+**七步流程（2026-12-24 口径，与 §七 运行顺序一致）**：①因子全景与发布时滞闸门（`01_factor_gate`：23 因子族 / 46 变体 + 全量宏观源 `MACRO_RELEASE_LAG` / `MACRO_SOURCE_NOTE` + `build_series` 因果对齐与 fail-fast 守门）→ ②逐因子校准口径选型（`02_per_factor_table`：校准窗 × 换算公式 × 温度仓位表联合选型，产出每个变体的最佳三件套）→ ③单因子优化方向探究（`03_single_factor_opt`：在②最佳口径基线上探究温度平滑 / 信号滞后 / 温度带迟滞 / 变化率与方向等优化方向）→ ④**重启（2026-12-24）**：第 3 步结论单因子无改进空间，冻结②全部三件套，不再做单因子后处理；候选池 = 全门槛优秀因子（CORE）全进 ∪ 各维度放宽门槛的最优因子补充（去重），单因子前三仅记录供第 6 步用（`combo_opt` §1.2/§1.3），全部搜索预算转向组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend，附同平均仓位恒定基准与多重比较 / 70/30 防线）→ ⑤组合优化与组合前三（`combo_opt` §2.3 + `causal_verify` 四道防线，防线覆盖组合前三与第 6 步单因子前三）→ ⑥按 6 个选定策略的**平均总夏普**（绝对 Sharpe，非 ΔSharpe）反向筛选优秀红利标的，并给出 70/30 前后段最优策略一致性（`target_reverse`）→ ⑦逐标的最优策略决定每日操作执行口径（`daily.py`，静态缓存快照信号，独立信号文件，按 §9 不上看板）。
 
 ## 七、运行
 
@@ -350,7 +350,7 @@ strategies/dividend/v14_combo/
 ③ single_factor_opt ──(读取②最佳口径，仅研究产物)──────────────┤
                                                                   ├─> ④ combo_opt ──> _combo_opt.json ──┬─> ⑤ causal_verify
                                                                   │                                      ├─> ⑥ target_reverse ──> _target_reverse.json ──> ⑦ daily.py
-                                                                  └─(check_param_sync 校验 rule.py 同步)─┘
+                                                                  └─(冻结②三件套；rule.py 生产参数仅作同窗对照)─┘
 ```
 
 | 步骤 | 脚本 | 读取 | 产出 |
@@ -358,7 +358,7 @@ strategies/dividend/v14_combo/
 | ① | `research/01_factor_gate/_factor_gate.py` | `_factors` / 全量宏观源 | `_factor_gate.md/.json`（因子全景、宏观时滞登记、因果对齐序列覆盖度） |
 | ② | `research/02_per_factor_table/_per_factor_table.py` | `_factor_gate`（导入）+ `_factors` / `_engine` | `_per_factor_table.md/.json`（校准窗 × 换算公式 × 温度仓位表逐因子联合选型，含 `macro_release_lag` / `macro_source_note`） |
 | ③ | `research/03_single_factor_opt/_single_factor_opt.py` | `_per_factor_table.json` + `_factor_gate` + `_factors` / `_engine` | `_single_factor_opt.md/.json`（基于②最佳口径的优化方向探究，研究产物） |
-| ④ | `research/04_combo_opt/_combo_opt.py` | `_per_factor_table.json` + `rule.py`（先 `check_param_sync`） | `_combo_opt.md/.json` |
+| ④ | `research/04_combo_opt/_combo_opt.py` | `_per_factor_table.json`（冻结②三件套）+ `rule.py`（生产锚定对照） | `_combo_opt.md/.json`（单因子冻结 + 组合层机制 + 同仓位恒定基准 / 多重比较 / 70/30 样本外） |
 | ⑤ | `research/05_causal_verify/_causal_verify.py` | `_combo_opt.json` + `rule.py` | `_causal_verify.md/.json` |
 | ⑥ | `research/06_target_reverse/_target_reverse.py` | `_combo_opt.json` + `rule.py` | `_target_reverse.md/.json` |
 | ⑦ | `daily.py` | `_target_reverse.json` + `_combo_opt.json` + 静态缓存 | `daily/_v14_daily_signal.md/.json`（快照口径，非当日信号） |
@@ -367,7 +367,7 @@ strategies/dividend/v14_combo/
 python strategies/dividend/v14_combo/research/01_factor_gate/_factor_gate.py            # 第 1 步：因子全景与发布时滞闸门（重绘 _factor_gate.md/.json）
 python strategies/dividend/v14_combo/research/02_per_factor_table/_per_factor_table.py   # 第 2 步：逐因子校准窗 × 换算公式 × 仓位表联合选型（重绘 _per_factor_table.md/.json）
 python strategies/dividend/v14_combo/research/03_single_factor_opt/_single_factor_opt.py # 第 3 步：基于第 2 步最佳口径的优化方向探究（重绘 _single_factor_opt.md/.json）
-python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py                 # 因果闸门 + 参数同步校验 + 因子筛选与组合优化（重绘 _combo_opt.md/.json）
+python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py                 # 第 4 步重启：单因子口径冻结 + 组合层机制与过拟合防线（重绘 _combo_opt.md/.json）
 python strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py         # 因果候选池与单因子前三稳健性验证（重绘 _causal_verify.md/.json）
 python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py       # 第 6 步：反向筛选优秀红利标的（重绘 _target_reverse.md/.json）
 python strategies/dividend/v14_combo/daily.py                                         # 第 7 步：每日操作执行口径（快照，重绘 daily/_v14_daily_signal.md/.json）

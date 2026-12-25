@@ -9,7 +9,7 @@
 > | 标的 | `rule.LEG_ORDER` 七腿（A股/美股指数 + 黄金 ETF） | `rule.LEG_ORDER` = 第三类 **31 只场内 ETF** + 2026-12-24 接入的第一/二类 **21 条真实指数** = **52 只**（派生自 `data/reference/_universe.md`） |
 > | 价格 | 真实指数收盘（美元指数 / 黄金 518880） | 原 31 只 = **场内 ETF 前复权收盘**（`_long_klines.json`）；新增 21 只 = **真实指数收盘**（`index_data.py` → `data/market/_universe_index_klines.json`，**信号用真实指数计算**） |
 > | 刷新 | `_idxcache` / `refresh_global_index` | 两路：ETF 走家族 `_refresh_data.py::ensure_fresh()`；真实指数走 `index_data.py::refresh()`；均按 `_market_clock.py` 只写已收盘 bar |
-> | 逐标的 TV 覆盖 | 七腿已标定 | 2026-12-16 用户授权落地 22 只 ETF 通过档；2026-12-24 用户授权按 `research/probe_tv_grid_first2/` 落地第一/二类 18 条真实指数档（4 只取 reopt B 路径），共 **40 只**（见 `vol_layer.TV_BY_LEG` 与 §0.1），其余 9 只 ETF + 3 条真实指数用全局 20%/10%；2026-12-24 另建**月末专用** `TV_BY_LEG_MONTH`（52 只全表，20 只由月频扫档替换，见 `research/probe_tv_grid_month/`），`TV_BY_LEG` 保持不变 |
+> | 逐标的 TV 覆盖 | 七腿已标定 | 2026-12-16 用户授权落地 22 只 ETF 通过档；2026-12-24 用户授权按 `research/probe_tv_grid_first2/` 落地第一/二类 18 条真实指数档（4 只取 reopt B 路径），共 **40 只**（见 `vol_layer.TV_BY_LEG` 与 §0.1），其余 9 只 ETF + 3 条真实指数用全局 20%/10%；2026-12-24 另建**周末 / 半月 / 月末专用**覆盖表 `TV_BY_LEG_WEEK` / `TV_BY_LEG_HALFMONTH` / `TV_BY_LEG_MONTH`（各 52 只全表，分别由 `research/probe_tv_grid_week_halfmonth/`、`probe_tv_grid_month/` 扫档替换），`TV_BY_LEG` 保持不变 |
 >
 > **2026-12-24 新标的接入（用户指令）**：第一大类 101–113（13 只）与第二大类 201–210
 > 除去 211–213（主动无跟踪指数）、203/204（标普等权总回报指数无免费直连日频历史源，
@@ -124,7 +124,7 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 | 环节 | 规则 |
 |---|---|
 | 涨跌方向 | **没有** —— ER 只判路径效率，不判多空 |
-| 风险预算 TV | ER(20) ≥ 0.40 → 趋势态；≤ 0.30 → 震荡态；中间维持（滞回）。全局 **20% / 10%**，40 只逐标的覆盖（22 ETF + 18 真实指数）见 `vol_layer.TV_BY_LEG`；**月末定仓专用 `TV_BY_LEG_MONTH`（52 只全表）** |
+| 风险预算 TV | ER(20) ≥ 0.40 → 趋势态；≤ 0.30 → 震荡态；中间维持（滞回）。全局 **20% / 10%**，40 只逐标的覆盖（22 ETF + 18 真实指数）见 `vol_layer.TV_BY_LEG`；**周末 / 半月 / 月末定仓专用 `TV_BY_LEG_WEEK` / `TV_BY_LEG_HALFMONTH` / `TV_BY_LEG_MONTH`（各 52 只全表）** |
 | 仓位 | `min(1, TV(ER) / vol20)`，不加杠杆、下限 0 |
 | 波动率 | 20 日收益标准差 × √252，**每只标的各算各的** |
 | 死区 | 幅度 `|Δ仓位| < 10pp` 不动手；时间距上次调仓 < 5 交易日不动手（暂定） |
@@ -136,10 +136,12 @@ MDD 恶化 ≤2pp）或路径 B（三段与全样本增幅均 >−0.1 + MDD 改�
 
 ## 2. 回测结果
 
-`backtest/_v20_vol_layer_bt.md` / `.jsonl`：52 只（31 ETF + 21 真实指数）× 4 档（买入持有基准、
-V20 默认含 `TV_BY_LEG` 40 只覆盖、周末定仓、月末定仓；2026-12-24 用户要求）逐标的表；
+`backtest/_v20_vol_layer_bt.md` / `.jsonl`：52 只（31 ETF + 21 真实指数）× 5 档（买入持有基准、
+V20 默认含 `TV_BY_LEG` 40 只覆盖、周末定仓、半月定仓、月末定仓；2026-12-24 用户要求）逐标的表；
 月末定仓在 2026-12-24 起用月频专用 `TV_BY_LEG_MONTH`（52 只全表，20 只由
-`research/probe_tv_grid_month/` 月频扫档按 §11 替换，其余沿用基准对），`TV_BY_LEG` 不改，
+`research/probe_tv_grid_month/` 月频扫档按 §11 替换，其余沿用基准对）；周末 / 半月定仓同日起各用
+`TV_BY_LEG_WEEK`（替换 11 只）/ `TV_BY_LEG_HALFMONTH`（替换 18 只，见
+`research/probe_tv_grid_week_halfmonth/`）；`TV_BY_LEG` 不改，
 §2.1 全档位明细同标的放一起、§2.2 按各标的最优档夏普降序，含 5 条硬断言。当前 **5/5 通过**。
 **回测费率（2026-12-24 用户指定）**：场外基金持有不足 7 个自然日卖出 1.5%（FIFO 逐笔批次，
 持有天数含买卖当日），其余买卖 0（场内 ETF 零费、场外持有满 7 日赎回零费）：
@@ -169,6 +171,19 @@ python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refres
 不单独出卡；全池前五由 `run_daily_tech_indicators.ps1` 第 3 步随板块5 一起刷新，
 并在板块5 技术指标卡片里展示（盘中预演版标 🟡 沿用上一收盘）。
 
+### 3.1 每月操作（月末定仓）
+
+```powershell
+python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py            # 先刷新（两路）
+python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py --no-refresh  # 离线用缓存
+```
+
+产物：`monthly/_v20_vol_layer_monthly.{md,json}`；口径与 `backtest/_v20_vol_layer_bt.md`
+§2.1「月末定仓」/ §2.4「各标的月频档」完全一致（`TRIGGER="month"` + `TV_BY_LEG_MONTH`
+52 只全表，无日频死区、不做月中加减仓，见 `research/probe_month_fastcut/`），
+月末收盘决策 → 次一交易日收盘成交；报告含三类各前五、本月目标操作、月末档回测对照。
+本月未走完时末根目标为按最新收盘的预演，实际月末收盘需重跑确认。不上板、不进每日调度。
+
 ## 4. 边界与口径差异
 
 1. **没有涨跌方向判断，但有 ER 趋势状态门**：ER 只判路径效率；慢熊里切震荡档 TV 10%，比原纯波动层好，但仍不是价格方向门。
@@ -195,10 +210,13 @@ python strategies/tech_indicators/v20_vol_layer/vol_layer.py                    
 python strategies/tech_indicators/v20_vol_layer/backtest.py                         # 逐标的回测 + 5 断言
 python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py                # 每日（刷新两路）
 python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refresh   # 每日（离线）
+python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py            # 每月（月末定仓，刷新两路）
+python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py --no-refresh  # 每月（离线）
 python strategies/tech_indicators/v20_vol_layer/data.py --refresh                   # 刷新两路行情库
 python strategies/tech_indicators/v20_vol_layer/research/plot/_plot_vl.py           # 图（全池 / --leg 指定）
 python strategies/tech_indicators/v20_vol_layer/research/probe_tv_grid_first2/_probe_tv_grid_first2.py  # 第一/二类标定留档
 python strategies/tech_indicators/v20_vol_layer/research/probe_tv_grid_month/_probe_tv_grid_month.py    # 月频 TV 扫档留档
+python strategies/tech_indicators/v20_vol_layer/research/probe_tv_grid_week_halfmonth/_probe_tv_grid_week_halfmonth.py  # 周末/半月 TV 扫档留档
 ```
 
 > 全部为机械规则输出，**非投资建议**。

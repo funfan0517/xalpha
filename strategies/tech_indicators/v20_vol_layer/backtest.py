@@ -16,9 +16,11 @@
 - 起点口径：首日目标仓位照算，不另计建仓费。
 
 **不做组合回测、不做跨标的等权净值** —— 只逐标的给结果与档位对照。
-2026-12-24 用户要求档位：**买入持有基准 / V20 默认（含 `TV_BY_LEG` 40 只覆盖）/ 周末定仓 / 月末定仓**。
-2026-12-24 用户指令：**月末定仓改用月频专用 `TV_BY_LEG_MONTH`（52 只全表，20 只由月频扫档替换），
-现有 `TV_BY_LEG` 保持不变**（日频 / 周末档仍用旧表）。
+2026-12-24 用户要求档位：**买入持有基准 / V20 默认（含 `TV_BY_LEG` 40 只覆盖）/ 周末定仓 /
+半月定仓 / 月末定仓**。
+2026-12-24 用户指令：**周末 / 半月 / 月末定仓各用专用覆盖表（`TV_BY_LEG_WEEK` /
+`TV_BY_LEG_HALFMONTH` / `TV_BY_LEG_MONTH`，52 只全表，由各自 35 对网格按 §11 扫档生成），
+现有日频 `TV_BY_LEG` 保持不变**。
 
 产物（相对本文件）：`backtest/_v20_vol_layer_bt.md` / `_v20_vol_layer_bt.jsonl`。
 
@@ -47,11 +49,13 @@ OUT_MD = os.path.join(OUTDIR, "_v20_vol_layer_bt.md")
 OUT_JSONL = os.path.join(OUTDIR, "_v20_vol_layer_bt.jsonl")
 
 # 逐标的档位：以「**」开头的行会被报告正文引用。
-# 2026-12-24 用户要求保留四档；V20 默认 / 周末定仓 / 月末定仓均读取现行 TV_BY_LEG（40 只覆盖）。
+# 2026-12-24 用户要求档位：买入持有 / V20 默认 / 周末 / 半月 / 月末定仓；
+# 日频 / 周末 / 半月读现行 TV_BY_LEG（40 只覆盖），月末读月频专用 TV_BY_LEG_MONTH。
 VARIANTS = [
     ("买入持有", dict(ADAPTIVE=False, FLOOR=1.0, DEAD=0.0)),
     (f"**V20 默认：ER10/20 逐标的覆盖（{len(vl.TV_BY_LEG)} 只）+ 5日死区**", dict()),
     ("周末定仓", dict(TRIGGER="week")),
+    ("半月定仓", dict(TRIGGER="halfmonth")),
     ("月末定仓", dict(TRIGGER="month")),
 ]
 
@@ -186,13 +190,17 @@ def main():
     p0 = vl.params()
     cov_etf = sum(1 for k in vl.TV_BY_LEG if k in set(vl.rule.ETF_ORDER))
     cov_idx = len(vl.TV_BY_LEG) - cov_etf
-    n_month = sum(1 for k in vl.POOL
-                  if tuple(vl.TV_BY_LEG_MONTH.get(k, (vl.TV, vl.TV_LOW)))
-                  != tuple(vl.TV_BY_LEG.get(k, (vl.TV, vl.TV_LOW))))
+    def _n_diff(tbl):
+        return sum(1 for k in vl.POOL
+                   if tuple(tbl.get(k, (vl.TV, vl.TV_LOW)))
+                   != tuple(vl.TV_BY_LEG.get(k, (vl.TV, vl.TV_LOW))))
+    n_week = _n_diff(vl.TV_BY_LEG_WEEK)
+    n_half = _n_diff(vl.TV_BY_LEG_HALFMONTH)
+    n_month = _n_diff(vl.TV_BY_LEG_MONTH)
     if str(p0["TRIGGER"]) != "daily":
         raise RuntimeError("本脚本的硬断言只覆盖 daily 默认档；请把 vol_layer.TRIGGER 改回 daily")
 
-    legs = leg_rows()   # 同标的 4 档连续排列（按 rule.LEG_ORDER / VARIANTS 顺序）
+    legs = leg_rows()   # 同标的 5 档连续排列（按 rule.LEG_ORDER / VARIANTS 顺序）
     checks = check_all()
     base_rows = [r for r in legs if r["variant"].startswith("**V20 默认")]
     var_order = {name: i for i, (name, _kw) in enumerate(VARIANTS)}
@@ -226,9 +234,10 @@ def main():
         "",
         f"> **默认档 = `ER10/20 + 逐标的覆盖（{len(vl.TV_BY_LEG)} 只，未列用全局 {p0['TV']:.0%}/{p0['TV_LOW']:.0%}）"
         "+ 10pp 幅度死区 + 5 日时间死区`**。覆盖档来自 README §0.2 的 35 对网格扫描"
-        f"（§11 双路径判定）；周末定仓沿用同一覆盖；月末定仓改用月频专用覆盖 "
-        f"`TV_BY_LEG_MONTH`（52 只全表，其中 {n_month} 只来自 2026-12-24 月频扫档，见 "
-        "`research/probe_tv_grid_month/`）。",
+        f"（§11 双路径判定）；周末 / 半月 / 月末定仓分别用各自专用覆盖 `TV_BY_LEG_WEEK` / "
+        f"`TV_BY_LEG_HALFMONTH` / `TV_BY_LEG_MONTH`（52 只全表，相对日频基准分别替换 "
+        f"{n_week} / {n_half} / {n_month} 只，见 `research/probe_tv_grid_week_halfmonth/` 与 "
+        "`probe_tv_grid_month/`）。",
         "",
         "## 1. 规则（可执行版）",
         "",
@@ -237,7 +246,8 @@ def main():
         "| 涨跌方向 | **没有** —— ER 只判路径效率，不判多空 |",
         f"| 风险预算 TV | ER(20) ≥ {vl.ER_HI:.2f} → 趋势态；≤ {vl.ER_LO:.2f} → 震荡态；中间维持（滞回）"
         f"。全局 {p0['TV']:.0%} / {p0['TV_LOW']:.0%}，{len(vl.TV_BY_LEG)} 只有逐标的覆盖（见 `vol_layer.TV_BY_LEG`；"
-        f"月末档用 `TV_BY_LEG_MONTH` 52 只全表，其中 {n_month} 只与日频覆盖不同） |",
+        f"周末/半月/月末各用专用表 `TV_BY_LEG_WEEK` / `TV_BY_LEG_HALFMONTH` / `TV_BY_LEG_MONTH`，"
+        f"相对日频分别替换 {n_week}/{n_half}/{n_month} 只） |",
         f"| 仓位 | `min(1, TV(ER) / vol{vl.VOL_WIN})`，趋势态 {p0['TV']:.0%} / 震荡态 {p0['TV_LOW']:.0%} |",
         f"| 波动率 | {vl.VOL_WIN} 日收益标准差 × √252，**每只标的各算各的** |",
         f"| 死区 | 幅度 `|Δ仓位| < {p0['DEAD']:.0%}` 且距上次调仓 < {p0['DEAD_DAYS']} 日不动手（暂定） |",
@@ -265,7 +275,7 @@ def main():
         "",
         f"### 2.2 各标的最优档按夏普降序（{len(vl.POOL)} 只 · {len(VARIANTS)} 档中取夏普最高）",
         "",
-        f"> 最优档 = 该标的全部 {len(VARIANTS)} 档（买入持有 / V20 默认 / 周末定仓 / 月末定仓）中夏普最高的一档"
+        f"> 最优档 = 该标的全部 {len(VARIANTS)} 档（买入持有 / V20 默认 / 周末定仓 / 半月定仓 / 月末定仓）中夏普最高的一档"
         "（同夏普优先默认档）；按最优档夏普降序排列。",
         "",
         "| 排名 | 标的 | 最优档位 | 样本 | 年化 | 回撤·日频 | 夏普 | 仓位 | 调仓 | vs 买入持有 |",

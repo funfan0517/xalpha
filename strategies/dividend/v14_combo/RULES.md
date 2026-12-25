@@ -317,7 +317,7 @@ strategies/dividend/v14_combo/
     01_factor_gate/       流程第 1 步：23 因子族 / 46 变体全景 + 全量宏观源 MACRO_RELEASE_LAG / MACRO_SOURCE_NOTE 登记 + 因果对齐与 fail-fast 守门
     02_per_factor_table/  流程第 2 步：逐因子校准口径选型（校准窗 × 换算公式 × 温度仓位表；导入 01_factor_gate 权威源）
     03_single_factor_opt/ 流程第 3 步：基于第 2 步最佳口径的单因子优化方向探究
-    04_combo_opt/         流程第 4 步（2026-12-24 重启，2026-12-25 扩展）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend、温度分布分位闸 + 横截面 gate/xs/gate+xs）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
+    04_combo_opt/         流程第 4 步（2026-12-24 重启，2026-12-25 扩展）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend、温度分布分位闸 + 横截面 gate/xs/gate+xs、连续分位闸 + 软横截面 cgate/soft/rank、仓位层 × 温度层线性集成 ensemble_blend）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
     05_causal_verify/     流程第 5 步：组合前三与单因子前三四道过拟合防线（逐年滚动 / 144 或 12 邻域 / 置换与随机配对 / 同仓位恒定对照）
     06_target_reverse/    流程第 6 步：按优秀单因子/组合前三反向筛选 7 类红利标的（含 70/30 前后段最优策略一致性）
     v4_temp_rule/         外借机制探针：把 v4_rsi 的 70/50 板块闸 + 横截面 top2 中的 RSI14 温度替换为 V14 逐策略温度

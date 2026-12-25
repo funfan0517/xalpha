@@ -36,20 +36,27 @@ import _per_factor_table as PFT  # noqa: E402
 import rule as R  # noqa: E402
 
 TARGET_JSON = os.path.join(_RES, "06_target_reverse", "_target_reverse.json")
+COMBO_JSON = os.path.join(_RES, "04_combo_opt", "_combo_opt.json")
 
 
-def _coef_of_temp(t: float, factor: str) -> float:
-    return float(PFT._coef_matrix(np.array([[t]], dtype=float),
-                                  R.POS_MULT_BY_FACTOR[factor])[0, 0])
+def _mode_of(kind: str) -> str:
+    """从机制族 kind 解析聚合方式：pair_geo -> geo，其余回落 mean。"""
+    return kind.split("_", 1)[1] if kind.startswith("pair_") else "mean"
 
 
-def _combo_coef(temps: dict[str, float], spec: dict) -> float:
-    ms = [_coef_of_temp(temps[f], f) for f in spec["factors"]]
+def _coef_of_temp(t: float, factor: str, tabs: dict) -> float:
+    return float(PFT._coef_matrix(np.array([[t]], dtype=float), tabs[factor])[0, 0])
+
+
+def _combo_coef(temps: dict[str, float], spec: dict, tabs: dict) -> float:
+    ms = [_coef_of_temp(temps[f], f, tabs) for f in spec["factors"]]
     mode = spec["mode"]
     if mode == "min":
         return float(min(ms))
     if mode == "max":
         return float(max(ms))
+    if mode == "geo":
+        return float(np.exp(np.mean(np.log(np.clip(ms, 1e-9, None)))))
     w = spec["weights"] or {f: 1.0 / len(ms) for f in spec["factors"]}
     return float(sum(wi * mi for wi, mi in zip((w[f] for f in spec["factors"]), ms)))
 
@@ -78,21 +85,26 @@ def main():
     with open(TARGET_JSON, encoding="utf-8") as fh:
         tr = json.load(fh)
     singles = tr["single"]
-    combos = {x["label"]: dict(kind="combo", **x) for x in
-              json.load(open(os.path.join(_RES, "04_combo_opt", "_combo_opt.json"),
-                             encoding="utf-8"))["top_combo"]}
+    with open(COMBO_JSON, encoding="utf-8") as fh:
+        co = json.load(fh)
+    best_calib = co["best_calib"]
+    combos = {x["label"]: dict(kind="combo", label=x["label"],
+                               factors=tuple(x["factors"]), mode=_mode_of(x.get("kind", "")),
+                               weights=x.get("weights"))
+              for x in co["top_combo"][:3]}
     single_specs = {f: dict(kind="single", factor=f) for f in singles}
     specs = dict(single_specs, **combos)
     best_map = {r["code"]: r["best_lab"] for r in tr["ranking"]}
     rank_map = {r["code"]: r["rank"] for r in tr["ranking"]}
     selected_codes = set(tr["selected"])
     keys = sorted({f for s in specs.values() for f in s.get("factors", [s.get("factor")])})
+    tabs = {f: R.TABLES[best_calib[f]["table"]] for f in keys}
 
     raw, res = CB.load_raw()
     series = PFT.build_series(raw, res)
-    calib_name = {id(v): k for k, v in R.CALIBS.items()}
-    tmap = {f: PFT.temp_map(series[f], PFT.VARIANT_META[f]["sign"], f, res,
-                            calib=calib_name[id(R.CALIB_BY_FACTOR[f])])
+    tmap = {f: PFT.temp_map(series[f], best_calib[f]["sign"], f, res,
+                            calib=best_calib[f]["calib"], win=best_calib[f]["win"],
+                            min_n=best_calib[f]["min_n"])
             for f in keys}
 
     rows, asof_dates, prev_dates = [], set(), set()
@@ -104,14 +116,14 @@ def main():
             temps_prev[f] = float(s.iloc[-2]) if len(s) > 1 else float(s.iloc[-1])
             asof_dates.add(str(s.index[-1].date()))
             prev_dates.add(str(s.index[-2].date()) if len(s) > 1 else str(s.index[-1].date()))
-        m_s = {f: _coef_of_temp(temps[f], f) for f in singles}
-        m_c = {lab: _combo_coef(temps, s) for lab, s in combos.items()}
+        m_s = {f: _coef_of_temp(temps[f], f, tabs) for f in singles}
+        m_c = {lab: _combo_coef(temps, s, tabs) for lab, s in combos.items()}
         ms = dict(m_s, **m_c)
         best_lab = best_map[c]
         best_m = ms[best_lab]
-        best_prev = (_coef_of_temp(temps_prev[best_lab], best_lab)
+        best_prev = (_coef_of_temp(temps_prev[best_lab], best_lab, tabs)
                      if specs[best_lab]["kind"] == "single"
-                     else _combo_coef(temps_prev, specs[best_lab]))
+                     else _combo_coef(temps_prev, specs[best_lab], tabs))
         # 操作文案取最优策略主因子的温度带（组合取最热因子）
         focus = (specs[best_lab]["factors"] if specs[best_lab]["kind"] == "combo"
                  else [specs[best_lab]["factor"]])

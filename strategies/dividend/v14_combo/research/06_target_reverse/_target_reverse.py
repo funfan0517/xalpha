@@ -57,11 +57,16 @@ def _md_table(headers, rows) -> str:
 
 
 def build_factors(raw: dict, res: dict, series: dict, keys: list[str]) -> dict:
-    """按 combo_opt 同口径（含 RELEASE_LAG 因果对齐）构造所需因子的逐标的温度。"""
-    calib_name = {id(v): k for k, v in R.CALIBS.items()}
-    return {f: PFT.temp_map(series[f], PFT.VARIANT_META[f]["sign"], f, res,
-                            calib=calib_name[id(R.CALIB_BY_FACTOR[f])])
+    """按 combo_opt 同口径（含 RELEASE_LAG 因果对齐 + 第 2 步冻结三件套）构造所需因子的逐标的温度。"""
+    return {f: PFT.temp_map(series[f], CO.BEST_OF[f]["sign"], f, res,
+                            calib=CO.BEST_OF[f]["calib"], win=CO.BEST_OF[f]["win"],
+                            min_n=CO.BEST_OF[f]["min_n"])
             for f in keys}
+
+
+def _mode_of(kind: str) -> str:
+    """从机制族 kind 解析聚合方式：pair_geo -> geo，其余回落 mean。"""
+    return kind.split("_", 1)[1] if kind.startswith("pair_") else "mean"
 
 
 def eval_one(Rdf: pd.DataFrame, tmap: dict, code: str, spec: dict) -> dict:
@@ -71,7 +76,7 @@ def eval_one(Rdf: pd.DataFrame, tmap: dict, code: str, spec: dict) -> dict:
     if spec["kind"] == "single":
         f = spec["factor"]
         T = pd.DataFrame({code: tmap[f][code]}, index=Rdf.index)
-        eq = PFT.simulate_table(Rdf, T, R.POS_MULT_BY_FACTOR[f])
+        eq = PFT.simulate_table(Rdf, T, CO.TAB_OF[f])
     else:
         Ts = {f: pd.DataFrame({code: tmap[f][code]}, index=Rdf.index)
               for f in spec["factors"]}
@@ -90,11 +95,13 @@ def eval_one(Rdf: pd.DataFrame, tmap: dict, code: str, spec: dict) -> dict:
 def main():
     with open(COMBO_JSON, encoding="utf-8") as fh:
         co = json.load(fh)
+    with open(CO.PFT_JSON, encoding="utf-8") as fh:
+        CO.check_calib_source(json.load(fh))
     single = [dict(kind="single", factor=x["key"], label=x["key"])
               for x in co["top_single"]]
     combo = [dict(kind="combo", label=x["label"], factors=tuple(x["factors"]),
-                  mode=x["mode"], weights=x.get("weights"))
-             for x in co["top_combo"]]
+                  mode=_mode_of(x.get("kind", "")), weights=x.get("weights"))
+             for x in co["top_combo"][:3]]
     specs = single + combo
     keys = sorted({s["factor"] for s in single} |
                   {f for s in combo for f in s["factors"]})
@@ -160,7 +167,8 @@ def main():
     L.append("对 7 类红利标的分别做单标的月末再平衡回测（单边 0.10%、现金 1.5%/年，"
              "以该标的自身等权恒持为基准），温度序列已按 `MACRO_RELEASE_LAG` 因果对齐。")
     L.append("")
-    L.append("**判据（2026-12-24 用户口径）**：按 6 个选定策略的**平均总夏普**（绝对 Sharpe，"
+    n_spec = len(specs)
+    L.append(f"**判据（2026-12-24 用户口径）**：按 {n_spec} 个选定策略的**平均总夏普**（绝对 Sharpe，"
              "扣除空仓计息后除以年化波动）降序，不按相对恒持的夏普增量；逐标的最优策略亦按"
              "总夏普取第一。「优秀标的」需平均总夏普 > 0 且平均年化超额 > 0，"
              "ΔSharpe 仅作辅助诊断列。")
@@ -174,20 +182,22 @@ def main():
              + ("、".join(short) if short else "无") + "。")
     L += ["", "## 1. 标的反向筛选排名", ""]
     L.append(_md_table(
-        ["排名", "标的", "市场", "共同月区间", "月数", "6策略均值总夏普", "6策略均值超额",
-         "单因子均值总夏普", "组合均值总夏普", "6策略均值ΔSharpe", "正增益策略数",
+        ["排名", "标的", "市场", "共同月区间", "月数", f"{n_spec}策略均值总夏普",
+         f"{n_spec}策略均值超额",
+         "单因子均值总夏普", "组合均值总夏普", f"{n_spec}策略均值ΔSharpe", "正增益策略数",
          "最优策略", "最优总夏普", "前后段最优一致"],
         [[r["rank"], f"{r['code']} {r['short']}", r["mkt"],
           f"{r['start']}~{r['end']}", r["n"],
           _fmt(r["mean_sh"], 3), _fmt(r["mean_ex"], 2, True) + "pp",
           _fmt(r["single_sh"], 3), _fmt(r["combo_sh"], 3),
-          _fmt(r["mean_ds"], 3, True), f"{r['win']}/6",
+          _fmt(r["mean_ds"], 3, True), f"{r['win']}/{n_spec}",
           f"`{r['best_lab']}`", _fmt(r["best_sh"], 3),
-          "是" if r["stable"] else "否（" + "/".join(str(x) for x in r["half_best"]) + "）"]
+          "是" if r["stable"] else "否（" + "/".join(str(x) if x is not None else "—"
+                                                   for x in r["half_best"]) + "）"]
          for r in rows]))
     L.append("")
     L.append("**优秀标的（共 "
-             + f"{len(selected)}/7 只，满足 6 策略平均总夏普 > 0 且平均超额 > 0）**："
+             + f"{len(selected)}/7 只，满足 {n_spec} 策略平均总夏普 > 0 且平均超额 > 0）**："
              + "按均值总夏普前三为 "
              + ("、".join(f"`{r['code']} {r['short']}`" for r in selected[:3]) if selected else "无")
              + "；完整名单见排名表与 `daily/_v14_daily_signal.md` 的 ★ 标注。")

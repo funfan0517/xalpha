@@ -10,6 +10,9 @@
 2026-12-24 按 `research/probe_tv_grid_first2/` 首扫 + reopt 复扫并获用户授权，再写入
 第一/二类 18 条真实指数档（其中 4 只取 reopt B 路径回撤改善档）；共 40 只逐标的覆盖，
 其余 9 只 ETF + 3 条真实指数用全局 20%/10%。
+2026-12-24 用户指令：**另建月频专用覆盖表 `TV_BY_LEG_MONTH` 给 `TRIGGER="month"` 用
+（52 只全表；月频 35 对网格按 §11 扫出 20 只替换、32 只沿用基准对），
+现有 `TV_BY_LEG` 保持不变**（见 `research/probe_tv_grid_month/`）。
 
 **回测只做逐标的，不做组合层**（`backtest.py` 无组合净值、无跨标的等权对照）。
 
@@ -22,13 +25,13 @@
 |---|---|
 | 信号价 | 原 31 只 = **场内 ETF 前复权收盘**（`_long_klines.json`）；新增 21 只 = **真实指数收盘**（`_universe_index_klines.json`，信号用真实指数计算） |
 | 波动率 | `vol20` = 20 日收益标准差 × √252（**每只标的各算各的**） |
-| 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；40 只有 `TV_BY_LEG` 逐标的覆盖 |
+| 风险预算 TV | 状态门 True → 趋势档（默认 **20%**）；False → 震荡档（默认 **10%**）；40 只有 `TV_BY_LEG` 逐标的覆盖；月末档改用 `TV_BY_LEG_MONTH`（52 只全表） |
 | 状态门判据 | 默认门 = ER(20)：≥0.40 进、≤0.30 出、中间维持（滞回） |
 | 仓位 | `min(1, TV(ER) / vol20)`，不加杠杆、下限 0 |
 | 死区 | 幅度 `|Δ仓位| < 10pp` 不动手；时间距上次调仓 < 5 交易日不动手（暂定） |
 | 看盘频率 | **每日收盘**（月末档作对照） |
 | 成交 | `t` 日收盘决策 → **`t+1` 收盘成交** → 新仓位自 `t+2` 起承担收益 |
-| 成本 | 单边 0.1%（沿用 V10 口径；0.6% 场外现实口径见回测） |
+| 成本 | 回测口径（2026-12-24 用户指定）：场外基金持有不足 7 个自然日卖出 1.5%（FIFO 逐笔批次），其余买卖 0（场内 ETF / 场外满 7 日赎回均 0）；legacy 单边 0.1% 仅作研究脚本默认 |
 | 空仓计息 | 未投部分按货基 `rule.CASH_ANNUAL`（1.40%）逐日计息 |
 
 **「自适应」有两层**：①仓位随本标的 `vol20` 变；②TV 随 ER(20) 趋势纯度在两档间切换
@@ -150,6 +153,68 @@ TV_BY_LEG = {
     "HSTECH.HI": (0.25, 0.05), # #209 恒生科技 · 3/35
     "930793.CSI": (0.15, 0.05), # #210 港股银行 · 3/35
 }                               # 标的 -> (趋势档 TV, 震荡档 TV_LOW)；未列者用全局两档
+
+# ---- 月频专用 TV 覆盖（2026-12-24 用户指令：专给月频用，不改上面的 TV_BY_LEG）----
+# 来源：research/probe_tv_grid_month/_probe_tv_grid_month.py
+# 基准 = 月频 + 上面 TV_BY_LEG（未列用全局 20%/10%）；35 对网格（趋势 0~40% × 震荡 0~20%，
+# 步长 5%，lo≤hi），按 AGENTS.md §11 双路径判定（A 常规增强 / B 回撤改善，均要求平均仓位暴露 ≥20%）。
+# 20/52 只有通过档（8 只 A + 12 只 B，其中 3 只 B 的最低通过档全样本夏普略低于基准但 MDD 改善
+# >5pp），取通过档中全样本夏普增幅最大者；其余 32 只沿用基准对（= 覆盖腿取 TV_BY_LEG、
+# 未覆盖腿取全局 20%/10%）。完整 52 只全表，只被 `TRIGGER="month"` 使用。
+TV_BY_LEG_MONTH = {
+    "512800": (0.05, 0.05),     # 银行ETF华宝 · 20%/10%→5%/5%（月频扫档 B）
+    "512070": (0.15, 0.05),     # 证券保险ETF易方达 · 25%/0%→15%/5%（月频扫档 B）
+    "512000": (0.05, 0.05),     # 券商ETF华宝 · 25%/0%→5%/5%（月频扫档 A+B）
+    "512200": (0.25, 0.00),     # 房地产ETF南方 · 沿用基准对
+    "516970": (0.05, 0.05),     # 基建ETF广发 · 沿用基准对
+    "512480": (0.25, 0.05),     # 半导体ETF国联安 · 20%/10%→25%/5%（月频扫档 A）
+    "515230": (0.20, 0.05),     # 软件ETF国泰 · 沿用基准对
+    "515880": (0.15, 0.05),     # 通信ETF国泰 · 10%/5%→15%/5%（月频扫档 A）
+    "159819": (0.10, 0.05),     # 人工智能ETF易方达 · 沿用基准对
+    "159732": (0.10, 0.05),     # 消费电子ETF华夏 · 沿用基准对
+    "562500": (0.20, 0.00),     # 机器人ETF华夏 · 沿用基准对
+    "159869": (0.10, 0.10),     # 游戏ETF华夏 · 沿用基准对
+    "512980": (0.10, 0.10),     # 传媒ETF广发 · 沿用基准对
+    "512660": (0.05, 0.05),     # 军工ETF国泰 · 沿用基准对
+    "159218": (0.20, 0.10),     # 卫星ETF招商 · 沿用基准对
+    "161725": (0.30, 0.00),     # 白酒基金LOF · 25%/10%→30%/0%（月频扫档 B）
+    "159928": (0.25, 0.05),     # 消费ETF汇添富 · 沿用基准对
+    "159996": (0.05, 0.05),     # 家电ETF国泰 · 沿用基准对
+    "159698": (0.15, 0.05),     # 粮食ETF鹏华 · 20%/10%→15%/5%（月频扫档 B）
+    "159865": (0.25, 0.05),     # 养殖ETF国泰 · 20%/10%→25%/5%（月频扫档 B）
+    "512010": (0.05, 0.05),     # 医药ETF易方达 · 20%/10%→5%/5%（月频扫档 B）
+    "159992": (0.30, 0.05),     # 创新药ETF银华 · 20%/10%→30%/5%（月频扫档 B）
+    "515220": (0.05, 0.05),     # 煤炭ETF国泰 · 沿用基准对
+    "512400": (0.10, 0.05),     # 有色金属ETF南方 · 20%/5%→10%/5%（月频扫档 B）
+    "516780": (0.40, 0.00),     # 稀土ETF华泰柏瑞 · 沿用基准对
+    "159870": (0.15, 0.00),     # 化工ETF鹏华 · 沿用基准对
+    "516160": (0.25, 0.00),     # 新能源ETF南方 · 20%/0%→25%/0%（月频扫档 A）
+    "515790": (0.35, 0.00),     # 光伏ETF华泰柏瑞 · 沿用基准对
+    "159326": (0.40, 0.05),     # 电网设备ETF华夏 · 20%/10%→40%/5%（月频扫档 A）
+    "159566": (0.20, 0.10),     # 储能电池ETF易方达 · 沿用基准对
+    "159611": (0.05, 0.05),     # 电力ETF广发 · 15%/5%→5%/5%（月频扫档 A）
+    "000300.SH": (0.15, 0.00),  # 沪深 300 · 沿用基准对
+    "000510.CSI": (0.20, 0.00), # 中证 A500 · 沿用基准对
+    "000016.SH": (0.20, 0.00),  # 上证 50 · 沿用基准对
+    "000001.SH": (0.15, 0.00),  # 上证指数 · 沿用基准对
+    "000905.SH": (0.15, 0.00),  # 中证500 · 沿用基准对
+    "000906.SH": (0.10, 0.05),  # 中证 800 · 25%/0%→10%/5%（月频扫档 B）
+    "000852.SH": (0.35, 0.00),  # 中证1000 · 沿用基准对
+    "932000.CSI": (0.25, 0.00), # 中证2000 · 40%/0%→25%/0%（月频扫档 B）
+    "000688.SH": (0.10, 0.05),  # 科创 50 · 沿用基准对
+    "399673.SZ": (0.25, 0.05),  # 创业板50 · 20%/10%→25%/5%（月频扫档 B）
+    "399006.SZ": (0.25, 0.00),  # 创业板 · 沿用基准对
+    "931643.CSI": (0.20, 0.05), # 科创创业50 · 沿用基准对
+    "899050.BJ": (0.35, 0.00),  # 北证50 · 沿用基准对
+    "NDX.GI": (0.15, 0.05),     # #201 纳指 100 · 沿用基准对
+    "SPX.GI": (0.05, 0.05),     # #202 标普 500 · 沿用基准对
+    "FTSE.GI": (0.20, 0.10),    # #205 英国富时100 · 沿用全局
+    "GDAXI.GI": (0.35, 0.15),   # #206 德国 DAX · 沿用基准对
+    "N225.GI": (0.05, 0.05),    # #207 日经 225 · 沿用基准对
+    "HSI.HI": (0.15, 0.05),     # #208 恒生指数 · 20%/10%→15%/5%（月频扫档 B）
+    "HSTECH.HI": (0.15, 0.05),  # #209 恒生科技 · 25%/5%→15%/5%（月频扫档 B）
+    "930793.CSI": (0.05, 0.05), # #210 港股银行 · 15%/5%→5%/5%（月频扫档 A+B）
+}                               # 只给 TRIGGER="month" 用；完整 52 只全表
 ER_N = 20                       # Kaufman 效率比窗口
 ER_HI, ER_LO = 0.40, 0.30       # ER 阈值（带滞回，中间维持）
 VOL_WIN = 20                    # 波动率窗口（日）。probe 里 10/20/60 都试过，20 最好
@@ -173,7 +238,9 @@ REG_WIN = 756                   # volreg 门：vol 的 N 日滚动中位（3 年
 FLOOR = 0.0                     # 仓位下限（0 = 极端波动时可以完全空仓）
 TRIGGER = "daily"               # "daily" = 逐日重算（默认）; "week" = 周末定仓; "month" = 月末定仓
 SIGNAL = "mixed"                # 原 31 只 ETF 前复权收盘 + 新增 21 只真实指数收盘
-COST = 0.001                    # 单边成本（文档主口径 0.1%）
+COST = 0.001                    # 单边成本（legacy 研究脚本默认；V20 回测按 OTC 赎回费口径，见下）
+OTC_REDEEM_FEE = 0.015          # 场外基金 7 日内赎回费 1.5%（2026-12-24 用户指定回测口径）
+OTC_REDEEM_DAYS = 7             # 持有不足 7 个自然日（含买卖当日）卖出按 OTC_REDEEM_FEE 计
 CASH_ANNUAL = rule.CASH_ANNUAL  # 空仓计息（1.40%，与 v7/v8 同口径）
 
 W = {k: 1.0 / len(POOL) for k in POOL}     # 历史字段：分腿回测已不用组合权重，保留兼容
@@ -182,7 +249,7 @@ W = {k: 1.0 / len(POOL) for k in POOL}     # 历史字段：分腿回测已不�
 def params(**kw):
     """参数打包：敏感性扫描用 `**{...}` 覆盖，不必改模块常量。"""
     p = dict(POOL=POOL, ADAPTIVE=ADAPTIVE, TV=TV, TV_LOW=TV_LOW,
-             TV_BY_LEG=TV_BY_LEG,
+             TV_BY_LEG=TV_BY_LEG, TV_BY_LEG_MONTH=TV_BY_LEG_MONTH,
              ER_N=ER_N, ER_HI=ER_HI, ER_LO=ER_LO,
              VOL_WIN=VOL_WIN, DEAD=DEAD, DEAD_DAYS=DEAD_DAYS, FLOOR=FLOOR,
              TRIGGER=TRIGGER, SIGNAL=SIGNAL, COST=COST, CASH_ANNUAL=CASH_ANNUAL,
@@ -444,9 +511,13 @@ def build(leg, **kw):
     """-> (nav, state, dec)。
 
     `TRIGGER="daily"`（默认）：日频状态，`dec` = **目标仓位的变化点**（信号日）；
-    `TRIGGER="week"` / `"month"`：周末 / 月末定仓 + 次一交易日成交（对照），`dec` = 决策点。
+    `TRIGGER="week"`：周末定仓 + 次一交易日成交（用 `TV_BY_LEG`）；
+    `TRIGGER="month"`：月末定仓 + 次一交易日成交（默认改用月频专用 `TV_BY_LEG_MONTH`；
+    显式传入 `TV_BY_LEG=...` 时以传入为准）。
     """
     p = params(**kw)
+    if str(p["TRIGGER"]) == "month" and "TV_BY_LEG" not in kw:
+        p["TV_BY_LEG"] = p["TV_BY_LEG_MONTH"]
     nav = load_nav(leg)
     if str(p["TRIGGER"]) in ("week", "month"):
         dec = decisions_week(leg, p) if str(p["TRIGGER"]) == "week" else decisions_month(leg, p)
@@ -456,11 +527,52 @@ def build(leg, **kw):
 
 
 # ---------------------------------------------------------------- 4. 回测
-def run_leg(state, nav, cost=None, cash=None):
+def redeem_fee_series(state, rate=None, days=None):
+    """场外赎回费逐日序列（占当日净值的比例）：FIFO 逐笔批次，持有不足 `days` 个自然日
+    （含买卖当日）的卖出部分按 `rate` 计，其余卖出 / 所有买入为 0。
+
+    仓位是连续值：每次加仓记一笔批次（date, size），减仓按先进先出（FIFO）消耗批次；
+    持有天数 = (卖出日 − 买入日).days + 1（与 bond_cash v7 的 `hold_days` 同口径）。
+    返回与 `state` 同索引的 Series（0 = 当日无赎回费）。
+    """
+    fee_rate = OTC_REDEEM_FEE if rate is None else float(rate)
+    win = OTC_REDEEM_DAYS if days is None else int(days)
+    s = state.astype(float)
+    out = np.zeros(len(s), dtype=float)
+    lots = []                                   # [[买入日, 份额], ...] 先进先出
+    prev = 0.0
+    for i, (d, v) in enumerate(zip(s.index, s.to_numpy(dtype=float))):
+        dv = float(v) - prev
+        if dv > 1e-12:
+            lots.append([d, dv])
+        elif dv < -1e-12:
+            need = -dv
+            charged = 0.0
+            while need > 1e-12 and lots:
+                buy_d, size = lots[0]
+                take = min(size, need)
+                if (d - buy_d).days + 1 < win:
+                    charged += take * fee_rate
+                size -= take
+                need -= take
+                if size <= 1e-12:
+                    lots.pop(0)
+                else:
+                    lots[0][1] = size
+            out[i] = charged
+        prev = float(v)
+    return pd.Series(out, index=s.index, dtype="float64")
+
+
+def run_leg(state, nav, cost=None, cash=None, redeem_fee=None, redeem_days=None):
     """单腿净值（起点 = 1）。
 
     `state[t]` = 第 t 根**收盘成交后**的仓位 → 它只能赚 **t+1** 的收益（`shift(1)`），
     否则就是「用当日收盘才知道的仓位吃当日收益」的前视。
+
+    `cost` 为按换手比例的单边成本；`redeem_fee` / `redeem_days` 为场外赎回费
+    （默认 None = 不启用，仅 legacy 单边成本口径）。V20 回测：场外基金腿
+    `cost=0, redeem_fee=OTC_REDEEM_FEE, redeem_days=OTC_REDEEM_DAYS`，场内 ETF 腿 `cost=0`。
     """
     c = COST if cost is None else float(cost)
     rf = CASH_ANNUAL if cash is None else float(cash)
@@ -470,7 +582,8 @@ def run_leg(state, nav, cost=None, cash=None):
     if len(hold):
         hold.iloc[0] = float(state.iloc[0])
     d = state.astype(float).diff().fillna(0.0).abs()
-    r = hold * ret + (1.0 - hold) * cash_d - d * c
+    fee = redeem_fee_series(state, redeem_fee, redeem_days) if redeem_fee else 0.0
+    r = hold * ret + (1.0 - hold) * cash_d - d * c - fee
     return (1.0 + r).cumprod()
 
 

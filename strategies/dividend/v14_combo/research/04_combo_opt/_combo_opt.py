@@ -73,6 +73,10 @@ PAIR_MODES = ("mean", "min", "max", "geo")
 VETO_LAM = (0.5, 1.0)
 BLEND_LAM = (0.20, 0.35)
 TBLEND_LAM = (0.20, 0.35)
+# 温度分布分位闸 + 横截面机制族（参考 v4_rsi 规则，阈值按温度分布分位标定，约 82/58）
+RULE_KS = (1, 2, 3)
+RULE_CLEAR_FRAC = 0.041   # V4 原始 RSI14 绝对刻度的清仓触发占比（见 research/v4_gate_recalib）
+RULE_HALF_FRAC = 0.462    # V4 原始 RSI14 绝对刻度的减半触发占比
 
 # 因果性 / 经济可解释性排除清单（沿用 research/_lessons.md）
 CAUSAL_EXCLUDE_FAMILIES = {"cpi_yoy"}
@@ -349,6 +353,31 @@ def corr_matrix(samples: dict, pool: list[str]) -> pd.DataFrame:
     return pd.DataFrame(cols).corr()
 
 
+# ------------------------------------------------------------------ 温度分布分位闸 + 横截面规则
+def _qgate_thr(xbar: pd.Series) -> tuple[float, float]:
+    """按训练段（前 70%）板块温度分布取分位，匹配 V4 RSI14 的清仓/减半触发占比（约 82/58）。"""
+    tr = xbar.iloc[:max(1, int(round(len(xbar) * WF_TRAIN)))]
+    return (float(tr.quantile(1.0 - RULE_CLEAR_FRAC)),
+            float(tr.quantile(max(0.0, 1.0 - RULE_CLEAR_FRAC - RULE_HALF_FRAC))))
+
+
+def _gate_arr(xbar: pd.Series, c: float, h: float) -> np.ndarray:
+    v = xbar.to_numpy(dtype=float)
+    return np.where(v >= c, 0.0, np.where(v >= h, 0.5, 1.0))
+
+
+def _xs_arr(Q: pd.DataFrame, k: int) -> np.ndarray:
+    """横截面选温度最低（最冷）的 k 只等权，其余 0。"""
+    arr = Q.to_numpy(dtype=float)
+    W = np.zeros(arr.shape, dtype=float)
+    for i in range(arr.shape[0]):
+        idx = np.where(np.isfinite(arr[i]))[0]
+        if len(idx):
+            pick = idx[np.argsort(arr[i, idx])[:k]]
+            W[i, pick] = 1.0 / len(pick)
+    return W
+
+
 # ------------------------------------------------------------------ 组合机制候选生成
 def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tuple[dict, dict]:
     """返回 (cands, results)：cands[label] = 机制元信息 + coef_fn，results[label] = 三样本聚合。
@@ -398,6 +427,44 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
                     ((1.0 - lam) * v["T"][anchor] + lam * v["T"][g]).to_numpy(dtype=float),
                     TAB_OF[anchor]) / float(len(v["codes"])))
 
+    # 温度分布分位闸 + 横截面规则族：候选池单因子温度 + 两两 geo 融合温度 × 7 变体
+    _tcache = {}
+
+    def _rule_temps(v):
+        key = id(v)
+        if key not in _tcache:
+            cols = v["R"].columns
+            out = {f"T_{f}": ((f,), v["T"][f].reindex(columns=cols)) for f in pool}
+            for f, g in itertools.combinations(pool, 2):
+                Q = np.sqrt(np.clip(v["T"][f].to_numpy(dtype=float), 1e-9, None)
+                            * np.clip(v["T"][g].to_numpy(dtype=float), 1e-9, None))
+                out[f"T_{f}+{g}[geo]"] = ((f, g), pd.DataFrame(
+                    Q, index=v["T"][f].index, columns=v["T"][f].columns).reindex(columns=cols))
+            _tcache[key] = out
+        return _tcache[key]
+
+    _ref_temps = _rule_temps(next(iter(samples.values())))
+    for tlab in _ref_temps:
+        fs = _ref_temps[tlab][0]
+
+        def gate_fn(v, tlab=tlab):
+            Q = _rule_temps(v)[tlab][1]
+            g = _gate_arr(Q.mean(axis=1), *_qgate_thr(Q.mean(axis=1)))
+            return np.tile((g / Q.shape[1])[:, None], (1, Q.shape[1]))
+
+        add(f"{tlab}[gate]", "rule_gate", fs, gate_fn)
+        for k in RULE_KS:
+            def xs_fn(v, tlab=tlab, k=k):
+                return _xs_arr(_rule_temps(v)[tlab][1], k)
+            add(f"{tlab}[xs{k}]", "rule_xs", fs, xs_fn)
+
+            def gx_fn(v, tlab=tlab, k=k):
+                Q = _rule_temps(v)[tlab][1]
+                xbar = Q.mean(axis=1)
+                g = _gate_arr(xbar, *_qgate_thr(xbar))
+                return _xs_arr(Q, k) * g[:, None]
+            add(f"{tlab}[gate+xs{k}]", "rule_gate_xs", fs, gx_fn)
+
     results = {}
     for lab, c in cands.items():
         recs = [eval_coef(v["R"], c["coef_fn"](v), v["codes"]) for v in samples.values()]
@@ -426,7 +493,8 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  pool: list[str], dims: list[dict], samples: dict, corr: pd.DataFrame,
                  cands: dict, results: dict, fam_sum: dict, mc: dict,
                  wf: dict, top: list[dict], causal_top: list[str],
-                 top_single: list[dict]) -> str:
+                 top_single: list[dict], rule_stats: dict | None = None,
+                 gate_thr: dict | None = None, rule_top: list[dict] | None = None) -> str:
     L = ["# V14 · 流程第 4 步（重启）：单因子口径冻结后的组合层机制研究", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py`。")
@@ -451,7 +519,13 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     L.append("**组合层机制（先定型、后看结果）**：以生产锚定 `dev250` 为参照，"
              "①候选池两两组合 × 4 种系数聚合：`mean` / `min` / `max` / `geo`（几何平均）；"
              "②锚定主导叠加 × 8 个辅因子 × 3 类机制：`veto`（λ=0.50/1.00，辅因子只否决/压降）、"
-             "`blend`（λ=0.20/0.35，锚定主导加权）、`Tblend`（λ=0.20/0.35，先融合温度再查锚定表）。"
+             "`blend`（λ=0.20/0.35，锚定主导加权）、`Tblend`（λ=0.20/0.35，先融合温度再查锚定表）；"
+             "③**温度分布分位闸 + 横截面规则族**（参考 `v4_rsi` 决策规则、阈值按温度分布分位标定）："
+             "温度来源 = 候选池 9 单因子温度 + 36 对 `geo` 融合温度，规则变体 = `[gate]`"
+             "（仅时间闸 + 池内等权）、`[xs1/2/3]`（仅最冷 top1/2/3 等权）、"
+             "`[gate+xs1/2/3]`（双闸相乘）。闸门不照搬 RSI14 的绝对 70/50，而是按训练段"
+             "（前 70%）板块温度分布取分位，匹配 V4 原始 RSI14 的 4.1% 清仓 / 46.2% 减半"
+             "触发占比（约 82/58，详见 §2.4 与 `research/v4_gate_recalib/`）。"
              f"共 **{len(cands)} 个配置 × 3 样本**（含 {len(pool)} 个单因子与生产锚定对照）。")
     L.append("**回测口径**：月末再平衡、单边 0.10%、现金 1.5%/年；ΔSharpe 相对各样本等权恒持基准；"
              "§11 路径 A/B 判定要求平均仓位 ≥20%；统一共同窗上所有因子严格可比。")
@@ -541,7 +615,10 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
           f"{a['agg']['exposure']*100:.0f}%", f"{a['agg']['n_valid']}/3", a["agg"]["paths"]]
          for i, (lab, a) in enumerate(ranked, 1)]))
     L.append("")
-    L.append("### 2.3 优秀组合前三（按 §11 通过数 → 平均ΔSharpe → 年化超额）")
+    L.append("### 2.3 优秀组合前三（仓位层组合 `pair_*`，供第 5/6/7 步下游使用）")
+    L.append("")
+    L.append("按 §11 通过数 → 平均ΔSharpe → 年化超额；温度分位闸 + 横截面规则族单列于 §2.4，"
+             "不混入本表，避免静默改变第 5/6/7 步与每日信号的策略输入。")
     L.append("")
     L.append(_md_table(
         ["排名", "组合配置", "机制族", "因子相关", "ΔSharpe", "择时差", "年化超额",
@@ -554,6 +631,59 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
           _fmt(rec["agg"]["mdd_gain"], 2, True) + "pp",
           f"{rec['agg']['exposure']*100:.0f}%", f"{rec['agg']['n_valid']}/3", rec["agg"]["paths"]]
          for i, rec in enumerate(top[:3], 1)]))
+    if rule_stats and gate_thr:
+        L += ["", "### 2.4 温度分布分位闸 + 横截面规则族（新增机制族）", ""]
+        L.append("**标定口径**：V4 的 70/50 是 RSI14 绝对刻度的经验阈值，换到 V14 校准温度上"
+                 "清仓触发率会放大约 4 倍（`research/v4_gate_recalib/`）。故本族闸门不用 70/50，"
+                 "而是在每样本前 70% 训练段的板块温度均值分布上取分位，匹配 V4 原始 RSI14 的 "
+                 f"{RULE_CLEAR_FRAC*100:.1f}% 清仓 / {RULE_HALF_FRAC*100:.1f}% 减半触发率"
+                 "（结果约 82/58，无前视、不按样本内收益调参）。下表以 `T_amt_chg+dd[geo]` "
+                 "展示逐样本实际阈值与全样本触发占比：")
+        L.append("")
+        L.append(_md_table(["样本", "训练段 clear", "训练段 half", "全样本清仓/减半/满仓"],
+                           [[k, f"{d['clear']:.1f}", f"{d['half']:.1f}",
+                             f"{d['clear_frac']*100:.1f}% / {d['half_frac']*100:.1f}% / "
+                             f"{d['full_frac']*100:.1f}%"] for k, d in gate_thr.items()]))
+        L.append("")
+        L.append(_md_table(["规则变体", "配置数", "3/3数", "最优配置", "ΔSharpe", "择时差",
+                            "年化超额", "回撤改善", "仓位", "§11", "路径"],
+                           [[kind, d["n"], f"{d['n_3of3']}/{d['n']}", d["best"],
+                             _fmt(d["best_agg"]["d_sharpe"], 3, True),
+                             _fmt(d["best_agg"]["timing"], 3, True),
+                             _fmt(d["best_agg"]["excess_cagr"], 2, True) + "pp",
+                             _fmt(d["best_agg"]["mdd_gain"], 2, True) + "pp",
+                             f"{d['best_agg']['exposure']*100:.0f}%",
+                             f"{d['best_agg']['n_valid']}/3", d["best_agg"]["paths"]]
+                            for kind, d in rule_stats.items()]))
+        L.append("")
+        if rule_top:
+            L.append("**本族 Top 5（全 315 配置按 §11 通过数 → ΔSharpe）**：")
+            L.append("")
+            L.append(_md_table(["配置", "机制族", "ΔSharpe", "择时差", "年化超额",
+                                "回撤改善", "仓位", "§11", "路径"],
+                               [[x["label"], x["kind"], _fmt(x["agg"]["d_sharpe"], 3, True),
+                                 _fmt(x["agg"]["timing"], 3, True),
+                                 _fmt(x["agg"]["excess_cagr"], 2, True) + "pp",
+                                 _fmt(x["agg"]["mdd_gain"], 2, True) + "pp",
+                                 f"{x['agg']['exposure']*100:.0f}%",
+                                 f"{x['agg']['n_valid']}/3", x["agg"]["paths"]]
+                                for x in rule_top]))
+            L.append("")
+        cmp_lab = "amt_chg+dd[geo]"
+        if cmp_lab in results and f"T_{cmp_lab}[gate+xs2]" in results:
+            a = results[cmp_lab]["agg"]
+            b = results[f"T_{cmp_lab}[gate+xs2]"]["agg"]
+            L.append(f"**同因子两种组合路径对照**：仓位层 `{cmp_lab}` ΔSharpe "
+                     f"{a['d_sharpe']:+.3f} / 超额 {a['excess_cagr']:+.2f}pp / 仓位 "
+                     f"{a['exposure']*100:.0f}%；温度层 `T_{cmp_lab}[gate+xs2]` ΔSharpe "
+                     f"{b['d_sharpe']:+.3f} / 超额 {b['excess_cagr']:+.2f}pp / 仓位 "
+                     f"{b['exposure']*100:.0f}%。同为最冷 top2 时 Sharpe 几乎持平（差 "
+                     f"{b['d_sharpe']-a['d_sharpe']:+.3f}）但年化超额高 "
+                     f"{b['excess_cagr']-a['excess_cagr']:+.2f}pp、仓位高 "
+                     f"{(b['exposure']-a['exposure'])*100:.0f}pp（波动同步放大）；"
+                     "把 top2 收紧到 top1 后 ΔSharpe 升至 "
+                     f"{_fmt(results[rule_stats['rule_gate_xs']['best']]['agg']['d_sharpe'], 3, True)}，"
+                     "但单标的集中度与换手显著上升，须结合 §4 多重比较与样本外结果判定增量。")
     L += ["", "## 3. 最优候选逐样本明细", ""]
     L.append("以下为全样本排序 Top 3、锚定 `dev250`、最强单因子与生产锚定对照的同窗对比：")
     L.append("")
@@ -650,8 +780,20 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
              f"（{'高于' if ex_pick > ex_anc else '低于'}锚定 {ex_anc:+.2f}pp）；"
              f"全样本最优（含选择偏差）{t_best:+.3f}。"
              "组合层是否具备稳定增量须以 §4 多重比较与样本外结果为准，不据全样本排序切换生产口径。")
-    L.append("5. **纪律**：按 AGENTS.md §9 / §11，本研究不修改生产参数、不上板、不进每日调度；"
-             "后续步骤（第 5~7 步）本轮未改动，任何落地须经用户明确授权。")
+    if rule_stats:
+        rb = rule_stats["rule_gate_xs"]["best_agg"]
+        L.append(f"5. **温度分位闸 + 横截面机制族**：新增 315 个配置（9 单因子 + 36 对 geo 融合温度 × "
+                 f"`[gate]` / `[xs1..3]` / `[gate+xs1..3]`），闸门按训练段温度分布分位标定（约 82/58，"
+                 "匹配 V4 RSI14 触发占比）。最优为 "
+                 f"`{rule_stats['rule_gate_xs']['best']}`（ΔSharpe {_fmt(rb['d_sharpe'], 3, True)}、"
+                 f"择时差 {_fmt(rb['timing'], 3, True)}、年化超额 {_fmt(rb['excess_cagr'], 2, True)}pp、"
+                 f"仓位 {rb['exposure']*100:.0f}%、§11 {rb['n_valid']}/3），高于仓位层组合最优 "
+                 f"{_fmt(best_rec['agg']['d_sharpe'], 3, True)}；但本族单独列于 `rule_family_top`，"
+                 "第 5/6/7 步与每日信号仍沿用 §2.3 的仓位层组合前三，须先通过四道过拟合防线与"
+                 "样本外验证、并经用户明确授权方可纳入下游。")
+    L.append(f"{6 if rule_stats else 5}. **纪律**：按 AGENTS.md §9 / §11，本研究不修改生产参数、"
+             "不上板、不进每日调度；后续步骤（第 5~7 步）已按 §2.3 仓位层组合前三重算，"
+             "任何落地须经用户明确授权。")
     return "\n".join(L) + "\n"
 
 
@@ -699,7 +841,8 @@ def main():
 
     # 机制族聚合
     order = ["single", "prod_anchor"] + [f"pair_{m}" for m in PAIR_MODES] + [
-        "anchor_veto", "anchor_blend", "anchor_Tblend"]
+        "anchor_veto", "anchor_blend", "anchor_Tblend",
+        "rule_gate", "rule_xs", "rule_gate_xs"]
     fam_sum = {}
     for kind in order:
         labs = [lab for lab, c in cands.items() if c["kind"] == kind]
@@ -731,9 +874,34 @@ def main():
         anchor_families={k: dict(median=float(v["med_d"]), max=float(v["max_d"]))
                          for k, v in fam_sum.items() if k.startswith("anchor_")})
 
+    rule_stats = {}
+    for kind in ("rule_gate", "rule_xs", "rule_gate_xs"):
+        labs = [lab for lab, c in cands.items() if c["kind"] == kind]
+        best = max(labs, key=lambda lab: _rank_key(results[lab]["agg"]))
+        rule_stats[kind] = dict(
+            n=len(labs), best=best, best_agg=results[best]["agg"],
+            n_3of3=sum(1 for lab in labs if results[lab]["agg"]["n_valid"] == 3))
+    gate_thr = {}
+    for name, v in samples.items():
+        Q = np.sqrt(np.clip(v["T"]["amt_chg"].to_numpy(dtype=float), 1e-9, None)
+                    * np.clip(v["T"]["dd"].to_numpy(dtype=float), 1e-9, None))
+        xbar = pd.Series(Q.mean(axis=1), index=v["T"]["amt_chg"].index)
+        c, h = _qgate_thr(xbar)
+        g = _gate_arr(xbar, c, h)
+        gate_thr[name] = dict(clear=c, half=h, clear_frac=float((g == 0.0).mean()),
+                              half_frac=float((g == 0.5).mean()),
+                              full_frac=float((g == 1.0).mean()))
+
     ranked = sorted(results.items(), key=lambda kv: _rank_key(kv[1]["agg"]), reverse=True)
-    top = [dict(label=lab, cand=cands[lab], agg=rec["agg"]) for lab, rec in ranked[:5]]
+    # 仓位层组合前三供第 5/6/7 步与每日信号使用；温度分位闸+横截面机制族单列报告（§2.4 / rule_family_top）
+    ranked_pair = [(lab, rec) for lab, rec in ranked
+                   if cands[lab]["kind"].startswith("pair_")]
+    top = [dict(label=lab, cand=cands[lab], agg=rec["agg"]) for lab, rec in ranked_pair[:5]]
     causal_top = [lab for lab, _rec in ranked if cands[lab]["kind"] != "prod_anchor"][:10]
+    rule_top = [dict(label=lab, kind=cands[lab]["kind"],
+                     factors=list(cands[lab]["factors"]), agg=rec["agg"])
+                for lab, rec in ranked
+                if cands[lab]["kind"].startswith("rule_")][:5]
     top_single = sorted(screen, key=lambda x: -x["d_sharpe"])[:3]
 
     # 70/30 样本外前推：全候选集
@@ -765,7 +933,8 @@ def main():
     with open(os.path.join(_HERE, "_combo_opt.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, screen, core, ext, pool, dims, samples, corr,
-                              cands, results, fam_sum, mc, wf, top, causal_top, top_single))
+                              cands, results, fam_sum, mc, wf, top, causal_top, top_single,
+                              rule_stats, gate_thr, rule_top))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
                premise="第3步结论：单因子策略无改进空间；第4步冻结第2步最佳三件套，只做组合层机制研究",
                calib_source="research/02_per_factor_table/_per_factor_table.json::best",
@@ -783,6 +952,9 @@ def main():
                samples={k: dict(start=v["start"], end=v["end"], n=v["n"]) for k, v in samples.items()},
                corr={f: {g: float(corr.loc[f, g]) for g in pool + [ANCHOR]} for f in pool + [ANCHOR]},
                mechanism_families=fam_sum, multiple_comparison=mc,
+               rule_gate_calib=dict(clear_frac=RULE_CLEAR_FRAC, half_frac=RULE_HALF_FRAC,
+                                    train_quantile=WF_TRAIN, by_sample=gate_thr),
+               rule_stats=rule_stats, rule_family_top=rule_top,
                candidates={k: dict(kind=c["kind"], factors=list(c["factors"])) for k, c in cands.items()},
                results=results,
                top=[dict(label=x["label"], kind=cands[x["label"]]["kind"],

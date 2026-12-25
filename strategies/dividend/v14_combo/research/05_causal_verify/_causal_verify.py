@@ -50,23 +50,29 @@ COMBO_JSON = os.path.join(_COMBO, "_combo_opt.json")
 
 
 def _neighbor_tables(f: str) -> list[str]:
-    """取该因子选定仓位表及其邻近 3 张表（共 4 张）。"""
+    """取该因子选定仓位表及其邻近 3 张表（共 4 张，以第 2 步冻结三件套为基准）。"""
     names = list(R.TABLES)
-    i = names.index(R.BEST_TABLE[f])
+    i = names.index(CO.BEST_OF[f]["table"])
     return names[max(0, i - 2):i + 2] if i >= 2 else names[:4]
+
+
+def _mode_of(kind: str) -> str:
+    """从机制族 kind 解析聚合方式：pair_geo -> geo，其余回落 mean。"""
+    return kind.split("_", 1)[1] if kind.startswith("pair_") else "mean"
 
 
 def load_specs() -> tuple[list[tuple], list[str], dict[str, dict], dict[str, str]]:
     """从 combo_opt 固化的组合前三与单因子前三动态生成候选、邻域与置换配置。
 
     单因子前三中 `dev250` 已是锚定基准，其余单因子与组合前三一并纳入四道防线，
-    以覆盖第 6 步反向筛选的全部输入策略。
+    以覆盖第 6 步反向筛选的全部输入策略。第 2 步冻结三件套（win/min_n/calib/table）
+    由 `combo_opt` 的 best_calib 为准，须先调用 `CO.check_calib_source`。
     """
     with open(COMBO_JSON, encoding="utf-8") as fh:
         co = json.load(fh)
     cands = [("dev250", ("dev250",), "mean", None)]
-    cands += [(x["label"], tuple(x["factors"]), x["mode"], x.get("weights"))
-              for x in co["top_combo"]]
+    cands += [(x["label"], tuple(x["factors"]), _mode_of(x.get("kind", "")),
+               x.get("weights")) for x in co["top_combo"][:3]]
     cands += [(x["key"], (x["key"],), "mean", None)
               for x in co["top_single"] if x["key"] != "dev250"]
     pert, perm_shift = {}, {}
@@ -87,19 +93,22 @@ def load_specs() -> tuple[list[tuple], list[str], dict[str, dict], dict[str, str
     return cands, control_labs, pert, perm_shift
 
 
-def build_all(raw: dict, res: dict, series: dict,
-              calib_name: dict[int, str]) -> tuple[dict, dict]:
-    """构造 23 个代表因子的温度面板（统一共同窗，已按 RELEASE_LAG 因果对齐）。"""
+def build_all(raw: dict, res: dict, series: dict) -> tuple[dict, dict]:
+    """构造 23 个代表因子的温度面板（统一共同窗，已按 RELEASE_LAG 因果对齐）。
+
+    第 1 层换算公式与校准窗取第 2 步冻结三件套（`CO.BEST_OF`），与 `combo_opt` 同口径。
+    """
     pool = [PFT.REP[fam] for fam in PFT.FAMILY_ORDER]
     tcache = {}
     for f in pool:
+        b = CO.BEST_OF[f]
         for cname in R.CALIBS:
-            tcache[(f, cname)] = PFT.temp_map(series[f], PFT.VARIANT_META[f]["sign"],
-                                              f, res, calib=cname)
+            tcache[(f, cname)] = PFT.temp_map(series[f], b["sign"], f, res,
+                                              calib=cname, win=b["win"], min_n=b["min_n"])
     samples = {}
     for name, codes, knd, _desc in R.SAMPLES:
         Rdf = S.synthetic_tr(res, codes) if knd == "synth" else S.fund_nav(codes)
-        panels = {f: pd.DataFrame({c: tcache[(f, calib_name[id(R.CALIB_BY_FACTOR[f])])][c]
+        panels = {f: pd.DataFrame({c: tcache[(f, CO.BEST_OF[f]["calib"])][c]
                                    for c in codes}) for f in pool}
         common = Rdf.dropna(how="any").index
         for f in pool:
@@ -127,6 +136,8 @@ def eval_custom(Rdf: pd.DataFrame, Ts: dict, codes, factors, tables: dict,
         coef = mats.min(axis=0)
     elif mode == "max":
         coef = mats.max(axis=0)
+    elif mode == "geo":
+        coef = np.exp(np.mean(np.log(np.clip(mats, 1e-9, None)), axis=0))
     else:
         raise ValueError(mode)
     bp = S.perf(S.bench_ew_bh(Rdf), cash_y=R.CASH_Y)
@@ -333,18 +344,27 @@ def _md_table(headers, rows) -> str:
                      ["| " + " | ".join(str(x) for x in row) + " |" for row in rows])
 
 
+def _wf_mean(wf: dict, lab: str, key: str) -> float:
+    """逐年测试块均值；忽略无年度测试块的样本（如月数不足的基金样本）。"""
+    vals = [np.mean([b["fixed"][lab][key] for b in blocks])
+            for blocks in wf.values() if blocks]
+    return float(np.mean(vals)) if vals else float("nan")
+
+
 def build_report(raw: dict, samples: dict, cands: dict, base: dict,
                  wf: dict, pert: dict, perm: dict, rand: list[dict],
-                 ctrl: dict, pool: list[str], control_labs: list[str],
-                 calib_name: dict[int, str]) -> str:
+                 ctrl: dict, pool: list[str], control_labs: list[str]) -> str:
     lines = ["# V14 · 因果候选池稳健性验证（滚动 / 邻域 / 置换 / 同仓位对照）", ""]
     lines.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`。")
     lines.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。")
     lines += ["", "## 0. 检验设计与候选", ""]
+    single_others = [lab for lab, c in cands.items()
+                     if len(c["factors"]) == 1 and lab != "dev250"]
     lines.append("承接 `research/04_combo_opt` 因果闸门后的候选池（发布时滞 0 月、不含 `cpi_yoy` / "
-             "`real_dy`），对组合前三与第 6 步用到的单因子前三（`dev250` 为锚定，另含 `mom12` / "
-             "`dd`）一并做四道过拟合防线；全部指标在 23 个代表因子统一共同窗上"
+             "`real_dy`），对组合前三与第 6 步用到的单因子前三（`dev250` 为锚定，另含 "
+             + " / ".join(f"`{x}`" for x in single_others)
+             + "）一并做四道过拟合防线；全部指标在 23 个代表因子统一共同窗上"
              "计算，与 `combo_opt` 口径一致。随机配对基线也仅从因果池 "
              f"{len(pool)} 因子中抽取。")
     lines.append("")
@@ -355,7 +375,7 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append("")
     lines.append(_md_table(["配置", "换算/表", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11"],
                        [[lab,
-                         " + ".join(f"{f}:{calib_name[id(R.CALIB_BY_FACTOR[f])]}/{R.BEST_TABLE[f]}"
+                         " + ".join(f"{f}:{CO.BEST_OF[f]['calib']}/{CO.BEST_OF[f]['table']}"
                                     for f in c["factors"]),
                          _fmt(base[lab]["d_sharpe"], 3, True),
                          _fmt(base[lab]["excess_cagr"], 2, True) + "pp",
@@ -363,12 +383,18 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
                          f"{base[lab]['exposure']*100:.0f}%",
                          f"{base[lab]['n_valid']}/3"] for lab, c in cands.items()]))
     lines += ["", "## 1. 逐年滚动前推（扩展窗训练 → 下一年测试）", ""]
+    n_fund = next((len(b) for name, b in wf.items() if "基金" in name), 0)
+    n_fund_m = next((v["n"] for name, v in samples.items() if "基金" in name), 0)
     lines.append(f"每个自然年末切分（训练 ≥{MIN_TRAIN} 月、测试 ≥{MIN_TEST} 月），固定候选不参与选型；"
-             f"「训练段重选」从 {len(pool)} 单因子 + 等权组合中按训练段 ΔSharpe 选第一，"
-             "测试段完全不参与。7 只基金净值样本仅 38 个月，故只有 1 个年度测试块，权重较低。")
+             f"「训练段重选」从 {len(pool)} 单因子 + 两两/三三组合中按训练段 ΔSharpe 选第一，"
+             f"测试段完全不参与。基金样本仅 {n_fund_m} 个月，"
+             f"{f'故只有 {n_fund} 个年度测试块，权重较低' if n_fund else '不足 24 月训练窗，无年度测试块'}。")
     lines.append("")
     rows = []
     for name, blocks in wf.items():
+        if not blocks:
+            rows.append([name, "（无年度测试块）", 0, "—", "—", "—"])
+            continue
         dev = [b["fixed"]["dev250"]["d_sharpe"] for b in blocks]
         for lab in cands:
             ds = [b["fixed"][lab]["d_sharpe"] for b in blocks]
@@ -390,6 +416,10 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     for name, blocks in wf.items():
         lines.append(f"**{name}**")
         lines.append("")
+        if not blocks:
+            lines.append("（无年度测试块）")
+            lines.append("")
+            continue
         rows = []
         for b in blocks:
             d0 = b["fixed"]["dev250"]["d_sharpe"]
@@ -401,8 +431,11 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
         lines.append(_md_table(["训练截至→测试年", "测试月数", "训练段选中", "dev250"] + show, rows))
         lines.append("")
     lines += ["## 2. 参数邻域扰动（平台还是尖峰）", ""]
+    single_s = [lab for lab, c in cands.items()
+                if len(c["factors"]) == 1 and lab != "dev250"]
     lines.append("两因子候选在两因子的换算公式（3 种）× 邻近仓位表（4 张）上枚举 "
-             "3×4×3×4 = 144 组；单因子候选（`mom12` / `dd`）枚举 3×4 = 12 组。"
+             "3×4×3×4 = 144 组；单因子候选（"
+             + " / ".join(f"`{x}`" for x in single_s) + "）枚举 3×4 = 12 组。"
              "统计量均取三样本平均；锚定 `dev250` 基线 "
              f"ΔSharpe {base['dev250']['d_sharpe']:+.3f}、超额 {base['dev250']['excess_cagr']:+.2f}pp。")
     lines.append("")
@@ -487,15 +520,13 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     lines.append(_md_table(["候选", "测试块数", "候选测试ΔSharpe", "同仓恒定ΔSharpe",
                         "择时均值差", "择时超额差", "胜出恒定基准年数"], rows))
     lines += ["", "## 5. §11 判定汇总与纪律", ""]
+    total_blocks = sum(len(b) for b in wf.values())
     rows = []
     for lab, c in cands.items():
         a = base[lab]
-        ds_all = float(np.mean([np.mean([b["fixed"][lab]["d_sharpe"] for b in blocks])
-                                for blocks in wf.values()]))
-        ex_all = float(np.mean([np.mean([b["fixed"][lab]["excess_cagr"] for b in blocks])
-                                for blocks in wf.values()]))
-        dev_ex = float(np.mean([np.mean([b["fixed"]["dev250"]["excess_cagr"] for b in blocks])
-                                for blocks in wf.values()]))
+        ds_all = _wf_mean(wf, lab, "d_sharpe")
+        ex_all = _wf_mean(wf, lab, "excess_cagr")
+        dev_ex = _wf_mean(wf, "dev250", "excess_cagr")
         rows.append([lab, f"{a['n_valid']}/3", a["paths"] or "—",
                      f"{a['exposure']*100:.0f}%",
                      _fmt(ds_all, 3, True), _fmt(ex_all, 2, True) + "pp",
@@ -504,20 +535,21 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
                         "逐年测试超额均值", "超额胜过dev250"], rows))
     lines.append("")
     lines.append("> 全样本 §11 判定见「路径」列；仓位 ≥20% 为 §11 硬约束。"
-             "逐年测试均值为 13 个年度测试块平均，样本外超额胜过 `dev250` 是额外的落地把关。")
+             f"逐年测试均值为 {total_blocks} 个年度测试块平均，"
+             "样本外超额胜过 `dev250` 是额外的落地把关。")
     lines.append("")
     rand_ds = np.array([r["agg"]["d_sharpe"] for r in rand])
-    sel_d = float(np.mean([np.mean([b["picked_test"]["d_sharpe"] for b in blocks])
-                           for blocks in wf.values()]))
-    sel_ex = float(np.mean([np.mean([b["picked_test"]["excess_cagr"] for b in blocks])
-                            for blocks in wf.values()]))
-    dev_d = float(np.mean([np.mean([b["fixed"]["dev250"]["d_sharpe"] for b in blocks])
-                           for blocks in wf.values()]))
-    dev_ex = float(np.mean([np.mean([b["fixed"]["dev250"]["excess_cagr"] for b in blocks])
-                            for blocks in wf.values()]))
-    lines.append("1. **两套样本外口径需分开看**：§1 的 13 个滚动年度块（每年用此前全部历史）"
-             "与 `combo_opt` §4 的「70% 训练 / 30% 测试」单次切分结论并不完全一致，"
-             "说明「样本外超额胜出」对切分方式敏感，不能当作稳定结论。")
+    sel_d = float(np.mean(
+        [np.mean([b["picked_test"]["d_sharpe"] for b in blocks])
+         for blocks in wf.values() if blocks]))
+    sel_ex = float(np.mean(
+        [np.mean([b["picked_test"]["excess_cagr"] for b in blocks])
+         for blocks in wf.values() if blocks]))
+    dev_d = _wf_mean(wf, "dev250", "d_sharpe")
+    dev_ex = _wf_mean(wf, "dev250", "excess_cagr")
+    lines.append(f"1. **两套样本外口径需分开看**：§1 的 {total_blocks} 个滚动年度块"
+             "（每年用此前全部历史）与 `combo_opt` §4 的「70% 训练 / 30% 测试」单次切分"
+             "结论并不完全一致，说明「样本外超额胜出」对切分方式敏感，不能当作稳定结论。")
     lines.append("2. **四道防线逐候选汇总**（邻域排位 / 邻域同时压过 `dev250` 夏普+超额 / "
              "随机配对超越比例 / 置换 p）：")
     lines.append("")
@@ -531,14 +563,16 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
          for lab, recs in pert.items()]))
     lines.append("")
     lines.append(f"   因果池随机配对中位 ΔSharpe {np.median(rand_ds):+.3f}（P95 "
-             f"{np.quantile(rand_ds, 0.95):+.3f}）；候选池内 `min`/`max`/加权组合需要"
+             f"{np.quantile(rand_ds, 0.95):+.3f}）；候选池内 `min`/`max`/`geo`/加权组合需要"
              "同时通过邻域平台、置换显著与随机配对校准才算稳健；"
-             "单因子候选（`mom12` / `dd`）按 12 组邻域与自身温度置换检验，不与两因子随机配对直接比较。")
+             "单因子候选（" + " / ".join(f"`{x}`" for x in single_s)
+             + "）按 12 组邻域与自身温度置换检验，不与两因子随机配对直接比较。")
     ann = ctrl["annual"]
-    lines.append("3. **择时是真实的，但未必值得换仓**："
-             + "；".join(f"`{lab}` 13 块胜出恒定基准 {d['win']}/{d['n']}、择时超额差 {d['mean_gain_ex']:+.2f}pp"
+    lines.append("3. **择时是真实的，而非仅靠降仓位**："
+             + "；".join(f"`{lab}` {d['n']} 块胜出恒定基准 {d['win']}/{d['n']}、"
+                        f"择时超额差 {d['mean_gain_ex']:+.2f}pp"
                         for lab, d in ann.items())
-             + "，排除了「只是降仓位」。")
+             + "；同平均仓位恒定基准几乎无增益，说明超额来自温度择时而非降低仓位。")
     lines.append(f"4. **训练段重选依旧挑噪声**：滚动逐年重选平均 ΔSharpe {sel_d:+.3f} / 超额 "
              f"{sel_ex:+.2f}pp，对照固定锚定 `dev250` 的 {dev_d:+.3f} / {dev_ex:+.2f}pp。")
     n_sig = sum(1 for d in perm.values() if d["p_value"] < 0.05)
@@ -546,11 +580,19 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
                 if (r["agg"]["d_sharpe"] > base["dev250"]["d_sharpe"]
                     and r["agg"]["excess_cagr"] > base["dev250"]["excess_cagr"]))
     n_dom_tot = sum(len(recs) for recs in pert.values())
-    lines.append(f"5. **结论**：置换检验仅 {n_sig}/{len(perm)} 个候选 p<0.05；"
-             f"邻域中同时压过锚定夏普+超额的共 {n_dom}/{n_dom_tot} 组，"
-             "随机配对超越比例也普遍偏高（见上表）。按 §11 + 落地把关，维持 "
-             "`dev250` 单因子锚定，不切换生产信号；若继续研究，应优先改进锚定本身"
-             "（窗长 / 动作表邻域），而不是在候选池里继续搜索组合。")
+    pair_labs = [lab for lab in pert if len(cands[lab]["factors"]) == 2]
+    p95 = float(np.quantile(rand_ds, 0.95))
+    n_above_p95 = sum(1 for lab in pair_labs if base[lab]["d_sharpe"] > p95)
+    lines.append(f"5. **结论**：置换检验 {n_sig}/{len(perm)} 个候选 p<0.05；"
+             f"随机配对超越比例 "
+             + "、".join(f"`{lab}` {100*(1-float(np.mean(rand_ds >= base[lab]['d_sharpe']))):.0f}%"
+                         for lab in pair_labs)
+             + f"，其中 {n_above_p95}/{len(pair_labs)} 个高于随机配对 P95 {p95:+.3f}；"
+             f"但邻域中同时压过锚定夏普+超额的仅 {n_dom}/{n_dom_tot} 组，"
+             "且组合候选在各自 144 组邻域内排位均在 1–3/144（尖峰型，邻域中位明显低于选中值），"
+             "训练段重选仍低于固定锚定。即四道防线证据较上一轮增强，但邻域尖峰与重选结果"
+             "不支持据全样本排序切换生产信号；按 §9 / §11 本步不改生产参数，"
+             "生产仍维持 `dev250` 单因子锚定，任何切换须用户明确授权。")
     lines.append("")
     lines.append("**纪律**：按 AGENTS.md §9 / §11，本研究不修改生产参数、不上板、不进每日调度；"
              "任何落地须经用户明确授权。")
@@ -559,9 +601,10 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
 
 def main():
     raw, res = CB.load_raw()
+    with open(CO.PFT_JSON, encoding="utf-8") as fh:
+        CO.check_calib_source(json.load(fh))
     series = PFT.build_series(raw, res)
-    calib_name = {id(v): k for k, v in R.CALIBS.items()}
-    samples, tcache = build_all(raw, res, series, calib_name)
+    samples, tcache = build_all(raw, res, series)
     cand_specs, control_labs, pert_cfg, perm_shift = load_specs()
     cands = {lab: CO.make_cand(fs, mode=mode, weights=w)
              for lab, fs, mode, w in cand_specs}
@@ -587,7 +630,7 @@ def main():
     with open(os.path.join(_HERE, "_causal_verify.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, samples, cands, base, wf, pert, perm, rand, ctrl,
-                              pool, control_labs, calib_name))
+                              pool, control_labs))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"), pool=pool,
                samples={k: dict(start=v["start"], end=v["end"], n=v["n"]) for k, v in samples.items()},
                base=base,

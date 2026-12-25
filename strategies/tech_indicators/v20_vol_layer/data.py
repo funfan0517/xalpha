@@ -110,13 +110,17 @@ def available():
                 else c in lib and len(lib[c].get("dates") or []) > 2)]
 
 
-def us_signal_exec_desc():
-    """报告头的「信号 / 执行」说明（函数名沿用 V10 兼容调用）。"""
+def us_signal_exec_desc(cost_txt=None):
+    """报告头的「信号 / 执行」说明（函数名沿用 V10 兼容调用）。
+
+    `cost_txt` 可覆盖成本表述（V20 回测按场外 7 日内 1.5% 赎回费、其余 0 口径）。
+    """
+    cost = "成本与 V10 一致（单边 0.1%）" if cost_txt is None else str(cost_txt)
     return ("信号 = **原 31 只行业 ETF 前复权收盘**（`data/market/_long_klines.json`）"
             " + **新增 21 只真实指数收盘**（`data/market/_universe_index_klines.json`，"
             "按 `_universe.md` 指数代码，第一/二类 101–113、201–210 除去 203/204/211–213）；"
             "执行 = 原 31 只场内 ETF / 新 21 只场外基金（`off_code`，有场内代理者另记）；"
-            "T+1 收盘成交；**价格指数口径不含分红再投**，成本与 V10 一致（单边 0.1%）、"
+            "T+1 收盘成交；**价格指数口径不含分红再投**，" + cost + "、"
             "空仓按货基 1.40% 计息")
 
 

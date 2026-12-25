@@ -15,151 +15,49 @@
   "dev250"
  ],
  "combo": [
-  "dev250+dy_chg[min]",
-  "dd+dy_chg[min]",
-  "pb+dd[min]"
+  "dy_chg+amt_chg[geo]",
+  "dy_chg+amt_chg[min]",
+  "amt_chg+dd[geo]"
  ],
  "rows": [
   {
-   "code": "930955",
-   "short": "红利低波100",
+   "code": "000824",
+   "short": "国企红利",
    "rank": 1,
-   "selected": false,
-   "best_lab": "dev250",
-   "best_kind": "single",
-   "best_m": 1.0,
-   "best_prev": 1.0,
-   "delta": 0.0,
-   "action": "维持",
-   "band": "中性",
-   "band_action": "按计划定投 / 持有，不加码不减仓",
-   "focus": "dev250",
-   "t_focus": 60.066957501231116,
+   "selected": true,
+   "best_lab": "amt_chg+dd[geo]",
+   "best_kind": "combo",
+   "best_m": 2.738612787525833e-05,
+   "best_prev": 0.7071067811865476,
+   "delta": -0.7070793950586723,
+   "action": "减仓",
+   "band": "沸腾",
+   "band_action": "停止买入；分批清仓（分 4 次，每次 1/4 仓）；不留底仓",
+   "focus": "amt_chg",
+   "t_focus": 94.41999442023791,
    "temps": {
-    "dd": 72.22,
-    "dev250": 60.07,
-    "dy_chg": 0.0,
-    "mom12": 25.0,
-    "pb": 61.78
+    "amt_chg": 94.42,
+    "dd": 36.33,
+    "dev250": 21.67,
+    "dy_chg": 24.11,
+    "mom12": 20.0
    },
    "m_single": {
     "mom12": 0.75,
-    "dd": 0.25,
-    "dev250": 1.0
-   },
-   "m_combo": {
-    "dev250+dy_chg[min]": 1.0,
-    "dd+dy_chg[min]": 0.25,
-    "pb+dd[min]": 0.0
-   },
-   "combo_consensus": 0.417
-  },
-  {
-   "code": "000824",
-   "short": "国企红利",
-   "rank": 2,
-   "selected": true,
-   "best_lab": "dev250",
-   "best_kind": "single",
-   "best_m": 1.0,
-   "best_prev": 1.0,
-   "delta": 0.0,
-   "action": "维持",
-   "band": "冰点",
-   "band_action": "加快分批节奏、提高单批额度；仍不一次性满仓",
-   "focus": "dev250",
-   "t_focus": 16.43758215251069,
-   "temps": {
-    "dd": 30.56,
-    "dev250": 16.44,
-    "dy_chg": 0.0,
-    "mom12": 16.67,
-    "pb": 0.0
-   },
-   "m_single": {
-    "mom12": 1.0,
     "dd": 0.75,
-    "dev250": 1.0
+    "dev250": 0.75
    },
    "m_combo": {
-    "dev250+dy_chg[min]": 1.0,
-    "dd+dy_chg[min]": 0.75,
-    "pb+dd[min]": 0.75
+    "dy_chg+amt_chg[geo]": 0.0,
+    "dy_chg+amt_chg[min]": 0.0,
+    "amt_chg+dd[geo]": 0.0
    },
-   "combo_consensus": 0.833
-  },
-  {
-   "code": "H30269",
-   "short": "中证红利低波",
-   "rank": 3,
-   "selected": true,
-   "best_lab": "dd",
-   "best_kind": "single",
-   "best_m": 0.25,
-   "best_prev": 0.25,
-   "delta": 0.0,
-   "action": "维持",
-   "band": "中性",
-   "band_action": "按计划定投 / 持有，不加码不减仓",
-   "focus": "dd",
-   "t_focus": 61.111111111111114,
-   "temps": {
-    "dd": 61.11,
-    "dev250": 50.57,
-    "dy_chg": 74.68,
-    "mom12": 13.89,
-    "pb": 0.0
-   },
-   "m_single": {
-    "mom12": 1.0,
-    "dd": 0.25,
-    "dev250": 1.0
-   },
-   "m_combo": {
-    "dev250+dy_chg[min]": 0.0,
-    "dd+dy_chg[min]": 0.0,
-    "pb+dd[min]": 0.25
-   },
-   "combo_consensus": 0.083
+   "combo_consensus": 0.0
   },
   {
    "code": "000922",
    "short": "中证红利",
-   "rank": 4,
-   "selected": true,
-   "best_lab": "pb+dd[min]",
-   "best_kind": "combo",
-   "best_m": 0.75,
-   "best_prev": 0.5,
-   "delta": 0.25,
-   "action": "加仓",
-   "band": "冷",
-   "band_action": "分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15%",
-   "focus": "pb",
-   "t_focus": 31.120725175113314,
-   "temps": {
-    "dd": 27.78,
-    "dev250": 19.33,
-    "dy_chg": 0.0,
-    "mom12": 27.78,
-    "pb": 31.12
-   },
-   "m_single": {
-    "mom12": 0.75,
-    "dd": 0.75,
-    "dev250": 1.0
-   },
-   "m_combo": {
-    "dev250+dy_chg[min]": 1.0,
-    "dd+dy_chg[min]": 0.75,
-    "pb+dd[min]": 0.75
-   },
-   "combo_consensus": 0.833
-  },
-  {
-   "code": "000825",
-   "short": "央企红利",
-   "rank": 5,
+   "rank": 2,
    "selected": true,
    "best_lab": "mom12",
    "best_kind": "single",
@@ -170,64 +68,132 @@
    "band": "冷",
    "band_action": "分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15%",
    "focus": "mom12",
-   "t_focus": 27.77777777777778,
+   "t_focus": 31.666666666666664,
    "temps": {
-    "dd": 100.0,
-    "dev250": 37.56,
-    "dy_chg": 0.0,
-    "mom12": 27.78,
-    "pb": 83.51
+    "amt_chg": 92.58,
+    "dd": 30.67,
+    "dev250": 25.0,
+    "dy_chg": 21.57,
+    "mom12": 31.67
    },
    "m_single": {
     "mom12": 0.75,
-    "dd": 0.0,
-    "dev250": 1.0
+    "dd": 0.75,
+    "dev250": 0.75
    },
    "m_combo": {
-    "dev250+dy_chg[min]": 1.0,
-    "dd+dy_chg[min]": 0.0,
-    "pb+dd[min]": 0.0
+    "dy_chg+amt_chg[geo]": 0.0,
+    "dy_chg+amt_chg[min]": 0.0,
+    "amt_chg+dd[geo]": 0.0
    },
-   "combo_consensus": 0.333
+   "combo_consensus": 0.0
   },
   {
-   "code": "931468",
-   "short": "红利质量",
-   "rank": 6,
+   "code": "000825",
+   "short": "央企红利",
+   "rank": 3,
    "selected": true,
-   "best_lab": "dev250+dy_chg[min]",
+   "best_lab": "dy_chg+amt_chg[geo]",
+   "best_kind": "combo",
+   "best_m": 0.8660254037844387,
+   "best_prev": 1.0,
+   "delta": -0.1339745962155613,
+   "action": "减仓",
+   "band": "过热",
+   "band_action": "停止加仓；可止盈 1/3；红利再投照常",
+   "focus": "amt_chg",
+   "t_focus": 84.01463584570763,
+   "temps": {
+    "amt_chg": 84.01,
+    "dd": 80.0,
+    "dev250": 55.0,
+    "dy_chg": 28.46,
+    "mom12": 43.33
+   },
+   "m_single": {
+    "mom12": 0.5,
+    "dd": 0.0,
+    "dev250": 0.5
+   },
+   "m_combo": {
+    "dy_chg+amt_chg[geo]": 0.866,
+    "dy_chg+amt_chg[min]": 0.75,
+    "amt_chg+dd[geo]": 0.0
+   },
+   "combo_consensus": 0.539
+  },
+  {
+   "code": "H30269",
+   "short": "中证红利低波",
+   "rank": 4,
+   "selected": true,
+   "best_lab": "dd",
+   "best_kind": "single",
+   "best_m": 0.0,
+   "best_prev": 0.0,
+   "delta": 0.0,
+   "action": "维持",
+   "band": "偏热",
+   "band_action": "暂停新增买入；持有观望，红利再投照常",
+   "focus": "dd",
+   "t_focus": 66.96780350118436,
+   "temps": {
+    "amt_chg": 84.29,
+    "dd": 66.97,
+    "dev250": 43.33,
+    "dy_chg": 73.02,
+    "mom12": 11.67
+   },
+   "m_single": {
+    "mom12": 1.0,
+    "dd": 0.0,
+    "dev250": 0.5
+   },
+   "m_combo": {
+    "dy_chg+amt_chg[geo]": 0.0,
+    "dy_chg+amt_chg[min]": 0.0,
+    "amt_chg+dd[geo]": 0.0
+   },
+   "combo_consensus": 0.0
+  },
+  {
+   "code": "930955",
+   "short": "红利低波100",
+   "rank": 5,
+   "selected": false,
+   "best_lab": "dy_chg+amt_chg[geo]",
    "best_kind": "combo",
    "best_m": 1.0,
    "best_prev": 1.0,
    "delta": 0.0,
    "action": "维持",
-   "band": "冰点",
-   "band_action": "加快分批节奏、提高单批额度；仍不一次性满仓",
-   "focus": "dev250",
-   "t_focus": 14.966047562113644,
+   "band": "过热",
+   "band_action": "停止加仓；可止盈 1/3；红利再投照常",
+   "focus": "amt_chg",
+   "t_focus": 83.4699556393882,
    "temps": {
-    "dd": 16.67,
-    "dev250": 14.97,
-    "dy_chg": 0.0,
-    "mom12": 36.11,
-    "pb": 0.0
+    "amt_chg": 83.47,
+    "dd": 75.89,
+    "dev250": 53.33,
+    "dy_chg": 18.9,
+    "mom12": 20.0
    },
    "m_single": {
     "mom12": 0.75,
-    "dd": 1.0,
-    "dev250": 1.0
+    "dd": 0.0,
+    "dev250": 0.5
    },
    "m_combo": {
-    "dev250+dy_chg[min]": 1.0,
-    "dd+dy_chg[min]": 1.0,
-    "pb+dd[min]": 1.0
+    "dy_chg+amt_chg[geo]": 1.0,
+    "dy_chg+amt_chg[min]": 1.0,
+    "amt_chg+dd[geo]": 0.0
    },
-   "combo_consensus": 1.0
+   "combo_consensus": 0.667
   },
   {
-   "code": "930914",
-   "short": "港股通高股息",
-   "rank": 7,
+   "code": "931468",
+   "short": "红利质量",
+   "rank": 6,
    "selected": true,
    "best_lab": "dd",
    "best_kind": "single",
@@ -238,25 +204,59 @@
    "band": "冰点",
    "band_action": "加快分批节奏、提高单批额度；仍不一次性满仓",
    "focus": "dd",
-   "t_focus": 11.11111111111111,
+   "t_focus": 19.88559951382983,
    "temps": {
-    "dd": 11.11,
-    "dev250": 11.22,
-    "dy_chg": 88.02,
-    "mom12": 13.89,
-    "pb": 67.3
+    "amt_chg": 79.03,
+    "dd": 19.89,
+    "dev250": 13.33,
+    "dy_chg": 15.92,
+    "mom12": 41.67
    },
    "m_single": {
-    "mom12": 1.0,
+    "mom12": 0.5,
     "dd": 1.0,
     "dev250": 1.0
    },
    "m_combo": {
-    "dev250+dy_chg[min]": 0.0,
-    "dd+dy_chg[min]": 0.0,
-    "pb+dd[min]": 0.0
+    "dy_chg+amt_chg[geo]": 1.0,
+    "dy_chg+amt_chg[min]": 1.0,
+    "amt_chg+dd[geo]": 1.0
    },
-   "combo_consensus": 0.0
+   "combo_consensus": 1.0
+  },
+  {
+   "code": "930914",
+   "short": "港股通高股息",
+   "rank": 7,
+   "selected": false,
+   "best_lab": "dd",
+   "best_kind": "single",
+   "best_m": 0.75,
+   "best_prev": 0.5,
+   "delta": 0.25,
+   "action": "加仓",
+   "band": "冷",
+   "band_action": "分批加仓：4–6 批，每 2–4 周一批，单批 ≤ 计划总资金 15%",
+   "focus": "dd",
+   "t_focus": 32.115229286755174,
+   "temps": {
+    "amt_chg": 81.06,
+    "dd": 32.12,
+    "dev250": 15.0,
+    "dy_chg": 75.05,
+    "mom12": 38.33
+   },
+   "m_single": {
+    "mom12": 0.75,
+    "dd": 0.75,
+    "dev250": 1.0
+   },
+   "m_combo": {
+    "dy_chg+amt_chg[geo]": 0.0,
+    "dy_chg+amt_chg[min]": 0.0,
+    "amt_chg+dd[geo]": 0.866
+   },
+   "combo_consensus": 0.289
   }
  ]
 }

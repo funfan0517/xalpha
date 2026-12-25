@@ -317,9 +317,12 @@ strategies/dividend/v14_combo/
     01_factor_gate/       流程第 1 步：23 因子族 / 46 变体全景 + 全量宏观源 MACRO_RELEASE_LAG / MACRO_SOURCE_NOTE 登记 + 因果对齐与 fail-fast 守门
     02_per_factor_table/  流程第 2 步：逐因子校准口径选型（校准窗 × 换算公式 × 温度仓位表；导入 01_factor_gate 权威源）
     03_single_factor_opt/ 流程第 3 步：基于第 2 步最佳口径的单因子优化方向探究
-    04_combo_opt/         流程第 4 步（2026-12-24 重启）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
+    04_combo_opt/         流程第 4 步（2026-12-24 重启，2026-12-25 扩展）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend、温度分布分位闸 + 横截面 gate/xs/gate+xs）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
     05_causal_verify/     流程第 5 步：组合前三与单因子前三四道过拟合防线（逐年滚动 / 144 或 12 邻域 / 置换与随机配对 / 同仓位恒定对照）
     06_target_reverse/    流程第 6 步：按优秀单因子/组合前三反向筛选 7 类红利标的（含 70/30 前后段最优策略一致性）
+    v4_temp_rule/         外借机制探针：把 v4_rsi 的 70/50 板块闸 + 横截面 top2 中的 RSI14 温度替换为 V14 逐策略温度
+    v4_gate_recalib/      阈值重标定检验：70/50 是 RSI14 专属刻度，换成 Q=√(T_amt_chg·T_dd) 后的分位对齐与网格平台检验
+    combo_to_temp/        反向映射探针：组合仓位 m_combo → 单张总温度 T_total（linear / uniform5_mid 反查）→ V4 规则
   daily.py       流程第 7 步：优秀标的每日操作执行口径（静态缓存快照，只写 daily/_v14_daily_signal.{md,json}，不上看板）
   daily/         独立每日信号产物（daily.enabled=false）
   RULES.md       本文件
@@ -359,9 +362,9 @@ strategies/dividend/v14_combo/
 | ② | `research/02_per_factor_table/_per_factor_table.py` | `_factor_gate`（导入）+ `_factors` / `_engine` | `_per_factor_table.md/.json`（校准窗 × 换算公式 × 温度仓位表逐因子联合选型，含 `macro_release_lag` / `macro_source_note`） |
 | ③ | `research/03_single_factor_opt/_single_factor_opt.py` | `_per_factor_table.json` + `_factor_gate` + `_factors` / `_engine` | `_single_factor_opt.md/.json`（基于②最佳口径的优化方向探究，研究产物） |
 | ④ | `research/04_combo_opt/_combo_opt.py` | `_per_factor_table.json`（冻结②三件套）+ `rule.py`（生产锚定对照） | `_combo_opt.md/.json`（单因子冻结 + 组合层机制 + 同仓位恒定基准 / 多重比较 / 70/30 样本外） |
-| ⑤ | `research/05_causal_verify/_causal_verify.py` | `_combo_opt.json` + `rule.py` | `_causal_verify.md/.json` |
-| ⑥ | `research/06_target_reverse/_target_reverse.py` | `_combo_opt.json` + `rule.py` | `_target_reverse.md/.json` |
-| ⑦ | `daily.py` | `_target_reverse.json` + `_combo_opt.json` + 静态缓存 | `daily/_v14_daily_signal.md/.json`（快照口径，非当日信号） |
+| ⑤ | `research/05_causal_verify/_causal_verify.py` | `_combo_opt.json`（含第 2 步冻结三件套 `best_calib`）+ `_per_factor_table.json` + `rule.py` | `_causal_verify.md/.json` |
+| ⑥ | `research/06_target_reverse/_target_reverse.py` | `_combo_opt.json`（同口径）+ `_per_factor_table.json` + `rule.py` | `_target_reverse.md/.json` |
+| ⑦ | `daily.py` | `_target_reverse.json` + `_combo_opt.json`（`best_calib`）+ 静态缓存 | `daily/_v14_daily_signal.md/.json`（快照口径，非当日信号） |
 
 ```powershell
 python strategies/dividend/v14_combo/research/01_factor_gate/_factor_gate.py            # 第 1 步：因子全景与发布时滞闸门（重绘 _factor_gate.md/.json）

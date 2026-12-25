@@ -1,6 +1,6 @@
 # V14 · 流程第 6 步：优秀单因子与组合反向筛选红利标的
 
-> 生成 2026-12-24 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py`。
+> 生成 2026-12-25 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py`。
 > 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。
 
 ## 0. 筛选口径

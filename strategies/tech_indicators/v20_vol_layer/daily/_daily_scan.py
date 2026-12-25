@@ -16,7 +16,9 @@
    **2026-12-24 用户要求**：选前五时按标的池三类（第一/二/三类）分开，各类按现仓从大到小
    各排前五（md 三张「仓位前五」表 + ★ 标记，JSON 带 `cat_rank` / `top5` 与
    `summary.top5_by_cat`），并把全池前五（连带仓位）挂进板块5 技术指标卡片
-   （`pipeline/daily_digest.py` 读本产物 `summary.top5`）。
+   （`pipeline/daily_digest.py` 读本产物 `summary.top5`）；
+   **2026-12-25 用户要求**：md 另列「总榜前五」区块，与每日操作看板板块5 的 V20 行
+   同口径（全池按现仓从高到低前 5，`summary.top5` 原口径不变）。
 
 默认档 = `ER10/20 + 逐标的覆盖（TV_BY_LEG 40 只：22 ETF + 18 真实指数，未列 12 只用全局 20%/10%）+ 10pp 幅度死区 + 5 日时间死区`
 （覆盖档按 README §0.2 扫 35 对网格、§11 双路径判定后写入）。
@@ -45,11 +47,28 @@ import vol_layer as vl  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_v20_vol_layer_daily.md")
 OUT_JSON = os.path.join(_HERE, "_v20_vol_layer_daily.json")
+BT_JSONL = os.path.join(_V20, "backtest", "_v20_vol_layer_bt.jsonl")
+BT_VARIANT_PREFIX = "**V20 默认"
 RECENT = 8
 TOP_N = 5
 
 
-def leg_view(leg, refreshed, fails):
+def bt_daily_map():
+    """读回测 jsonl 的 V20 默认（日频档）业绩，对齐 `_v20_vol_layer_bt.md` §2.3。"""
+    rows = []
+    with open(BT_JSONL, encoding="utf-8") as f:
+        for line in f:
+            d = json.loads(line)
+            if str(d.get("variant", "")).startswith(BT_VARIANT_PREFIX):
+                rows.append(d)
+    # §2.3 口径：按展示用两位小数夏普降序，同夏普按代码升序
+    rows.sort(key=lambda r: (-round(float(r["sharpe"]), 2), r["leg"]))
+    for i, r in enumerate(rows, 1):
+        r["sharpe_rank"] = i
+    return {r["leg"]: r for r in rows}
+
+
+def leg_view(leg, refreshed, fails, bt_map):
     cfg = vl.rule.LEGS[leg]
     p = vl.params()
     nav, st, dec = vl.build(leg)
@@ -79,6 +98,7 @@ def leg_view(leg, refreshed, fails):
 
     ops = vl.actions(st)
     recent = ops[-RECENT:]
+    bt = bt_map.get(leg, {})
     return dict(
         leg=leg, name=cfg["name"], cat=cfg.get("cat", ""), band=float(cfg["band"]),
         exec=cfg["exec"], exec_name=cfg["exec_name"], signal=cfg["idx"],
@@ -90,6 +110,7 @@ def leg_view(leg, refreshed, fails):
         action=("下调 → " if pending is not None and pending < state_now else
                 "上调 → " if pending is not None else "维持") +
                (vl.level_name(pending) if pending is not None else ""),
+        sharpe=bt.get("sharpe"), sharpe_rank=bt.get("sharpe_rank"),
         thr_down=nxt, thr_up=up,
         fresh=_fresh(leg, refreshed, fails, nav_date),
         ops=[dict(date=o["date"].date().isoformat(), kind=o["kind"],
@@ -136,7 +157,8 @@ def main():
         except Exception as exc:                                  # noqa: BLE001
             fails = {k: f"{type(exc).__name__}: {exc}" for k in vl.POOL}
 
-    rows = [leg_view(k, refreshed, fails) for k in vl.POOL]
+    bt_map = bt_daily_map()
+    rows = [leg_view(k, refreshed, fails, bt_map) for k in vl.POOL]
     # 按仓位大小（现仓 state）从高到低排；同仓位按目标、代码做稳定排序
     rows.sort(key=lambda r: (-r["state"], -r["target"], r["leg"]))
     for _i, _r in enumerate(rows, 1):
@@ -175,9 +197,25 @@ def main():
         f"日频 · 幅度死区 {vl.DEAD:.0%} + 时间死区 {vl.DEAD_DAYS} 日（暂定） · "
         f"单边成本 {vl.COST:.1%} · 空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。",
         "> 成交：信号日收盘决策 → **次一交易日收盘成交**。",
+        "> 夏普列 = `backtest/_v20_vol_layer_bt.md` §2.3「各标的日频档」的 V20 默认档"
+        "（252 交易日年化、扣 1.40% 货基、场外 7 日内卖出 1.5% 口径，样本截至 2026-12-23）；"
+        "各标的样本起点不同，跨标的绝对值不可直接比。",
         f"> 按标的池三类（{' / '.join(vl.rule.CAT_TITLE[c] for c in vl.rule.CAT_ORDER)}）分开，"
         f"各类按现仓从高到低各取前 {TOP_N}（以 ★ 标注，共 {TOP_N * len(top_groups)} 只）；"
+        f"另列「总榜前五」= 全池按现仓从高到低前 {TOP_N}，与每日操作看板板块5 的 V20 行同口径。"
         "不单独出卡，全池前五随板块5 技术指标卡展示。机械规则输出，**非投资建议**。",
+        "",
+        f"## 总榜前五（每日操作看板口径 · 全池按现仓从高到低前 {TOP_N}）",
+        "",
+        "| 总榜排名 | 标的 | 代码 | 现仓 | 目标 | ER | vol20 | 今日动作 | 夏普(日频) |",
+        "|---:|---|---|---:|---:|---|---:|---:|---:|",
+    ]
+    for _i, _r in enumerate(top5, 1):
+        sh = "—" if _r["sharpe"] is None else f"{_r['sharpe']:.2f}"
+        L.append(f"| {_i} | **{_r['name']}** | `{_r['leg']}` | **{_r['state']:.0%}** | "
+                 f"{_r['target']:.0%} | {'趋势态' if _r['er_fast'] else '震荡态'} | "
+                 f"{_r['vol']:.2%} | {_r['action']} | {sh} |")
+    L += [
         "",
         f"## 仓位前五（重点标注 · 三类各排前 {TOP_N} · 按现仓从高到低）",
         "",
@@ -186,26 +224,28 @@ def main():
         L += [
             f"### {g['title']}（{g['n']} 只 · 前 {len(g['items'])} 名）",
             "",
-            "| 类内排名 | 标的 | 现仓 | 目标 | ER | vol20 | 今日动作 |",
-            "|---:|---|---:|---:|---|---:|---|",
+            "| 类内排名 | 标的 | 现仓 | 目标 | ER | vol20 | 今日动作 | 夏普(日频) |",
+            "|---:|---|---:|---:|---|---:|---:|---:|",
         ]
         for _i, _r in enumerate(g["items"], 1):
+            sh = "—" if _r["sharpe"] is None else f"{_r['sharpe']:.2f}"
             L.append(f"| {_i} | **{_r['name']}** (`{_r['leg']}`) | **{_r['state']:.0%}** | "
                      f"{_r['target']:.0%} | {'趋势态' if _r['er_fast'] else '震荡态'} | "
-                     f"{_r['vol']:.2%} | {_r['action']} |")
+                     f"{_r['vol']:.2%} | {_r['action']} | {sh} |")
         L.append("")
     L += [
         "## 今日结论（明日成交）",
         "",
-        "| 标的 | ER | TV | 现仓 | vol20 | TV/vol | 目标 | 今日动作 | vol 降到 | vol 升到 | 数据 |",
-        "|---|---|---:|---:|---:|---:|---|---|---:|---:|---|",
+        "| 标的 | ER | TV | 现仓 | vol20 | TV/vol | 目标 | 今日动作 | 夏普(日频) | vol 降到 | vol 升到 | 数据 |",
+        "|---|---|---:|---:|---:|---:|---|---|---:|---:|---:|---|",
     ]
     for r in rows:
         thr_dn = "—" if r["thr_down"] is None else f"{r['thr_down']:.1%}"
+        sh = "—" if r["sharpe"] is None else f"{r['sharpe']:.2f}"
         nm = f"**★ {r['name']}**" if r["top5"] else r["name"]
         L.append(f"| {nm} | {'趋势态' if r['er_fast'] else '震荡态'} | {r['tv']:.0%} | "
                  f"**{r['state']:.0%}** | {r['vol']:.2%} | {r['scale']:.2f}× | "
-                 f"{r['target']:.0%} | {r['action']} | {r['thr_up']:.1%} | "
+                 f"{r['target']:.0%} | {r['action']} | {sh} | {r['thr_up']:.1%} | "
                  f"{thr_dn} | {r['fresh']} |")
     L += [
         "",
@@ -295,20 +335,23 @@ def main():
                      "floor": vl.FLOOR, "trigger": vl.TRIGGER, "signal": "mixed",
                      "n_etf": len(vl.rule.ETF_ORDER), "n_index": len(vl.rule.INDEX_ORDER),
                      "trade_at": "T+1 收盘", "cost": vl.COST,
-                     "cash_annual": vl.CASH_ANNUAL, "gate": None},
+                     "cash_annual": vl.CASH_ANNUAL, "gate": None,
+                     "bt_ref": "strategies/tech_indicators/v20_vol_layer/backtest/_v20_vol_layer_bt.md"},
             "summary": {"action": bool(act), "down": [r["leg"] for r in downs],
                         "up": [r["leg"] for r in ups],
                         "avg_state": avg_state, "avg_target": avg_target,
                         "top5": [{"rank": _i, "leg": _r["leg"], "name": _r["name"],
                                   "state": _r["state"], "target": _r["target"],
-                                  "level": _r["level"], "action": _r["action"]}
+                                  "level": _r["level"], "action": _r["action"],
+                                  "sharpe": _r["sharpe"], "sharpe_rank": _r["sharpe_rank"]}
                                  for _i, _r in enumerate(top5, 1)],
                         "top5_by_cat": [
                             {"cat": g["cat"], "title": g["title"], "n": g["n"],
                              "items": [{"rank": r["cat_rank"], "global_rank": r["rank"],
                                         "leg": r["leg"], "name": r["name"],
                                         "state": r["state"], "target": r["target"],
-                                        "level": r["level"], "action": r["action"]}
+                                        "level": r["level"], "action": r["action"],
+                                        "sharpe": r["sharpe"], "sharpe_rank": r["sharpe_rank"]}
                                        for r in g["items"]]}
                             for g in top_groups],
                         "refreshed": refreshed, "fail_index": list(fails)},
@@ -320,6 +363,7 @@ def main():
     print("报告:", OUT_MD)
     print("JSON:", OUT_JSON)
     print(f"信号日 {last_date} · 动作 {'有' if act else '无'} · 平均仓位 {avg_state:.0%} / 目标 {avg_target:.0%}")
+    print("  总榜前五: " + "、".join(f"{r['name']} {r['state']:.0%}" for r in top5))
     for g in top_groups:
         print(f"  {g['title']} 前 {len(g['items'])}: "
               + "、".join(f"{r['name']} {r['state']:.0%}" for r in g["items"]))

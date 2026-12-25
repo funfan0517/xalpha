@@ -15,12 +15,9 @@
   超额>0、仓位≥20%、非 `full` 回落）∪ 6 维度放宽门槛最优补充 → 组合候选池；
   单因子前三仅记录（供后续步骤）。
 
-阶段二（组合机制，本步重启的核心）：
-  固定生产锚定 `dev250`，在候选池上穷举 4 种两因子仓位系数聚合机制
-  （`mean` / `min` / `max` / `geo` 几何平均），并测试 3 类「锚定主导」叠加机制：
-    * `veto`：m = m_anchor × (1 − λ(1 − m_gate))，λ∈{0.5, 1.0}（辅因子只否决/压降）
-    * `blend`：m = (1−λ)·m_anchor + λ·m_gate，λ∈{0.20, 0.35}（锚定主导加权）
-    * `Tblend`：先按 λ 融合温度、再查锚定自己的仓位表（温度层非线性融合）
+阶段二（组合机制，本步重启的核心）
+  在候选池上穷举 4 种两因子仓位系数聚合机制（`mean` / `min` / `max` / `geo` 几何平均），
+  再检验温度分位闸 + 横截面、连续分位闸 + 软横截面与多机制族线性集成；
   另附 `rule.py` 生产单因子 `dev250`（T20/aggr_deep）作同窗对照；不改生产参数。
 
 过拟合防线（本步内置）：
@@ -70,14 +67,11 @@ WF_TRAIN = 0.70
 
 # 组合层机制网格（先定型，再看结果）
 PAIR_MODES = ("mean", "min", "max", "geo")
-VETO_LAM = (0.5, 1.0)
-BLEND_LAM = (0.20, 0.35)
-TBLEND_LAM = (0.20, 0.35)
 # 温度分布分位闸 + 横截面机制族（参考 v4_rsi 规则，阈值按温度分布分位标定，约 82/58）
 RULE_KS = (1, 2, 3)
 RULE_CLEAR_FRAC = 0.041   # V4 原始 RSI14 绝对刻度的清仓触发占比（见 research/v4_gate_recalib）
 RULE_HALF_FRAC = 0.462    # V4 原始 RSI14 绝对刻度的减半触发占比
-SOFT_TAUS = (1.0, 2.0)    # 软横截面 softmax 集中度（τ 越大越集中）
+SOFT_TAUS = (2.0,)        # 软横截面 softmax 集中度（τ 越大越集中；仅保留 τ=2）
 ENSEMBLE_LAM = (0.2, 0.35, 0.5, 0.65, 0.8)  # 仓位层 × 温度层混合中温度层权重
 
 # §2.1 机制族归属（中文 / 英文）与描述
@@ -94,12 +88,6 @@ FAMILY_META = {
                  "两因子仓位系数取 max（最激进，偏向高仓）"),
     "pair_geo": ("组合层 · 仓位聚合", "Combination · Position-layer Aggregation",
                  "两因子仓位系数取几何平均 √(m1·m2)，平滑保守"),
-    "anchor_veto": ("组合层 · 锚定主导", "Combination · Anchor-led Overlay",
-                    "dev250 锚定仓位 × (1−λ(1−辅因子仓位))，辅因子只否决/压降，λ=0.50/1.00"),
-    "anchor_blend": ("组合层 · 锚定主导", "Combination · Anchor-led Overlay",
-                     "dev250 与辅因子仓位系数加权平均，λ=0.20/0.35"),
-    "anchor_Tblend": ("组合层 · 锚定主导", "Combination · Anchor-led Overlay",
-                      "例外：先融合 dev250 与辅因子温度，再查 dev250 仓位表，λ=0.20/0.35"),
     "rule_gate": ("组合层 · 温度分位闸", "Combination · Quantile Gate",
                   "训练段按温度分布取分位（约 82/58，匹配 V4 RSI14 触发率）的三档板块闸 + 池内等权"),
     "rule_xs": ("组合层 · 温度横截面", "Combination · Cross-sectional Selection",
@@ -109,9 +97,7 @@ FAMILY_META = {
     "cgate_gate": ("组合层 · 连续闸平滑", "Combination · Continuous Gate Smoothing",
                    "三档硬闸线性化为连续过渡（≤half 满仓、≥clear 清仓）+ 池内等权"),
     "cgate_soft": ("组合层 · 连续闸平滑", "Combination · Continuous Gate Smoothing",
-                   "连续闸 × softmax 软横截面（τ=1/2，池内温度标准差归一化）"),
-    "cgate_rank": ("组合层 · 连续闸平滑", "Combination · Continuous Gate Smoothing",
-                   "连续闸 × 线性秩软横截面（最冷 N、最热 1，无集中截断）"),
+                   "连续闸 × softmax 软横截面（τ=2，池内温度标准差归一化）"),
     "ensemble_blend": ("组合层 · 跨层集成", "Combination · Cross-layer Ensemble",
                        "仓位层前三 × 温度层前三按 W=(1−λ)W_pos+λW_temp 凸组合，λ=0.20~0.80"),
 }
@@ -417,7 +403,7 @@ def _xs_arr(Q: pd.DataFrame, k: int) -> np.ndarray:
 
 
 def _cgate_arr(xbar: pd.Series, c: float, h: float) -> np.ndarray:
-    """连续分位闸：温度 ≤h 满仓、≥c 清仓，中间线性过渡（同 §2.5 锚点，无档位跳变）。"""
+    """连续分位闸：温度 ≤h 满仓、≥c 清仓，中间线性过渡（同 §2.4 锚点，无档位跳变）。"""
     v = xbar.to_numpy(dtype=float)
     return np.clip((c - v) / max(c - h, 1e-9), 0.0, 1.0)
 
@@ -441,18 +427,6 @@ def _soft_arr(Q: pd.DataFrame, tau: float) -> np.ndarray:
     return W
 
 
-def _rank_arr(Q: pd.DataFrame) -> np.ndarray:
-    """线性秩软横截面：最冷权重 N、最热 1（归一化），无集中截断。"""
-    arr = Q.to_numpy(dtype=float)
-    W = np.zeros(arr.shape, dtype=float)
-    for i in range(arr.shape[0]):
-        idx = np.where(np.isfinite(arr[i]))[0]
-        if not len(idx):
-            continue
-        order = idx[np.argsort(arr[i, idx])]
-        ranks = np.arange(len(order), 0, -1, dtype=float)
-        W[i, order] = ranks / ranks.sum()
-    return W
 
 
 # ------------------------------------------------------------------ 组合机制候选生成
@@ -485,24 +459,6 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
                     return np.maximum(a, b)
                 return np.sqrt(a * b)   # geo：几何平均（min 与 mean 之间的平滑保守）
             add(f"{f}+{g}[{mode}]", f"pair_{mode}", (f, g), pair_fn)
-
-    # 锚定主导叠加机制：辅因子只做否决 / 温和加权 / 温度层融合
-    for g in pool:
-        if g == anchor:
-            continue
-        for lam in VETO_LAM:
-            add(f"{anchor}*veto({g},{lam:.2f})", "anchor_veto", (anchor, g),
-                lambda v, g=g, lam=lam: _coef_of(v["T"][anchor], anchor)
-                * (1.0 - lam * (1.0 - _coef_of(v["T"][g], g))))
-        for lam in BLEND_LAM:
-            add(f"{anchor}~blend({g},{lam:.2f})", "anchor_blend", (anchor, g),
-                lambda v, g=g, lam=lam: (1.0 - lam) * _coef_of(v["T"][anchor], anchor)
-                + lam * _coef_of(v["T"][g], g))
-        for lam in TBLEND_LAM:
-            add(f"{anchor}~Tblend({g},{lam:.2f})", "anchor_Tblend", (anchor, g),
-                lambda v, g=g, lam=lam: PFT._coef_matrix(
-                    ((1.0 - lam) * v["T"][anchor] + lam * v["T"][g]).to_numpy(dtype=float),
-                    TAB_OF[anchor]) / float(len(v["codes"])))
 
     # 温度分布分位闸 + 横截面规则族：候选池单因子温度 + 两两 geo 融合温度 × 7 变体
     _tcache = {}
@@ -559,12 +515,6 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
                 return _soft_arr(Q, tau) * g[:, None]
             add(f"{tlab}[cgate+soft{tau:.0f}]", "cgate_soft", fs, csoft_fn)
 
-        def crank_fn(v, tlab=tlab):
-            Q = _rule_temps(v)[tlab][1]
-            g = _cgate_arr(Q.mean(axis=1), *_qgate_thr(Q.mean(axis=1)))
-            return _rank_arr(Q) * g[:, None]
-        add(f"{tlab}[cgate+rank]", "cgate_rank", fs, crank_fn)
-
     # 仓位层 × 温度层线性集成：前三仓位层组合 × 前三温度规则 × 5 个混合权重
     pos_labs = ("dy_chg+amt_chg[geo]", "dy_chg+amt_chg[min]", "amt_chg+dd[geo]")
     temp_labs = ("T_amt_chg+dd[geo][gate+xs1]", "T_amt_chg+dd[geo][gate+xs2]",
@@ -608,7 +558,6 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  top_single: list[dict], rule_stats: dict | None = None,
                  gate_thr: dict | None = None, rule_top: list[dict] | None = None,
                  cgate_stats: dict | None = None,
-                 cgate_top: list[dict] | None = None,
                  ens_stats: dict | None = None,
                  ens_frontier: list[dict] | None = None,
                  ens_corr: dict | None = None) -> str:
@@ -635,19 +584,16 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     L.append("")
     L.append("**组合层机制（先定型、后看结果）**：以生产锚定 `dev250` 为参照，"
              "①候选池两两组合 × 4 种系数聚合：`mean` / `min` / `max` / `geo`（几何平均）；"
-             "②锚定主导叠加 × 8 个辅因子 × 3 类机制：`veto`（λ=0.50/1.00，辅因子只否决/压降）、"
-             "`blend`（λ=0.20/0.35，锚定主导加权）、`Tblend`（λ=0.20/0.35，先融合温度再查锚定表）；"
-             "③**温度分布分位闸 + 横截面规则族**（参考 `v4_rsi` 决策规则、阈值按温度分布分位标定）："
+             "②**温度分布分位闸 + 横截面规则族**（参考 `v4_rsi` 决策规则、阈值按温度分布分位标定）："
              "温度来源 = 候选池 9 单因子温度 + 36 对 `geo` 融合温度，规则变体 = `[gate]`"
              "（仅时间闸 + 池内等权）、`[xs1/2/3]`（仅最冷 top1/2/3 等权）、"
              "`[gate+xs1/2/3]`（双闸相乘）。闸门不照搬 RSI14 的绝对 70/50，而是按训练段"
              "（前 70%）板块温度分布取分位，匹配 V4 原始 RSI14 的 4.1% 清仓 / 46.2% 减半"
-             "触发占比（约 82/58，详见 §2.5 与 `research/v4_gate_recalib/`）；"
-             "④**连续分位闸 + 软横截面**：同锚点把三档闸线性化（≤half 满仓、≥clear 清仓、"
-             "中间线性过渡），配 softmax（τ=1/2）或线性秩软横截面，检验能否在保留高收益的"
-             "同时压低档位跳变与集中持仓的波动（§2.6）；"
-             "⑤**【多机制族集成】**：仓位层前三 × 温度层前三 × 5 个混合权重 λ=0.20~0.80"
-             "（§2.8），检验两类互补风险特征能否把有效前沿往外推。"
+             "触发占比（约 82/58，详见 §2.4 与 `research/v4_gate_recalib/`）；"
+             "③**连续分位闸 + 软横截面**：同锚点把三档闸线性化（≤half 满仓、≥clear 清仓、"
+             "中间线性过渡），配 softmax（τ=2）软横截面，作为稳健性 / 样本外变体检验（§2.5）；"
+             "④**【多机制族集成】**：仓位层前三 × 温度层前三 × 5 个混合权重 λ=0.20~0.80"
+             "（§2.7），检验两类互补风险特征能否把有效前沿往外推。"
              f"共 **{len(cands)} 个配置 × 3 样本**（含 {len(pool)} 个单因子与生产锚定对照）。")
     L.append("**回测口径**：月末再平衡、单边 0.10%、现金 1.5%/年；ΔSharpe 相对各样本等权恒持基准；"
              "§11 路径 A/B 判定要求平均仓位 ≥20%；统一共同窗上所有因子严格可比。")
@@ -737,11 +683,11 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
 
     L.append("### 2.1 组合层机制族聚合对照（哪一类组合机制真正带来增量）")
     L.append("")
-    L.append("表中 `single` / `prod_anchor` 为单因子与生产锚定对照，其余 14 族均为组合层机制；"
+    L.append(f"表中 `single` / `prod_anchor` 为单因子与生产锚定对照，其余 {len(fam_sum)-2} 族均为组合层机制；"
              "温度分位闸与连续闸族的温度来源为 9 个单因子温度 + 36 对 `geo` 融合温度（共 45 张）。"
              "单元格按该机制族全部配置的三样本平均指标统计；「择时差」= 相对同平均仓位恒定基准的"
-             " ΔSharpe 增量（`_lessons.md` §3）。以下 §2.2~§2.8 按「单因子 → 仓位聚合 → 锚定主导"
-             " → 温度分位闸 → 连续闸 → 单机制族排序 → 【多机制族集成】」逐族展开，§2.9 给出全部策略排序。")
+             " ΔSharpe 增量（`_lessons.md` §3）。以下 §2.2~§2.7 按「单因子 → 仓位聚合 → 温度分位闸"
+             " → 连续闸 → 单机制族排序 → 【多机制族集成】」逐族展开，§2.8 给出全部策略排序。")
     L.append("")
     L.append(_md_table(_fam_cols, [_fam_row(lab, v) for lab, v in fam_sum.items()]))
     L.append("")
@@ -766,7 +712,7 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                                    if lab.startswith("pair_")]))
     L.append("")
     L.append("**优秀组合前三（供第 5/6/7 步下游使用）**：按 §11 通过数 → 平均ΔSharpe → 年化超额；"
-             "温度分位闸 + 横截面规则族单列于 §2.5，【多机制族集成】单列于 §2.8，均不混入本表，"
+             "温度分位闸 + 横截面规则族单列于 §2.4，【多机制族集成】单列于 §2.7，均不混入本表，"
              "避免静默改变第 5/6/7 步与每日信号的策略输入。")
     L.append("")
     L.append(_md_table(
@@ -785,21 +731,8 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     L.append("")
     L.append(_md_table(_rank_cols, _top_rows(lambda k: k.startswith("pair_"), 5)))
     L.append("")
-    L.append("### 2.4 锚定主导机制族（dev250 锚定 × 辅因子叠加）")
-    L.append("")
-    L.append("以 `dev250` 为锚定，其余 8 个辅因子分别经 `veto`（λ=0.50/1.00，辅因子只否决/压降）、"
-             "`blend`（λ=0.20/0.35，仓位系数加权）、`Tblend`（λ=0.20/0.35，先融合温度再查锚定表）"
-             f"三类机制叠加，共 48 配置；对照锚定 `S_{ANCHOR}` ΔSharpe "
-             f"{_fmt(results[f'S_{ANCHOR}']['agg']['d_sharpe'], 3, True)}。")
-    L.append("")
-    L.append(_md_table(_fam_cols, [_fam_row(lab, v) for lab, v in fam_sum.items()
-                                   if lab.startswith("anchor_")]))
-    L.append("")
-    L.append("**本族 Top 5 代表配置（全 48 配置按 §11 通过数 → ΔSharpe）**：")
-    L.append("")
-    L.append(_md_table(_rank_cols, _top_rows(lambda k: k.startswith("anchor_"), 5)))
     if rule_stats and gate_thr:
-        L += ["", "### 2.5 温度分布分位闸 + 横截面规则族（新增机制族）", ""]
+        L += ["", "### 2.4 温度分布分位闸 + 横截面规则族（新增机制族）", ""]
         L.append("**标定口径**：V4 的 70/50 是 RSI14 绝对刻度的经验阈值，换到 V14 校准温度上"
                  "清仓触发率会放大约 4 倍（`research/v4_gate_recalib/`）。故本族闸门不用 70/50，"
                  "而是在每样本前 70% 训练段的板块温度均值分布上取分位，匹配 V4 原始 RSI14 的 "
@@ -824,7 +757,7 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                             for kind, d in rule_stats.items()]))
         L.append("")
         if rule_top:
-            L.append("**本族 Top 5（全 315 配置按 §11 通过数 → ΔSharpe，完整排序见 §2.7）**：")
+            L.append("**本族 Top 5（全 315 配置按 §11 通过数 → ΔSharpe，完整排序见 §2.6）**：")
             L.append("")
             L.append(_md_table(["配置", "机制族", "ΔSharpe", "择时差", "年化超额",
                                 "回撤改善", "仓位", "§11", "路径"],
@@ -851,13 +784,35 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                      "把 top2 收紧到 top1 后 ΔSharpe 升至 "
                      f"{_fmt(results[rule_stats['rule_gate_xs']['best']]['agg']['d_sharpe'], 3, True)}，"
                      "但单标的集中度与换手显著上升，须结合 §4 多重比较与样本外结果判定增量。")
-    if cgate_stats and cgate_top:
-        L += ["", "### 2.6 连续分位闸 + 软横截面（平滑化改造）", ""]
-        L.append("**动机**：§2.5 的硬闸 + 硬 top-k 是「0/0.5/1 档位跳变 × 集中持仓」结构，"
-                 "ΔSharpe 高但波动/换手同步放大。本族沿用同锚点分位（约 82/58），"
-                 "把时间闸改为连续线性过渡 g(Q̄)=clip((q_c−Q̄)/(q_c−q_h),0,1)，"
-                 "横截面改为 softmax 软权重（τ=1/2，池内温度标准差归一化）或线性秩权重"
-                 "（最冷 N、最热 1），不设集中截断。共 45 温度 × 4 变体 = 180 配置。")
+    if cgate_stats:
+        L += ["", "### 2.5 连续分位闸 + 软横截面（稳健性 / 样本外说明）", ""]
+
+        def _vol_of(r):
+            return ((r["cagr"] - R.CASH_Y * 100) / r["sharpe"]
+                    if r["sharpe"] and np.isfinite(r["sharpe"]) else np.nan)
+
+        h1, s2 = "T_amt_chg+dd[geo][gate+xs1]", "T_amt_chg+dd[geo][cgate+soft2]"
+        vh = float(np.mean([_vol_of(r) for r in results[h1]["samples"]]))
+        vs = float(np.mean([_vol_of(r) for r in results[s2]["samples"]]))
+        th = float(np.mean([r["turnover"] or 0 for r in results[h1]["samples"]]))
+        ts = float(np.mean([r["turnover"] or 0 for r in results[s2]["samples"]]))
+        cg = cgate_stats["cgate_gate"]
+        rg = rule_stats["rule_gate"] if rule_stats else None
+        oos = [k for k, d in wf.items() if d["picked"] == s2]
+        L.append("沿用 §2.4 同锚点分位（约 82/58），把三档硬闸线性化为连续过渡 "
+                 "g(Q̄)=clip((q_c−Q̄)/(q_c−q_h),0,1)，横截面仅保留 softmax（τ=2）；"
+                 f"共 45 温度 × 2 变体 = {sum(d['n'] for d in cgate_stats.values())} 配置。"
+                 "连续化**未实现降波动**：`[cgate+soft2]` 年化波动 "
+                 f"{vs:.2f}% 略高于硬闸 `[gate+xs1]` 的 {vh:.2f}%、换手 {ts*100:.1f}% vs "
+                 f"{th*100:.1f}%，ΔSharpe {results[s2]['agg']['d_sharpe']:+.3f} 低于 "
+                 f"{results[h1]['agg']['d_sharpe']:+.3f}（平均仓位 72%→78% 抬升市场 beta，"
+                 "抵消档位平滑）。但作为**稳健性 / 样本外变体**有价值："
+                 f"`cgate_gate` {cg['n_3of3']}/{cg['n']} 过 §11 3/3"
+                 + (f"，高于硬闸 `rule_gate` {rg['n_3of3']}/{rg['n']}" if rg else "")
+                 + (f"，且 `{s2}` 是 §4.2「{'、'.join(oos)}」训练段选中的样本外组合"
+                    f"（测试 ΔSharpe {wf[oos[0]]['test']['d_sharpe']:+.3f} > "
+                    f"全样本最优 {wf[oos[0]]['full_best']['d_sharpe']:+.3f}）" if oos else "")
+                 + "。本族单列于 `cgate_family_top`，未进第 5/6/7 步下游。")
         L.append("")
         L.append(_md_table(["规则变体", "配置数", "3/3数", "最优配置", "ΔSharpe", "择时差",
                             "年化超额", "回撤改善", "仓位", "§11", "路径"],
@@ -869,64 +824,15 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                              f"{d['best_agg']['exposure']*100:.0f}%",
                              f"{d['best_agg']['n_valid']}/3", d["best_agg"]["paths"]]
                             for kind, d in cgate_stats.items()]))
-        L.append("")
-        L.append("**本族 Top 5**：")
-        L.append("")
-        L.append(_md_table(["配置", "机制族", "ΔSharpe", "择时差", "年化超额",
-                            "回撤改善", "仓位", "§11", "路径"],
-                           [[x["label"], x["kind"], _fmt(x["agg"]["d_sharpe"], 3, True),
-                             _fmt(x["agg"]["timing"], 3, True),
-                             _fmt(x["agg"]["excess_cagr"], 2, True) + "pp",
-                             _fmt(x["agg"]["mdd_gain"], 2, True) + "pp",
-                             f"{x['agg']['exposure']*100:.0f}%",
-                             f"{x['agg']['n_valid']}/3", x["agg"]["paths"]]
-                            for x in cgate_top]))
-        L.append("")
-
-        def _vol_of(r):
-            return ((r["cagr"] - R.CASH_Y * 100) / r["sharpe"]
-                    if r["sharpe"] and np.isfinite(r["sharpe"]) else np.nan)
-
-        cmp_labs = ["amt_chg+dd[geo]", "T_amt_chg+dd[geo][gate]",
-                    "T_amt_chg+dd[geo][gate+xs1]", "T_amt_chg+dd[geo][gate+xs2]",
-                    "T_amt_chg+dd[geo][cgate]", "T_amt_chg+dd[geo][cgate+soft1]",
-                    "T_amt_chg+dd[geo][cgate+soft2]", "T_amt_chg+dd[geo][cgate+rank]"]
-        cmp_labs = [x for x in cmp_labs if x in results]
-        L.append("**同温度 `T_amt_chg+dd[geo]` 硬闸 vs 连续闸（含波动与换手）**：")
-        L.append("")
-        L.append(_md_table(["配置", "ΔSharpe", "年化超额", "年化波动", "月换手",
-                            "仓位", "§11", "路径"],
-                           [[lab, _fmt(results[lab]["agg"]["d_sharpe"], 3, True),
-                             _fmt(results[lab]["agg"]["excess_cagr"], 2, True) + "pp",
-                             f"{np.mean([_vol_of(r) for r in results[lab]['samples']]):.2f}%",
-                             f"{np.mean([r['turnover'] or 0 for r in results[lab]['samples']])*100:.1f}%",
-                             f"{results[lab]['agg']['exposure']*100:.0f}%",
-                             f"{results[lab]['agg']['n_valid']}/3",
-                             results[lab]["agg"]["paths"]] for lab in cmp_labs]))
-        L.append("")
-        h1, s2 = "T_amt_chg+dd[geo][gate+xs1]", "T_amt_chg+dd[geo][cgate+soft2]"
-        if h1 in results and s2 in results:
-            vh = float(np.mean([_vol_of(r) for r in results[h1]["samples"]]))
-            vs = float(np.mean([_vol_of(r) for r in results[s2]["samples"]]))
-            th = float(np.mean([r["turnover"] or 0 for r in results[h1]["samples"]]))
-            ts = float(np.mean([r["turnover"] or 0 for r in results[s2]["samples"]]))
-            L.append(f"**实证判定**：连续化**未实现降波动**——`[cgate+soft2]` 年化波动 "
-                     f"{vs:.2f}% 略高于硬闸 `[gate+xs1]` 的 {vh:.2f}%，换手 {ts*100:.1f}% vs "
-                     f"{th*100:.1f}% 也几乎持平，而 ΔSharpe {results[s2]['agg']['d_sharpe']:+.3f} "
-                     f"低于硬闸 {results[h1]['agg']['d_sharpe']:+.3f}。原因是连续闸把平均仓位从 72% "
-                     "抬到 78%、软权重保留更多标的，市场 beta 上升抵消了档位平滑；高 ΔSharpe "
-                     "主要来自「分位闸择时 + 集中最冷」本身，平滑会稀释集中 alpha。"
-                     "不过连续闸提高了**广度**：`cgate_gate` 45 配置中 24/45 过 §11 3/3，"
-                     "高于硬闸 `rule_gate` 的 16/45，即平滑更适合作为稳健性变体而非峰值方案。")
-    L += ["", "### 2.7 单机制族排序 Top 20（不含多机制族集成）", ""]
+    L += ["", "### 2.6 单机制族排序 Top 20（不含多机制族集成）", ""]
     _n_single = sum(1 for lab in cands if cands[lab]["kind"] != "ensemble_blend")
-    L.append(f"排序范围为 §2.2~§2.6 的单一机制族全部配置（共 {_n_single} 个），"
-             "按 §11 通过数 → ΔSharpe → 年化超额；【多机制族集成】45 配置单列于 §2.8，"
-             f"含全部 {len(cands)} 配置的排序见 §2.9。")
+    L.append(f"排序范围为 §2.2~§2.5 的单一机制族全部配置（共 {_n_single} 个），"
+             "按 §11 通过数 → ΔSharpe → 年化超额；【多机制族集成】45 配置单列于 §2.7，"
+             f"含全部 {len(cands)} 配置的排序见 §2.8。")
     L.append("")
     L.append(_md_table(_rank_cols, _top_rows(lambda k: k != "ensemble_blend", 20)))
     if ens_stats and ens_frontier:
-        L += ["", "### 2.8 【多机制族集成】（仓位层 × 温度层线性集成，45 配置）", ""]
+        L += ["", "### 2.7 【多机制族集成】（仓位层 × 温度层线性集成，45 配置）", ""]
         L.append("**动机**：仓位层组合（低波、低换手、渐变分散）与温度层分位闸（高收益、高波动、"
                  "集中最冷）风险特征互补。按 `W_mix=(1−λ)·W_pos+λ·W_temp` 凸组合，"
                  "仓位层前三 × 温度层前三 × λ∈{0.20, 0.35, 0.50, 0.65, 0.80}。")
@@ -981,8 +887,8 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  f"ΔSharpe 仍保持 {ens_frontier[3]['d_sharpe']:+.3f}~"
                  f"{ens_frontier[4]['d_sharpe']:+.3f}（45/45 全过 §11 3/3）。"
                  "本族单列于 `ensemble_family_top`，未进第 5/6/7 步下游。")
-    L += ["", "### 2.9 全部策略排序 Top 20", ""]
-    L.append(f"排序范围为本步全部 {len(cands)} 个配置（含 §2.8 【多机制族集成】），"
+    L += ["", "### 2.8 全部策略排序 Top 20", ""]
+    L.append(f"排序范围为本步全部 {len(cands)} 个配置（含 §2.7 【多机制族集成】），"
              "按 §11 通过数 → ΔSharpe → 年化超额。")
     L.append("")
     L.append(_md_table(_rank_cols, [_rank_row(i, lab, rec["agg"])
@@ -1011,10 +917,6 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
              f"P95 {mc['pair_p95']:+.3f} / 最高 {mc['pair_max']:+.3f}；"
              f"超过最强单因子 `{mc['best_single']}`（{mc['best_single_d']:+.3f}）的有 "
              f"{mc['n_beat_best_single']}/{mc['pair_n']} 组，§11 3/3 的有 {mc['pair_n_3of3']}/{mc['pair_n']} 组。")
-    L.append("- 锚定主导机制族逐族中位数（相对锚定 `S_dev250` "
-             f"{mc['anchor_d']:+.3f}）："
-             + "；".join(f"`{k}` 中位 {v['median']:+.3f} / 最高 {v['max']:+.3f}"
-                        for k, v in mc["anchor_families"].items()) + "。")
     L.append("")
     L.append("### 4.2 70/30 样本外前推验证")
     L.append("")
@@ -1097,15 +999,16 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
     if cgate_stats:
         cbest = max(cgate_stats.values(), key=lambda d: _rank_key(d["best_agg"]))
         cb = cbest["best_agg"]
-        L.append(f"6. **连续分位闸 + 软横截面**：新增 180 配置（45 温度 × `[cgate]` / "
-                 "`[cgate+soft1/2]` / `[cgate+rank]`），同锚点将三档硬闸线性化并配 softmax / "
-                 "线性秩软权重。最优为 "
+        L.append(f"6. **连续分位闸 + 软横截面（稳健性 / 样本外变体）**：新增 "
+                 f"{sum(d['n'] for d in cgate_stats.values())} 配置（45 温度 × `[cgate]` / "
+                 "`[cgate+soft2]`），同锚点将三档硬闸线性化并配 softmax（τ=2）。最优为 "
                  f"`{cbest['best']}`（ΔSharpe {_fmt(cb['d_sharpe'], 3, True)}、"
                  f"年化超额 {_fmt(cb['excess_cagr'], 2, True)}pp、仓位 {cb['exposure']*100:.0f}%、"
-                 f"§11 {cb['n_valid']}/3），低于硬闸最优 +0.685；波动/换手对照见 §2.6，"
-                 "实证显示连续化未降波动（仓位抬升抵消平滑），但 §11 3/3 广度更高"
-                 "（`cgate_gate` 24/45 vs `rule_gate` 16/45）。"
-                 "本族同样单列于 `cgate_family_top`，未进第 5/6/7 步下游。")
+                 "§11 "
+                 f"{cb['n_valid']}/3），低于硬闸最优 +0.685、未实现降波动（见 §2.5）；"
+                 "价值在广度与样本外（`cgate_gate` 24/45 vs `rule_gate` 16/45，"
+                 "`T_amt_chg+dd[geo][cgate+soft2]` 为 §4.2 含港股5指数训练段选中）。"
+                 "本族单列于 `cgate_family_top`，未进第 5/6/7 步下游。")
     if ens_stats:
         eb = ens_stats["ensemble_blend"]["best_agg"]
         best_f = max(ens_frontier, key=lambda d: d["d_sharpe"])
@@ -1173,9 +1076,8 @@ def main():
 
     # 机制族聚合
     order = ["single", "prod_anchor"] + [f"pair_{m}" for m in PAIR_MODES] + [
-        "anchor_veto", "anchor_blend", "anchor_Tblend",
         "rule_gate", "rule_xs", "rule_gate_xs",
-        "cgate_gate", "cgate_soft", "cgate_rank", "ensemble_blend"]
+        "cgate_gate", "cgate_soft", "ensemble_blend"]
     fam_sum = {}
     for kind in order:
         labs = [lab for lab, c in cands.items() if c["kind"] == kind]
@@ -1202,10 +1104,7 @@ def main():
         best_single=best_single.replace("S_", ""),
         best_single_d=float(results[best_single]["agg"]["d_sharpe"]),
         n_beat_best_single=sum(1 for d in pair_ds if d > results[best_single]["agg"]["d_sharpe"]),
-        pair_n_3of3=sum(1 for lab in pair_labs if results[lab]["agg"]["n_valid"] == 3),
-        anchor_d=float(results[f"S_{ANCHOR}"]["agg"]["d_sharpe"]),
-        anchor_families={k: dict(median=float(v["med_d"]), max=float(v["max_d"]))
-                         for k, v in fam_sum.items() if k.startswith("anchor_")})
+        pair_n_3of3=sum(1 for lab in pair_labs if results[lab]["agg"]["n_valid"] == 3))
 
     rule_stats = {}
     for kind in ("rule_gate", "rule_xs", "rule_gate_xs"):
@@ -1226,7 +1125,7 @@ def main():
                               full_frac=float((g == 1.0).mean()))
 
     ranked = sorted(results.items(), key=lambda kv: _rank_key(kv[1]["agg"]), reverse=True)
-    # 仓位层组合前三供第 5/6/7 步与每日信号使用；温度分位闸+横截面机制族单列报告（§2.5 / rule_family_top）
+    # 仓位层组合前三供第 5/6/7 步与每日信号使用；温度分位闸+横截面机制族单列报告（§2.4 / rule_family_top）
     ranked_pair = [(lab, rec) for lab, rec in ranked
                    if cands[lab]["kind"].startswith("pair_")]
     top = [dict(label=lab, cand=cands[lab], agg=rec["agg"]) for lab, rec in ranked_pair[:5]]
@@ -1236,7 +1135,7 @@ def main():
                 for lab, rec in ranked
                 if cands[lab]["kind"].startswith("rule_")][:5]
     cgate_stats = {}
-    for kind in ("cgate_gate", "cgate_soft", "cgate_rank"):
+    for kind in ("cgate_gate", "cgate_soft"):
         labs = [lab for lab, c in cands.items() if c["kind"] == kind]
         best = max(labs, key=lambda lab: _rank_key(results[lab]["agg"]))
         cgate_stats[kind] = dict(
@@ -1320,7 +1219,7 @@ def main():
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, screen, core, ext, pool, dims, samples, corr,
                               cands, results, fam_sum, mc, wf, top, causal_top, top_single,
-                              rule_stats, gate_thr, rule_top, cgate_stats, cgate_top,
+                              rule_stats, gate_thr, rule_top, cgate_stats,
                               ens_stats, ens_frontier, ens_corr))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
                premise="第3步结论：单因子策略无改进空间；第4步冻结第2步最佳三件套，只做组合层机制研究",

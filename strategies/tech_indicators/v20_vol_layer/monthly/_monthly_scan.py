@@ -11,8 +11,9 @@
    `_universe_index_klines.json`，只写已收盘 bar）；`--no-refresh` 用本地缓存，报告标「未刷新」；
 2. 每只标的读月末决策 `vl.build(leg, TRIGGER="month")` 的末根决策 `dec[-1]` 与当前持仓
    `state[-1]`，给出目标仓位与本月操作（上调 / 下调 / 维持）；
-3. 输出：本月是否有动作、仓位阶梯、三类各前五、最近定仓、逐标的读数，以及
-   `backtest/_v20_vol_layer_bt.jsonl` 中「月末定仓」档的夏普排名与绩效对照。
+3. 输出：本月是否有动作、总榜前五（与每日操作看板板块5 卡片同口径）、仓位阶梯、
+   三类各前五、最近定仓、逐标的读数，以及 `backtest/_v20_vol_layer_bt.jsonl`
+   中「月末定仓」档的夏普排名与绩效对照。
 
 > 月末定仓语义：月末**最后一个交易日收盘决策** → **次一交易日收盘成交**。
 > `month_ends()` 为对齐回测终点会包含样本末根；若本月尚未走完，末根只是「按最新收盘的
@@ -233,8 +234,26 @@ def main():
         f"{vl.OTC_REDEEM_DAYS} 个自然日卖出 {vl.OTC_REDEEM_FEE:.1%}，其余买卖 0；"
         f"空仓按货基 {vl.CASH_ANNUAL:.2%} 计息。",
         "> 按标的池三类（" + " / ".join(vl.rule.CAT_TITLE[c] for c in vl.rule.CAT_ORDER)
-        + f"）分开，各类按现仓从高到低各取前 {TOP_N}（以 ★ 标注，共 {TOP_N * len(top_groups)} 只）。"
+        + f"）分开，各类按现仓从高到低各取前 {TOP_N}（以 ★ 标注，共 {TOP_N * len(top_groups)} 只）；"
+        f"另列「总榜前五」= 全池按现仓从高到低前 {TOP_N}，对应每日操作看板板块5"
+        "「V20波动层-月频-总仓位前五★」一行（本目录不单独出卡，见 AGENTS.md §9）。"
         "机械规则输出，**非投资建议**。",
+        "",
+        f"## 总榜前五（每日操作看板板块5 卡片口径 · 全池按现仓从高到低前 {TOP_N}）",
+        "",
+        "> 对应 `data/digest/_daily_digest.html` / `_daily_digest_intraday.html` 板块5 的"
+        "「V20波动层-月频-总仓位前五★」一行（全池按现仓从高到低前 5，含现仓与月末目标）；"
+        "**本目录为月末定仓档，按 AGENTS.md §9 不单独出卡、不参与每日调度**，仅在板块5 展示这一行。",
+        "",
+        "| 总榜排名 | 标的 | 代码 | 现仓 | 月末目标 | ER | TV | vol20 | 本月动作 | 月频夏普 |",
+        "|---:|---|---|---:|---:|---|---|---:|---:|---:|",
+    ]
+    for _i, _r in enumerate(top5, 1):
+        sh = "—" if _r["bt_sharpe"] is None else f"{_r['bt_sharpe']:.2f}"
+        L.append(f"| {_i} | **{_r['name']}** | `{_r['leg']}` | **{_r['state']:.0%}** | "
+                 f"{_r['target']:.0%} | {'趋势态' if _r['er_fast'] else '震荡态'} | "
+                 f"{_r['tv']:.0%} | {_r['vol']:.2%} | {_r['action']} | {sh} |")
+    L += [
         "",
         f"## 仓位前五（重点标注 · 三类各排前 {TOP_N} · 按现仓从高到低）",
         "",
@@ -367,7 +386,8 @@ def main():
                         "avg_state": avg_state, "avg_target": avg_target,
                         "top5": [{"rank": _i, "leg": _r["leg"], "name": _r["name"],
                                   "state": _r["state"], "target": _r["target"],
-                                  "level": _r["level"], "action": _r["action"]}
+                                  "level": _r["level"], "action": _r["action"],
+                                  "sharpe": _r["bt_sharpe"], "month_rank": _r["bt_rank"]}
                                  for _i, _r in enumerate(top5, 1)],
                         "top5_by_cat": [
                             {"cat": g["cat"], "title": g["title"], "n": g["n"],
@@ -388,6 +408,7 @@ def main():
     print("JSON:", OUT_JSON)
     print(f"定仓日 {dec_date}（月末 {'是' if is_me else '否·预演'}）· 动作 {'有' if act else '无'}"
           f" · 平均现仓 {avg_state:.0%} / 目标 {avg_target:.0%}")
+    print("  总榜前五: " + "、".join(f"{r['name']} {r['state']:.0%}→{r['target']:.0%}" for r in top5))
     for g in top_groups:
         print(f"  {g['title']} 前 {len(g['items'])}: "
               + "、".join(f"{r['name']} {r['state']:.0%}→{r['target']:.0%}" for r in g["items"]))

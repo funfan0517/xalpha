@@ -24,7 +24,9 @@
 > **全池仓位前五（连带仓位）挂进 `data/digest/_daily_digest.html` / `_daily_digest_intraday.html`
 > 板块5 技术指标卡片**（由 `pipeline/daily_digest.py::parse_tech_indicators` 读产物内嵌一行），
 > 每日扫描并入 `run_daily_tech_indicators.ps1`。2026-12-24 用户要求：日报「仓位前五」改按标的池
-> 三类（第一/二类真实指数 + 第三类 ETF）分开，各类按现仓从高到低各排前五（共 15 只， ★ 标注）。
+> 三类（第一/二类真实指数 + 第三类 ETF）分开，各类按现仓从高到低各排前五（共 15 只， ★ 标注），
+> 并加一列「夏普(日频)」（`backtest/_v20_vol_layer_bt.md` §2.3 默认档）；2026-12-25 用户要求：
+> 日报另列「总榜前五」，与看板 V20 行同口径（全池按现仓从高到低前 5）。
 > 本目录 `research/` 只保留两档 TV 标定链及绘图脚本（31 ETF 池标定链 2026-12-16 重跑；
 > 第一/二类 21 条真实指数标定见 `research/probe_tv_grid_first2/`，2026-12-24），不再是 V10 七腿口径。
 
@@ -167,9 +169,21 @@ python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refres
 
 产物：`daily/_v20_vol_layer_daily.{md,json}`（2026-12-24 用户要求：选「仓位前五」时按标的池
 三类——第一类宽基指数/另类、第二类全球/跨境 QDII、第三类 A 股行业主题——分开，各类按现仓从高到低
-各排前五，共 15 只标 ★ 并写入 `summary.top5_by_cat`；全池排序前五仍写入 `summary.top5`）。
+各排前五，共 15 只标 ★ 并写入 `summary.top5_by_cat`；全池排序前五仍写入 `summary.top5`；
+2026-12-24 加「夏普(日频)」列（§2.3 默认档），2026-12-25 加「总榜前五」区块，与 `summary.top5` /
+看板 V20 行同口径）。
 不单独出卡；全池前五由 `run_daily_tech_indicators.ps1` 第 3 步随板块5 一起刷新，
 并在板块5 技术指标卡片里展示（盘中预演版标 🟡 沿用上一收盘）。
+
+**总榜前五净值图**（口径：固定 28 只 ETF 池，
+每日/每月末按现仓取前五、每只 20%×现仓信号加权 vs 全标的等权恒持，
+近三年起点归 1，换手单边 0.1%、空仓货基 1.40%）：
+
+```powershell
+python strategies/tech_indicators/v20_vol_layer/daily/_v20_daily_top5.py
+```
+
+产物：`daily/_v20_daily_top5.{md,png}`（日频档；日度总榜前五对应板块5 卡片）。
 
 ### 3.1 每月操作（月末定仓）
 
@@ -181,8 +195,18 @@ python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py --no-re
 产物：`monthly/_v20_vol_layer_monthly.{md,json}`；口径与 `backtest/_v20_vol_layer_bt.md`
 §2.1「月末定仓」/ §2.4「各标的月频档」完全一致（`TRIGGER="month"` + `TV_BY_LEG_MONTH`
 52 只全表，无日频死区、不做月中加减仓，见 `research/probe_month_fastcut/`），
-月末收盘决策 → 次一交易日收盘成交；报告含三类各前五、本月目标操作、月末档回测对照。
+月末收盘决策 → 次一交易日收盘成交；报告含「总榜前五」（与每日操作看板板块5 卡片
+「V20 波动层 仓位前五」展示口径同源，月末档本身不上板）、三类各前五、本月目标操作、月末档回测对照。
 本月未走完时末根目标为按最新收盘的预演，实际月末收盘需重跑确认。不上板、不进每日调度。
+
+月末档总榜前五净值图（复用 `daily/_v20_daily_top5.py::run("monthly", ...)`，
+固定 28 只 ETF 池、月末定仓档）：
+
+```powershell
+python strategies/tech_indicators/v20_vol_layer/monthly/_v20_monthly_top5.py
+```
+
+产物：`monthly/_v20_monthly_top5.{md,png}`。
 
 ## 4. 边界与口径差异
 

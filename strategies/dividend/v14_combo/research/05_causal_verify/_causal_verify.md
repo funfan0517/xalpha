@@ -1,6 +1,6 @@
 # V14 · 因果候选池稳健性验证（滚动 / 邻域 / 置换 / 同仓位对照）
 
-> 生成 2026-12-24 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`。
+> 生成 2026-12-25 · 数据截至 **2026-12-11** · 脚本 `strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`。
 > 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。
 
 ## 0. 检验设计与候选

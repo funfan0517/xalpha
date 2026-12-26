@@ -28,6 +28,16 @@
    "n": 31
   }
  },
+ "rec_rules": {
+  "core_wf_ex_mean": 3.0,
+  "core_d_sharpe": 0.65,
+  "core_excess_cagr": 3.0,
+  "def_wf_ds_mean": 0.75,
+  "def_exposure": 0.35,
+  "def_turnover": 0.2,
+  "mid_wf_ex_mean": 1.8,
+  "mid_neg_max": 3
+ },
  "defense_pass": [
   "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80",
   "T_amt_chg+dd[geo][gate+xs1]",
@@ -160,6 +170,218 @@
    "n_valid": 3,
    "paths": "A+B/A+B/A+B",
    "timing": 0.5525570844509021
+  }
+ },
+ "recommendation": {
+  "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80": {
+   "stars": 5,
+   "tier": "核心推荐",
+   "reason": "逐年 10/10 个测试块年化超额全正（均值 +6.69pp、最低 +0.71pp），全样本 ΔSharpe +0.689、年化超额 +7.65pp、§11 3/3，10/10 胜出同仓恒定基准（择时差 +0.667）。全样本 ΔSharpe 最高、MDD 改善 +4.10pp、月换手 37.9% 低于纯温度层；置换仅平移 20% 权重的 dy_chg（p=0.015 属检验功效低，非显著性弱）；适合作「低换手/浅回撤版」。",
+   "metrics": {
+    "wf_ex_mean": 6.685517178075246,
+    "wf_ex_min": 0.7053836857012108,
+    "wf_ex_neg": 0,
+    "wf_ds_mean": 0.6983354773269044,
+    "n_blocks": 10,
+    "const_mdd_gain": 3.9452364650240264,
+    "nb_rank": 1,
+    "nb_n": 4,
+    "nb_beat_both": 0,
+    "perm_p": 0.014925373134328358,
+    "perm_z": 2.715474744766838,
+    "turnover": 0.3791220243325523,
+    "exposure": 0.691866746679593,
+    "n_factors": 3
+   }
+  },
+  "T_amt_chg+dd[geo][gate+xs1]": {
+   "stars": 5,
+   "tier": "核心推荐",
+   "reason": "逐年 10/10 个测试块年化超额全正（均值 +7.88pp、最低 +0.73pp），全样本 ΔSharpe +0.685、年化超额 +9.01pp、§11 3/3，10/10 胜出同仓恒定基准（择时差 +0.664）。仅 2 因子、机制最简，置换 z=8.76（p=0.005），同族邻域第 1/6 且 0/6 邻居同时压过夏普+超额；首选「简洁/高超额版」。",
+   "metrics": {
+    "wf_ex_mean": 7.875299559485316,
+    "wf_ex_min": 0.7262564508013778,
+    "wf_ex_neg": 0,
+    "wf_ds_mean": 0.7025329339426027,
+    "n_blocks": 10,
+    "const_mdd_gain": 3.49433901652511,
+    "nb_rank": 1,
+    "nb_n": 6,
+    "nb_beat_both": 0,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 8.763505767946027,
+    "turnover": 0.44077029156816394,
+    "exposure": 0.7242415287628053,
+    "n_factors": 2
+   }
+  },
+  "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20": {
+   "stars": 3,
+   "tier": "防守备选",
+   "reason": "低仓位 32%、低月换手 17.1%、§11 三段 A+B 全过，逐年测试 ΔSharpe +0.789（锚定 dev250 +0.514）；但逐年超额 +1.51pp 有 4/10 个负块（最差 -10.41pp），且回撤改善 +8.10pp 弱于同仓恒定基准 +9.20pp，属降仓换回撤——仅在低波动/低换手需求下选用。",
+   "metrics": {
+    "wf_ex_mean": 1.5089536871041047,
+    "wf_ex_min": -10.411588815134486,
+    "wf_ex_neg": 4,
+    "wf_ds_mean": 0.7894543341775423,
+    "n_blocks": 10,
+    "const_mdd_gain": 9.196104371228309,
+    "nb_rank": 1,
+    "nb_n": 4,
+    "nb_beat_both": 0,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 3.0782860717840625,
+    "turnover": 0.17057389368134693,
+    "exposure": 0.3215814750563514,
+    "n_factors": 4
+   }
+  },
+  "dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20": {
+   "stars": 3,
+   "tier": "防守备选",
+   "reason": "低仓位 33%、低月换手 15.2%、§11 三段 A+B 全过，逐年测试 ΔSharpe +0.887（锚定 dev250 +0.514）；但逐年超额 +1.82pp 有 4/10 个负块（最差 -9.87pp），且回撤改善 +7.73pp 弱于同仓恒定基准 +9.04pp，属降仓换回撤——仅在低波动/低换手需求下选用。",
+   "metrics": {
+    "wf_ex_mean": 1.8177189149685027,
+    "wf_ex_min": -9.867246037114041,
+    "wf_ex_neg": 4,
+    "wf_ds_mean": 0.8866102774624771,
+    "n_blocks": 10,
+    "const_mdd_gain": 9.040280847317469,
+    "nb_rank": 1,
+    "nb_n": 4,
+    "nb_beat_both": 0,
+    "perm_p": 0.009950248756218905,
+    "perm_z": 3.3828060577274504,
+    "turnover": 0.15198845016618398,
+    "exposure": 0.33239795174666203,
+    "n_factors": 6
+   }
+  },
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20": {
+   "stars": 2,
+   "tier": "中间候选",
+   "reason": "逐年测试超额 +2.57pp、仅 3/10 个负块，全样本年化超额 +3.42pp；但 ΔSharpe +0.636 与择时强度弱于核心两席，回撤改善 +4.93pp 弱于同仓恒定 +7.11pp（同族邻域第 1/4），不作首选。",
+   "metrics": {
+    "wf_ex_mean": 2.567414003627475,
+    "wf_ex_min": -7.01042442358435,
+    "wf_ex_neg": 3,
+    "wf_ds_mean": 0.6940827347414458,
+    "n_blocks": 10,
+    "const_mdd_gain": 7.111180494359547,
+    "nb_rank": 1,
+    "nb_n": 4,
+    "nb_beat_both": 0,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 4.117430904087113,
+    "turnover": 0.2036557719455611,
+    "exposure": 0.4671594928106906,
+    "n_factors": 6
+   }
+  },
+  "dy_chg+amt_chg+dd+spread_chg[geo]": {
+   "stars": 1,
+   "tier": "观察",
+   "reason": "纯仓位聚合，逐年测试超额仅 +1.05pp（锚定 dev250 +0.56pp）、4/10 个负块（最差 -13.57pp），校准邻域排位 14/144、同时压过锚定 7/144，回撤改善主要来自降仓（同仓恒定 +10.24pp），不建议优先选用。",
+   "metrics": {
+    "wf_ex_mean": 1.0539070501320704,
+    "wf_ex_min": -13.57000373888797,
+    "wf_ex_neg": 4,
+    "wf_ds_mean": 0.8458200241074225,
+    "n_blocks": 10,
+    "const_mdd_gain": 10.236500567989888,
+    "nb_rank": 14,
+    "nb_n": 144,
+    "nb_beat_both": 7,
+    "perm_p": 0.014925373134328358,
+    "perm_z": 2.69274901176328,
+    "turnover": 0.1311805597509752,
+    "exposure": 0.24262513075377823,
+    "n_factors": 4
+   }
+  },
+  "dy_chg+amt_chg+rsi6[min]": {
+   "stars": 1,
+   "tier": "观察",
+   "reason": "纯仓位聚合，逐年测试超额仅 +0.81pp（锚定 dev250 +0.56pp）、5/10 个负块（最差 -9.96pp），校准邻域排位 8/108、同时压过锚定 0/108，样本外择时增益弱，不建议优先选用。",
+   "metrics": {
+    "wf_ex_mean": 0.8134675656352843,
+    "wf_ex_min": -9.961300266916728,
+    "wf_ex_neg": 5,
+    "wf_ds_mean": 0.5704177748486235,
+    "n_blocks": 10,
+    "const_mdd_gain": 7.446567307950661,
+    "nb_rank": 8,
+    "nb_n": 108,
+    "nb_beat_both": 0,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 5.056364483174402,
+    "turnover": 0.16508358662613984,
+    "exposure": 0.44361561409433753,
+    "n_factors": 3
+   }
+  },
+  "dy_chg+amt_chg+dd[geo]": {
+   "stars": 1,
+   "tier": "观察",
+   "reason": "纯仓位聚合，逐年测试超额仅 +0.70pp（锚定 dev250 +0.56pp）、5/10 个负块（最差 -13.93pp），校准邻域排位 7/108、同时压过锚定 1/108，回撤改善主要来自降仓（同仓恒定 +10.35pp），不建议优先选用。",
+   "metrics": {
+    "wf_ex_mean": 0.7035569778484543,
+    "wf_ex_min": -13.92569893325133,
+    "wf_ex_neg": 5,
+    "wf_ds_mean": 0.8524350414594641,
+    "n_blocks": 10,
+    "const_mdd_gain": 10.346696575582078,
+    "nb_rank": 7,
+    "nb_n": 108,
+    "nb_beat_both": 1,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 2.956428363927708,
+    "turnover": 0.1250454235776393,
+    "exposure": 0.23419709598749985,
+    "n_factors": 3
+   }
+  },
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]": {
+   "stars": 2,
+   "tier": "中间候选",
+   "reason": "逐年测试超额 +1.93pp、仅 3/10 个负块，全样本年化超额 +2.24pp；但 ΔSharpe +0.611 与择时强度弱于核心两席，回撤改善 +5.10pp 弱于同仓恒定 +7.92pp（邻域排位 36/180），不作首选。",
+   "metrics": {
+    "wf_ex_mean": 1.9321438211112785,
+    "wf_ex_min": -10.216622692078126,
+    "wf_ex_neg": 3,
+    "wf_ds_mean": 0.700490593938531,
+    "n_blocks": 10,
+    "const_mdd_gain": 7.922218154013978,
+    "nb_rank": 36,
+    "nb_n": 180,
+    "nb_beat_both": 25,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 4.031981145596892,
+    "turnover": 0.17205956074612103,
+    "exposure": 0.41030870407482894,
+    "n_factors": 5
+   }
+  },
+  "dy_chg+amt_chg+rsi6+spread_chg[min]": {
+   "stars": 1,
+   "tier": "观察",
+   "reason": "纯仓位聚合，逐年测试超额仅 +0.79pp（锚定 dev250 +0.56pp）、4/10 个负块（最差 -9.96pp），校准邻域排位 25/144、同时压过锚定 13/144，样本外择时增益弱，不建议优先选用。",
+   "metrics": {
+    "wf_ex_mean": 0.7894751514223167,
+    "wf_ex_min": -9.961300266916728,
+    "wf_ex_neg": 4,
+    "wf_ds_mean": 0.5717885968671067,
+    "n_blocks": 10,
+    "const_mdd_gain": 7.619149479150582,
+    "nb_rank": 25,
+    "nb_n": 144,
+    "nb_beat_both": 13,
+    "perm_p": 0.004975124378109453,
+    "perm_z": 4.738572504887045,
+    "turnover": 0.16220238095238096,
+    "exposure": 0.4315194754024541,
+    "n_factors": 4
+   }
   }
  },
  "permutation": {

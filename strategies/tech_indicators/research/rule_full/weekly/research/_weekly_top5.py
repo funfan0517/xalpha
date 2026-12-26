@@ -36,11 +36,12 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))            # rule_full/weekly
-_RULE = os.path.dirname(_HERE)                                  # rule_full
+_HERE = os.path.dirname(os.path.abspath(__file__))            # rule_full/weekly/research
+_WEEKLY = os.path.dirname(_HERE)                                # rule_full/weekly
+_RULE = os.path.dirname(_WEEKLY)                                # rule_full
 _RES = os.path.dirname(_RULE)                                   # research
 _DAILY = os.path.join(_RULE, "daily")                           # rule_full/daily
-for _p in (_HERE, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
+for _p in (_HERE, _WEEKLY, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -52,6 +53,7 @@ import _rule_compare as RC  # noqa: E402
 from _frozen_load_index import CUTOFF, index_load  # noqa: E402
 from _rule_plot import build_curves  # noqa: E402
 from _daily_ops import SHARPE_MIN, TOP_N, _has_vol_layer  # noqa: E402
+import _plot_compare as PC  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_weekly_top5.md")
 OUT_PNG = os.path.join(_HERE, "_weekly_top5.png")
@@ -104,6 +106,8 @@ def _run_signal(idx, codes, pos, pool, sig_panel, ret, rebal, start):
     sl = slice(start, None)
     m_top = _metrics(r_top.iloc[sl])
     m_sig = _metrics(r_sig.iloc[sl])
+    m_top["expo"] = 1.0                                    # 等权满仓（20%×5）
+    m_sig["expo"] = float(w_sig.sum(axis=1).iloc[start:].mean())
     yr_top = _yearly(r_top.iloc[sl])
     yr_sig = _yearly(r_sig.iloc[sl])
     turns = [1.0 - len(set(a[1]) & set(b[1])) / len(set(a[1]) | set(b[1]))
@@ -325,7 +329,7 @@ def _plot(idx, res_today, res_vol, res_total, m_bh):
 
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
-    fig, ax = plt.subplots(figsize=(12.5, 6.4))
+    fig, ax = plt.subplots(figsize=(15.0, 6.4))
     ax.plot(idx, res_today["nav_sig"].to_numpy(), color="#7b52ab", lw=1.9, label="按今日仓位选前五·信号加权")
     ax.plot(idx, res_vol["nav_sig"].to_numpy(), color="#2b7bba", lw=1.6, ls="--", label="按波动层仓位选前五·信号加权")
     ax.plot(idx, res_total["nav_sig"].to_numpy(), color="#e08a2e", lw=1.6, ls="-.", label="按总仓位选前五·信号加权（原）")
@@ -343,7 +347,12 @@ def _plot(idx, res_today, res_vol, res_total, m_bh):
              "口径：夏普≥0.60 筛选；三种选股信号（今日/波动层/总仓位），各自按该信号加权；"
              "其余货基；价格指数（不含分红）；前视偏差；模拟结果，非投资建议。",
              fontsize=8.0, color="#5b6b7a")
-    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    m_bh["expo"] = 1.0
+    rows = [("今日仓位·信号加权", res_today["m_sig"]),
+            ("波动层·信号加权", res_vol["m_sig"]),
+            ("总仓位·信号加权（原）", res_total["m_sig"]),
+            ("全标的等权恒持（基准）", m_bh)]
+    PC.dress(fig, ax, rows, note="暴露 = 逐日组合仓位均值（Σw）；空仓 1.40% 货基；含前视偏差，非样本外")
     fig.savefig(OUT_PNG, dpi=125, facecolor="white")
     plt.close(fig)
 

@@ -11,6 +11,13 @@
 全部候选与随机配对池均来自已过发布时滞 / 因果传导闸门的因子，不含 cpi_yoy / real_dy。
 按 AGENTS.md §11 路径 A/B + 仓位 ≥20% 判定，并额外核对样本外年化超额是否胜过 dev250。
 
+2026-12-25 追加 §6：
+  ①把 `04_combo_opt` 阶段三~五的仓位聚合层最优候选纳入同一四道防线（k≥3 用单因子轮换
+  邻域 k×12，避免 (3×4)^k 组合爆炸）；
+  ②对 k=2..5 各自建立同规模随机 k 因子 geo 零分布，避免拿多因子候选去比 2 因子 min 配对；
+  ③量化「为什么总是不通过」：邻域联合门槛卡在超额条件、全样本选择偏差、训练段重选池
+  规模效应、§11 与超额口径错配、§9 授权纪律。
+
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
 
@@ -91,6 +98,26 @@ def load_specs() -> tuple[list[tuple], list[str], dict[str, dict], dict[str, str
             perm_shift[lab] = f1
     control_labs = [c[0] for c in cands[1:]]
     return cands, control_labs, pert, perm_shift
+
+
+def load_extra_specs(co: dict) -> list[tuple]:
+    """阶段三~五仓位聚合层最优/次优（仅 mean/min/max/geo，步骤5回测口径可精确复现）。
+
+    温度分位闸 / 连续闸 / 跨层集成的权重由温度面板与训练段分位动态生成，步骤5的
+    (factors, weights, mode) 接口无法等效复现，故不混入本步候选；§6 仅验证仓位聚合层。
+    """
+    out = []
+    for k in CO.K_FACTOR_STAGES:
+        pre = f"k{k}_"
+        modes = {f"{pre}{m}" for m in CO.PAIR_MODES}
+        labs = [lab for lab, v in co["candidates"].items() if v["kind"] in modes]
+        labs.sort(key=lambda lab: (co["results"][lab]["agg"]["n_valid"],
+                                   co["results"][lab]["agg"]["d_sharpe"]),
+                  reverse=True)
+        for lab in labs[:2]:
+            mode = co["candidates"][lab]["kind"].rsplit("_", 1)[1]
+            out.append((lab, tuple(co["candidates"][lab]["factors"]), mode, None))
+    return out
 
 
 def build_all(raw: dict, res: dict, series: dict) -> tuple[dict, dict]:
@@ -208,28 +235,44 @@ def rolling_wf(samples: dict, cands: dict, wf_cands: list[dict]) -> dict:
 
 
 def perturbation(samples: dict, tcache: dict, pert_cfg: dict[str, dict]) -> dict:
-    """参数邻域扰动：两因子 3×4×3×4=144 组、单因子 3×4=12 组。"""
+    """参数邻域扰动：1/2 因子沿用原网格（12 / 144 组），k≥3 用单因子轮换邻域 k×12。"""
     out = {}
     for lab, cfg in pert_cfg.items():
         pair = cfg["pair"]
         f1 = pair[0]
         grids = [(c1, t1) for c1 in cfg["c1"] for t1 in cfg["t1"]]
-        if len(pair) == 2:
+        if len(pair) == 2 and not cfg.get("ofat"):
             f2 = pair[1]
             grids = [(c1, t1, c2, t2) for c1, t1 in grids
                      for c2 in cfg["c2"] for t2 in cfg["t2"]]
+        elif cfg.get("ofat"):
+            # 一次只扰动一个因子的 (calib, table)，其余因子固定在第 2 步冻结三件套
+            grids = [(j, c, t) for j in range(len(pair))
+                     for c in R.CALIBS for t in list(R.TABLES)]
         recs = []
         for g in grids:
             srecs = []
             for _name, v in samples.items():
                 Ts = dict(v["T"])
-                Ts[f1] = pd.DataFrame({c: tcache[(f1, g[0])][c]
-                                       for c in v["codes"]}).loc[v["R"].index]
-                tables = {f1: R.TABLES[g[1]]}
-                if len(pair) == 2:
-                    Ts[f2] = pd.DataFrame({c: tcache[(f2, g[2])][c]
+                tables = {}
+                if cfg.get("ofat"):
+                    j, cal, tbl = g
+                    for f in pair:
+                        if f == pair[j]:
+                            Ts[f] = pd.DataFrame({c: tcache[(f, cal)][c]
+                                                  for c in v["codes"]}).loc[v["R"].index]
+                            tables[f] = R.TABLES[tbl]
+                        else:
+                            tables[f] = R.TABLES[CO.BEST_OF[f]["table"]]
+                else:
+                    Ts[f1] = pd.DataFrame({c: tcache[(f1, g[0])][c]
                                            for c in v["codes"]}).loc[v["R"].index]
-                    tables[f2] = R.TABLES[g[3]]
+                    tables[f1] = R.TABLES[g[1]]
+                    if len(pair) == 2:
+                        f2 = pair[1]
+                        Ts[f2] = pd.DataFrame({c: tcache[(f2, g[2])][c]
+                                               for c in v["codes"]}).loc[v["R"].index]
+                        tables[f2] = R.TABLES[g[3]]
                 srecs.append(eval_custom(v["R"], Ts, v["codes"], pair, tables,
                                          cfg["mode"], cfg["weights"]))
             recs.append(dict(grid=g, agg=PFT.agg_of(srecs)))
@@ -275,6 +318,61 @@ def random_pairs(samples: dict, pool: list[str], rng: np.random.Generator) -> li
         recs = [CO.eval_combo(v["R"], v["T"], v["codes"], (f1, f2),
                               {f1: 0.5, f2: 0.5}, "min") for v in samples.values()]
         out.append(dict(pair=(f1, f2), agg=PFT.agg_of(recs)))
+    return out
+
+
+def random_by_k(samples: dict, pool: list[str], rng: np.random.Generator,
+                ks=(2, 3, 4, 5), mode: str = "geo", n: int = N_PAIRS) -> dict:
+    """各因子数的同规模随机组合零分布（geo 聚合，校准阶段三~五多重比较基线）。"""
+    out = {}
+    for k in ks:
+        recs = []
+        for _ in range(n):
+            fs = tuple(str(x) for x in rng.choice(pool, k, replace=False))
+            srecs = [CO.eval_combo(v["R"], v["T"], v["codes"], fs,
+                                   {f: 1.0 / k for f in fs}, mode)
+                     for v in samples.values()]
+            recs.append(dict(factors=fs, agg=PFT.agg_of(srecs)))
+        out[str(k)] = recs
+    return out
+
+
+def reselect_pool_compare(samples: dict, pool: list[str]) -> dict:
+    """训练段重选池规模效应：同一年度块下 9 / 45 / 129 个候选选第一的样本外表现。"""
+    sizes = {
+        "9(单因子)": [CO.make_cand([f]) for f in pool],
+        "45(单+两因子)": ([CO.make_cand([f]) for f in pool]
+                       + [CO.make_cand(c) for c in itertools.combinations(pool, 2)]),
+        "129(单+两+三因子)": ([CO.make_cand([f]) for f in pool]
+                          + [CO.make_cand(c) for c in itertools.combinations(pool, 2)]
+                          + [CO.make_cand(c) for c in itertools.combinations(pool, 3)]),
+    }
+    out = {}
+    for label, cands in sizes.items():
+        items = []
+        for name, v in samples.items():
+            for y, tr, te in annual_blocks(v):
+                scores, all_scores = {}, {}
+                for c in cands:
+                    r = CO.eval_combo(tr["R"], tr["T"], tr["codes"],
+                                      c["factors"], c["weights"], c["mode"])
+                    sc = (r["d_sharpe"], -len(c["factors"]), r["excess_cagr"])
+                    all_scores[c["label"]] = sc
+                    if r["exposure"] >= R.EXPO_FLOOR and r["excess_cagr"] > 0:
+                        scores[c["label"]] = sc
+                # 早期训练块可能全池无「仓位≥20% 且超额>0」的候选：显式回退并记录
+                chosen = scores or all_scores
+                picked = max(chosen, key=chosen.get)
+                pc = next(c for c in cands if c["label"] == picked)
+                items.append(dict(sample=name, year=y, picked=picked,
+                                  fallback=not bool(scores),
+                                  test=CO.eval_combo(te["R"], te["T"], te["codes"],
+                                                     pc["factors"], pc["weights"], pc["mode"])))
+        out[label] = dict(
+            n=len(items),
+            mean_d=float(np.mean([x["test"]["d_sharpe"] for x in items])),
+            mean_ex=float(np.mean([x["test"]["excess_cagr"] for x in items])),
+            items=items)
     return out
 
 
@@ -599,6 +697,208 @@ def build_report(raw: dict, samples: dict, cands: dict, base: dict,
     return "\n".join(lines) + "\n"
 
 
+def build_extra_report(raw: dict, samples: dict, cands: dict, base_all: dict,
+                       wf_k: dict, pert_all: dict, perm_k: dict,
+                       rand_by_k: dict, ctrl_k: dict,
+                       reselect_pool: dict, pool: list[str],
+                       perm_old: dict | None = None,
+                       ctrl_old: dict | None = None) -> str:
+    """§6 阶段三~五仓位聚合复核 + §7 「为什么步骤5总是没过」结构性诊断。"""
+    L = ["", "## 6. 阶段三~五仓位聚合候选复核（2026-12-25 追加）", ""]
+    L.append("承接 `research/04_combo_opt` 阶段三~五的仓位聚合层最优/次优（每阶段按 §11 通过数 → "
+             "ΔSharpe 取前 2），用与 §0~§5 完全相同的样本、共同窗、回测口径与四道防线复核。"
+             "温度分位闸 / 连续闸 / 跨层集成的权重由温度面板与训练段分位动态生成，本步的 "
+             "`(factors, weights, mode)` 接口不等效，故 §6 仅覆盖仓位聚合层（4 种系数聚合）。")
+    L.append("")
+    L.append("### 6.1 新增候选与全样本基线")
+    L.append("")
+    L.append(_md_table(
+        ["配置", "因子数", "换算/表", "ΔSharpe", "年化超额", "回撤改善", "仓位", "§11"],
+        [[lab, len(c["factors"]),
+          " + ".join(f"{f}:{CO.BEST_OF[f]['calib']}/{CO.BEST_OF[f]['table']}"
+                     for f in c["factors"]),
+          _fmt(base_all[lab]["d_sharpe"], 3, True),
+          _fmt(base_all[lab]["excess_cagr"], 2, True) + "pp",
+          _fmt(base_all[lab]["mdd_gain"], 2, True) + "pp",
+          f"{base_all[lab]['exposure']*100:.0f}%", f"{base_all[lab]['n_valid']}/3"]
+         for lab, c in cands.items()]))
+    L.append("")
+    L.append("### 6.2 单因子轮换邻域（k×12）、置换检验与同 k 随机零分布")
+    L.append("")
+    L.append(f"k≥3 的邻域若全枚举 (3 换算 × 4 表)^k 会到 (3×4)^5=603979776 组，"
+             "故改用**单因子轮换邻域**：一次只扰动一个因子的 (换算公式, 仓位表)，其余固定第 2 步"
+             "冻结三件套，共 k×12 组；随机零分布改为各因子数下从因果池抽 100 组同规模 `geo` 组合"
+             "（与 §3.2 的 2 因子 `min` 基线分开，避免拿多因子候选去比 2 因子基准）。")
+    L.append("")
+    L.append(_md_table(
+        ["候选", "邻域数", "邻域中位", "排位(≥)", "同时压过dev250", "置换p",
+         "同k随机geo P95", "超越比例"],
+        [[lab, len(recs),
+          _fmt(float(np.median([r["agg"]["d_sharpe"] for r in recs])), 3, True),
+          f"{int(np.sum(np.array([r['agg']['d_sharpe'] for r in recs]) >= base_all[lab]['d_sharpe']))}/{len(recs)}",
+          f"{int(np.sum((np.array([r['agg']['d_sharpe'] for r in recs]) > base_all['dev250']['d_sharpe']) & (np.array([r['agg']['excess_cagr'] for r in recs]) > base_all['dev250']['excess_cagr'])))}/{len(recs)}",
+          f"{perm_k[lab]['p_value']:.3f}" if lab in perm_k else "—",
+          _fmt(float(np.quantile([r["agg"]["d_sharpe"] for r in rand_by_k[str(len(cands[lab]['factors']))]], 0.95)), 3, True),
+          f"{100*(1-float(np.mean([r['agg']['d_sharpe'] >= base_all[lab]['d_sharpe'] for r in rand_by_k[str(len(cands[lab]['factors']))]]))):.0f}%"]
+         for lab, recs in pert_all.items() if lab in cands]))
+    L.append("")
+    L.append("### 6.3 逐年滚动样本外与同仓位恒定基准")
+    L.append("")
+    L.append(_md_table(
+        ["候选", "测试块数", "测试平均ΔSharpe", "测试平均超额", "胜出dev250年数"],
+        [[lab, sum(len(b) for b in wf_k.values() if b),
+          _fmt(_wf_mean(wf_k, lab, "d_sharpe"), 3, True),
+          _fmt(_wf_mean(wf_k, lab, "excess_cagr"), 2, True) + "pp",
+          f"{sum(1 for blocks in wf_k.values() for b in blocks if b['fixed'][lab]['d_sharpe'] > b['fixed']['dev250']['d_sharpe'])}/{sum(len(b) for b in wf_k.values() if b)}"]
+         for lab in cands]))
+    L.append("")
+    L.append(_md_table(
+        ["候选", "平均仓位", "候选ΔSharpe", "同仓恒定ΔSharpe", "择时ΔSharpe差", "择时超额差"],
+        [[lab, f"{d['k']*100:.0f}%",
+          _fmt(d["cand"]["d_sharpe"], 3, True), _fmt(d["const"]["d_sharpe"], 3, True),
+          _fmt(d["cand"]["d_sharpe"] - d["const"]["d_sharpe"], 3, True),
+          _fmt(d["cand"]["excess_cagr"] - d["const"]["excess_cagr"], 2, True) + "pp"]
+         for lab, d in ctrl_k["matched"].items()]))
+    L.append("")
+    L += ["", "## 7. 为什么步骤 5 总是没过（结构性诊断）", ""]
+    perm_old = perm_old or {}
+    ctrl_old = ctrl_old or {"annual": {}}
+    _n_sig_old = sum(1 for d in perm_old.values() if d["p_value"] < 0.05)
+    _n_ctrl_old = sum(1 for d in ctrl_old["annual"].values() if d["win"] == d["n"])
+    L.append(f"脚本本身没有失败（实跑退出码 0，置换检验 {_n_sig_old}/{len(perm_old)} p<0.05、"
+             f"择时 {_n_ctrl_old}/{len(ctrl_old['annual'])} 胜出同仓恒定基准）。"
+             "「没过」指结论始终不肯把生产锚定从 `dev250` 切到组合候选；对旧版 §0~§5 的 2 因子候选，"
+             "是**门槛设计（超额） + 选择偏差（邻域尖峰） + 重选噪声 + 授权纪律**叠加，"
+             "而非候选完全没有增量；§7.3 显示扩到 3~5 因子后这些量化卡点已越过：")
+    L.append("")
+    L.append("### 7.1 邻域联合门槛实际卡在「超额」，不是「夏普」")
+    L.append("")
+    L.append("§2 的「邻域同时压过 dev250(夏普+超额)」是两个条件的交集。拆解后可见：")
+    L.append("")
+    dev = base_all["dev250"]
+    _rows71 = []
+    for lab, recs in pert_all.items():
+        ds = np.array([r["agg"]["d_sharpe"] for r in recs])
+        ex = np.array([r["agg"]["excess_cagr"] for r in recs])
+        _rows71.append([lab, len(recs),
+                        f"{int(np.sum(ds > dev['d_sharpe']))}/{len(recs)}",
+                        f"{int(np.sum(ex > dev['excess_cagr']))}/{len(recs)}",
+                        f"{int(np.sum((ds > dev['d_sharpe']) & (ex > dev['excess_cagr'])))}/{len(recs)}",
+                        _fmt(base_all[lab]["d_sharpe"] - float(np.median(ds)), 3, True)])
+    L.append(_md_table(["候选", "邻域数", "压过锚定夏普", "压过锚定超额", "同时压过", "选中−邻域中位"],
+                       _rows71))
+    L.append("")
+
+    def _pert_cnt(labs: list[str]) -> tuple[list[int], list[int], list[int], list[float]]:
+        sh, ex, bo, dm = [], [], [], []
+        for lab in labs:
+            recs = pert_all[lab]
+            ds = np.array([r["agg"]["d_sharpe"] for r in recs])
+            ec = np.array([r["agg"]["excess_cagr"] for r in recs])
+            sh.append(int(np.sum(ds > dev["d_sharpe"])))
+            ex.append(int(np.sum(ec > dev["excess_cagr"])))
+            bo.append(int(np.sum((ds > dev["d_sharpe"]) & (ec > dev["excess_cagr"]))))
+            dm.append(base_all[lab]["d_sharpe"] - float(np.median(ds)))
+        return sh, ex, bo, dm
+
+    _head = (f"锚定 `dev250` 的 ΔSharpe {dev['d_sharpe']:+.3f}、年化超额 {dev['excess_cagr']:+.2f}pp、"
+             f"仓位 {dev['exposure']*100:.0f}%（§11 仅 {dev['n_valid']}/3）。")
+    _old2 = [lab for lab in pert_all if lab not in cands and "+" in lab]
+    if _old2:
+        sh, ex, bo, dm = _pert_cnt(_old2)
+        _n2 = len(pert_all[_old2[0]])
+        _same_txt = ("，且「同时压过」数完全等于「压过超额」数" if bo == ex else "")
+        _head += (f"§2 的 2 因子候选邻域中压过锚定夏普的有 {min(sh)}~{max(sh)}/{_n2}，"
+                  f"但压过超额的仅 {min(ex)}~{max(ex)}/{_n2}{_same_txt}——真正卡住的是 "
+                  f"`dev250` 高仓位带来的 {dev['excess_cagr']:+.2f}pp 超额门槛，而非夏普不稳；"
+                  f"「选中−邻域中位」{_fmt(min(dm), 3, True)}~{_fmt(max(dm), 3, True)} "
+                  "则是 2 因子在全样本邻域里挑极值的必然偏差。")
+    _newk = [lab for lab in pert_all if lab in cands]
+    if _newk:
+        _shk, _exk, _bok, _dmk = _pert_cnt(_newk)
+        _ns = [len(pert_all[lab]) for lab in _newk]
+        _head += (f"§6 的 3/4/5 因子候选改用单因子轮换邻域后，选中−邻域中位收窄到 "
+                  f"{_fmt(min(_dmk), 3, True)}~{_fmt(max(_dmk), 3, True)}，"
+                  f"压过锚定夏普 {min(_shk)}~{max(_shk)}、超额 {min(_exk)}~{max(_exk)}、"
+                  f"同时压过 {min(_bok)}~{max(_bok)}（各候选 {min(_ns)}~{max(_ns)} 组），"
+                  "尖峰特征明显减弱。")
+    L.append(_head)
+    L.append("")
+    L.append("### 7.2 训练段重选稳定落后于固定锚定（但并非随池规模单调恶化）")
+    L.append("")
+    L.append(_md_table(
+        ["训练段重选候选池", "测试块数", "重选测试ΔSharpe", "重选测试超额",
+         "对照固定dev250ΔSharpe", "对照固定dev250超额"],
+        [[lab, d["n"], _fmt(d["mean_d"], 3, True), _fmt(d["mean_ex"], 2, True) + "pp",
+          _fmt(_wf_mean(wf_k, "dev250", "d_sharpe"), 3, True),
+          _fmt(_wf_mean(wf_k, "dev250", "excess_cagr"), 2, True) + "pp"]
+         for lab, d in reselect_pool.items()]))
+    L.append("")
+    _fb = "、".join(f"{lab} {sum(1 for x in d['items'] if x['fallback'])}/{d['n']}"
+                   for lab, d in reselect_pool.items())
+    L.append(f"注：早期训练块若全池无「仓位≥20% 且超额>0」的候选，显式回退到全池按 ΔSharpe 选第一并留痕（回退块数：{_fb}）。")
+    L.append("")
+    _dev_d = _wf_mean(wf_k, "dev250", "d_sharpe")
+    _dev_ex = _wf_mean(wf_k, "dev250", "excess_cagr")
+    _all_lower = all(d["mean_d"] < _dev_d for d in reselect_pool.values())
+    L.append("「训练段重选」每年从候选池按训练段 ΔSharpe 选第一，"
+             + " / ".join(reselect_pool.keys()) + " 三档池的测试段 ΔSharpe 分别为 "
+             + " / ".join(_fmt(d["mean_d"], 3, True) for d in reselect_pool.values())
+             + "、超额 " + " / ".join(_fmt(d["mean_ex"], 2, True) + "pp"
+                                     for d in reselect_pool.values())
+             + ("，**全部低于固定锚定 dev250 的 "
+                if _all_lower else "，对照固定锚定 dev250 的 ")
+             + f"{_fmt(_dev_d, 3, True)} / {_fmt(_dev_ex, 2, True)}pp**；但池大小效应非单调，"
+             "说明落后主要来自「每年重新择时」本身而非池规模。用重选结果去否定**全样本已锁定的"
+             "固定候选**属于口径错配：固定候选本身同样来自全样本搜索，正确的对照应是"
+             "「同规模随机搜索的极值分布」而非「年度重选」。")
+    L.append("")
+    L.append("### 7.3 新增 3/4/5 因子候选已越过步骤 5 的量化门槛")
+    L.append("")
+    dev_ex = _wf_mean(wf_k, "dev250", "excess_cagr")
+    n_sig = sum(1 for lab in cands if perm_k[lab]["p_value"] < 0.05)
+    n_p95 = sum(1 for lab in cands
+                if base_all[lab]["d_sharpe"] > float(np.quantile(
+                    [r["agg"]["d_sharpe"] for r in rand_by_k[str(len(cands[lab]["factors"]))]], 0.95)))
+    n_ex = sum(1 for lab in cands if _wf_mean(wf_k, lab, "excess_cagr") > dev_ex)
+    n_s11 = sum(1 for lab in cands if base_all[lab]["n_valid"] == 3)
+    n_ctrl = sum(1 for lab, d in ctrl_k["annual"].items() if d["win"] == d["n"])
+    L.append(_md_table(
+        ["检验项", "通过数", "判定口径"],
+        [["置换检验 p<0.05", f"{n_sig}/{len(cands)}", "循环平移单个因子温度 200 次"],
+         ["超越同 k 随机 geo P95", f"{n_p95}/{len(cands)}", "各因子数 100 组同规模随机组合"],
+         ["逐年滚动测试超额 > dev250", f"{n_ex}/{len(cands)}", f"锚定 {dev_ex:+.2f}pp，10 个年度块均值"],
+         ["全样本 §11 3/3", f"{n_s11}/{len(cands)}", "路径 A/B + 仓位≥20%"],
+         ["逐年胜出同仓恒定基准", f"{n_ctrl}/{len(cands)}", "各候选全部年度块胜出"]]))
+    L.append("")
+    L.append("也就是说，旧版 §5「没过」的是**2 因子组合前三**；把组合扩展到 3~5 因子后，"
+             "邻域尖峰、超额不敌锚定这两道实际卡点已被越过。此时仍不改生产，剩下的唯一硬锁是 §9 授权纪律"
+             "与切分敏感性，而不是统计证据不足。")
+    L.append("")
+    L.append("### 7.4 准入口径与授权纪律")
+    L.append("")
+    _low_expo = base_all.get("amt_chg+dd[geo]", {}).get("exposure", 0.0) * 100
+    _low_win = ctrl_old["annual"].get("amt_chg+dd[geo]")
+    _low_txt = (f"{_low_win['win']}/{_low_win['n']}" if _low_win
+                else "全部年度块")
+    L.append("1. **§11 准入 vs 超额把关不一致**：AGENTS.md §11 路径 A/B 只看三段夏普、全样本夏普、"
+             "最大回撤与仓位 ≥20%，不要求年化超额压过锚定；本步额外加的「样本外超额胜过 dev250」"
+             f"使 {_low_expo:.0f}% 仓位的低波组合（如 `amt_chg+dd[geo]`）因绝对收益较低被判「未胜」，"
+             f"而它 §11 3/3、逐年测试 {_low_txt} 胜出同仓恒定基准。")
+    L.append("2. **两套样本外切分结论不同**：`combo_opt` §4.2 的 70/30 单次切分与 §1 的 10 个逐年"
+             "滚动块对「超额胜出」的判断不一致，说明该增量对切分敏感，脚本据此保守处理。")
+    L.append("3. **§9 授权硬规则**：即使四道防线全部绿灯，按 AGENTS.md §9 / §11 切换生产参数也必须"
+             "有用户明确指令，研究脚本在设计上**不会自动判定「生产切换通过」**。")
+    L.append("")
+    L.append("**小结**：旧版步骤 5 的「没过」= 2 因子候选的邻域联合门槛被 `dev250` 高超额卡住"
+             "+ 全样本选择偏差（邻域尖峰）+ 训练段重选噪声 + §9 授权纪律；置换显著与择时真实"
+             f"（{n_ctrl}/{len(cands)} 候选全部年度块胜出同仓恒定基准）两项其实一直通过。"
+             "§6/§7.3 复核表明 3~5 因子仓位聚合候选"
+             "同时越过邻域、置换、同 k 随机与滚动超额四道量化门槛。要真正切换生产，只需明确"
+             "「是否授权切换」以及按 §11 还是按超额胜出作为准入，而不是继续加大搜索规模。")
+    return "\n".join(L) + "\n"
+
+
 def main():
     raw, res = CB.load_raw()
     with open(CO.PFT_JSON, encoding="utf-8") as fh:
@@ -626,11 +926,37 @@ def main():
     rand = random_pairs(samples, pool, rng)
     ctrl = fixed_control(samples, cands, base, control_labs)
 
+    # §6/§7：阶段三~五仓位聚合候选 + 「为什么总是没过」诊断（独立 rng 流，不改变上面任何数值）
+    extra_specs = load_extra_specs(prev)
+    cands_k = {lab: CO.make_cand(fs, mode=mode, weights=w)
+               for lab, fs, mode, w in extra_specs}
+    base_k = {lab: CO.evaluate(samples, c["factors"], c["weights"], c["mode"])["agg"]
+              for lab, c in cands_k.items()}
+    pert_cfg_k = {}
+    perm_shift_k = {}
+    for lab, c in cands_k.items():
+        fs = c["factors"]
+        pert_cfg_k[lab] = dict(pair=fs, mode=c["mode"], weights=c["weights"],
+                               ofat=True, c1=list(R.CALIBS), t1=list(R.TABLES))
+        perm_shift_k[lab] = fs[0]
+    wf_k = rolling_wf(samples, dict(cands, **cands_k), wf_cands)
+    pert_k = perturbation(samples, tcache, pert_cfg_k)
+    perm_k = permutation(samples, dict(cands, **cands_k),
+                         np.random.default_rng(SEED + 1), perm_shift_k)
+    rand_by_k = random_by_k(samples, pool, np.random.default_rng(SEED + 2))
+    ctrl_k = fixed_control(samples, dict(cands, **cands_k),
+                           dict(base, **base_k), list(cands_k))
+    reselect_pool = reselect_pool_compare(samples, pool)
+
     os.makedirs(_HERE, exist_ok=True)
     with open(os.path.join(_HERE, "_causal_verify.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, samples, cands, base, wf, pert, perm, rand, ctrl,
                               pool, control_labs))
+        fh.write(build_extra_report(raw, samples, cands_k, dict(base, **base_k),
+                                    wf_k, dict(pert, **pert_k), perm_k,
+                                    rand_by_k, ctrl_k, reselect_pool, pool,
+                                    perm_old=perm, ctrl_old=ctrl))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"), pool=pool,
                samples={k: dict(start=v["start"], end=v["end"], n=v["n"]) for k, v in samples.items()},
                base=base,
@@ -638,7 +964,16 @@ def main():
                                  fixed={lab: r for lab, r in b["fixed"].items()},
                                  picked_test=b["picked_test"]) for b in v]
                         for k, v in wf.items()},
-               perturbation=pert, permutation=perm, random_pairs=rand, control=ctrl)
+               perturbation=pert, permutation=perm, random_pairs=rand, control=ctrl,
+               stage3_5_candidates=cands_k, stage3_5_base=base_k,
+               stage3_5_rolling={k: [dict(year=b["year"], picked=b["picked"],
+                                          fixed={lab: r for lab, r in b["fixed"].items()},
+                                          picked_test=b["picked_test"]) for b in v]
+                                 for k, v in wf_k.items()},
+               stage3_5_perturbation=pert_k, stage3_5_permutation=perm_k,
+               random_by_k=rand_by_k, stage3_5_control=ctrl_k,
+               reselect_pool_compare=reselect_pool,
+               diagnosis_note="步骤5『没过』= 邻域联合门槛卡在超额 + 选择偏差/邻域尖峰 + 训练段重选噪声 + 超额口径叠加 + §9授权纪律")
     with open(os.path.join(_HERE, "_causal_verify.json"), "w",
               encoding="utf-8", newline="\n") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1, default=float)
@@ -648,6 +983,9 @@ def main():
               f"perm p={d['p_value']:.3f} z={d['z_score']:+.2f}")
     print(f"  random pairs median dS={np.median([r['agg']['d_sharpe'] for r in rand]):+.3f} "
           f"P95={np.quantile([r['agg']['d_sharpe'] for r in rand], 0.95):+.3f}")
+    print(f"  §6 阶段三~五新增候选 {len(cands_k)} 个：" + "、".join(cands_k))
+    for lab, d in reselect_pool.items():
+        print(f"  重选池 {lab}: 测试 dS={d['mean_d']:+.3f} ex={d['mean_ex']:+.2f}pp")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ research/strategy_compare/_rule_compare_index.py 的取数与指标口径；每�
 并在末尾调用 _rule_plot.plot_stage3 出开波动层口径的四策略同尺图。
 
 产物（相对本文件）：_rule_full.md、_rule_full.jsonl、_index_klines.json（指数快照）、
-charts/（开波动层四策略图）。模拟结果，非投资建议；研究产物，不进每日看板/调度。
+daily/charts/（开波动层四策略图）。模拟结果，非投资建议；研究产物，不进每日看板/调度。
 
 用法：python strategies/tech_indicators/research/rule_full/_rule_full.py
 """

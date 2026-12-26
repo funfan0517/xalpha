@@ -53,6 +53,7 @@ import _rule_compare as RC  # noqa: E402
 from _frozen_load_index import CUTOFF, index_load  # noqa: E402
 from _rule_plot import build_curves  # noqa: E402
 from _daily_ops import SHARPE_MIN, TOP_N, _has_vol_layer  # noqa: E402
+import _plot_compare as PC  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_daily_rebal.md")
 OUT_PNG = os.path.join(_HERE, "_daily_rebal.png")
@@ -86,6 +87,7 @@ def _metrics(r, hold=None):
         d["turn"] = float(h.diff().abs().sum(axis=1).mean() * RC.TD)
         d["chg_rate"] = float((h.diff().abs().sum(axis=1) > 1e-9).mean())
         d["expo"] = float(h.sum(axis=1).mean() / TOP_N)  # 平均每只标的仓位（0~1）
+        d["expo_all"] = float(h.sum(axis=1).mean())      # 组合平均仓位暴露（0~1）
     return d
 
 
@@ -376,7 +378,7 @@ def _plot(idx, res, nav_bh):
     import matplotlib.pyplot as plt
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
-    fig, ax = plt.subplots(figsize=(12.5, 7.0))
+    fig, ax = plt.subplots(figsize=(15.0, 7.0))
     specs = [
         (("vol", "d7"), "#d95f02", 2.1, "-", "波动排序·total 定权·每日+7日锁仓"),
         (("vol", "d0"), "#d95f02", 1.2, ":", "波动排序·total 定权·每日无锁仓"),
@@ -404,7 +406,20 @@ def _plot(idx, res, nav_bh):
              "口径：每日按排序信号取前五、按定权信号/5 定权（total / hc / vol）；"
              "7 日锁仓为 _exec_gate.gate FIFO；空仓货基 1.40%；模拟结果，非投资建议。",
              fontsize=8.0, color="#5b6b7a")
-    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    short = {
+        ("vol", "d7"): "波动排序·日7锁",
+        ("vol", "d0"): "波动排序·日无锁",
+        ("vol", "w"): "波动排序·周度",
+        ("vol_vol", "d7"): "波动排序+定权·日7锁",
+        ("total", "d7"): "按总仓位·日7锁",
+        ("hc", "d7"): "今日排序·日7锁",
+        ("hc_hc", "d7"): "今日排序+定权·日7锁",
+    }
+    r_bh = nav_bh.pct_change().fillna(0.0)
+    m_bh = _metrics(r_bh)
+    m_bh["expo_all"] = 1.0
+    rows = [(short[k], res[k][0]) for k, *_ in specs] + [("全标的等权恒持（基准）", m_bh)]
+    PC.dress(fig, ax, rows, note="暴露 = 逐日组合仓位均值（Σw）；空仓 1.40% 货基；含前视偏差，非样本外")
     fig.savefig(OUT_PNG, dpi=125, facecolor="white")
     plt.close(fig)
 

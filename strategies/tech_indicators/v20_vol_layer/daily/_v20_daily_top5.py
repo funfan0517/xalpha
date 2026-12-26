@@ -3,6 +3,8 @@
 
 按调仓频率参数化：
 - `daily`：每日收盘按「全池现仓」取总榜前五（对应每日操作看板板块5 卡片「V20 波动层 仓位前五」）；
+- `weekly`：每周最后一个交易日按「周末定仓档现仓」取总榜前五（`TRIGGER="week"` +
+  `TV_BY_LEG_WEEK`，不上板，见 `weekly/_v20_weekly_top5.py`）；
 - `monthly`：每月最后一个交易日按「月末定仓档现仓」取总榜前五（`TRIGGER="month"` +
   `TV_BY_LEG_MONTH`，不上板，见 `monthly/_v20_monthly_top5.py`）。
 
@@ -15,11 +17,13 @@
 
 产物：
 - daily  → `daily/_v20_daily_top5.{md,png}`
+- weekly → `weekly/_v20_weekly_top5.{md,png}`
 - monthly→ `monthly/_v20_monthly_top5.{md,png}`
 
 用法：
 ```powershell
 python strategies/tech_indicators/v20_vol_layer/daily/_v20_daily_top5.py
+python strategies/tech_indicators/v20_vol_layer/weekly/_v20_weekly_top5.py
 python strategies/tech_indicators/v20_vol_layer/monthly/_v20_monthly_top5.py
 ```
 模拟结果，非投资建议；研究产物，不进每日看板/调度。
@@ -67,6 +71,13 @@ FREQ_META = {
         title="V20 口径 · 日度总榜前五信号加权 vs 全标的等权恒持",
         subtitle="每日按现仓取前五、每只 20%×现仓 · 单边成本 0.1% · 起点归 1 · 模拟结果，非投资建议",
     ),
+    "weekly": dict(
+        tag="v20_weekly_top5", label="周末", unit="周末", trigger="周末定仓档（TRIGGER=week，TV_BY_LEG_WEEK，无周中加减仓）",
+        board="与每日操作看板板块5 卡片「全池按现仓降序取前五」展示口径同源；周末定仓档本身不上板、不进每日调度",
+        legend="周末总榜前五·信号加权（V20 周末定仓）",
+        title="V20 口径 · 周末定仓总榜前五信号加权 vs 全标的等权恒持",
+        subtitle="每周末按现仓取前五、每只 20%×现仓 · 单边成本 0.1% · 起点归 1 · 模拟结果，非投资建议",
+    ),
     "monthly": dict(
         tag="v20_monthly_top5", label="月末", unit="月末", trigger="月末定仓档（TRIGGER=month，TV_BY_LEG_MONTH，无月中加减仓）",
         board="与每日操作看板板块5 卡片「V20 波动层 仓位前五」展示口径同源；月末定仓档本身不上板",
@@ -105,9 +116,12 @@ def _yearly(r):
 
 
 def _rebal_points(idx, freq):
-    """调仓点下标：日频每个交易日；月末取每月最后一个交易日（不含末根后的空段）。"""
+    """调仓点下标：日频每个交易日；周末/月末取每周/每月最后一个交易日（不含末根后的空段）。"""
     if freq == "daily":
         return list(range(len(idx) - 1))
+    if freq == "weekly":
+        ends = vl.week_ends(idx)
+        return [int(idx.get_loc(d)) for d in ends[:-1]]
     if freq == "monthly":
         ends = vl.month_ends(idx)
         return [int(idx.get_loc(d)) for d in ends[:-1]]
@@ -132,8 +146,9 @@ def run(freq="daily", here=None):
 
     px = pd.DataFrame(index=idx, columns=codes, dtype="float64")
     state = pd.DataFrame(index=idx, columns=codes, dtype="float64")
+    trig = {"daily": "daily", "weekly": "week", "monthly": "month"}[freq]
     for k in codes:
-        nav, st, _dec = vl.build(k) if freq == "daily" else vl.build(k, TRIGGER="month")
+        nav, st, _dec = vl.build(k, TRIGGER=trig)
         px[k] = nav.reindex(idx).astype(float)
         state[k] = st.reindex(idx).astype(float)
     ret = px.pct_change().fillna(0.0)
@@ -176,8 +191,9 @@ def run(freq="daily", here=None):
                 acc[1] += s
 
     avg_expo = float(w.sum(axis=1).iloc[start:].mean())
-    src_md = ("daily/_v20_vol_layer_daily.md" if freq == "daily" else
-              "monthly/_v20_vol_layer_monthly.md")
+    src_md = {"daily": "daily/_v20_vol_layer_daily.md",
+              "weekly": "weekly/_v20_vol_layer_weekly.md",
+              "monthly": "monthly/_v20_vol_layer_monthly.md"}[freq]
     L = [
         f"# V20 口径 · {m['label']}总榜前五（信号加权）vs 全标的等权恒持",
         "",
@@ -267,13 +283,15 @@ def run(freq="daily", here=None):
     with io.open(out_md, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
 
-    _plot(idx[start:], m_top["nav"], m_bh["nav"], m, len(codes), out_png)
+    _plot(idx[start:], m_top["nav"], m_bh["nav"], m, len(codes), out_png,
+          m_top, m_bh, avg_expo)
     print(f"[v20_{freq}_top5] pool={len(codes)} {str(idx[start])[:10]}~{str(idx[-1])[:10]} · "
           f"{len(picks)} 次调仓 · 前五 {_pct(m_top['ann'])}/{_num(m_top['sharpe'])} vs "
           f"基准 {_pct(m_bh['ann'])}/{_num(m_bh['sharpe'])} → {out_md}, {out_png}")
 
 
-def _plot(idx, nav_top, nav_bh, meta, n_pool, out_png):
+def _plot(idx, nav_top, nav_bh, meta, n_pool, out_png,
+          m_top=None, m_bh=None, avg_expo=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -289,6 +307,33 @@ def _plot(idx, nav_top, nav_bh, meta, n_pool, out_png):
     ax.set_ylabel("净值（起点 = 1）", fontsize=9.5)
     ax.grid(ls="--", lw=0.5, alpha=0.3)
     ax.legend(fontsize=9.0, frameon=False, loc="upper left")
+    if m_top is not None and m_bh is not None:
+        # 右上角指标对照表：年化 / 最大回撤 / 夏普 / 平均权益仓位 / Calmar
+        tbl = ax.table(
+            cellText=[
+                ["前五信号加权", _pct(m_top["ann"]), _pct(m_top["mdd"]),
+                 _num(m_top["sharpe"]), _pct(avg_expo), _num(m_top["calmar"])],
+                ["全标的等权恒持", _pct(m_bh["ann"]), _pct(m_bh["mdd"]),
+                 _num(m_bh["sharpe"]), "100%", _num(m_bh["calmar"])],
+            ],
+            colLabels=["组合", "年化", "最大回撤", "夏普", "平均仓位", "Calmar"],
+            colWidths=[0.30, 0.14, 0.17, 0.12, 0.15, 0.12],
+            cellLoc="center", bbox=[0.585, 0.05, 0.40, 0.23], loc="lower right",
+        )
+        tbl.auto_set_font_size(False)
+        tbl.set_fontsize(8.0)
+        for (r, c), cell in tbl.get_celld().items():
+            cell.set_edgecolor("#d8dee5")
+            cell.set_linewidth(0.6)
+            if r == 0:
+                cell.set_facecolor("#efe9f6")
+                cell.get_text().set_color("#3a2a52")
+                cell.get_text().set_weight("bold")
+            else:
+                cell.set_facecolor("#ffffff" if r == 1 else "#f7f7f7")
+                cell.get_text().set_color("#1b2b3a")
+                if c == 0:
+                    cell.get_text().set_weight("bold")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     fig.text(0.012, 0.014,

@@ -33,11 +33,12 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))  # rule_full/weekly
-_RULE = os.path.dirname(_HERE)                      # rule_full
+_HERE = os.path.dirname(os.path.abspath(__file__))  # rule_full/weekly/research
+_WEEKLY = os.path.dirname(_HERE)                    # rule_full/weekly
+_RULE = os.path.dirname(_WEEKLY)                    # rule_full
 _RES = os.path.dirname(_RULE)                       # research
 _DAILY = os.path.join(_RULE, "daily")               # rule_full/daily
-for _p in (_HERE, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
+for _p in (_HERE, _WEEKLY, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -49,6 +50,7 @@ import _rule_compare as RC  # noqa: E402
 from _frozen_load_index import CUTOFF, index_load  # noqa: E402
 from _rule_plot import build_curves  # noqa: E402
 from _daily_ops import SHARPE_MIN, TOP_N, _has_vol_layer  # noqa: E402
+import _plot_compare as PC  # noqa: E402
 
 OUT_MD = os.path.join(_HERE, "_weekly_rank_signal.md")
 OUT_PNG = os.path.join(_HERE, "_weekly_rank_signal.png")
@@ -142,7 +144,9 @@ def _run(idx, codes, pos, pool, rank_panel, weight_panel, ret):
         w.iloc[i + 1:j + 1, cols] = [float(weight_panel.iloc[i][c]) / TOP_N for c in top]
         picks.append((idx[i], top, [float(weight_panel.iloc[i][c]) for c in top]))
     r = (w * ret).sum(axis=1) + (1.0 - w.sum(axis=1)) * CASH_D
-    return _metrics(r.iloc[start:]), picks, start, r.iloc[start:]
+    mm = _metrics(r.iloc[start:])
+    mm["expo"] = float(w.sum(axis=1).iloc[start:].mean())
+    return mm, picks, start, r.iloc[start:]
 
 
 def _freq(picks, idx, windows):
@@ -284,7 +288,7 @@ def main():
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
 
-    _plot(idx[start:], m_today["nav"], m_total["nav"], m_vol["nav"], m_bh["nav"])
+    _plot(idx[start:], m_today, m_total, m_vol, m_bh)
     print(f"[weekly_rank_signal] {str(idx[start])[:10]}~{str(idx[-1])[:10]} · "
           f"今日 {_pct(m_today['ann'])}/{_num(m_today['sharpe'])} | "
           f"总仓位 {_pct(m_total['ann'])}/{_num(m_total['sharpe'])} | "
@@ -292,17 +296,17 @@ def main():
           f"前五重合(今日vs总) {_pct(jac_today_total,0)} → {OUT_MD}")
 
 
-def _plot(idx, nav_a, nav_b, nav_c, nav_bh):
+def _plot(idx, m_today, m_total, m_vol, m_bh):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
-    fig, ax = plt.subplots(figsize=(12.5, 6.4))
-    ax.plot(idx, nav_a.to_numpy(), color="#7b52ab", lw=1.9, label="按今日仓位选前五")
-    ax.plot(idx, nav_b.to_numpy(), color="#2b7bba", lw=1.5, ls="--", label="按总仓位选前五（原口径）")
-    ax.plot(idx, nav_c.to_numpy(), color="#e08a2e", lw=1.5, ls="-.", label="按波动层选前五")
-    ax.plot(idx, nav_bh.to_numpy(), color="#8a8a8a", lw=1.3, ls=":", label="全标的等权恒持（基准）")
+    fig, ax = plt.subplots(figsize=(15.0, 6.4))
+    ax.plot(idx, m_today["nav"].to_numpy(), color="#7b52ab", lw=1.9, label="按今日仓位选前五")
+    ax.plot(idx, m_total["nav"].to_numpy(), color="#2b7bba", lw=1.5, ls="--", label="按总仓位选前五（原口径）")
+    ax.plot(idx, m_vol["nav"].to_numpy(), color="#e08a2e", lw=1.5, ls="-.", label="按波动层选前五")
+    ax.plot(idx, m_bh["nav"].to_numpy(), color="#8a8a8a", lw=1.3, ls=":", label="全标的等权恒持（基准）")
     ax.axhline(1.0, color="#cccccc", lw=0.8, ls=":")
     ax.set_title(f"选股信号解耦：今日仓位 vs 总仓位 vs 波动层排序（收益口径相同 · 行情截至 {CUTOFF}）\n"
                  "权重均按总仓位 · 夏普≥0.60 筛选 · 起点归 1 · 含前视偏差，非样本外",
@@ -316,7 +320,10 @@ def _plot(idx, nav_a, nav_b, nav_c, nav_bh):
              "口径：今日仓位=最优组合策略仓位（不含波动层）；波动层仓位=波动层叠加基准；"
              "总仓位=含层或今日×波动层；权重均按总仓位；模拟结果，非投资建议。",
              fontsize=8.0, color="#5b6b7a")
-    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    m_bh["expo"] = 1.0
+    rows = [("按今日仓位选前五", m_today), ("按波动层选前五", m_vol),
+            ("按总仓位选前五（原）", m_total), ("全标的等权恒持（基准）", m_bh)]
+    PC.dress(fig, ax, rows, note="暴露 = 逐日组合仓位均值（Σw）；空仓 1.40% 货基；含前视偏差，非样本外")
     fig.savefig(OUT_PNG, dpi=125, facecolor="white")
     plt.close(fig)
 

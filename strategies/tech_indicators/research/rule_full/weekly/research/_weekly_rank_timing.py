@@ -28,11 +28,12 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-_HERE = os.path.dirname(os.path.abspath(__file__))  # rule_full/weekly
-_RULE = os.path.dirname(_HERE)                      # rule_full
+_HERE = os.path.dirname(os.path.abspath(__file__))  # rule_full/weekly/research
+_WEEKLY = os.path.dirname(_HERE)                    # rule_full/weekly
+_RULE = os.path.dirname(_WEEKLY)                    # rule_full
 _RES = os.path.dirname(_RULE)                       # research
 _DAILY = os.path.join(_RULE, "daily")               # rule_full/daily
-for _p in (_HERE, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
+for _p in (_HERE, _WEEKLY, _DAILY, _RULE, _RES, os.path.dirname(_RES)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -40,6 +41,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from _frozen_load_index import CUTOFF  # noqa: E402
+import _plot_compare as PC  # noqa: E402
 from _weekly_rank_signal import (  # noqa: E402
     WARMUP, CASH_D, TOP_N,
     _panel, _metrics, _pct, _num, _yearly,
@@ -72,7 +74,9 @@ def _run(idx, codes, pos, pool, hc, total, ret, wd, rank=None):
         picks.append((idx[i], top, [float(total.iloc[i][c]) for c in top]))
     r = (w * ret).sum(axis=1) + (1.0 - w.sum(axis=1)) * CASH_D
     start = rebal[0] + LAG
-    return _metrics(r.iloc[start:]), picks, start, r.iloc[start:]
+    mm = _metrics(r.iloc[start:])
+    mm["expo"] = float(w.sum(axis=1).iloc[start:].mean())
+    return mm, picks, start, r.iloc[start:]
 
 
 def main():
@@ -186,14 +190,14 @@ def main():
 
     with open(OUT_MD, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
-    _plot(idx[base[2]:], results)
+    _plot(idx[base[2]:], results, m_bh)
     print(f"[weekly_rank_timing] T+2 收益 · "
           + " | ".join(f"{nm} {_pct(results[wd][0]['ann'])}/{_num(results[wd][0]['sharpe'])}"
                        for wd, nm in DAYS)
           + f" → {OUT_MD}")
 
 
-def _plot(_idx, results):
+def _plot(_idx, results, m_bh):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -202,7 +206,7 @@ def _plot(_idx, results):
     colors = {5: ("#7b52ab", 2.1, "-"), 4: ("#2b7bba", 1.8, "--"),
               3: ("#e08a2e", 1.4, "-."), 2: ("#3a9d5d", 1.3, ":"),
               1: ("#c0504d", 1.3, "-")}
-    fig, ax = plt.subplots(figsize=(12.5, 6.4))
+    fig, ax = plt.subplots(figsize=(15.0, 6.4))
     for wd, nm in [(5, "周五"), (4, "周四"), (3, "周三"), (2, "周二"), (1, "周一")]:
         c, lw, ls = colors[wd]
         nav = results[wd][0]["nav"]
@@ -220,7 +224,10 @@ def _plot(_idx, results):
              "口径：选股按今日仓位、权重按总仓位；每周末 T 日决策→T+1 成交→T+2 收益；"
              "空仓货基 1.40%；模拟结果，非投资建议。",
              fontsize=8.0, color="#5b6b7a")
-    fig.tight_layout(rect=(0.0, 0.045, 1.0, 1.0))
+    m_bh["expo"] = 1.0
+    rows = [(f"{nm}调仓" + (" ★" if wd == 4 else ""), results[wd][0])
+            for wd, nm in DAYS] + [("全标的等权恒持（基准）", m_bh)]
+    PC.dress(fig, ax, rows, note="暴露 = 逐日组合仓位均值（Σw）；空仓 1.40% 货基；含前视偏差，非样本外")
     fig.savefig(OUT_PNG, dpi=125, facecolor="white")
     plt.close(fig)
 

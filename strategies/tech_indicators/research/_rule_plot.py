@@ -13,7 +13,7 @@
 非 ETF 实盘口径。四条曲线的逐日仓位由同一批 _sig9 信号 + _rule_compare 的 step/7日FIFO 执行层重算，
 与阶段一、二完全同尺；组合项按 JSONL 的 candidate + components 重建。
 
-产物（相对 rule_full 目录 charts/）：_curves_{code}_{行业}.png、_curves_grid.png；
+产物（相对 rule_full/daily 目录 charts/）：_curves_{code}_{行业}.png、_curves_grid.png；
 并在 rule_full/_rule_full.md 末尾追加「## 阶段三 · 四策略同尺图」一节。
 
 用法：由 rule_full/_rule_full.py 在 main() 末尾调用；也可单独 python _rule_plot.py。
@@ -344,7 +344,7 @@ def plot_grid(items, out_png, ncol=4):
 def plot_stage3(s1, s2, ind, lk, names, append_md=True):
     """给 rule_full 补阶段三：每标的单图 + 总览网格（仅开波动层口径）。"""
     rule_dir = os.path.join(_HERE, "rule_full")
-    chart_dir = os.path.join(rule_dir, "charts")
+    chart_dir = os.path.join(rule_dir, "daily", "charts")
     meta = {x["code"]: x for x in S._pool.rows()}
     name_of = names or S.names(meta)
     theme_of = {c: meta.get(c, {}).get("theme", "") or name_of.get(c, c) for c in meta}
@@ -368,9 +368,9 @@ def plot_stage3(s1, s2, ind, lk, names, append_md=True):
     if append_md:
         md = os.path.join(rule_dir, "_rule_full.md")
         L = ["", "## 阶段三 · 四策略同尺图", ""]
-        L.append(f"![四策略同尺净值总图](charts/{gname})")
+        L.append(f"![四策略同尺净值总图](daily/charts/{gname})")
         L.append("")
-        L.append(f"> 开波动层口径总图 `charts/{gname}`；每标的单图 `charts/_curves_<代码>_<行业>.png`。"
+        L.append(f"> 开波动层口径总图 `daily/charts/{gname}`；每标的单图 `daily/charts/_curves_<代码>_<行业>.png`。"
                  "四条曲线与阶段一、二同尺同源，起点归 1。"
                  "**指数口径**：行情与信号取对应行业指数（价格指数，不含分红）；灰线=指数买入持有基准。")
         L.append("")

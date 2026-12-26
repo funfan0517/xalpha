@@ -185,7 +185,30 @@ python strategies/tech_indicators/v20_vol_layer/daily/_v20_daily_top5.py
 
 产物：`daily/_v20_daily_top5.{md,png}`（日频档；日度总榜前五对应板块5 卡片）。
 
-### 3.1 每月操作（月末定仓）
+### 3.1 每周操作（周末定仓）
+
+```powershell
+python strategies/tech_indicators/v20_vol_layer/weekly/_weekly_scan.py            # 先刷新（两路）
+python strategies/tech_indicators/v20_vol_layer/weekly/_weekly_scan.py --no-refresh  # 离线用缓存
+```
+
+产物：`weekly/_v20_vol_layer_weekly.{md,json}`；口径与 `backtest/_v20_vol_layer_bt.md`
+§2.1「周末定仓」完全一致（`TRIGGER="week"` + `TV_BY_LEG_WEEK` 52 只全表，11 只由
+`research/probe_tv_grid_week_halfmonth/` 按 §11 扫档替换、41 只沿用基准对；无日频死区、
+不做周中加减仓），每周最后一个交易日（ISO 周）收盘决策 → 次一交易日收盘成交；
+报告含「总榜前五」、三类各前五、本周目标操作、周末档回测对照。本周未走完时末根目标为
+按最新收盘的预演，实际周末收盘需重跑确认。不上板、不进每日调度。
+
+周末档总榜前五净值图（复用 `daily/_v20_daily_top5.py::run("weekly", ...)`，
+固定 28 只 ETF 池、周末定仓档）：
+
+```powershell
+python strategies/tech_indicators/v20_vol_layer/weekly/_v20_weekly_top5.py
+```
+
+产物：`weekly/_v20_weekly_top5.{md,png}`。
+
+### 3.2 每月操作（月末定仓）
 
 ```powershell
 python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py            # 先刷新（两路）
@@ -234,6 +257,8 @@ python strategies/tech_indicators/v20_vol_layer/vol_layer.py                    
 python strategies/tech_indicators/v20_vol_layer/backtest.py                         # 逐标的回测 + 5 断言
 python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py                # 每日（刷新两路）
 python strategies/tech_indicators/v20_vol_layer/daily/_daily_scan.py --no-refresh   # 每日（离线）
+python strategies/tech_indicators/v20_vol_layer/weekly/_weekly_scan.py              # 每周（周末定仓，刷新两路）
+python strategies/tech_indicators/v20_vol_layer/weekly/_weekly_scan.py --no-refresh # 每周（离线）
 python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py            # 每月（月末定仓，刷新两路）
 python strategies/tech_indicators/v20_vol_layer/monthly/_monthly_scan.py --no-refresh  # 每月（离线）
 python strategies/tech_indicators/v20_vol_layer/data.py --refresh                   # 刷新两路行情库

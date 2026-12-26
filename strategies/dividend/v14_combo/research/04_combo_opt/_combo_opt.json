@@ -420410,6 +420410,242 @@
    }
   }
  },
+ "family_top10": [
+  "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80",
+  "T_amt_chg+dd[geo][gate+xs1]",
+  "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20",
+  "dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20",
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20",
+  "dy_chg+amt_chg+dd+spread_chg[geo]",
+  "dy_chg+amt_chg+rsi6[min]",
+  "dy_chg+amt_chg+dd[geo]",
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]",
+  "dy_chg+amt_chg+rsi6+spread_chg[min]"
+ ],
+ "defense_detail": {
+  "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80": {
+   "kind": "ensemble_blend",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dd"
+   ],
+   "k": 2,
+   "n_valid": 3,
+   "exposure": 0.691866746679593,
+   "timing": 0.6665305884376934,
+   "d_sharpe": 0.6892679956282404,
+   "p95": 0.5807498872290076,
+   "oos": 1.025445466439022,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 7.654948570019041,
+   "mdd_gain": 4.095064930489707,
+   "pass": true,
+   "fails": []
+  },
+  "T_amt_chg+dd[geo][gate+xs1]": {
+   "kind": "rule_gate_xs",
+   "factors": [
+    "amt_chg",
+    "dd"
+   ],
+   "k": 2,
+   "n_valid": 3,
+   "exposure": 0.7242415287628053,
+   "timing": 0.6644377094199126,
+   "d_sharpe": 0.6852113329424686,
+   "p95": 0.5807498872290076,
+   "oos": 1.1310047157846652,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 9.005827312333563,
+   "mdd_gain": 3.008367176389093,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20": {
+   "kind": "k3_ensemble_blend",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dd",
+    "pb"
+   ],
+   "k": 3,
+   "n_valid": 3,
+   "exposure": 0.3215814750563514,
+   "timing": 0.6019441302236798,
+   "d_sharpe": 0.6472915076204873,
+   "p95": 0.5092787517480087,
+   "oos": 0.7276818216821139,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 2.0438456054514997,
+   "mdd_gain": 8.096567069967623,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20": {
+   "kind": "k4_ensemble_blend",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dd",
+    "spread_chg",
+    "pb",
+    "pos52"
+   ],
+   "k": 4,
+   "n_valid": 3,
+   "exposure": 0.33239795174666203,
+   "timing": 0.592034436106534,
+   "d_sharpe": 0.6366968105022784,
+   "p95": 0.49053274003958,
+   "oos": 0.7946388243666022,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 2.104741631069654,
+   "mdd_gain": 7.732455333865507,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20": {
+   "kind": "k5_ensemble_blend",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dev250",
+    "rsi6",
+    "spread_chg",
+    "pb"
+   ],
+   "k": 5,
+   "n_valid": 3,
+   "exposure": 0.4671594928106906,
+   "timing": 0.5998338552786402,
+   "d_sharpe": 0.6361759435721016,
+   "p95": 0.48772124046000215,
+   "oos": 0.705474642608593,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 3.4151015421776343,
+   "mdd_gain": 4.934064738666259,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dd+spread_chg[geo]": {
+   "kind": "k4_geo",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dd",
+    "spread_chg"
+   ],
+   "k": 4,
+   "n_valid": 3,
+   "exposure": 0.24262513075377823,
+   "timing": 0.5738291798792222,
+   "d_sharpe": 0.6243088629261223,
+   "p95": 0.49053274003958,
+   "oos": 0.9001754594194867,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 1.1613064557395087,
+   "mdd_gain": 8.29140829814382,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+rsi6[min]": {
+   "kind": "k3_min",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "rsi6"
+   ],
+   "k": 3,
+   "n_valid": 3,
+   "exposure": 0.44361561409433753,
+   "timing": 0.5832752311621529,
+   "d_sharpe": 0.6211008870614684,
+   "p95": 0.5092787517480087,
+   "oos": 0.705196052643357,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 1.558593111441856,
+   "mdd_gain": 6.887662036805897,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dd[geo]": {
+   "kind": "k3_geo",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dd"
+   ],
+   "k": 3,
+   "n_valid": 3,
+   "exposure": 0.23419709598749985,
+   "timing": 0.5681548304481147,
+   "d_sharpe": 0.6192237101616289,
+   "p95": 0.5092787517480087,
+   "oos": 0.8925945520218553,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 0.9660295084847151,
+   "mdd_gain": 8.646423639689598,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]": {
+   "kind": "k5_geo",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "dev250",
+    "rsi6",
+    "spread_chg"
+   ],
+   "k": 5,
+   "n_valid": 3,
+   "exposure": 0.41030870407482894,
+   "timing": 0.5716899053645542,
+   "d_sharpe": 0.6114960428174562,
+   "p95": 0.48772124046000215,
+   "oos": 0.7857294007994954,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 2.2435667018234775,
+   "mdd_gain": 5.096118400963937,
+   "pass": true,
+   "fails": []
+  },
+  "dy_chg+amt_chg+rsi6+spread_chg[min]": {
+   "kind": "k4_min",
+   "factors": [
+    "dy_chg",
+    "amt_chg",
+    "rsi6",
+    "spread_chg"
+   ],
+   "k": 4,
+   "n_valid": 3,
+   "exposure": 0.4315194754024541,
+   "timing": 0.5525570844509021,
+   "d_sharpe": 0.5911285973211732,
+   "p95": 0.49053274003958,
+   "oos": 0.705196052643357,
+   "anchor_oos": 0.3132255657961211,
+   "excess_cagr": 1.1757964626385384,
+   "mdd_gain": 6.887662036805897,
+   "pass": true,
+   "fails": []
+  }
+ },
+ "defense_pass": [
+  "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80",
+  "T_amt_chg+dd[geo][gate+xs1]",
+  "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20",
+  "dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20",
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20",
+  "dy_chg+amt_chg+dd+spread_chg[geo]",
+  "dy_chg+amt_chg+rsi6[min]",
+  "dy_chg+amt_chg+dd[geo]",
+  "dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]",
+  "dy_chg+amt_chg+rsi6+spread_chg[min]"
+ ],
  "stage_scope": {
   "stage2": "2因子仓位聚合 + 温度分位闸/连续闸/跨层集成（下游口径不变）",
   "stage3_5": "3/4/5因子仓位聚合+温度分位闸/连续闸/跨层集成研究，不进第5~7步与每日信号"

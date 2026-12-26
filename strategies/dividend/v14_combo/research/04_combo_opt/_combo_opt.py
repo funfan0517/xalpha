@@ -497,11 +497,8 @@ def _soft_arr(Q: pd.DataFrame, tau: float) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ 组合机制候选生成
-def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tuple[dict, dict]:
-    """返回 (cands, results)：cands[label] = 机制元信息 + coef_fn，results[label] = 三样本聚合。
-
-    所有机制都是「组合层」操作，不触碰任何单因子的校准窗 / 换算公式 / 仓位表。
-    """
+def build_cands(pool: list[str], anchor: str = ANCHOR) -> dict[str, dict]:
+    """仅构造机制候选及其 coef_fn（不跑回测），供第 5 步精确复算任意机制族。"""
     cands: dict[str, dict] = {}
 
     def add(label: str, kind: str, factors: tuple, coef_fn) -> None:
@@ -570,8 +567,14 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
         _tcache[key] = (v, out)
         return out
 
-    _ref_temps = _rule_temps(next(iter(samples.values())))
-    for tlab, (fs, _q) in _ref_temps.items():
+    # 温度标签 → 因子集合（与 _rule_temps 的键顺序完全一致，无需依赖 samples）
+    ref_tlabs = [(f"T_{f}", (f,)) for f in pool]
+    for f, g in itertools.combinations(pool, 2):
+        ref_tlabs.append((f"T_{f}+{g}[geo]", (f, g)))
+    for k in K_FACTOR_STAGES:
+        for fs in itertools.combinations(pool, k):
+            ref_tlabs.append((f"T_{'+'.join(fs)}[geo]", fs))
+    for tlab, fs in ref_tlabs:
         nk = len(fs)
         pre = f"k{nk}_" if nk >= 3 else ""
 
@@ -594,7 +597,7 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
             add(f"{tlab}[gate+xs{kr}]", f"{pre}rule_gate_xs", fs, gx_fn)
 
     # 连续分位闸 + 软横截面族：同全部温度 × 连续闸 / softmax
-    for tlab, (fs, _q) in _ref_temps.items():
+    for tlab, fs in ref_tlabs:
         nk = len(fs)
         pre = f"k{nk}_" if nk >= 3 else ""
 
@@ -610,6 +613,29 @@ def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tu
                 g = _cgate_arr(Q.mean(axis=1), *_qgate_thr(Q.mean(axis=1)))
                 return _soft_arr(Q, tau) * g[:, None]
             add(f"{tlab}[cgate+soft{tau:.0f}]", f"{pre}cgate_soft", fs, csoft_fn)
+    return cands
+
+
+def coef_fn_of(label: str, base_cands: dict[str, dict]):
+    """按标签还原任意候选（含「A×B@λ」跨层集成）的 coef_fn，供第 5 步精确复算。"""
+    if "×" in label and "@" in label:
+        pl, rest = label.split("×", 1)
+        tl, lam = rest.rsplit("@", 1)
+        w = float(lam)
+        pf, tf = base_cands[pl]["coef_fn"], base_cands[tl]["coef_fn"]
+        return lambda v: (1.0 - w) * pf(v) + w * tf(v)
+    return base_cands[label]["coef_fn"]
+
+
+def build_mechanisms(samples: dict, pool: list[str], anchor: str = ANCHOR) -> tuple[dict, dict]:
+    """返回 (cands, results)：cands[label] = 机制元信息 + coef_fn，results[label] = 三样本聚合。
+
+    所有机制都是「组合层」操作，不触碰任何单因子的校准窗 / 换算公式 / 仓位表。
+    """
+    cands = build_cands(pool, anchor)
+
+    def add(label: str, kind: str, factors: tuple, coef_fn) -> None:
+        cands[label] = dict(label=label, kind=kind, factors=factors, coef_fn=coef_fn)
 
     results = {}
     for lab, c in cands.items():
@@ -677,7 +703,10 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  ens_frontier: list[dict] | None = None,
                  ens_corr: dict | None = None,
                  k_stats: dict | None = None,
-                 wf_by_k: dict | None = None) -> str:
+                 wf_by_k: dict | None = None,
+                 family_top10: list[str] | None = None,
+                 defense_detail: dict | None = None,
+                 defense_pass: list[str] | None = None) -> str:
     L = ["# V14 · 流程第 4 步（重启）：单因子口径冻结后的组合层机制研究", ""]
     L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
              "`strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py`。")
@@ -1153,12 +1182,35 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  "全样本最优含明显选择偏差，须以 §8.4 逐阶段样本外与 §9 判定为准；"
                  "阶段三~五仅作组合规模与机制研究，不进第 5~7 步与每日信号。")
 
-    L += ["", "## 7. 最优候选逐样本明细（阶段二）", ""]
-    L.append("以下为阶段二全样本排序 Top 3、锚定 `dev250`、最强单因子与生产锚定对照的同窗对比：")
-    L.append("")
+    L += ["", "## 7. 最优候选逐样本明细（2~5 因子 · 每机制族最优 Top 10）", ""]
     best_single = max((k for k in cands if cands[k]["kind"] == "single"),
                       key=lambda k: results[k]["agg"]["d_sharpe"])
-    comp_labs = [x["label"] for x in top[:3]] + [f"S_{ANCHOR}", best_single, f"P_{ANCHOR}"]
+    if family_top10:
+        _n_fam = sum(len((k_stats or {}).get(str(k), {}).get("families", {})) for k in (2, 3, 4, 5))
+        L.append(f"筛选口径：在 2/3/4/5 因子全部组合层配置中按 `kind` 细分机制族（共 {_n_fam} 个），"
+                 "**每个机制族只取全样本最优 1 个**（`_rank_key`：§11 通过数 → ΔSharpe → 年化超额），"
+                 "再按同一排序取前 10；下表先列汇总，随后列 Top 10 与锚定 "
+                 f"`S_{ANCHOR}`、最强单因子、生产锚定对照的逐样本明细。")
+        L.append("")
+        L.append(_md_table(
+            ["排名", "配置", "机制族", "因子数", "ΔSharpe", "择时差", "年化超额",
+             "回撤改善", "仓位", "§11", "路径"],
+            [[i, lab, cands[lab]["kind"], len(cands[lab]["factors"]),
+              _fmt(results[lab]["agg"]["d_sharpe"], 3, True),
+              _fmt(results[lab]["agg"]["timing"], 3, True),
+              _fmt(results[lab]["agg"]["excess_cagr"], 2, True) + "pp",
+              _fmt(results[lab]["agg"]["mdd_gain"], 2, True) + "pp",
+              f"{results[lab]['agg']['exposure']*100:.0f}%",
+              f"{results[lab]['agg']['n_valid']}/3", results[lab]["agg"]["paths"]]
+             for i, lab in enumerate(family_top10, 1)]))
+        L.append("")
+        L.append("**逐样本明细**：")
+        L.append("")
+        comp_labs = list(family_top10) + [f"S_{ANCHOR}", best_single, f"P_{ANCHOR}"]
+    else:
+        L.append("以下为阶段二全样本排序 Top 3、锚定 `dev250`、最强单因子与生产锚定对照的同窗对比：")
+        L.append("")
+        comp_labs = [x["label"] for x in top[:3]] + [f"S_{ANCHOR}", best_single, f"P_{ANCHOR}"]
     rows = []
     for lab in comp_labs:
         a = results[lab]
@@ -1243,6 +1295,29 @@ def build_report(raw: dict, screen: list[dict], core: list[str], ext: list[str],
                  + " / ".join(f"{k}因子 {_wf_ex[k]:+.2f}pp" for k in (2, 3, 4, 5))
                  + "；锚定 `dev250` " + f"{t_anc:+.3f}。"
                  "全样本最优含选择偏差，逐阶段最优配置见 §3~§5 与 §6。")
+    if defense_detail:
+        L += ["", "### 8.5 通过过拟合防线的策略（§7 Top 10 逐条判定）", ""]
+        L.append("五道判据（先定型，再看结果）：①§11 3/3；②平均仓位 ≥20%；③择时差 >0"
+                 "（同平均仓位恒定基准，排除纯降仓）；④ΔSharpe 超过同阶段 k 多重比较 P95"
+                 "（§8.1 / §6 口径，跨层集成按所属阶段统计）；⑤70/30 样本外测试段平均 ΔSharpe 高于锚定 "
+                 f"`S_{ANCHOR}`（三样本各自前 70% 训练 / 后 30% 测试，测试段不参与选型）。"
+                 "通过者由 `_combo_opt.json::defense_pass` 传给第 5 步做四道防线复核；"
+                 "按 AGENTS.md §9 / §11 不自动切换生产口径。")
+        L.append("")
+        L.append(_md_table(
+            ["配置", "机制族", "§11", "仓位", "择时差", "ΔSharpe", "同阶段P95",
+             "测试ΔSharpe", "锚定测试", "判定"],
+            [[lab, d["kind"], f"{d['n_valid']}/3", f"{d['exposure']*100:.0f}%",
+              _fmt(d["timing"], 3, True), _fmt(d["d_sharpe"], 3, True),
+              _fmt(d["p95"], 3, True), _fmt(d["oos"], 3, True),
+              _fmt(d["anchor_oos"], 3, True),
+              "通过" if d["pass"] else "未通过：" + "、".join(d["fails"])]
+             for lab, d in defense_detail.items()]))
+        L.append("")
+        L.append("**通过名单**："
+                 + ("、".join(f"`{x}`" for x in defense_pass) if defense_pass else "无")
+                 + "。以上策略作为第 5 步四道过拟合防线（逐年滚动 / 邻域扰动 / "
+                 "置换与随机配对 / 同仓位恒定对照）的复核输入。")
     L += ["", "## 9. 结论与纪律", ""]
     a = results[f"S_{ANCHOR}"]["agg"]
     p = results[f"P_{ANCHOR}"]["agg"]
@@ -1601,13 +1676,64 @@ def main():
             wf_by_k.setdefault(str(k), {})[name] = _wf_entry(
                 max(sk, key=sk.get), k_stats[str(k)]["best"])
 
+    # §7 每机制族最优 Top 10（2~5 因子全部组合层配置，按 kind 分组，每族只取最优 1 个）
+    combo_labs = [lab for lab, c in cands.items() if c["kind"] not in ("single", "prod_anchor")]
+    fam_best = {}
+    for lab in combo_labs:
+        kind = cands[lab]["kind"]
+        if kind not in fam_best or _rank_key(results[lab]["agg"]) > _rank_key(results[fam_best[kind]]["agg"]):
+            fam_best[kind] = lab
+    family_top10 = sorted(fam_best.values(),
+                          key=lambda lab: _rank_key(results[lab]["agg"]), reverse=True)[:10]
+
+    # §8.5 过拟合防线：§11 3/3 + 仓位≥20% + 择时差>0 + ΔSharpe>同k P95 + 70/30 测试胜锚定
+    oos_cache = {}
+    for name, v in samples.items():
+        cut = int(round(v["n"] * WF_TRAIN))
+        if cut < 12 or v["n"] - cut < 6:
+            continue
+        oos_cache[name] = dict(R=v["R"].iloc[cut:],
+                               T={f: d.iloc[cut:] for f, d in v["T"].items()},
+                               codes=v["codes"])
+    anchor_oos = float(np.mean([
+        eval_coef(te["R"], cands[f"S_{ANCHOR}"]["coef_fn"](te), te["codes"])["d_sharpe"]
+        for te in oos_cache.values()]))
+    defense_detail = {}
+    for lab in family_top10:
+        a = results[lab]["agg"]
+        kind = cands[lab]["kind"]
+        k = int(kind[1]) if kind.startswith("k") and kind[1].isdigit() else 2
+        p95 = float(k_stats[str(k)]["mc"]["pair_p95"])
+        oos = float(np.mean([
+            eval_coef(te["R"], cands[lab]["coef_fn"](te), te["codes"])["d_sharpe"]
+            for te in oos_cache.values()]))
+        fails = []
+        if a["n_valid"] != 3:
+            fails.append("§11非3/3")
+        if a["exposure"] < EXPO_FLOOR:
+            fails.append("仓位<20%")
+        if a["timing"] <= 0:
+            fails.append("择时差≤0")
+        if a["d_sharpe"] <= p95:
+            fails.append("未超同k P95")
+        if oos <= anchor_oos:
+            fails.append("样本外未胜锚定")
+        defense_detail[lab] = dict(
+            kind=cands[lab]["kind"], factors=list(cands[lab]["factors"]), k=k,
+            n_valid=a["n_valid"], exposure=a["exposure"], timing=a["timing"],
+            d_sharpe=a["d_sharpe"], p95=p95, oos=oos, anchor_oos=anchor_oos,
+            excess_cagr=a["excess_cagr"], mdd_gain=a["mdd_gain"],
+            **{"pass": len(fails) == 0, "fails": fails})
+    defense_pass = [lab for lab, d in defense_detail.items() if d["pass"]]
+
     os.makedirs(_HERE, exist_ok=True)
     with open(os.path.join(_HERE, "_combo_opt.md"), "w",
               encoding="utf-8", newline="\n") as fh:
         fh.write(build_report(raw, screen, core, ext, pool, dims, samples, corr,
                               cands, results, fam_sum, mc, wf, top, causal_top, top_single,
                               rule_stats, gate_thr, rule_top, cgate_stats,
-                              ens_stats, ens_frontier, ens_corr, k_stats, wf_by_k))
+                              ens_stats, ens_frontier, ens_corr, k_stats, wf_by_k,
+                              family_top10, defense_detail, defense_pass))
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
                premise="第3步结论：单因子策略无改进空间；第4步冻结第2步最佳三件套，只做组合层机制研究",
                calib_source="research/02_per_factor_table/_per_factor_table.json::best",
@@ -1636,6 +1762,8 @@ def main():
                top=[dict(label=x["label"], kind=cands[x["label"]]["kind"],
                          factors=list(x["cand"]["factors"]), agg=x["agg"]) for x in top],
                causal_top=causal_top, walkforward=wf,
+               family_top10=family_top10, defense_detail=defense_detail,
+               defense_pass=defense_pass,
                stage_scope=dict(
                    stage2="2因子仓位聚合 + 温度分位闸/连续闸/跨层集成（下游口径不变）",
                    stage3_5="3/4/5因子仓位聚合+温度分位闸/连续闸/跨层集成研究，不进第5~7步与每日信号"),
@@ -1657,6 +1785,9 @@ def main():
     for name, d in wf.items():
         print(f"  WF {name[:6]}: picked={d['picked']} test dS={d['test']['d_sharpe']:+.3f} "
               f"vs anchor {d['anchor']['d_sharpe']:+.3f}")
+    print(f"  §7 每机制族最优 Top 10（{len(fam_best)} 族）: " + "、".join(family_top10))
+    print(f"  §8.5 过拟合防线通过（{len(defense_pass)}/{len(family_top10)}）: "
+          + ("、".join(defense_pass) or "无"))
 
 
 if __name__ == "__main__":

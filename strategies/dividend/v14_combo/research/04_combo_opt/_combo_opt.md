@@ -554,21 +554,57 @@
 
 **横向结论**：2→5 因子的平均 ΔSharpe 依次为 +0.228 / +0.230 / +0.229 / +0.233（非单调），最高 ΔSharpe 依次为 +0.689 / +0.647 / +0.637 / +0.636（非单调）；逐阶段 70/30 训练段选中组合的测试段平均 ΔSharpe 依次为 +0.513 / +0.440 / +0.430 / +0.387。配置数随因子数迅速扩张（594 → 1137 → 1683 → 1683），全样本最优含明显选择偏差，须以 §8.4 逐阶段样本外与 §9 判定为准；阶段三~五仅作组合规模与机制研究，不进第 5~7 步与每日信号。
 
-## 7. 最优候选逐样本明细（阶段二）
+## 7. 最优候选逐样本明细（2~5 因子 · 每机制族最优 Top 10）
 
-以下为阶段二全样本排序 Top 3、锚定 `dev250`、最强单因子与生产锚定对照的同窗对比：
+筛选口径：在 2/3/4/5 因子全部组合层配置中按 `kind` 细分机制族（共 40 个），**每个机制族只取全样本最优 1 个**（`_rank_key`：§11 通过数 → ΔSharpe → 年化超额），再按同一排序取前 10；下表先列汇总，随后列 Top 10 与锚定 `S_dev250`、最强单因子、生产锚定对照的逐样本明细。
+
+| 排名 | 配置 | 机制族 | 因子数 | ΔSharpe | 择时差 | 年化超额 | 回撤改善 | 仓位 | §11 | 路径 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80 | ensemble_blend | 3 | +0.689 | +0.667 | +7.65pp | +4.10pp | 69% | 3/3 | A+B/A/A |
+| 2 | T_amt_chg+dd[geo][gate+xs1] | rule_gate_xs | 2 | +0.685 | +0.664 | +9.01pp | +3.01pp | 72% | 3/3 | A+B/A/A |
+| 3 | dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20 | k3_ensemble_blend | 4 | +0.647 | +0.602 | +2.04pp | +8.10pp | 32% | 3/3 | A+B/A+B/A+B |
+| 4 | dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20 | k4_ensemble_blend | 6 | +0.637 | +0.592 | +2.10pp | +7.73pp | 33% | 3/3 | A+B/A+B/A+B |
+| 5 | dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20 | k5_ensemble_blend | 6 | +0.636 | +0.600 | +3.42pp | +4.93pp | 47% | 3/3 | A+B/A/A |
+| 6 | dy_chg+amt_chg+dd+spread_chg[geo] | k4_geo | 4 | +0.624 | +0.574 | +1.16pp | +8.29pp | 24% | 3/3 | A+B/A+B/A+B |
+| 7 | dy_chg+amt_chg+rsi6[min] | k3_min | 3 | +0.621 | +0.583 | +1.56pp | +6.89pp | 44% | 3/3 | A+B/A+B/A+B |
+| 8 | dy_chg+amt_chg+dd[geo] | k3_geo | 3 | +0.619 | +0.568 | +0.97pp | +8.65pp | 23% | 3/3 | A+B/A+B/A+B |
+| 9 | dy_chg+amt_chg+dev250+rsi6+spread_chg[geo] | k5_geo | 5 | +0.611 | +0.572 | +2.24pp | +5.10pp | 41% | 3/3 | A+B/A/A+B |
+| 10 | dy_chg+amt_chg+rsi6+spread_chg[min] | k4_min | 4 | +0.591 | +0.553 | +1.18pp | +6.89pp | 43% | 3/3 | A+B/A+B/A+B |
+
+**逐样本明细**：
 
 | 配置 | 样本 | 年化 | 回撤 | ΔSharpe | 择时差 | 年化超额 | 仓位 | §11 |
 |---|---|---|---|---|---|---|---|---|
-| dy_chg+amt_chg[geo] | A股4指数（合成收益） | 12.30% | -8.6% | +0.594 | +0.558 | +2.13pp | 48% | A+B |
-| dy_chg+amt_chg[geo] | 含港股5指数（合成收益） | 10.94% | -12.8% | +0.413 | +0.384 | +1.10pp | 56% | A |
-| dy_chg+amt_chg[geo] | 7只基金净值 | 10.52% | -4.5% | +0.585 | +0.557 | +3.17pp | 65% | A+B |
-| dy_chg+amt_chg[min] | A股4指数（合成收益） | 10.74% | -7.0% | +0.565 | +0.525 | +0.57pp | 41% | A+B |
-| dy_chg+amt_chg[min] | 含港股5指数（合成收益） | 9.73% | -10.5% | +0.427 | +0.394 | -0.12pp | 49% | A |
-| dy_chg+amt_chg[min] | 7只基金净值 | 10.19% | -4.0% | +0.585 | +0.555 | +2.84pp | 61% | A+B |
-| amt_chg+dd[geo] | A股4指数（合成收益） | 11.20% | -6.8% | +0.522 | +0.481 | +1.02pp | 38% | A+B |
-| amt_chg+dd[geo] | 含港股5指数（合成收益） | 10.94% | -8.4% | +0.444 | +0.400 | +1.09pp | 32% | A+B |
-| amt_chg+dd[geo] | 7只基金净值 | 8.81% | -3.1% | +0.597 | +0.546 | +1.46pp | 26% | B |
+| dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80 | A股4指数（合成收益） | 14.35% | -7.0% | +0.541 | +0.517 | +4.18pp | 66% | A+B |
+| dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80 | 含港股5指数（合成收益） | 17.82% | -13.9% | +0.528 | +0.507 | +7.98pp | 68% | A |
+| dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80 | 7只基金净值 | 18.15% | -6.0% | +0.998 | +0.975 | +10.81pp | 73% | A |
+| T_amt_chg+dd[geo][gate+xs1] | A股4指数（合成收益） | 14.81% | -8.7% | +0.494 | +0.472 | +4.64pp | 71% | A+B |
+| T_amt_chg+dd[geo][gate+xs1] | 含港股5指数（合成收益） | 19.50% | -14.6% | +0.523 | +0.504 | +9.65pp | 72% | A |
+| T_amt_chg+dd[geo][gate+xs1] | 7只基金净值 | 20.08% | -6.9% | +1.039 | +1.017 | +12.73pp | 75% | A |
+| dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20 | A股4指数（合成收益） | 11.99% | -4.2% | +0.687 | +0.641 | +1.82pp | 31% | A+B |
+| dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20 | 含港股5指数（合成收益） | 10.31% | -7.8% | +0.482 | +0.438 | +0.46pp | 32% | A+B |
+| dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20 | 7只基金净值 | 11.21% | -3.0% | +0.773 | +0.727 | +3.86pp | 33% | A+B |
+| dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20 | A股4指数（合成收益） | 11.66% | -4.7% | +0.639 | +0.594 | +1.49pp | 31% | A+B |
+| dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20 | 含港股5指数（合成收益） | 10.75% | -8.4% | +0.468 | +0.424 | +0.90pp | 34% | A+B |
+| dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20 | 7只基金净值 | 11.27% | -2.9% | +0.803 | +0.758 | +3.92pp | 35% | A+B |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20 | A股4指数（合成收益） | 12.82% | -8.1% | +0.671 | +0.632 | +2.65pp | 42% | A+B |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20 | 含港股5指数（合成收益） | 12.23% | -11.3% | +0.447 | +0.412 | +2.38pp | 47% | A |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20 | 7只基金净值 | 12.56% | -4.9% | +0.791 | +0.755 | +5.21pp | 51% | A |
+| dy_chg+amt_chg+dd+spread_chg[geo] | A股4指数（合成收益） | 11.28% | -3.8% | +0.695 | +0.646 | +1.11pp | 24% | A+B |
+| dy_chg+amt_chg+dd+spread_chg[geo] | 含港股5指数（合成收益） | 10.29% | -8.3% | +0.486 | +0.438 | +0.44pp | 26% | A+B |
+| dy_chg+amt_chg+dd+spread_chg[geo] | 7只基金净值 | 9.28% | -2.1% | +0.691 | +0.638 | +1.93pp | 23% | A+B |
+| dy_chg+amt_chg+rsi6[min] | A股4指数（合成收益） | 10.85% | -6.5% | +0.639 | +0.597 | +0.68pp | 36% | A+B |
+| dy_chg+amt_chg+rsi6[min] | 含港股5指数（合成收益） | 10.05% | -9.0% | +0.494 | +0.457 | +0.20pp | 43% | A+B |
+| dy_chg+amt_chg+rsi6[min] | 7只基金净值 | 11.15% | -3.0% | +0.730 | +0.696 | +3.80pp | 55% | A+B |
+| dy_chg+amt_chg+dd[geo] | A股4指数（合成收益） | 11.24% | -3.4% | +0.693 | +0.643 | +1.06pp | 24% | A+B |
+| dy_chg+amt_chg+dd[geo] | 含港股5指数（合成收益） | 9.96% | -7.7% | +0.489 | +0.440 | +0.11pp | 25% | A+B |
+| dy_chg+amt_chg+dd[geo] | 7只基金净值 | 9.07% | -2.1% | +0.676 | +0.622 | +1.72pp | 21% | A+B |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo] | A股4指数（合成收益） | 12.35% | -8.5% | +0.677 | +0.635 | +2.18pp | 37% | A+B |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo] | 含港股5指数（合成收益） | 11.14% | -12.3% | +0.443 | +0.405 | +1.30pp | 42% | A |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo] | 7只基金净值 | 10.60% | -3.2% | +0.715 | +0.676 | +3.25pp | 44% | A+B |
+| dy_chg+amt_chg+rsi6+spread_chg[min] | A股4指数（合成收益） | 9.81% | -6.5% | +0.554 | +0.510 | -0.36pp | 33% | A+B |
+| dy_chg+amt_chg+rsi6+spread_chg[min] | 含港股5指数（合成收益） | 9.93% | -9.0% | +0.490 | +0.452 | +0.08pp | 42% | A+B |
+| dy_chg+amt_chg+rsi6+spread_chg[min] | 7只基金净值 | 11.15% | -3.0% | +0.730 | +0.696 | +3.80pp | 55% | A+B |
 | S_dev250 | A股4指数（合成收益） | 11.51% | -8.6% | +0.393 | +0.357 | +1.34pp | 47% | A+B |
 | S_dev250 | 含港股5指数（合成收益） | 11.04% | -10.6% | +0.331 | +0.293 | +1.19pp | 43% | A |
 | S_dev250 | 7只基金净值 | 9.02% | -6.0% | +0.283 | +0.242 | +1.68pp | 42% | — |
@@ -632,6 +668,25 @@
 | 5 因子 | 7只基金净值 | T_pb+dy_chg+amt_chg+dd+mom12[geo][gate+xs1] | +0.727 | +0.699 | +12.72pp | +0.569 | +1.023 |
 
 各阶段三样本测试段平均 ΔSharpe 2因子 +0.513 / 3因子 +0.440 / 4因子 +0.430 / 5因子 +0.387；平均年化超额 2因子 +4.96pp / 3因子 +4.59pp / 4因子 +5.19pp / 5因子 +4.07pp；锚定 `dev250` +0.313。全样本最优含选择偏差，逐阶段最优配置见 §3~§5 与 §6。
+
+### 8.5 通过过拟合防线的策略（§7 Top 10 逐条判定）
+
+五道判据（先定型，再看结果）：①§11 3/3；②平均仓位 ≥20%；③择时差 >0（同平均仓位恒定基准，排除纯降仓）；④ΔSharpe 超过同阶段 k 多重比较 P95（§8.1 / §6 口径，跨层集成按所属阶段统计）；⑤70/30 样本外测试段平均 ΔSharpe 高于锚定 `S_dev250`（三样本各自前 70% 训练 / 后 30% 测试，测试段不参与选型）。通过者由 `_combo_opt.json::defense_pass` 传给第 5 步做四道防线复核；按 AGENTS.md §9 / §11 不自动切换生产口径。
+
+| 配置 | 机制族 | §11 | 仓位 | 择时差 | ΔSharpe | 同阶段P95 | 测试ΔSharpe | 锚定测试 | 判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80 | ensemble_blend | 3/3 | 69% | +0.667 | +0.689 | +0.581 | +1.025 | +0.313 | 通过 |
+| T_amt_chg+dd[geo][gate+xs1] | rule_gate_xs | 3/3 | 72% | +0.664 | +0.685 | +0.581 | +1.131 | +0.313 | 通过 |
+| dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20 | k3_ensemble_blend | 3/3 | 32% | +0.602 | +0.647 | +0.509 | +0.728 | +0.313 | 通过 |
+| dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20 | k4_ensemble_blend | 3/3 | 33% | +0.592 | +0.637 | +0.491 | +0.795 | +0.313 | 通过 |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20 | k5_ensemble_blend | 3/3 | 47% | +0.600 | +0.636 | +0.488 | +0.705 | +0.313 | 通过 |
+| dy_chg+amt_chg+dd+spread_chg[geo] | k4_geo | 3/3 | 24% | +0.574 | +0.624 | +0.491 | +0.900 | +0.313 | 通过 |
+| dy_chg+amt_chg+rsi6[min] | k3_min | 3/3 | 44% | +0.583 | +0.621 | +0.509 | +0.705 | +0.313 | 通过 |
+| dy_chg+amt_chg+dd[geo] | k3_geo | 3/3 | 23% | +0.568 | +0.619 | +0.509 | +0.893 | +0.313 | 通过 |
+| dy_chg+amt_chg+dev250+rsi6+spread_chg[geo] | k5_geo | 3/3 | 41% | +0.572 | +0.611 | +0.488 | +0.786 | +0.313 | 通过 |
+| dy_chg+amt_chg+rsi6+spread_chg[min] | k4_min | 3/3 | 43% | +0.553 | +0.591 | +0.491 | +0.705 | +0.313 | 通过 |
+
+**通过名单**：`dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80`、`T_amt_chg+dd[geo][gate+xs1]`、`dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20`、`dy_chg+amt_chg+dd+spread_chg[geo]×T_pb+dy_chg+amt_chg+pos52[geo][cgate+soft2]@0.20`、`dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]×T_pb+dy_chg+amt_chg+dev250+spread_chg[geo][gate+xs1]@0.20`、`dy_chg+amt_chg+dd+spread_chg[geo]`、`dy_chg+amt_chg+rsi6[min]`、`dy_chg+amt_chg+dd[geo]`、`dy_chg+amt_chg+dev250+rsi6+spread_chg[geo]`、`dy_chg+amt_chg+rsi6+spread_chg[min]`。以上策略作为第 5 步四道过拟合防线（逐年滚动 / 邻域扰动 / 置换与随机配对 / 同仓位恒定对照）的复核输入。
 
 ## 9. 结论与纪律
 

@@ -24,9 +24,9 @@
     {
       "no": 4,
       "key": "dividend",
-      "title": "稳健红利 · V4 RSI14 择时 + V9 估值温度",
-      "desc": "每日双输出：V4（5 只池，板块 RSI14 均值 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只等权 —— 负责底仓进退节奏）+ V9（6 只池，五因子估值温度 —— 只出逐只档位、作加减仓额度参考，不调仓位）。",
-      "note": "V4 月末收盘确认、下月生效，月中为预览；V9 每日更新温度与看板，但只是「贵不贵」体检表、不是择时/选品信号。V0 打分已退出每日流程，产物保留可手动重跑。"
+      "title": "稳健红利 · V4 RSI14 择时 + V14 逐标的最优策略仓位",
+      "desc": "每日双输出：V4（10 只池，板块 RSI14 均值 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只等权 —— 负责底仓进退节奏）+ V14（7 类红利标的按第 6 步「收益 + 三段稳定性」综合分选出的稳健最适配策略给出逐标的仓位）。",
+      "note": "**2026-12-26 用户明确要求**：以 `strategies/dividend/v14_combo/` 的每日操作替换板块4 原 V9 估值温度卡片；V9 撤出看板与每日调度、产物保留可手动查看。V4 月末收盘确认、下月生效，月中为预览；V14 为静态缓存快照（非当日实时信号），`gate+xs1` / `@0.80` / `@0.20` 按单标的独立运行口径，7 行仓位不可直接相加当组合权重。V0 打分已退出每日流程，产物保留可手动重跑。"
     },
     {
       "no": 5,
@@ -761,10 +761,10 @@
         "runner": "run_daily_dividend.ps1",
         "signal_md": "data/digest/board4/_div_board4_picks.md",
         "signal_json": "data/digest/board4/_div_board4_positions.json",
-        "v9_signal_md": "strategies/dividend/v9_temp5/daily/_v9_signal.md",
-        "v9_signal_json": "strategies/dividend/v9_temp5/daily/_v9_signal.json",
+        "v14_signal_md": "strategies/dividend/v14_combo/daily/_v14_daily_signal.md",
+        "v14_signal_json": "strategies/dividend/v14_combo/daily/_v14_daily_signal.json",
         "v9_html": "strategies/dividend/v9_temp5/daily/_v9_temp.html",
-        "cursor": "2026-10-26 每日操作 = V4 RSI14 择时(5 只专用池); 2026-10-30 起 V9 五因子温度一并纳入每日操作(daily_digest 卡片同显 V4 择时 + V9 温度); V0 打分仅保留产物、不再每日跑",
+        "cursor": "2026-10-26 每日操作 = V4 RSI14 择时(5 只专用池); 2026-10-30 起 V9 五因子温度一并纳入; 2026-12-26 用户要求以 V14 逐标的最优策略仓位替换板块4 V9 卡片; V0 打分仅保留产物、不再每日跑",
         "v0_legacy": {
           "rank_md": "strategies/dividend/v0_rank/daily/_dividend_rank.md",
           "rank_json": "strategies/dividend/v0_rank/daily/_dividend_rank.json",
@@ -795,37 +795,41 @@
     },
     "dividend_v9": {
       "name": "红利 V9 · 五因子估值温度（体检表 · 不调仓位）",
-      "source_methodology": "strategies/dividend/v9_temp5/rule.py（参数权威源）+ RULES.md · 2026-10-30 并入每日操作，与 V4 分卡展示",
-      "universe": {
-        "pool": "6 只有 etf.run 等权真实 PE/PB 的标的（见 v9_temp5/rule.py::FUNDS）",
-        "note": "与 V4 的 5 只择时池只是部分重合: 008163 只在 V4(标普系列三源皆无估值), 007467/561580 只在 V9(V4 单标的 RSI 择时落选)"
-      },
-      "rules": [
-        "五因子温度 = 利差 35% + PE 20% + PB 16% + 年线乖离 15% + 价格位置 14%, 各取近 2 年分位",
-        "档位: 危险 ≥85 大幅减仓 / 过热 ≥75 分批减仓 / 偏热 ≥65 可部分止盈 / 中性偏热 ≥55 不再新增 / 中性 ≥40 持有 / 偏冷 ≥20 可分批加仓 / 冰点 <20",
-        "只输出逐只档位与加/减仓额度参考, 不输出仓位倍率、不做横截面选品(回测: top2 Calmar 0.72 vs 基准 1.03, 时间维度分位减仓无增量)"
-      ],
-      "thresholds": {
-        "authoritative": "strategies/dividend/v9_temp5/rule.py::BANDS / ::W",
-        "window_days": 730,
-        "min_obs": 300,
-        "bands": "85/75/65/55/40/20",
-        "xs_enabled": false,
-        "time_enabled": false
-      },
+      "source_methodology": "strategies/dividend/v9_temp5/rule.py（参数权威源）+ RULES.md",
       "daily": {
-        "enabled": true,
-        "enabled_note": "2026-11-19 已在看板（规则生效前上板，追认历史状态）；新增策略上板必须经用户明确同意",
+        "enabled": false,
+        "enabled_note": "2026-12-26 用户要求以 V14 每日操作替换板块4 的 V9 卡片：撤出看板与每日调度，V9 脚本与产物保留可手动查看（strategies/dividend/v9_temp5/daily/）",
         "block": "dividend",
         "codes": [],
         "runner": "",
-        "runner_note": "不单列 runner: 本变种是 dividend runner 的第 2 步(写在 run_daily_dividend.ps1 里)。调度权归出卡的 dividend 卡, run_daily_all 按 runner 去重只跑一次",
-        "signal_md": "data/digest/board4/_div_board4_picks.md",
-        "signal_json": "data/digest/board4/_div_board4_positions.json",
-        "dashboard": "strategies/dividend/v9_temp5/daily/_v9_temp.html",
+        "dashboard": "strategies/dividend/v9_temp5/daily/_v9_temp.html"
+      },
+      "note": "2026-10-30 起与 V4 分卡展示；2026-12-26 按用户要求由 `dividend_v14` 替换，产物原样保留。",
+      "pipeline_mode": "rotation"
+    },
+    "dividend_v14": {
+      "name": "红利 V14 · 逐标的最优策略仓位",
+      "source_methodology": "strategies/dividend/v14_combo/rule.py（参数权威源）+ RULES.md · 步骤 4 前三单因子 + 步骤 5 前三组合因子 → 步骤 6 收益+三段稳定性综合分 → 步骤 7 逐标的仓位",
+      "universe": {
+        "pool": "7 类红利标的（000922 / H30269 / 930955 / 000824 / 000825 / 931468 / 930914，见 v14_combo/rule.py::CODES）"
+      },
+      "rules": [
+        "第 6 步：每类标的在 6 个候选策略上按 §11 三段（前30/中30/后40）算分段总夏普，综合分 = 0.30×全样本总夏普 + 0.35×三段夺冠率 + 0.20×三段为正率 + 0.15×分段离散度(取负)，稳定性权重 0.70",
+        "第 7 步：按各标的稳健最适配策略最新月末仓位系数给出目标仓位，Δ = 最新 − 上一观测月末，±0.05 判加仓/减仓/维持",
+        "横截面类策略（gate+xs1 / @0.80 / @0.20）按单标的独立运行口径，7 行仓位不可直接相加当组合权重"
+      ],
+      "daily": {
+        "enabled": true,
+        "enabled_note": "2026-12-26 用户明确要求（原话：将这个v14的每日操作替换掉每日操作看板中板块4的V9卡片）",
+        "block": "dividend",
+        "codes": [],
+        "runner": "",
+        "runner_note": "不单列 runner: 本卡是 dividend runner 的第 2 步(写在 run_daily_dividend.ps1 里)，静态缓存快照、不联网刷新；调度权归出卡的 dividend 卡, run_daily_all 按 runner 去重只跑一次",
+        "signal_md": "strategies/dividend/v14_combo/daily/_v14_daily_signal.md",
+        "signal_json": "strategies/dividend/v14_combo/daily/_v14_daily_signal.json",
         "automation": "(未创建, 随 dividend 定时任务)"
       },
-      "note": "**2026-10-30 起与 V4 分卡展示**: 此前 V9 的 6 行挤在 V4 卡片里(用 `V9·` 前缀区分), 读起来像同一张表的两段; 分卡后 V4 只讲「仓位怎么摆」, V9 只讲「贵不贵、额度给谁」。**定位差别**: V4 是择时(月末 RSI 档位), V9 是估值体温计(每日档位), 两者不互相替代。",
+      "note": "2026-12-26 起替换板块4 原 V9 卡片。V14 为静态缓存快照（非当日实时信号），随 `run_daily_dividend.ps1` 第 2 步重算；`data/digest/board4/_div_board4_positions.json` 的 `dividend_v14` 条目供看板渲染。",
       "pipeline_mode": "rotation"
     },
     "growth_div_rotation": {

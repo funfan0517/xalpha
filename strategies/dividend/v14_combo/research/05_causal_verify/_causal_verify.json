@@ -384,6 +384,11 @@
    }
   }
  },
+ "top3_combo": [
+  "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80",
+  "T_amt_chg+dd[geo][gate+xs1]",
+  "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20"
+ ],
  "permutation": {
   "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80": {
    "shifted": "dy_chg",

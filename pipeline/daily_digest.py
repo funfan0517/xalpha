@@ -370,64 +370,76 @@ def parse_dividend(_cfg):
     )
 
 
-def parse_dividend_v9(_cfg):
-    """V9 五因子估值温度：6 只有估值标的的逐只档位 + † 副表 4 只价格温度（都不调仓位）。"""
-    _it, d = _div_board4_item("dividend_v9")
-    funds = sorted(d.get("funds") or [], key=lambda f: -(float(f.get("temp") or 0)))
-    rows, hot, cold = [], [], []
-    for f in funds:
-        temp = float(f.get("temp") or 0)
-        band = f.get("band") or "—"
-        if band in ("危险", "过热", "偏热"):
-            act, hot = "sell", hot + [f.get("code")]
-        elif band in ("冰点", "偏冷"):
-            act, cold = "buy", cold + [f.get("code")]
+def parse_dividend_v14(_cfg):
+    """V14 逐标的最优策略仓位：与 `_v14_daily_signal.md` §1 同 13 列，按最新目标仓位降序。"""
+    _it, d = _div_board4_item("dividend_v14")
+    # 2026-12-26 用户要求：看板与第 7 步信号表一致，按最新目标仓位降序（rank 保留第 6 步适配排名）
+    recs = sorted(d.get("rows") or [],
+                  key=lambda r: (-float(r.get("best_m") or 0), r.get("rank") or 999))
+    act_cls = {"加仓": "buy", "减仓": "sell"}
+    rows, nb, ns, nh, poss = [], 0, 0, 0, []
+    for r in recs:
+        act = act_cls.get(r.get("action"), "hold")
+        if act == "buy":
+            nb += 1
+        elif act == "sell":
+            ns += 1
         else:
-            act = "hold"
-        rows.append(_row(f.get("code"), f.get("name"), act, band,
-                         f"温度 {temp:.1f} · {f.get('action', '')} · "
-                         f"{f.get('index_name') or f.get('index', '')}"))
-
-    # † 副表（2026-11-24 用户要求）：无等权 PE/PB 的 4 只只算价格温度，
-    # 空一行后**单独按温度排序**；不参与板块温度、偏热/偏冷计数与排名。
-    sides = sorted(d.get("side") or [], key=lambda s: -(float(s.get("temp") or 0)))
-    if sides:
-        rows.append({"sep": True, "c": "", "n": "", "act": "none", "a": "", "d": ""})
-        for s in sides:
-            temp = float(s.get("temp") or 0)
-            src = ("中证指数官网" if s.get("price_src") == "csi"
-                   else f"{s.get('proxy')} 代理" + ("（回退）" if s.get("used_fallback") else ""))
-            rows.append(_row(
-                s.get("code"), f"{s.get('name')} †", "none", f"价格温度 {temp:.1f}",
-                f"仅价格维度（无估值） · 年线乖离 {float(s.get('dev') or 0):+.2f}% · "
-                f"位置 {float(s.get('pos') or 0):.1f} · {src}",
-            ))
-
-    bt, bp = d.get("board_temp"), d.get("board_pct")
-    tone = "sell" if len(hot) > len(cold) else ("buy" if len(cold) > len(hot) else "hold")
-    badge = f"板块温度 {float(bt):.1f}" if bt is not None else "—"
+            nh += 1
+        pos = float(r.get("best_m") or 0)
+        prev = float(r.get("best_prev") or 0)
+        poss.append(pos)
+        delta = float(r.get("delta") or 0) * 100
+        tr = r.get("best_top_rate")
+        rank = f"{r.get('rank')}" + (" ★" if r.get("selected") else "")
+        score = f"{float(r.get('best_score') or 0):.3f}" if r.get("best_score") is not None else "—"
+        top = f"{tr * 3:.0f}/3" if tr is not None else "—"
+        gate = r.get("gate_state") or "—"
+        detail = (f"稳健分 {score} · 三段夺冠 {top} · 最适配 `{r.get('best_lab')}`"
+                  f" · {r.get('band')}（{r.get('focus')} {float(r.get('t_focus') or 0):.1f}）"
+                  f" · Δ {delta:+.1f}pp" + (f" · 闸 {gate}" if gate != "—" else ""))
+        rows.append(_row(
+            r.get("code"), r.get("short"), act, f"{pos * 100:.1f}%", detail,
+            cells=[{"v": rank, "cls": "c"},
+                   {"v": f"{r.get('code')} {r.get('short')}", "cls": "n"},
+                   {"v": f"`{r.get('best_lab')}`", "cls": "opt"},
+                   {"v": r.get("source") or "—", "cls": "d"},
+                   {"v": score, "cls": "num opt"},
+                   {"v": top, "cls": "num opt"},
+                   {"v": f"{float(r.get('t_focus') or 0):.1f}", "cls": "num"},
+                   {"v": r.get("band") or "—", "cls": "d"},
+                   {"v": gate, "cls": "d"},
+                   {"v": f"{pos * 100:.1f}%", "cls": "num"},
+                   {"v": f"{prev * 100:.1f}%", "cls": "num"},
+                   {"v": f"{delta:+.1f}pp",
+                    "cls": "num" + (f" {act}" if act in ("buy", "sell") else "")},
+                   {"v": r.get("action") or "维持", "cls": f"a {act}"}]))
+    mean_pos = sum(poss) / len(poss) * 100 if poss else 0.0
+    tone = "buy" if nb > ns else ("sell" if ns > nb else "hold")
+    badge = f"加 {nb} / 减 {ns}"
     return _entry(
-        "dividend_v9", "红利 V9 · 五因子估值温度", d.get("as_of"), badge, tone,
-        f"{len(funds)} 只有估值标的 · 板块温度 {badge}"
-        + (f"（自身分位 {float(bp) * 100:.0f}%）" if bp is not None else "")
-        + f" · 偏热 {len(hot)} / 偏冷 {len(cold)}"
-        + (f" · † 价格温度另列 {len(sides)} 只（单独排序、不参与排名）" if sides else "")
-        + " · 只给额度参考，不调仓位",
+        "dividend_v14", "红利 V14 · 逐标的最优策略仓位", d.get("as_of"), badge, tone,
+        f"7 类红利标的 · 平均目标仓位 {mean_pos:.0f}% · 加仓 {nb} / 减仓 {ns} / 维持 {nh}"
+        f" · 静态缓存快照（滞后 {d.get('lag_days', '—')} 天，非当日实时信号）",
         rows,
-        [["板块温度", "—" if bt is None else f"{float(bt):.1f}"],
-         ["板块自身分位", "—" if bp is None else f"{float(bp) * 100:.0f}%"],
-         ["偏热只数", str(len(hot))], ["偏冷只数", str(len(cold))]],
-        note="V9 · 五因子温度（利差 35 / PE 20 / PB 16 / 乖离 15 / 位置 14，各取近 2 年分位）："
-             "档位 危险≥85 / 过热≥75 / 偏热≥65 / 中性偏热≥55 / 中性≥40 / 偏冷≥20 / 冰点<20。"
-             "回测显示横截面选品与分位减仓均无 alpha，故**只当估值体温计用，不输出仓位倍率**；"
-             "仓位节奏看板块4 的 V4 卡。完整温度表见 strategies/dividend/v9_temp5/daily/_v9_temp.html。"
-             "† 副表（表末空一行后的 4 行）无 etf.run 等权 PE/PB，只算价格温度 = "
-             "0.5×年线乖离分位 + 0.5×价格位置分位，**与五因子温度不可比、不参与排名与计数**；"
-             "标普两只的价格用 ETF/LOF 代理（说明里的「点位」是基金价格，不是指数点位）。",
+        [["快照", str(d.get("as_of") or "—")],
+         ["滞后", f"{d.get('lag_days', '—')} 天"],
+         ["加/减", f"{nb}/{ns}"],
+         ["平均目标仓位", f"{mean_pos:.0f}%"]],
+        note="V14 · 逐标的最优策略仓位（2026-12-26 用户要求替换板块4 原 V9 卡片）："
+             "第 6 步以步骤 4 前三最优单因子策略 + 步骤 5 前三最优组合因子策略，按「收益 + 三段稳定性」"
+             "综合分（稳定性权重 0.70）为 7 类红利标的各选一个稳健最适配策略；第 7 步按该策略最新月末"
+             "仓位系数给出目标仓位，Δ = 最新 − 上一有效观测月末，±0.05 判加仓 / 减仓 / 维持。"
+             "表格与 `strategies/dividend/v14_combo/daily/_v14_daily_signal.md` §1 同 13 列、"
+             "按**最新目标仓位降序**，「排名」列为第 6 步稳健适配排名。"
+             "`gate+xs1` / `@0.80` / `@0.20` 在第 6 步按单标的独立运行口径回测，"
+             "**7 行仓位不可直接相加当作组合权重**。本卡为静态缓存快照，不联网刷新；"
+             "原 V9 五因子估值温度已撤出板块4，产物保留于 `strategies/dividend/v9_temp5/daily/`。",
         src=_rel(os.path.join(_ROOT, _DIV_BOARD4_PICKS)),
-        data=f"指数估值 + 基金净值 {d.get('as_of')}（分位窗口近 2 年）",
-        # 10 只全池（6 估值 + 4 价格）本身就不大，读数即信息：
-        # 不设 all_rows 会因行数 > 10 被默认勾选的「只看有动作」把 † 副表 4 行全筛掉（2026-11-24 踩到）。
+        data=f"静态缓存 {d.get('as_of')} · 观测月末 {'/'.join(d.get('signal_dates') or [])}",
+        cols=["排名", "标的", "稳健最适配策略", "来源", "稳健分", "三段夺冠",
+              "主因子温度", "温度带", "板块闸", "最新目标仓位", "上月末", "Δ", "操作"],
+        col_cls=["", "", "opt", "h-d", "opt", "opt", "num", "h-d", "h-d", "num", "num", "num", ""],
         all_rows=True,
     )
 
@@ -1981,7 +1993,7 @@ def parse_bond_cash_v5(_cfg):
 PARSERS = {
     "dividend": parse_dividend,
     "vol_full": parse_vol_full,
-    "dividend_v9": parse_dividend_v9,
+    "dividend_v14": parse_dividend_v14,
     "growth_div_rotation": parse_growth_div,
     "gd_v1": parse_gd_v1,
     "gd_v2": parse_gd_v2,
@@ -2322,7 +2334,7 @@ thead th{position:sticky;top:0;background:#fafbfe;z-index:1;color:var(--muted);f
 tbody td{padding:8px 14px;border-bottom:1px solid #f2f5fa;vertical-align:top}
 tbody tr:last-child td{border-bottom:none}
 tbody tr:hover{background:#fafcff}
-/* 表内分组分隔行（板块4 红利 V9 的 † 副表）：一行空白，把估值温度与价格温度分开 */
+/* 表内分组分隔行：一行空白，用于区分主表与副表 */
 tbody tr.rowsep td{padding:0;border-bottom:none;height:12px}
 tbody tr.rowsep:hover{background:none}
 td.c{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;white-space:nowrap}

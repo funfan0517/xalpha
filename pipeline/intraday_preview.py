@@ -21,7 +21,7 @@
 | 1 永久组合 | 🟡 无盘中源 | 场外累计净值（T 日盘后披露，QDII 滞后 1~2 日） |
 | 2 全期口径 | 🟡 无盘中源 | 研究产物 `_daily_positions.json`（全历史组合 + 上一收盘决策），不重算 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
-| 4 红利 V4/V9 | 🟡 无盘中源 | 场外累计净值 + 月度估值分位 |
+| 4 红利 V4/V14 | 🟡 无盘中源 | 场外累计净值 + V14 静态缓存仓位快照 |
 | 5 技术指标（最优策略日频/周频 + V20 日频/月频，四行） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（rule_full 日频/周频 + V20 日频/月频），预演不重算 |
 
 > 2026-12-16 起板块2 只有一张「每日目标仓位」卡（全期），由收盘后研究产物直接算出，
@@ -443,7 +443,7 @@ def main():
             "与旧 daily_top5 仍移出板块5。")
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
-    for key in ("permanent", "vol_legs", "dividend", "dividend_v9", "bond_cash",
+    for key in ("permanent", "vol_legs", "dividend", "dividend_v14", "bond_cash",
                 "bond_cash_v1", "bond_cash_v2", "bond_cash_v3", "bond_cash_v4",
                 "bond_cash_v5", "bond_cash_v6", "bond_cash_v7", "bond_cash_v8"):
         if key in entries:

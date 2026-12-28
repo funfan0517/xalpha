@@ -2,7 +2,7 @@
 
 > 参数权威源是 `rule.py`，本文件是文字版与对比结论。**研究产物，不进每日操作报告 / 调度**（AGENTS.md §9 / §11）。
 > 定位：以红利投资相关因子全景为纲，逐一标注能否量化为温度操作、数据是否现成、方向如何、表现怎样，供单因子策略对比优化。
-> 2026-12-23 起删除旧版组合策略（`combo.py` / `backtest.py` / `backtest/`）、每日操作与推荐策略拆解（`research/per_leg/`）旧历史；数据与因子校准、回测引擎全部内化在本目录。2026-12-24 按完整七步流程重建研究链路（顺序与 §七 运行一致）：①因子全景与时滞闸门 → ②逐因子校准口径选型（校准窗 × 换算公式 × 温度仓位表）→ ③基于②最佳口径的单因子优化方向探究 → ④优秀因子前三与两层候选池 → ⑤组合优化前三与因果复验 → ⑥反向筛选优秀红利标的 → ⑦独立每日操作执行口径（不上看板，§9）。
+> 2026-12-23 起删除旧版组合策略（`combo.py` / `backtest.py` / `backtest/`）、每日操作与推荐策略拆解（`research/per_leg/`）旧历史；数据与因子校准、回测引擎全部内化在本目录。2026-12-24 按完整七步流程重建研究链路（顺序与 §七 运行一致）：①因子全景与时滞闸门 → ②逐因子校准口径选型（校准窗 × 换算公式 × 温度仓位表）→ ③基于②最佳口径的单因子优化方向探究 → ④优秀因子前三与两层候选池 → ⑤组合优化前三与因果复验 → ⑥以步骤 4 前三最优单因子策略与步骤 5 前三最优组合因子策略反向筛选 7 类红利标的，得出每类标的最适配的策略及表现 → ⑦按各标的最优策略决定每日操作执行口径（仓位，不上看板，§9）。
 
 ## 一、红利投资相关因子概览
 
@@ -319,11 +319,11 @@ strategies/dividend/v14_combo/
     03_single_factor_opt/ 流程第 3 步：基于第 2 步最佳口径的单因子优化方向探究
     04_combo_opt/         流程第 4 步（2026-12-24 重启，2026-12-25 扩展）：单因子口径冻结于第 2 步三件套 + 因果排除 + CORE ∪ 各维度补充候选池 + 组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend、温度分布分位闸 + 横截面 gate/xs/gate+xs、连续分位闸 + 软横截面 cgate/soft/rank、仓位层 × 温度层线性集成 ensemble_blend）+ 同仓位恒定基准 / 多重比较 / 70/30 样本外
     05_causal_verify/     流程第 5 步：组合前三与单因子前三四道过拟合防线（逐年滚动 / 144 或 12 邻域 / 置换与随机配对 / 同仓位恒定对照）
-    06_target_reverse/    流程第 6 步：按优秀单因子/组合前三反向筛选 7 类红利标的（含 70/30 前后段最优策略一致性）
+    06_target_reverse/    流程第 6 步：以步骤 4 前三最优单因子策略 + 步骤 5 前三最优组合因子策略反向筛选 7 类红利标的，得出每类标的最适配的策略及表现
     v4_temp_rule/         外借机制探针：把 v4_rsi 的 70/50 板块闸 + 横截面 top2 中的 RSI14 温度替换为 V14 逐策略温度
     v4_gate_recalib/      阈值重标定检验：70/50 是 RSI14 专属刻度，换成 Q=√(T_amt_chg·T_dd) 后的分位对齐与网格平台检验
     combo_to_temp/        反向映射探针：组合仓位 m_combo → 单张总温度 T_total（linear / uniform5_mid 反查）→ V4 规则
-  daily.py       流程第 7 步：优秀标的每日操作执行口径（静态缓存快照，只写 daily/_v14_daily_signal.{md,json}，不上看板）
+  daily.py       流程第 7 步：根据各标的最优策略决定每个标的的每日操作执行口径（仓位；静态缓存快照，只写 daily/_v14_daily_signal.{md,json}，不上看板）
   daily/         独立每日信号产物（daily.enabled=false）
   RULES.md       本文件
 ```
@@ -341,7 +341,7 @@ strategies/dividend/v14_combo/
 
 基线常量 `POS_MULT_BASE` / `pos_mult_base`、`PCT_WIN_BASE` 保留在 `rule.py` 供优化前后对照；`_engine.mult("base")` 走基线、`mult("opt")` 未指定 `factor` 时走全局默认 aggr、指定 `factor` 时走 `rule.POS_MULT_BY_FACTOR` 的每因子表。前提规则「每个单因子策略一张统一的温度仓位表，策略内每个标的先按自身分位转温度再查这张表」及逐因子最佳表选型见 §3.1 / `research/02_per_factor_table/`。
 
-**七步流程（2026-12-24 口径，与 §七 运行顺序一致）**：①因子全景与发布时滞闸门（`01_factor_gate`：23 因子族 / 46 变体 + 全量宏观源 `MACRO_RELEASE_LAG` / `MACRO_SOURCE_NOTE` + `build_series` 因果对齐与 fail-fast 守门）→ ②逐因子校准口径选型（`02_per_factor_table`：校准窗 × 换算公式 × 温度仓位表联合选型，产出每个变体的最佳三件套）→ ③单因子优化方向探究（`03_single_factor_opt`：在②最佳口径基线上探究温度平滑 / 信号滞后 / 温度带迟滞 / 变化率与方向等优化方向）→ ④**重启（2026-12-24）**：第 3 步结论单因子无改进空间，冻结②全部三件套，不再做单因子后处理；候选池 = 全门槛优秀因子（CORE）全进 ∪ 各维度放宽门槛的最优因子补充（去重），单因子前三仅记录供第 6 步用（`combo_opt` §1.2/§1.3），全部搜索预算转向组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend，附同平均仓位恒定基准与多重比较 / 70/30 防线）→ ⑤组合优化与组合前三（`combo_opt` §2.3 + `causal_verify` 四道防线，防线覆盖组合前三与第 6 步单因子前三）→ ⑥按 6 个选定策略的**平均总夏普**（绝对 Sharpe，非 ΔSharpe）反向筛选优秀红利标的，并给出 70/30 前后段最优策略一致性（`target_reverse`）→ ⑦逐标的最优策略决定每日操作执行口径（`daily.py`，静态缓存快照信号，独立信号文件，按 §9 不上看板）。
+**七步流程（2026-12-24 口径，与 §七 运行顺序一致）**：①因子全景与发布时滞闸门（`01_factor_gate`：23 因子族 / 46 变体 + 全量宏观源 `MACRO_RELEASE_LAG` / `MACRO_SOURCE_NOTE` + `build_series` 因果对齐与 fail-fast 守门）→ ②逐因子校准口径选型（`02_per_factor_table`：校准窗 × 换算公式 × 温度仓位表联合选型，产出每个变体的最佳三件套）→ ③单因子优化方向探究（`03_single_factor_opt`：在②最佳口径基线上探究温度平滑 / 信号滞后 / 温度带迟滞 / 变化率与方向等优化方向）→ ④**重启（2026-12-24）**：第 3 步结论单因子无改进空间，冻结②全部三件套，不再做单因子后处理；候选池 = 全门槛优秀因子（CORE）全进 ∪ 各维度放宽门槛的最优因子补充（去重），单因子前三仅记录供第 6 步用（`combo_opt` §1.2/§1.3），全部搜索预算转向组合层机制（mean/min/max/geo、锚定 veto/blend/Tblend，附同平均仓位恒定基准与多重比较 / 70/30 防线）→ ⑤组合优化与组合前三（`combo_opt` §2.3 + `causal_verify` 四道防线，防线覆盖组合前三与第 6 步单因子前三）→ ⑥以步骤 4 选出的**前三最优单因子策略**与步骤 5 选出的**前三最优组合因子策略**反向筛选 7 类红利标的，得出每类红利标的最适配的策略及表现（`target_reverse`）→ ⑦根据各标的最优策略决定每个标的的每日操作执行口径（仓位）（`daily.py`，静态缓存快照信号，独立信号文件，按 §9 不上看板）。
 
 ## 七、运行
 
@@ -363,8 +363,8 @@ strategies/dividend/v14_combo/
 | ③ | `research/03_single_factor_opt/_single_factor_opt.py` | `_per_factor_table.json` + `_factor_gate` + `_factors` / `_engine` | `_single_factor_opt.md/.json`（基于②最佳口径的优化方向探究，研究产物） |
 | ④ | `research/04_combo_opt/_combo_opt.py` | `_per_factor_table.json`（冻结②三件套）+ `rule.py`（生产锚定对照） | `_combo_opt.md/.json`（单因子冻结 + 组合层机制 + 同仓位恒定基准 / 多重比较 / 70/30 样本外） |
 | ⑤ | `research/05_causal_verify/_causal_verify.py` | `_combo_opt.json`（含第 2 步冻结三件套 `best_calib`）+ `_per_factor_table.json` + `rule.py` | `_causal_verify.md/.json` |
-| ⑥ | `research/06_target_reverse/_target_reverse.py` | `_combo_opt.json`（同口径）+ `_per_factor_table.json` + `rule.py` | `_target_reverse.md/.json` |
-| ⑦ | `daily.py` | `_target_reverse.json` + `_combo_opt.json`（`best_calib`）+ 静态缓存 | `daily/_v14_daily_signal.md/.json`（快照口径，非当日信号） |
+| ⑥ | `research/06_target_reverse/_target_reverse.py` | `_combo_opt.json`（步骤 4 前三最优单因子策略）+ `_causal_verify.json`（步骤 5 前三最优组合因子策略）+ `_per_factor_table.json` + `rule.py` | `_target_reverse.md/.json`（7 类红利标的最适配策略及表现） |
+| ⑦ | `daily.py` | `_target_reverse.json`（各标的最优策略）+ `_combo_opt.json` / `_causal_verify.json`（对应仓位口径）+ 静态缓存 | `daily/_v14_daily_signal.md/.json`（逐标的每日操作仓位，静态缓存快照，非当日信号） |
 
 ```powershell
 python strategies/dividend/v14_combo/research/01_factor_gate/_factor_gate.py            # 第 1 步：因子全景与发布时滞闸门（重绘 _factor_gate.md/.json）
@@ -372,6 +372,6 @@ python strategies/dividend/v14_combo/research/02_per_factor_table/_per_factor_ta
 python strategies/dividend/v14_combo/research/03_single_factor_opt/_single_factor_opt.py # 第 3 步：基于第 2 步最佳口径的优化方向探究（重绘 _single_factor_opt.md/.json）
 python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py                 # 第 4 步重启：单因子口径冻结 + 组合层机制与过拟合防线（重绘 _combo_opt.md/.json）
 python strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py         # 因果候选池与单因子前三稳健性验证（重绘 _causal_verify.md/.json）
-python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py       # 第 6 步：反向筛选优秀红利标的（重绘 _target_reverse.md/.json）
-python strategies/dividend/v14_combo/daily.py                                         # 第 7 步：每日操作执行口径（快照，重绘 daily/_v14_daily_signal.md/.json）
+python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py       # 第 6 步：以步骤 4 前三单因子 + 步骤 5 前三组合因子策略反向筛选 7 类红利标的（重绘 _target_reverse.md/.json）
+python strategies/dividend/v14_combo/daily.py                                         # 第 7 步：按各标的最优策略决定每日操作仓位（快照，重绘 daily/_v14_daily_signal.md/.json）
 ```

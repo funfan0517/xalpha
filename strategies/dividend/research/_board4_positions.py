@@ -4,13 +4,13 @@
 data/digest/board4/_div_board4_picks.md 是人类维护的保留策略清单；
 本脚本按每行的「策略来源」读该策略的每日快照，解析成目录 JSON：
 data/digest/board4/_div_board4_positions.json，供 pipeline/daily_digest.py::parse_dividend
-与 parse_dividend_v9 渲染期直接读取（不重算策略，保持看板轻量），与板块1 `_board1_positions.py`、
+与 parse_dividend_v14 渲染期直接读取（不重算策略，保持看板轻量），与板块1 `_board1_positions.py`、
 板块2 `_board2_positions.py`、板块3 `_board3_positions.py`、板块5 `_board5_positions.py`、
 板块6 `_board6_positions.py` 的分工一致。
 
-板块4 自 2026-12-21 起保留两行：
+板块4 自 2026-12-26 起保留两行（用户要求以 V14 替换原 V9 卡片）：
 - 红利 V4 · RSI14 择时（dividend）：10 只池，取 RSI 最低 2 只等权；
-- 红利 V9 · 五因子估值温度（dividend_v9）：6 只估值 + 4 只 † 价格温度，只给额度参考。
+- 红利 V14 · 逐标的最优策略仓位（dividend_v14）：7 类红利标的按稳健最适配策略给仓位。
 
 用法：python strategies/dividend/research/_board4_positions.py
 产物：data/digest/board4/_div_board4_positions.json + 同表 AUTO-DATA 区块
@@ -86,7 +86,7 @@ def run(signal_path=None, out_dir=None, write_md=True):
         raise ValueError("板块4 picks 表为空，无法生成目录")
     items, warns = [], []
     for name, key, rel, note in picks:
-        if key not in ("dividend", "dividend_v9"):
+        if key not in ("dividend", "dividend_v14"):
             raise ValueError(f"未知板块4 策略 key：{key}")
         items.append(_item(name, key, rel, note, signal_path=signal_path))
 
@@ -150,38 +150,25 @@ def _render_v4(L, it, generated):
                  f"{pos.get(code, 0.0):.0%} | {dec} |")
 
 
-def _render_v9(L, it, generated):
+def _render_v14(L, it, generated):
     d = it.get("signal") or {}
-    funds = sorted(d.get("funds") or [], key=lambda f: -(float(f.get("temp") or 0)))
-    sides = sorted(d.get("side") or [], key=lambda s: -(float(s.get("temp") or 0)))
-    L.append(f"> 自动生成 {generated} · 信号日 {it.get('as_of') or '—'} · "
+    rows = sorted(d.get("rows") or [],
+                  key=lambda r: (-float(r.get("best_m") or 0), r.get("rank") or 999))
+    L.append(f"> 自动生成 {generated} · 缓存截至 {it.get('as_of') or '—'} · "
              f"数据源 `{it['data_source']}`（{it['name']}）。")
     L.append("")
     L.append(f"## 已解析信号（{it['name']}）")
     L.append("")
-    bt, bp = d.get("board_temp"), d.get("board_pct")
-    L.append(f"- 板块温度 **{'—' if bt is None else f'{float(bt):.1f}'}**"
-             + (f"（自身分位 {float(bp) * 100:.0f}%）" if bp is not None else "")
-             + f" · 有估值 {len(funds)} 只 · † 价格温度另列 {len(sides)} 只"
-             "（单独排序、不参与排名）")
+    L.append(f"- 快照口径，缓存滞后 {d.get('lag_days', '—')} 天；"
+             f"观测月末 {'、'.join(d.get('signal_dates') or [])}")
     L.append("")
-    L.append("| 代码 | 名称 | 温度 | 档位 | 说明 |")
-    L.append("|---|---|---:|---|---|")
-    for f in funds:
-        L.append(f"| {f.get('code')} | {f.get('name')} | {float(f.get('temp') or 0):.1f} | "
-                 f"{f.get('band') or '—'} | {f.get('action') or '—'} · "
-                 f"{f.get('index_name') or f.get('index') or ''} |")
-    if sides:
-        L.append("")
-        L.append("| 代码 | 名称 | 价格温度 | 年线乖离 | 位置 | 来源 |")
-        L.append("|---|---|---:|---:|---:|---|")
-        for s in sides:
-            src = ("中证指数官网" if s.get("price_src") == "csi"
-                   else f"{s.get('proxy')} 代理" + ("（回退）" if s.get("used_fallback") else ""))
-            L.append(f"| {s.get('code')} | {s.get('name')} † | "
-                     f"{float(s.get('temp') or 0):.1f} | "
-                     f"{float(s.get('dev') or 0):+.2f}% | "
-                     f"{float(s.get('pos') or 0):.1f} | {src} |")
+    L.append("| 排名 | 标的 | 稳健最适配策略 | 目标仓位 | Δ | 操作 | 温度带 |")
+    L.append("|---:|---|---|---:|---:|---|---|")
+    for r in rows:
+        L.append(f"| {r.get('rank')} | {r.get('code')} {r.get('short')} | "
+                 f"`{r.get('best_lab')}` | {float(r.get('best_m') or 0) * 100:.1f}% | "
+                 f"{float(r.get('delta') or 0) * 100:+.1f}pp | {r.get('action')} | "
+                 f"{r.get('band')} |")
 
 
 def render_md(catalog):
@@ -193,7 +180,7 @@ def render_md(catalog):
         if it.get("key") == "dividend":
             _render_v4(L, it, catalog["generated"])
         else:
-            _render_v9(L, it, catalog["generated"])
+            _render_v14(L, it, catalog["generated"])
     for w in catalog.get("warns", []):
         L.append(f"> ⚠ {w}")
     L += ["", "<!-- AUTO-DATA:END -->"]

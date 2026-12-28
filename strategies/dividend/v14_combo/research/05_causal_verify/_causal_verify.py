@@ -13,7 +13,8 @@
 全部候选与随机零分布池均来自已过发布时滞 / 因果传导闸门的因子，不含 cpi_yoy / real_dy。
 按 AGENTS.md §11 路径 A/B + 仓位 ≥20% 判定，并额外核对样本外年化超额是否胜过 dev250。
 五道防线通过后，再按 `REC_RULES` 的分层筛选规则（样本外逐年超额全正/强度、全样本择时强度、
-低仓低换手防守属性、邻域稳健性）给 10 个策略打 1~5 星并生成逐条推荐理由，写入报告 §2。
+低仓低换手防守属性、邻域稳健性）给 10 个策略打 1~5 星并生成逐条推荐理由，写入报告 §2；
+并按「星级降序 → 同星全样本 ΔSharpe 降序」明确前三最优组合因子策略，交接第 6 步。
 
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -448,9 +449,14 @@ def screen_recommend(coef_cands: dict, base_def: dict, wf_def: dict,
     return out
 
 
+def top_k_of(rec: dict, base_def: dict, n: int = 3) -> list[str]:
+    """步骤 5 前三最优组合因子策略：星级降序 → 同星全样本 ΔSharpe 降序。"""
+    return sorted(rec, key=lambda x: (-rec[x]["stars"], -base_def[x]["d_sharpe"]))[:n]
+
+
 def build_recommendation_section(rec: dict, coef_cands: dict, base_def: dict,
                                  anchor_ex: float) -> list[str]:
-    """生成 §2 筛选规则、逐策略星级与推荐理由、首选结论与证据边界。"""
+    """生成 §2 筛选规则、逐策略星级与推荐理由、前三名单、首选结论与证据边界。"""
     R = REC_RULES
     L = ["## 2. 推荐星级与筛选规则", ""]
     L.append("五道防线只是准入底线（10/10 全过），以下规则在其之上按「样本外逐年超额稳定性」"
@@ -490,7 +496,25 @@ def build_recommendation_section(rec: dict, coef_cands: dict, base_def: dict,
     L.append(_md_table(
         ["星级", "配置", "机制族", "ΔSharpe", "年化超额", "逐年超额均值/最低/负块",
          "仓位/月换手", "推荐理由"], rows))
-    L += ["", "### 2.2 首选结论与边界", ""]
+    top3 = top_k_of(rec, base_def, 3)
+    L += ["", "### 2.2 步骤 5 前三最优组合因子策略（交接第 6 步）", ""]
+    L.append("排序规则：**星级降序 → 同星按全样本 ΔSharpe 降序**（由脚本按同一阈值自动计算）。"
+             "这 3 个组合策略与步骤 4 前三最优单因子策略（`mom12` / `dd` / `dev250`，"
+             "见 `_combo_opt.json::top_single`）共同构成第 6 步反向筛选的 6 个候选策略。")
+    L.append("")
+    L.append(_md_table(
+        ["排名", "配置", "星级", "机制族", "ΔSharpe", "年化超额", "逐年测试超额", "定位"],
+        [[i, lab, "★" * rec[lab]["stars"], coef_cands[lab]["kind"],
+          _fmt(base_def[lab]["d_sharpe"], 3, True),
+          _fmt(base_def[lab]["excess_cagr"], 2, True) + "pp",
+          _fmt(rec[lab]["metrics"]["wf_ex_mean"], 2, True) + "pp",
+          ("低仓防守版" if base_def[lab]["exposure"] <= 0.35 else
+           ("低换手/浅回撤版" if "×" in lab else
+            ("简洁/高超额版" if coef_cands[lab]["kind"] == "rule_gate_xs" else "—")))]
+         for i, lab in enumerate(top3, 1)]))
+    L.append("")
+    L.append("前三名单：`" + "` · `".join(top3) + "`。")
+    L += ["", "### 2.3 首选结论与边界", ""]
     L.append("1. **首推 2 席（5★，同一核心机制的两版包装）**：`T_amt_chg+dd[geo][gate+xs1]` "
              "（仅 2 因子、年化超额 +9.01pp、置换 z=8.76，作「简洁/高超额版」）与 "
              "`dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80`"
@@ -642,6 +666,7 @@ def main():
                         for k, v in samples.items()},
                rec_rules=REC_RULES, defense_pass=list(coef_cands),
                base=base_def, recommendation=rec,
+               top3_combo=top_k_of(rec, base_def, 3),
                permutation=perm_def, neighborhood=dict(pert_def, **mech_nb),
                rolling={k: [dict(year=b["year"], fixed=b["fixed"])
                             for b in v] for k, v in wf_def.items()},

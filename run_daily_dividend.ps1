@@ -1,12 +1,12 @@
-﻿# 红利基金每日操作(V4 · RSI14 择时 + V9 · 五因子估值温度) - 双击运行
+﻿# 红利基金每日操作(V4 · RSI14 择时 + V14 · 逐标的最优策略仓位) - 双击运行
 # V4 标的池: 全池 10 只(2026-11-20 起, strategies/dividend/pool.py::TIMING_POOL_ALL)
 #  注意 「池 10 只」不等于「持 10 只」: 每期只持 RSI 最低 2 只, 其余权重 0
 #  规则: 板块 RSI14 均值 >=70 清仓 / >=50 减半 / 其余满仓; 横截面取 RSI 最低 2 只等权
 #  输出: 今日该持什么(当前生效信号) + 预览 + 下一个决策点 + 逐只最优策略(RSI择时/买入持有)
-# V9 标的池: 6 只(有 etf.run 等权真实 PE/PB 的标的)
-#  规则: 五因子估值温度(利差 35/PE 20/PB 16/乖离 15/位置 14); 只出「逐只档位 + 额度参考」, 不调仓位
+# V14 (2026-12-26 用户要求替换板块4 原 V9 卡片): 7 类红利标的按第 6 步「收益 + 三段稳定性」
+#   综合分选出的稳健最适配策略决定每日操作仓位; 静态缓存快照, 不联网/不刷新缓存
 # 2026-11-25 用户要求「和看板无关的策略不要执行」: 只跑看板要读的两份 json ——
-#   V4 daily.py（内部已调 fit 并写 _v4_fit.json）与 V9 daily.py；随后生成板块4 仓位目录。
+#   V4 daily.py（内部已调 fit 并写 _v4_fit.json）与 V14 daily.py；随后生成板块4 仓位目录。
 # 逐标的图 / dashboard HTML / 独立 fit.py 都不进看板，不再每日跑；需要时手动:
 #   python strategies\dividend\v4_rsi\chart.py
 #   python strategies\dividend\v4_rsi\dashboard.py
@@ -38,9 +38,9 @@ $rc = Invoke-Py strategies\dividend\v4_rsi\daily.py --refresh
 if ($rc -ne 0) { throw "dividend v4 signal failed (exit $rc)" }
 
 Write-Host ""
-Write-Host "[2/3] V9 five-factor valuation temperature (6-fund dividend pool)..."
-$rc = Invoke-Py strategies\dividend\v9_temp5\daily.py --refresh
-if ($rc -ne 0) { throw "dividend v9 daily failed (exit $rc)" }
+Write-Host "[2/3] V14 per-target position from stability-selected best strategy (7 dividend indexes, static cache snapshot)..."
+$rc = Invoke-Py strategies\dividend\v14_combo\daily.py
+if ($rc -ne 0) { throw "dividend v14 daily failed (exit $rc)" }
 
 Write-Host ""
 Write-Host "[3/3] 生成板块4 仓位目录 (data\digest\board4\_div_board4_positions.json)..."
@@ -51,8 +51,8 @@ Write-Host ""
 Write-Host "Done."
 Write-Host "  V4 signal: strategies\dividend\v4_rsi\daily\_v4_signal.md ; JSON: strategies\dividend\v4_rsi\daily\_v4_signal.json"
 Write-Host "  V4 fit:    strategies\dividend\v4_rsi\daily\_v4_fit.json （daily.py 内已写）"
-Write-Host "  V9 signal: strategies\dividend\v9_temp5\daily\_v9_signal.md ; JSON: strategies\dividend\v9_temp5\daily\_v9_signal.json"
+Write-Host "  V14 signal: strategies\dividend\v14_combo\daily\_v14_daily_signal.md ; JSON: strategies\dividend\v14_combo\daily\_v14_daily_signal.json"
 Write-Host "  板块4     : data\digest\board4\_div_board4_picks.md + _div_board4_positions.json"
 Write-Host "[i] V4 is a MONTH-END timing strategy: confirmed at month-end close, trade next open; intra-month output is preview only."
-Write-Host "[i] V9 is a 'valuation thermometer' (贵不贵), NOT a timing/position signal; use it for 加/减仓额度参考."
+Write-Host "[i] V14 is a STATIC CACHE SNAPSHOT (not real-time): each target's position from its stability-selected best strategy."
 Write-Host "[i] 逐标的图 / dashboard HTML / 独立 fit.py 不进看板, 手动命令见本脚本头注释."

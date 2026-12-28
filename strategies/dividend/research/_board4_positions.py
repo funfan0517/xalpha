@@ -160,15 +160,21 @@ def _render_v14(L, it, generated):
     L.append(f"## 已解析信号（{it['name']}）")
     L.append("")
     L.append(f"- 快照口径，缓存滞后 {d.get('lag_days', '—')} 天；"
-             f"观测月末 {'、'.join(d.get('signal_dates') or [])}")
+             f"观测月末 {'、'.join(d.get('signal_dates') or [])}"
+             + (f"；下次预演截至 {d.get('preview_asof')}（非确认信号）"
+                if d.get("preview_asof") else ""))
     L.append("")
-    L.append("| 排名 | 标的 | 稳健最适配策略 | 目标仓位 | Δ | 操作 | 温度带 |")
-    L.append("|---:|---|---|---:|---:|---|---|")
+    L.append("| 排名 | 标的 | 稳健最适配策略 | 目标仓位 | Δ | 操作 | 温度带 | 下次预演仓位 | 预演Δ | 下次预演动作 |")
+    L.append("|---:|---|---|---:|---:|---|---|---:|---:|---|")
     for r in rows:
+        pm = float(r.get("preview_m") if r.get("preview_m") is not None
+                   else (r.get("best_m") or 0))
+        pd = float(r.get("preview_delta") or 0) * 100
         L.append(f"| {r.get('rank')} | {r.get('code')} {r.get('short')} | "
                  f"`{r.get('best_lab')}` | {float(r.get('best_m') or 0) * 100:.1f}% | "
                  f"{float(r.get('delta') or 0) * 100:+.1f}pp | {r.get('action')} | "
-                 f"{r.get('band')} |")
+                 f"{r.get('band')} | {pm * 100:.1f}% | {pd:+.1f}pp | "
+                 f"{r.get('preview_action') or '维持'} |")
 
 
 def render_md(catalog):

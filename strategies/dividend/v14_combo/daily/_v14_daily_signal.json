@@ -1,8 +1,9 @@
 {
- "asof": "2026-12-11",
- "as_of": "2026-12-11",
+ "asof": "2026-12-24",
+ "as_of": "2026-12-24",
+ "preview_asof": "2026-12-24",
  "generated": "2026-12-28",
- "lag_days": 17,
+ "lag_days": 4,
  "snapshot": true,
  "signal_dates": [
   "2026-10-31",
@@ -48,6 +49,10 @@
    "best_prev": 1.0,
    "delta": 0.0,
    "action": "维持",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.9732050807568877,
+   "preview_delta": -0.02679491924311228,
+   "preview_action": "维持",
    "temps": {
     "pb": 51.94,
     "dy_chg": 15.64,
@@ -110,6 +115,10 @@
    "best_prev": 0.5,
    "delta": 0.5,
    "action": "加仓",
+   "preview_asof": "2026-12-24",
+   "preview_m": 1.0,
+   "preview_delta": 0.0,
+   "preview_action": "维持",
    "temps": {
     "pb": 0.0,
     "dy_chg": 15.64,
@@ -172,6 +181,10 @@
    "best_prev": 0.75,
    "delta": 0.0,
    "action": "维持",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.75,
+   "preview_delta": 0.0,
+   "preview_action": "维持",
    "temps": {
     "pb": 52.55,
     "dy_chg": 15.64,
@@ -234,6 +247,10 @@
    "best_prev": 0.7349604207872799,
    "delta": 0.0,
    "action": "维持",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.6768998281229633,
+   "preview_delta": -0.05806059266431651,
+   "preview_action": "减仓",
    "temps": {
     "pb": 8.34,
     "dy_chg": 15.64,
@@ -296,6 +313,10 @@
    "best_prev": 1.0,
    "delta": -0.5,
    "action": "减仓",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.5,
+   "preview_delta": 0.0,
+   "preview_action": "维持",
    "temps": {
     "pb": 21.45,
     "dy_chg": 52.93,
@@ -358,6 +379,10 @@
    "best_prev": 0.5,
    "delta": 0.0,
    "action": "维持",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.5,
+   "preview_delta": 0.0,
+   "preview_action": "维持",
    "temps": {
     "pb": 74.39,
     "dy_chg": 69.5,
@@ -367,7 +392,7 @@
     "rsi6": 27.18,
     "mom12": 35.0,
     "pos52": 20.0,
-    "spread_chg": 19.75
+    "spread_chg": 7.64
    },
    "prev_temps": {
     "pb": 85.48,
@@ -378,7 +403,7 @@
     "rsi6": 84.56,
     "mom12": 48.33,
     "pos52": 48.33,
-    "spread_chg": 13.98
+    "spread_chg": 1.03
    },
    "positions": {
     "mom12": 0.75,
@@ -420,6 +445,10 @@
    "best_prev": 0.1008,
    "delta": 0.0,
    "action": "维持",
+   "preview_asof": "2026-12-24",
+   "preview_m": 0.10072684823713286,
+   "preview_delta": -7.315176286713798e-05,
+   "preview_action": "维持",
    "temps": {
     "pb": 79.87,
     "dy_chg": 15.64,

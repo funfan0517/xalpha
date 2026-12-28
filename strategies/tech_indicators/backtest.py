@@ -68,7 +68,7 @@ STRAT = ["MA", "VOL", "MACD", "KDJ", "BOLL"]
 STRAT_DESC = {
     "MA": "收盘上穿 MA20(生命线) 且价 > MA60(牛熊线) 买入；收盘下穿 MA20 卖出",
     "VOL": "放量上涨买入；放量下跌或缩量上涨卖出",
-    "MACD": "DIF 上穿 DEA（金叉）买入；DIF 下穿 DEA（死叉）卖出",
+    "MACD": "DIF>0 且 DIF>DEA（零轴上金叉状态）买入；DIF<0 或 DIF<DEA 卖出",
     "KDJ": "K 上穿 D 且 K < 20（超卖）买入；K 下穿 D 且 K > 80（超买）卖出",
     "BOLL": "收盘触及/跌破下轨买入；收盘触及/升破上轨卖出",
 }

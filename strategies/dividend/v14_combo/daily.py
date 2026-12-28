@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import sys
@@ -36,6 +37,7 @@ for _p in (_HERE, os.path.join(_RES, "02_per_factor_table"),
         sys.path.insert(0, _p)
 
 import rule as R  # noqa: E402
+import _data as D  # noqa: E402
 import _combo_opt as CO  # noqa: E402
 import _target_reverse as TR  # noqa: E402
 
@@ -120,6 +122,26 @@ def main():
         hot = max(focus_pool, key=lambda f: temps[f])
         band, act_txt = R.band_of(temps[hot])
         gstate = gate_state(tmap, c, best_lab, common)
+        # 下次预演：把缓存最新已收盘行（res[c] 的 is_latest，日期 raw["asof"]）接到月末共同窗尾部，
+        # 用同一 coef_of_spec 复算「若当日即为月末」的目标仓位；仅作预演，非确认信号。
+        p = res[c]
+        last = p.index[-1]
+        preview_m, preview_delta, preview_action = best_m, 0.0, "维持"
+        if last > common[-1]:
+            ext = common.union(pd.DatetimeIndex([last])).sort_values()
+            Rdf_ext = Rdf.reindex(ext)
+            r_last = float(p.loc[last, "close"]) / float(p.loc[common[-1], "close"]) - 1.0
+            if R.BY_INDEX[c]["mkt"] == "CN":
+                # 当月未走完，股息按已过日历天数折算（与 synthetic_tr 的 dy.shift(1)/1200 同口径）
+                dy_prev = float(p.loc[common[-1], "dy"])
+                dim = calendar.monthrange(last.year, last.month)[1]
+                r_last += dy_prev / 1200.0 * last.day / dim
+            Rdf_ext.loc[last] = float(Rdf_ext.loc[common[-1]].iloc[0]) * (1.0 + r_last)
+            tm_ext = {f: pd.DataFrame({c: tmap[f][c].reindex(ext)}) for f in pool}
+            w_ext = TR.coef_of_spec(Rdf_ext[[c]], tm_ext, pool, c, spec)[:, 0]
+            preview_m = float(w_ext[-1])
+            preview_delta = preview_m - best_m
+            preview_action = _action(preview_delta)
         rows.append(dict(code=c, short=R.BY_INDEX[c]["short"], mkt=R.BY_INDEX[c]["mkt"],
                          rank=rk["rank"], selected=c in set(tr["selected"]),
                          best_lab=best_lab,
@@ -132,6 +154,8 @@ def main():
                          gate_state=gstate,
                          best_m=best_m, best_prev=best_prev, delta=delta,
                          action=_action(delta),
+                         preview_asof=str(last.date()), preview_m=preview_m,
+                         preview_delta=preview_delta, preview_action=preview_action,
                          temps={f: round(temps[f], 2) for f in pool},
                          prev_temps={f: round(prev_temps[f], 2) for f in pool},
                          positions={lab: round(float(M[lab][-1]), 4) for lab in M},
@@ -144,7 +168,7 @@ def main():
     L.append(f"> 生成 {date.today()} · 缓存截至 **{raw['asof'].date()}**"
              + f"（快照口径，缓存滞后 {lag_days} 天，非当日实时信号）· 脚本 "
              "`strategies/dividend/v14_combo/daily.py`。")
-    L.append("> 独立信号文件（按 AGENTS.md §9，`daily.enabled=false`，不进每日操作报告 / 调度）；"
+    L.append("> 2026-12-26 经用户明确要求替换每日操作看板板块4 原 V9 卡片（静态缓存快照，不联网刷新）；"
              "模拟结果，非投资建议。")
     L += ["", "## 0. 执行口径", ""]
     L.append("每只标的的「稳健最适配策略」来自 `research/06_target_reverse/_target_reverse.json`"
@@ -158,6 +182,20 @@ def main():
              "温度带操作文案取策略主因子中温度最高者（组合取最热因子）的 `rule.BANDS`。"
              "表格按**最新目标仓位降序**排列，§1 的「排名」列保留第 6 步稳健适配排名。")
     L.append("")
+    cn_last = max(raw["indexes"][c].index.max().date() for c in R.CODES
+                  if R.BY_INDEX[c]["mkt"] == "CN")
+    hk_last = max(raw["indexes"][c].index.max().date() for c in R.CODES
+                  if R.BY_INDEX[c]["mkt"] == "HK")
+    snap_dates = sorted({(D.snapshot_at(raw["snapshot"], c, raw["asof"]) or {}).get("date")
+                         for c in R.CODES} - {None})
+    L.append(f"**下次预演（2026-12-28 用户要求）**：在最近已确认月末仓位之外，把缓存最新已收盘行"
+             f"（`asof = {raw['asof'].date()}`；A 股指数至 {cn_last}、港股指数至 {hk_last}、"
+             f"官方估值快照至 {snap_dates[-1] if snap_dates else '—'}）接到共同月窗尾部，"
+             "用同一 `coef_of_spec` 复算「若该日即为月末」的目标仓位，给出 `下次预演仓位` / "
+             "`预演Δ`（相对本次确认仓位）/ `下次预演动作`（±0.05 阈值）。"
+             "**预演非确认信号**：当月尚未走完，月末收盘前因子与仓位仍会变化；每日操作脚本不联网，"
+             "需盘后手动跑 `python strategies/dividend/v14_combo/_data.py --refresh` 才会推进预演时点。")
+    L.append("")
     L.append("> **横截面策略提醒**：`gate+xs1` / `@0.80` / `@0.20` 在第 6 步是按「单标的独立运行」"
              "回测的（横截面选最冷 1 只退化为该标的自身，闸阈值按该标的自身历史前 70% 分位）；"
              "若把 7 只标的作为同一个组合同时执行，横截面选股只会落在最冷的 1 只上，"
@@ -165,13 +203,16 @@ def main():
     L += ["", "## 1. 逐标的每日操作仓位（★ 为第 6 步适配标的）", ""]
     L.append(_md_table(
         ["排名", "标的", "稳健最适配策略", "来源", "稳健分", "三段夺冠",
-         "主因子温度", "温度带", "板块闸", "最新目标仓位", "上月末", "Δ", "操作"],
+         "主因子温度", "温度带", "板块闸", "最新目标仓位", "上月末", "Δ", "操作",
+         "下次预演仓位", "预演Δ", "下次预演动作"],
         [[f"{r['rank']}" + (" ★" if r["selected"] else ""),
           f"{r['code']} {r['short']}", f"`{r['best_lab']}`", r["source"],
           _fmt(r["best_score"], 3), f"{r['best_top_rate']*3:.0f}/3",
           _fmt(r["t_focus"], 1), r["band"], r["gate_state"],
           f"{r['best_m']*100:.1f}%", f"{r['best_prev']*100:.1f}%",
-          f"{r['delta']*100:+.1f}pp", r["action"]] for r in rows]))
+          f"{r['delta']*100:+.1f}pp", r["action"],
+          f"{r['preview_m']*100:.1f}%", f"{r['preview_delta']*100:+.1f}pp",
+          r["preview_action"]] for r in rows]))
     L.append("")
     L.append("各标的共同月窗与最新观测月末（港股 930914 缓存多 1 个月）："
              + "、".join(f"`{r['code']} {r['short']}` {r['asof']}（{r['n']} 月）" for r in rows))
@@ -196,6 +237,7 @@ def main():
         fh.write("\n".join(L) + "\n")
     out = dict(asof=raw["asof"].strftime("%Y-%m-%d"),
                as_of=raw["asof"].strftime("%Y-%m-%d"),
+               preview_asof=raw["asof"].strftime("%Y-%m-%d"),
                generated=str(date.today()), lag_days=lag_days,
                snapshot=True,
                signal_dates=sorted({r["asof"] for r in rows}),
@@ -210,7 +252,8 @@ def main():
     for r in rows:
         print(f"  {r['rank']}{'★' if r['selected'] else ' '} {r['code']} {r['short']:8s} "
               f"{r['asof']} {r['best_lab'][:52]:52s} "
-              f"m={r['best_m']*100:5.1f}% Δ={r['delta']*100:+5.1f}pp {r['action']} ({r['band']})")
+              f"m={r['best_m']*100:5.1f}% Δ={r['delta']*100:+5.1f}pp {r['action']} ({r['band']})"
+              f" | 预演 {r['preview_m']*100:5.1f}% ({r['preview_delta']*100:+5.1f}pp {r['preview_action']})")
 
 
 if __name__ == "__main__":

@@ -38,6 +38,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import re
@@ -371,11 +372,25 @@ def parse_dividend(_cfg):
 
 
 def parse_dividend_v14(_cfg):
-    """V14 逐标的最优策略仓位：与 `_v14_daily_signal.md` §1 同 16 列，按最新目标仓位降序。"""
+    """V14 逐标的最优策略仓位（精简 11 列，按下次预演仓位降序）。"""
     _it, d = _div_board4_item("dividend_v14")
-    # 2026-12-26 用户要求：看板与第 7 步信号表一致，按最新目标仓位降序（rank 保留第 6 步适配排名）
-    recs = sorted(d.get("rows") or [],
-                  key=lambda r: (-float(r.get("best_m") or 0), r.get("rank") or 999))
+    # 组合策略全名过长，看板用简称，全名在卡片 note 里给出对应关系
+    short_lab = {
+        "dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80": "组合A",
+        "T_amt_chg+dd[geo][gate+xs1]": "组合B",
+        "dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20": "组合C",
+    }
+    recs = sorted(
+        d.get("rows") or [],
+        key=lambda r: (
+            -float(
+                r.get("preview_m")
+                if r.get("preview_m") is not None
+                else (r.get("best_m") or 0)
+            ),
+            r.get("rank") or 999,
+        ),
+    )
     act_cls = {"加仓": "buy", "减仓": "sell"}
     rows, nb, ns, nh, pb, ps, ph, poss = [], 0, 0, 0, 0, 0, 0, []
     for r in recs:
@@ -412,13 +427,8 @@ def parse_dividend_v14(_cfg):
             r.get("code"), r.get("short"), act, f"{pos * 100:.1f}%", detail,
             cells=[{"v": rank, "cls": "c"},
                    {"v": f"{r.get('code')} {r.get('short')}", "cls": "n"},
-                   {"v": f"`{r.get('best_lab')}`", "cls": "opt"},
-                   {"v": r.get("source") or "—", "cls": "d"},
+                   {"v": f"`{short_lab.get(r.get('best_lab'), r.get('best_lab'))}`", "cls": "opt"},
                    {"v": score, "cls": "num opt"},
-                   {"v": top, "cls": "num opt"},
-                   {"v": f"{float(r.get('t_focus') or 0):.1f}", "cls": "num"},
-                   {"v": r.get("band") or "—", "cls": "d"},
-                   {"v": gate, "cls": "d"},
                    {"v": f"{pos * 100:.1f}%", "cls": "num"},
                    {"v": f"{prev * 100:.1f}%", "cls": "num"},
                    {"v": f"{delta:+.1f}pp",
@@ -446,8 +456,13 @@ def parse_dividend_v14(_cfg):
              "第 6 步以步骤 4 前三最优单因子策略 + 步骤 5 前三最优组合因子策略，按「收益 + 三段稳定性」"
              "综合分（稳定性权重 0.70）为 7 类红利标的各选一个稳健最适配策略；第 7 步按该策略最新月末"
              "仓位系数给出目标仓位，Δ = 最新 − 上一有效观测月末，±0.05 判加仓 / 减仓 / 维持。"
-             "表格与 `strategies/dividend/v14_combo/daily/_v14_daily_signal.md` §1 同 16 列、"
-             "按**最新目标仓位降序**，「排名」列为第 6 步稳健适配排名。"
+             "表格为 `strategies/dividend/v14_combo/daily/_v14_daily_signal.md` §1 的精简版"
+             "（去掉数据日期 / 来源 / 板块闸 / 三段夺冠 / 主因子温度 / 温度带列），"
+             "按**下次预演仓位降序**，"
+             "「排名」列为第 6 步稳健适配排名。组合策略简称：组合A ="
+             " `dy_chg+amt_chg[geo]×T_amt_chg+dd[geo][gate+xs1]@0.80`、组合B ="
+             " `T_amt_chg+dd[geo][gate+xs1]`、组合C ="
+             " `dy_chg+amt_chg+dd[geo]×T_pb+dy_chg+amt_chg[geo][gate+xs1]@0.20`。"
              "**下次预演**用缓存最新已收盘行（`preview_asof`，仅已收盘 bar）按同一 `coef_of_spec`"
              "推算当月末目标仓位与相对本次确认仓位的 Δ/动作，**非确认信号**，月末收盘前仍会变化；"
              "每日操作脚本不联网，需盘后手动跑 `python strategies/dividend/v14_combo/_data.py --refresh`"
@@ -458,11 +473,115 @@ def parse_dividend_v14(_cfg):
         src=_rel(os.path.join(_ROOT, _DIV_BOARD4_PICKS)),
         data=(f"静态缓存 {d.get('as_of')} · 观测月末 {'/'.join(d.get('signal_dates') or [])}"
               + (f" · 预演截至 {d.get('preview_asof')}" if d.get("preview_asof") else "")),
-        cols=["排名", "标的", "稳健最适配策略", "来源", "稳健分", "三段夺冠",
-              "主因子温度", "温度带", "板块闸", "最新目标仓位", "上月末", "Δ", "操作",
+        cols=["排名", "标的", "稳健最适配策略", "稳健分", "最新目标仓位", "上月末", "Δ", "操作",
               "下次预演仓位", "预演Δ", "下次预演动作"],
-        col_cls=["", "", "opt", "h-d", "opt", "opt", "num", "h-d", "h-d", "num", "num", "num", "",
-                 "num", "num", ""],
+        col_cls=["", "", "opt", "opt", "num", "num", "num", "", "num", "num", ""],
+        all_rows=True,
+    )
+
+
+def parse_dividend_v15(_cfg):
+    """V15 双因子温度分位闸 + 最冷单标的（10 列，按最新目标仓位降序）。"""
+    _it, d = _div_board4_item("dividend_v15")
+    rows_src = d.get("rows") or []
+    if not rows_src:
+        raise ValueError("V15 信号缺少 rows：strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.json")
+    recs = sorted(rows_src, key=lambda r: (-float(r.get("m") or 0), float(r.get("q") or 999)))
+
+    def _f(v, nd=1, default=float("nan")):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return default
+        return x if math.isfinite(x) else default
+
+    def _name(code):
+        for r in rows_src:
+            if r.get("code") == code:
+                return f"{code} {r.get('short') or ''}".strip()
+        return str(code or "—")
+
+    act_cls = {"加仓": "buy", "减仓": "sell", "维持": "hold"}
+    rows, nb, ns = [], 0, 0
+    for r in recs:
+        act = act_cls.get(r.get("action"), "hold")
+        if act == "buy":
+            nb += 1
+        elif act == "sell":
+            ns += 1
+        pact = act_cls.get(r.get("preview_action"), "hold")
+        m = _f(r.get("m"), 0.0) or 0.0
+        delta = (_f(r.get("delta"), 0.0) or 0.0) * 100
+        q = _f(r.get("q"))
+        qp = _f(r.get("q_preview"))
+        pm = _f(r.get("preview_m"), 0.0) or 0.0
+        pd = (_f(r.get("preview_delta"), 0.0) or 0.0) * 100
+        qrank = r.get("q_preview_rank")
+        nm = f"{r.get('code')} {r.get('short')}" + (" ★" if r.get("selected") else "")
+        rows.append(_row(
+            r.get("code"), r.get("short"), act, f"{m * 100:.1f}%",
+            f"Q {q:.1f} · 目标 {m * 100:.1f}% · Δ {delta:+.1f}pp · {r.get('action')}",
+            cells=[{"v": str(qrank) if qrank is not None else "—", "cls": "c"},
+                   {"v": nm, "cls": "n"},
+                   {"v": "—" if not math.isfinite(q) else f"{q:.1f}", "cls": "num"},
+                   {"v": f"{m * 100:.1f}%", "cls": "num"},
+                   {"v": f"{delta:+.1f}pp",
+                    "cls": "num" + (f" {act}" if act in ("buy", "sell") else "")},
+                   {"v": r.get("action") or "维持", "cls": f"a {act}"},
+                   {"v": "—" if not math.isfinite(qp) else f"{qp:.1f}", "cls": "num"},
+                   {"v": f"{pm * 100:.1f}%", "cls": "num"},
+                   {"v": f"{pd:+.1f}pp",
+                    "cls": "num" + (f" {pact}" if pact in ("buy", "sell") else "")},
+                   {"v": r.get("preview_action") or "维持", "cls": f"a {pact}"}]))
+
+    by_code = {r.get("code"): r for r in rows_src}
+    picked = d.get("picked")
+    picked_row = by_code.get(picked) or {}
+    picked_m = _f(picked_row.get("m"), 0.0) or 0.0
+    prev_pick = d.get("picked_preview")
+    prev_row = by_code.get(prev_pick) or {}
+    prev_pm = _f(prev_row.get("preview_m"), 0.0) or 0.0
+    tone = "buy" if nb > ns else ("sell" if ns > nb else "hold")
+    gate = d.get("gate") or "—"
+    gate_pv = d.get("gate_preview") or "—"
+    qbar, qbar_pv = _f(d.get("qbar")), _f(d.get("qbar_preview"))
+    c_thr, h_thr = _f(d.get("c_thr")), _f(d.get("h_thr"))
+    badge = f"{gate} · {picked_row.get('short') or picked or '—'} {picked_m * 100:.0f}%"
+    preview_txt = (f"下次预演（{d.get('preview_date') or '—'}）{gate_pv}"
+                   + (f"（Q̄ {qbar_pv:.1f}）" if math.isfinite(qbar_pv) else "")
+                   + f" · 选 {_name(prev_pick)} {prev_pm * 100:.0f}%（非确认信号）"
+                   if d.get("preview_date") else "下次预演 —")
+    summary = (f"7 类红利标的 · 最新月末 {d.get('last_month') or '—'} 板块闸 {gate}"
+               + (f"（Q̄ {qbar:.1f}，闸 {h_thr:.1f}/{c_thr:.1f}）" if math.isfinite(qbar)
+                  and math.isfinite(c_thr) and math.isfinite(h_thr) else "")
+               + f" · 选最冷 1 只 {_name(picked)} {picked_m * 100:.0f}% · {preview_txt}"
+               + f" · 静态缓存快照（滞后 {d.get('lag_days', '—')} 天，非当日实时信号）")
+    return _entry(
+        "dividend_v15", "红利 V15 · 双因子温度分位闸 + 最冷单标的", d.get("as_of") or d.get("asof"),
+        badge, tone, summary, rows,
+        [["快照", str(d.get("as_of") or d.get("asof") or "—")],
+         ["滞后", f"{d.get('lag_days', '—')} 天"],
+         ["最新月末", str(d.get("last_month") or "—")],
+         ["板块闸", gate + (f"（Q̄ {qbar:.1f}）" if math.isfinite(qbar) else "")],
+         ["下次预演", gate_pv + (f"（Q̄ {qbar_pv:.1f}）" if math.isfinite(qbar_pv) else "")]],
+        note="V15 · 双因子温度分位闸 + 最冷单标的（2026-12-28 用户要求在板块4 新开卡片）："
+             "从 v14 第 5 步 5★ `T_amt_chg+dd[geo][gate+xs1]` 拆出的「简洁/高超额版」。"
+             "`amt_chg`（成交额 12 月变化率）与 `dd`（距 12 月高点回撤）按冻结三件套"
+             "（W60 / T20 / sign=+1）逐标的换算 0–100 温度，几何融合 `Q=√(T_amt_chg·T_dd)`；"
+             "分位闸在 `Q̄` 训练段（前 70%）上取清仓/减半阈值（≥c 清仓、≥h 减半、其余满仓），"
+             "横截面 `xs1` 只选 Q 最低（最冷）的 1 只等权、乘以闸档得月末目标仓位，其余现金。"
+             "表格为 `strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.md` §1 的精简版，"
+             "「今日Q排名」= 预演日 Q 升序（1 为今日最冷），★ = 最新月末选中的标的。"
+             "**`xs1` 是组合层单标的集中持仓 —— 每期只持有最冷 1 只，7 行仓位不可相加或当作逐标的独立信号**。"
+             "本卡为静态缓存快照，不联网刷新；需盘后手动跑 "
+             "`python strategies/dividend/v14_combo/_data.py --refresh` 推进缓存。",
+        src=_rel(os.path.join(_ROOT, "strategies", "dividend", "v15_amt_dd_xs1",
+                              "daily", "_v15_signal.md")),
+        data=(f"静态缓存 {d.get('as_of') or d.get('asof') or '—'} · 观测月末 "
+              f"{d.get('last_month') or '—'}"
+              + (f" · 预演截至 {d.get('preview_date')}" if d.get("preview_date") else "")),
+        cols=["今日Q排名", "标的", "Q", "最新目标仓位", "Δ", "操作", "今日Q", "预演仓位", "预演Δ", "预演动作"],
+        col_cls=["c", "n", "num", "num", "num", "", "num", "num", "num", ""],
         all_rows=True,
     )
 
@@ -2017,6 +2136,7 @@ PARSERS = {
     "dividend": parse_dividend,
     "vol_full": parse_vol_full,
     "dividend_v14": parse_dividend_v14,
+    "dividend_v15": parse_dividend_v15,
     "growth_div_rotation": parse_growth_div,
     "gd_v1": parse_gd_v1,
     "gd_v2": parse_gd_v2,

@@ -48,7 +48,8 @@ def _run(codes: list[str]) -> dict:
     raw = S.load_signal(rule.SIGNAL, navs).reindex(rets.index)
     q, xs = (raw / 100.0).loc[S.START:], raw.loc[S.START:]
     sims, _, _ = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=rule.Q_OUT,
-                                q_half=rule.Q_HALF, base_label=f"基准：{len(codes)} 只等权")
+                                q_half=rule.Q_HALF, base_label=f"基准：{len(codes)} 只等权",
+                                fee=rule.FEE, cash_annual=rule.CASH_ANNUAL)
     best = sims[f"横截面 top{rule.TOP_K} + 时间择时"]
     base = sims[S.base_key(sims)]
     out = {"n": len(codes), "codes": list(codes)}
@@ -118,12 +119,14 @@ def fit_table() -> list[str]:
 def main() -> int:
     q, xs, raw, rets = load()
     sims, _, _ = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=rule.Q_OUT,
-                                q_half=rule.Q_HALF, base_label=rule.BASE_LABEL)
+                                q_half=rule.Q_HALF, base_label=rule.BASE_LABEL,
+                                fee=rule.FEE, cash_annual=rule.CASH_ANNUAL)
 
     text = S.render_report(rule.TITLE, rule.SUBTITLE, q, raw, sims,
                            {"unit_fmt": rule.unit_fmt}, rets=rets, xs=xs,
                            q_out=rule.Q_OUT, q_half=rule.Q_HALF,
-                           codes=rule.CODES, name=rule.NAME)
+                           codes=rule.CODES, name=rule.NAME,
+                           fee=rule.FEE, cash_annual=rule.CASH_ANNUAL)
 
     # 阈值敏感性：文献里的 70/30 与常见 80/20 都跑一遍，看结论是否依赖单点参数
     sens = ["## 附：阈值敏感性（时间维度）", "",
@@ -131,7 +134,8 @@ def main() -> int:
             "|---|---:|---:|---:|---:|---:|"]
     for qo, qh in GRID:
         sm, _, mt = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=qo, q_half=qh,
-                                   base_label=rule.BASE_LABEL)
+                                   base_label=rule.BASE_LABEL,
+                                   fee=rule.FEE, cash_annual=rule.CASH_ANNUAL)
         r = sm["时间：板块贵度择时"]
         st = S.stats(r)
         sens.append(f"| RSI {qo * 100:.0f} / {qh * 100:.0f} | {S.fmt_pct(st['cagr'])} | "
@@ -146,7 +150,8 @@ def main() -> int:
     S.write(rule.OUT_MD, text)
 
     base = S.stats(sims[S.base_key(sims)])
-    print(f"[v4] 样本 {rets.index[0]:%Y-%m}~{rets.index[-1]:%Y-%m} ({len(rets)} 月)")
+    print(f"[v4] 样本 {rets.index[0]:%Y-%m}~{rets.index[-1]:%Y-%m} ({len(rets)} 月) · "
+          f"单边 {rule.FEE * 100:.2f}% · 空仓 {rule.CASH_ANNUAL * 100:.1f}%/年计息")
     for name, r in sims.items():
         st = S.stats(r)
         print(f"[v4] {name:24s} 年化 {st['cagr'] * 100:5.1f}%  回撤 {st['dd'] * 100:6.1f}%  "

@@ -256,7 +256,7 @@ def render(d: dict) -> str:
     <div class="meta">
       数据截至 <b>{d['as_of']}</b> · 生成于 {d['today']} · 池 <b>{len(funds)} 只（候选广度）</b><br>
       当前生效信号 <b>{d['signal_date']}</b> 收盘 → 持有期 <b>{d['hold_month']}</b> ·
-      RSI14（基金累计净值，Wilder）· 月末算、下月生效 · 单边 0.03%<br>
+      RSI14（基金累计净值，Wilder）· 月末算、下月生效 · 单边 {V4.FEE * 100:.2f}% · 空仓 {V4.CASH_ANNUAL * 100:.1f}%/年计息<br>
       规则：板块 RSI 均值 ≥{int(V4.Q_OUT * 100)} 清仓 / ≥{int(V4.Q_HALF * 100)} 减半 / 否则满仓；
       横截面取 RSI 最低 {V4.TOP_K} 只等权
     </div>

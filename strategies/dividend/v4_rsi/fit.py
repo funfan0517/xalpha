@@ -19,7 +19,7 @@
 ----------------------------------------------------------------------
 * 收益源：基金**累计净值**（含分红再投）
 * 分数：该标的自己的 Wilder RSI14，日频算、月末取值决策
-* 执行：月末信号、**次月生效**、单边 0.03%（Σ|Δw|）
+* 执行：月末信号、**次月生效**、单边 0.10%（Σ|Δw|）、空仓 1.5%/年计息
 * 基准：同标的买入持有
 
 被谁用
@@ -66,7 +66,7 @@ def run_one(code: str, nav: pd.Series, start: str = S.START,
     window = V4.WINDOW if window is None else window
     q_out = V4.Q_OUT if q_out is None else q_out
     q_half = V4.Q_HALF if q_half is None else q_half
-    fee = S.FEE if fee is None else fee
+    fee = V4.FEE if fee is None else fee
 
     nav = nav.dropna().loc[start:]
     if len(nav) < MIN_DAYS:
@@ -80,7 +80,8 @@ def run_one(code: str, nav: pd.Series, start: str = S.START,
 
     pos = mult.shift(1).fillna(1.0)                 # 次月生效；首个信号月按满仓
     turn = (pos - pos.shift(1).fillna(0.0)).abs()
-    r_strat = (pos * rets - turn * fee).dropna()
+    cash = (1.0 - pos) * V4.CASH_ANNUAL / 12.0
+    r_strat = (pos * rets - turn * fee + cash).dropna()
     r_bh = rets.reindex(r_strat.index)
 
     st, bh = S.stats(r_strat), S.stats(r_bh)

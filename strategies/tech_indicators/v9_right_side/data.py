@@ -26,7 +26,7 @@ _STRAT = os.path.dirname(_PARENT)                                       # strate
 if _STRAT not in sys.path:
     sys.path.insert(0, _STRAT)
 import _pool  # noqa: E402  家族唯一池定义（_universe.md 前四类）
-import _panel  # noqa: E402  面板口径唯一实现（与 v16_trin 共用）
+import _panel  # noqa: E402  面板口径唯一实现（原与 v16_trin 共用，v16_trin 已删除）
 
 LK = os.path.join(_ROOT, "data", "market", "_long_klines.json")
 IND = os.path.join(_ROOT, "data", "market", "_indicators_hist.json")

@@ -9,6 +9,10 @@
 - 离场：收盘下穿 MA20 —— 只认生命线，不看 MA60（MA60 只作入场过滤）；
 - 预热不足（MA20/MA60 为 NaN）时维持上一状态；
 - 因果：第 t 根只用 t 与 t-1 的价格与均线，无未来函数。
+
+2026-12-28 口径对比（`research/ma_calibers/`）：十类常见均线口径无一通过 §11
+相对本口径的有效性检验，故默认口径保持不变；`signal_legacy` 与 `signal` 同义，
+供各研究脚本统一引用。
 """
 import numpy as np
 
@@ -42,3 +46,6 @@ def signal(close, r):
             p = 0
         sig[t] = p
     return sig
+
+
+signal_legacy = signal   # 研究基准别名（无更优候选，默认口径不变）

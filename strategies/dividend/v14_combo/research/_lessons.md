@@ -149,8 +149,12 @@ t 月末尚未公布的宏观变量必须先按真实公布日滞后，再谈选
   反向筛选 7 类红利标的，得出每类红利标的最适配的策略及表现（旧口径「按 6 个选定策略的
   平均总夏普筛选、优秀标的 5/7：`000824` / `000922` / `000825` / `H30269` / `931468`」
   作废，不再沿用）。
-- 第 7 步（现行口径）：根据各标的最优策略决定每个标的的每日操作执行口径（仓位），
-  温度与仓位表同样走第 2 步冻结三件套，输出独立每日信号文件（`daily/_v14_daily_signal.{md,json}`）。
+- 第 7 步（现行口径，2026-12-28 调整）：研究最优每日操作执行口径（`research/07_daily_exec_opt/`：
+  `_daily_by_strategy.*` 六策略逐标的仓位与加权平均、`_weighted_blend.*` 等权/稳健分加权/因果权重/
+  逐标的最适配方案对照与样本外检验、`_v14_daily_signal.*` 现行口径快照）；温度与仓位表同样走
+  第 2 步冻结三件套。
+- 第 8 步（现行口径）：按最优每日操作执行口径推荐每日操作（仓位），由 `daily.py` 输出
+  `daily/_v14_daily_signal.{md,json}`（板块4 卡片数据源）。
 - **生产仍维持 `dev250` 单因子锚定**，`rule.py` 未改；本轮所有改动限于研究脚本与产物。
 - 外借机制探针（`research/v4_temp_rule/`，参考 `v4_rsi/RULES.md` §二）：把 V4 的 70/50
   板块闸 + 横截面最低 2 只规则中的「RSI14 温度」换成 V14 各策略/因子的逐标的温度
@@ -172,5 +176,7 @@ python strategies/dividend/v14_combo/research/02_per_factor_table/_per_factor_ta
 python strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py
 python strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py
 python strategies/dividend/v14_combo/research/06_target_reverse/_target_reverse.py
+python strategies/dividend/v14_combo/research/07_daily_exec_opt/_daily_by_strategy.py
+python strategies/dividend/v14_combo/research/07_daily_exec_opt/_weighted_blend.py
 python strategies/dividend/v14_combo/daily.py
 ```

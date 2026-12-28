@@ -24,9 +24,9 @@
     {
       "no": 4,
       "key": "dividend",
-      "title": "稳健红利 · V4 RSI14 择时 + V14 逐标的最优策略仓位",
-      "desc": "每日双输出：V4（10 只池，板块 RSI14 均值 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只等权 —— 负责底仓进退节奏）+ V14（7 类红利标的按第 6 步「收益 + 三段稳定性」综合分选出的稳健最适配策略给出逐标的仓位）。",
-      "note": "**2026-12-26 用户明确要求**：以 `strategies/dividend/v14_combo/` 的每日操作替换板块4 原 V9 估值温度卡片；V9 撤出看板与每日调度、产物保留可手动查看。V4 月末收盘确认、下月生效，月中为预览；V14 为静态缓存快照（非当日实时信号），`gate+xs1` / `@0.80` / `@0.20` 按单标的独立运行口径，7 行仓位不可直接相加当组合权重。V0 打分已退出每日流程，产物保留可手动重跑。"
+      "title": "稳健红利 · V4 RSI14 择时 + V14 逐标的最优策略仓位 + V15 双因子温度闸",
+      "desc": "每日双输出：V4（10 只池，板块 RSI14 均值 ≥70 清仓 / ≥50 减半，横截面取 RSI 最低 2 只等权 —— 负责底仓进退节奏）+ V14（7 类红利标的按第 6 步「收益 + 三段稳定性」综合分选出的稳健最适配策略给出逐标的仓位）；V15（7 类红利标的，Q=√(T_amt_chg·T_dd) 分位闸 + 横截面选最冷 1 只、其余现金 —— 组合层单标的集中持仓）。",
+      "note": "**2026-12-26 用户明确要求**：以 `strategies/dividend/v14_combo/` 的每日操作替换板块4 原 V9 估值温度卡片；V9 撤出看板与每日调度、产物保留可手动查看。V4 月末收盘确认、下月生效，月中为预览；V14 为静态缓存快照（非当日实时信号），`gate+xs1` / `@0.80` / `@0.20` 按单标的独立运行口径，7 行仓位不可直接相加当组合权重。V0 打分已退出每日流程，产物保留可手动重跑。**2026-12-28 用户明确要求**：在板块4 新开 V15 卡片（`dividend_v15`，静态缓存快照，组合层单标的集中持仓）；V15 不单列 runner，随 `run_daily_dividend.ps1` 第 3 步刷新，操作口径与 V4/V14 并列展示、互不替代。"
     },
     {
       "no": 5,
@@ -674,7 +674,7 @@
       },
       "v4": {
         "name": "V4 · RSI14 单指标红利（每日操作口径）",
-        "positioning": "**2026-10-26 起每日操作跑这个, 不再跑 V0 打分**。规则: 板块(池内 5 只)RSI14 均值 ≥70 清仓 / ≥50 减半 / 其余满仓; 横截面取 RSI 最低 2 只等权; 月末信号下月生效, 单边 0.03%",
+        "positioning": "**2026-10-26 起每日操作跑这个, 不再跑 V0 打分**。规则: 板块 RSI14 均值 ≥70 清仓 / ≥50 减半 / 其余满仓; 横截面取 RSI 最低 2 只等权; 月末信号下月生效, 单边 0.10% + 空仓 1.5%/年计息（2026-12-28 起与 V14/V15 统一口径，见 v4_rsi/rule.py）",
         "pool": "strategies/dividend/pool.py::TIMING_POOL（择时专用池 5 只: 561060/008163/090010/008115/016441, V4 与 V8 共用 —— 判据为单标的 RSI 择时 ΔCalmar 全区间与共同窗口均 ≥ +0.10, 见 v4_rsi/universe.py; 落选 005125/007760/007467/561580/018388 择时为负和）",
         "sibling": "strategies/dividend/v8_rsi12/ —— V8 = 12 日 + 80/50 参数孪生（同池同横截面），Calmar 0.98 vs V4 1.44; 未接每日流程, 仅作口径对照（发现: 清仓线 70–90 不敏感、窗口 12→13 日跳 +0.42）",
         "engine": "strategies/dividend/v4_rsi/daily.py",
@@ -685,7 +685,7 @@
         "bt_report": "strategies/dividend/v4_rsi/backtest/_v4_report.md",
         "universe_report": "strategies/dividend/v4_rsi/daily/_v4_universe.html",
         "bt_2026_10_26": "5 只池 · 2020-01~2026-10(82 月) · 基准 5 只等权 年化 7.7%/回撤 -9.0%/Calmar 0.85; 时间择时 9.3%/-7.2%/1.28; 横截面 top2 10.0%/-10.8%/0.93; **top2+择时 11.4%/-7.9%/Calmar 1.44**(收窄池后 Calmar 与 7 只池持平、年化 +0.6pp); 平均仓位 72%",
-        "note": "池收窄的副作用: 561060(37 月)与 016441(49 月)历史短, 2020–2023 只有 3–4 只可得, 由 available() 掩码分权重, 不虚拟历史。横截面选「RSI 最低 2 只」= 选刚跌过的, 与 V0 的估值打分逻辑不同源, 两者结论不可互相替代"
+        "note": "池收窄的副作用: 561060(37 月)与 016441(49 月)历史短, 2020–2023 只有 3–4 只可得, 由 available() 掩码分权重, 不虚拟历史。横截面选「RSI 最低 2 只」= 选刚跌过的, 与 V0 的估值打分逻辑不同源, 两者结论不可互相替代。2026-12-28 用户要求回测口径统一为单边 0.10% 成本 + 空仓 1.5%/年计息; 夏普公式仍为 mean*12/vol, 研究子目录历史产物仍用旧口径"
       },
       "v9": {
         "name": "V9 · 红利五因子估值温度（体检表口径）",
@@ -830,6 +830,33 @@
         "automation": "(未创建, 随 dividend 定时任务)"
       },
       "note": "2026-12-26 起替换板块4 原 V9 卡片。V14 为静态缓存快照（非当日实时信号），随 `run_daily_dividend.ps1` 第 2 步重算；`data/digest/board4/_div_board4_positions.json` 的 `dividend_v14` 条目供看板渲染。",
+      "pipeline_mode": "rotation"
+    },
+    "dividend_v15": {
+      "name": "红利 V15 · 双因子温度分位闸 + 最冷单标的",
+      "source_methodology": "strategies/dividend/v15_amt_dd_xs1/rule.py（参数权威源）+ RULES.md · 从 v14 第 5 步 5★ `T_amt_chg+dd[geo][gate+xs1]` 拆出的简洁/高超额版",
+      "universe": {
+        "pool": "7 类红利标的（000922 / H30269 / 930955 / 000824 / 000825 / 931468 / 930914，见 v15 rule.py::CODES）"
+      },
+      "rules": [
+        "amt_chg（成交额 12 月变化率）与 dd（距 12 月高点回撤）按冻结三件套（W60 / T20 / sign=+1）逐标的换算 0–100 温度",
+        "几何融合 Q = √(T_amt_chg · T_dd)，Q̄ = 池内横截面均温",
+        "分位闸：Q̄ 训练段（前 70%）取清仓/减半阈值，Q̄ ≥ c → 0 档、≥ h → 0.5 档、其余 1.0 档",
+        "横截面 xs1 选 Q 最低（最冷）的 1 只等权，乘以闸档得月末目标仓位，其余现金",
+        "组合层单标的集中持仓，7 行仓位不可相加当组合权重"
+      ],
+      "daily": {
+        "enabled": true,
+        "enabled_note": "2026-12-28 用户明确要求（原话：在每日操作看板的板块4中新开一个卡片存放v15的操作）",
+        "block": "dividend",
+        "codes": [],
+        "runner": "",
+        "runner_note": "不单列 runner: 本卡是 dividend runner 的第 3 步(写在 run_daily_dividend.ps1 里)，静态缓存快照、不联网刷新；调度权归出卡的 dividend 卡, run_daily_all 按 runner 去重只跑一次",
+        "signal_md": "strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.md",
+        "signal_json": "strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.json",
+        "automation": "(未创建, 随 dividend 定时任务)"
+      },
+      "note": "2026-12-28 用户要求新开板块4 卡片。V15 为静态缓存快照（非当日实时信号），随 `run_daily_dividend.ps1` 第 3 步重算；`data/digest/board4/_div_board4_positions.json` 的 `dividend_v15` 条目供看板渲染。",
       "pipeline_mode": "rotation"
     },
     "growth_div_rotation": {
@@ -1173,7 +1200,7 @@
         "V20 波动层: 读 v20_vol_layer/daily/_v20_vol_layer_daily.json, 全池 52 只（31 ETF + 21 真实指数）逐标的仓位 0~100%（不判涨跌方向、无买卖动作）, 按现仓降序取前五 ①~⑤，板块5 卡片中重点标注（琥珀底 ★）",
         "最优策略仓位前五: 读 research/rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60 的标的按总仓位降序），取前五的今日仓位/波动层仓位/总仓位；另加本周前五（weekly/_weekly_ops.md）；旧 research/daily_top5/ 已删除",
         "增删板块5 保留策略只改 data/digest/board5/_tech_board5_picks.md 并重跑 strategies/tech_indicators/research/_board5_positions.py；V17/V22 等其余策略已退出每日操作与看板（回测/研究产物保留，可手动跑）",
-        "V16 TRIN（市场广度择时, 不进每日表）: 全市场 TRIN 5 日均 > 1.4 连续 2 日 → 次日开盘买入 510300 · 持有 20 个交易日收盘卖出 · 止损 -8%"
+        "V16 RSI（单指标基线研究, 不进每日表）: RSI14>50 且 收盘>MA60 买入 · RSI14<50 或 收盘<MA60 卖出（2026-12-28 取代原 v16_trin，详见 strategies/tech_indicators/v16_rsi/research/rsi_calibers/）"
       ],
       "thresholds": {
         "v6_enter": 4,

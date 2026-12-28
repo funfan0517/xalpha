@@ -21,7 +21,9 @@ r"""单指标红利策略的通用数据层与回测引擎（V3–V7 共用）
 ------------
 * 频率：月末算信号，**下月生效**（`w.shift(1)`），无前视。
 * 收益：基金**累计净值** `totvalue`（含分红再投），与 `rank.py` / `backtest_rank.py` 同源。
-* 成本：单边 0.03%/次，按 Σ|Δw| 计（换一次标的=买+卖各计一次）。
+* 成本：默认单边 0.03%/次，按 Σ|Δw| 计（换一次标的=买+卖各计一次）；
+  空仓现金默认不计息，`simulate(..., fee=..., cash_annual=...)` 可按需覆盖（V4 自 2026-12-28
+  起用 0.10% + 1.5%/年计息，与 V14/V15 统一口径，见 `v4_rsi/rule.py`）。
 * 横截面：每月选 `q` 最低（最便宜）的 top2 等权。
 
 四、核心抽象：贵度 `q ∈ [0, 1]`
@@ -189,11 +191,14 @@ def xs_key(kind: str, sample=None) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------ 组合
-def simulate(w: pd.DataFrame, rets: pd.DataFrame, fee=FEE) -> pd.Series:
+def simulate(w: pd.DataFrame, rets: pd.DataFrame, fee=FEE,
+             cash_annual: float = 0.0) -> pd.Series:
+    """组合月度收益：扣单边换手成本，未用现金按 cash_annual/12 计息。"""
     wl = w.shift(1).fillna(0.0)
     port = (wl * rets).sum(axis=1, min_count=1)
     turn = (wl - wl.shift(1).fillna(0.0)).abs().sum(axis=1)
-    return (port - turn * fee).dropna()
+    cash = (1.0 - wl.sum(axis=1)) * cash_annual / 12.0
+    return (port - turn * fee + cash).dropna()
 
 
 def stats(r: pd.Series) -> dict:
@@ -272,7 +277,8 @@ def base_key(sims: dict) -> str:
 def run_variants(q: pd.DataFrame, rets: pd.DataFrame, xs: pd.DataFrame = None,
                  bq=None, k=2, q_out=Q_OUT, q_half=Q_HALF,
                  mult_override: pd.Series = None,
-                 base_label: str = "基准：7 只等权") -> dict:
+                 base_label: str = "基准：7 只等权",
+                 fee=FEE, cash_annual: float = 0.0) -> dict:
     """单指标标准三件套 + 基准。返回 (sims, 基准权重, 仓位倍率)。
 
     q      : 自身分位贵度（时间维度）
@@ -287,10 +293,10 @@ def run_variants(q: pd.DataFrame, rets: pd.DataFrame, xs: pd.DataFrame = None,
     mult = time_mult(bq, q_out, q_half) if mult_override is None else mult_override
     top = top_w(q if xs is None else xs, ok, k)
     sims = {
-        base_label: simulate(base_w, rets),
-        "时间：板块贵度择时": simulate(base_w.mul(mult, axis=0), rets),
-        f"横截面：最便宜 {k} 只": simulate(top, rets),
-        f"横截面 top{k} + 时间择时": simulate(top.mul(mult, axis=0), rets),
+        base_label: simulate(base_w, rets, fee, cash_annual),
+        "时间：板块贵度择时": simulate(base_w.mul(mult, axis=0), rets, fee, cash_annual),
+        f"横截面：最便宜 {k} 只": simulate(top, rets, fee, cash_annual),
+        f"横截面 top{k} + 时间择时": simulate(top.mul(mult, axis=0), rets, fee, cash_annual),
     }
     return sims, base_w, mult
 
@@ -325,7 +331,8 @@ def fmt_pct(x, digits=1) -> str:
 def render_report(title: str, subtitle: list[str], q: pd.DataFrame, raw: pd.DataFrame,
                   sims: dict, meta: dict, rets: pd.DataFrame = None,
                   xs: pd.DataFrame = None, q_out=Q_OUT, q_half=Q_HALF,
-                  codes: list[str] = None, name: dict = None) -> str:
+                  codes: list[str] = None, name: dict = None,
+                  fee=FEE, cash_annual: float = 0.0) -> str:
     """标准报告骨架：规则 → 当前读数 → 回测 → 分年度 → 稳健性 → 读法。
 
     codes / name : 报告第一节点名的池（V4 用自有的 5 只，其余用标准 7 只）
@@ -356,8 +363,9 @@ def render_report(title: str, subtitle: list[str], q: pd.DataFrame, raw: pd.Data
               "两者不能用同一个数，否则并列会让选择退化成按列序取。", ""]
 
     # 二、回测（区间/月数取自实际样本，避免换池/换起点后标题与实际不符）
+    cash_txt = f" · 空仓 {cash_annual * 100:.1f}%/年计息" if cash_annual else ""
     L += [f"## 二、回测（{q.index[0]:%Y-%m} ~ {q.index[-1]:%Y-%m}，"
-          f"{len(q)} 月，成本单边 0.03%）", "",
+          f"{len(q)} 月，成本单边 {fee * 100:.2f}%{cash_txt}）", "",
           "| 方案 | 年化 | 最大回撤 | Calmar | 波动 | 夏普 | 累计 | 平均仓位 |",
           "|---|---:|---:|---:|---:|---:|---:|---:|"]
     if rets is not None:

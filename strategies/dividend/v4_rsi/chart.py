@@ -350,7 +350,8 @@ def plot_ops(navs: pd.DataFrame | None = None) -> str:
         "所以台阶只有 0 / 25% / 50%。\n"
         "▲ = 该标的当月被加仓（被选进 top2 或板块档位恢复）／▼ = 被减仓（被挤出 top2 或板块降档）；"
         "红底 = 板块清仓期（五格共用，减半期不铺底以免糊成条纹，看右轴 25% 台阶即可）。\n"
-        "成本单边 0.03%/次；净值与信号同源（基金累计净值，含分红再投）。模拟结果，非投资建议。")
+        f"成本单边 {V4.FEE * 100:.2f}%/次、空仓 {V4.CASH_ANNUAL * 100:.1f}%/年计息；"
+        "净值与信号同源（基金累计净值，含分红再投）。模拟结果，非投资建议。")
     fig.text(0.035, 0.012, note, fontsize=8.2, color="#5b6b7a", linespacing=1.55, va="bottom")
     fig.subplots_adjust(left=0.055, right=0.945, top=0.925, bottom=0.115)
 

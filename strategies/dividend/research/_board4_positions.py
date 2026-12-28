@@ -8,9 +8,10 @@ data/digest/board4/_div_board4_positions.json，供 pipeline/daily_digest.py::pa
 板块2 `_board2_positions.py`、板块3 `_board3_positions.py`、板块5 `_board5_positions.py`、
 板块6 `_board6_positions.py` 的分工一致。
 
-板块4 自 2026-12-26 起保留两行（用户要求以 V14 替换原 V9 卡片）：
+板块4 自 2026-12-28 起保留三行（用户要求以 V14 替换原 V9 卡片、新开 V15 卡片）：
 - 红利 V4 · RSI14 择时（dividend）：10 只池，取 RSI 最低 2 只等权；
-- 红利 V14 · 逐标的最优策略仓位（dividend_v14）：7 类红利标的按稳健最适配策略给仓位。
+- 红利 V14 · 逐标的最优策略仓位（dividend_v14）：7 类红利标的按稳健最适配策略给仓位；
+- 红利 V15 · 双因子温度分位闸 + 最冷单标的（dividend_v15）：组合层单标的集中持仓。
 
 用法：python strategies/dividend/research/_board4_positions.py
 产物：data/digest/board4/_div_board4_positions.json + 同表 AUTO-DATA 区块
@@ -72,7 +73,7 @@ def _item(name, key, rel, note, signal_path=None):
         "source": key,
         "strat": name,
         "data_source": rel,
-        "as_of": d.get("as_of"),
+        "as_of": d.get("as_of") or d.get("asof"),
         "generated": d.get("generated"),
         "signal": d,
         "note": note,
@@ -86,7 +87,7 @@ def run(signal_path=None, out_dir=None, write_md=True):
         raise ValueError("板块4 picks 表为空，无法生成目录")
     items, warns = [], []
     for name, key, rel, note in picks:
-        if key not in ("dividend", "dividend_v14"):
+        if key not in ("dividend", "dividend_v14", "dividend_v15"):
             raise ValueError(f"未知板块4 策略 key：{key}")
         items.append(_item(name, key, rel, note, signal_path=signal_path))
 
@@ -177,6 +178,35 @@ def _render_v14(L, it, generated):
                  f"{r.get('preview_action') or '维持'} |")
 
 
+def _render_v15(L, it, generated):
+    d = it.get("signal") or {}
+    rows = sorted(d.get("rows") or [],
+                  key=lambda r: (-float(r.get("m") or 0), float(r.get("q") or 999)))
+    L.append(f"> 自动生成 {generated} · 缓存截至 {it.get('as_of') or '—'} · "
+             f"数据源 `{it['data_source']}`（{it['name']}）。")
+    L.append("")
+    L.append(f"## 已解析信号（{it['name']}）")
+    L.append("")
+    L.append(f"- 快照口径，缓存滞后 {d.get('lag_days', '—')} 天；最新已确认月末 "
+             f"{d.get('last_month') or '—'} · 板块闸 **{d.get('gate') or '—'}**"
+             f"（Q̄ {float(d.get('qbar') or 0):.1f}，闸 {float(d.get('h_thr') or 0):.1f}/"
+             f"{float(d.get('c_thr') or 0):.1f}）· 选最冷 1 只 `{d.get('picked')}`"
+             + (f"；下次预演截至 {d.get('preview_date')}（{d.get('gate_preview') or '—'}，"
+                f"选 `{d.get('picked_preview')}`，非确认信号）" if d.get("preview_date") else ""))
+    L.append("")
+    L.append("| 今日Q排名 | 标的 | Q | 最新目标仓位 | Δ | 操作 | 今日Q | 预演仓位 | 预演Δ | 预演动作 |")
+    L.append("|---:|---|---:|---:|---:|---|---:|---:|---:|---|")
+    for r in rows:
+        L.append(f"| {r.get('q_preview_rank', '—')} | {r.get('code')} {r.get('short')}"
+                 f"{' ★' if r.get('selected') else ''} | "
+                 f"{float(r.get('q') or 0):.1f} | {float(r.get('m') or 0) * 100:.1f}% | "
+                 f"{float(r.get('delta') or 0) * 100:+.1f}pp | {r.get('action')} | "
+                 f"{float(r.get('q_preview') or 0):.1f} | "
+                 f"{float(r.get('preview_m') or 0) * 100:.1f}% | "
+                 f"{float(r.get('preview_delta') or 0) * 100:+.1f}pp | "
+                 f"{r.get('preview_action') or '维持'} |")
+
+
 def render_md(catalog):
     """刷新 picks MD 的 AUTO-DATA 区块（可读镜像，勿手改）。"""
     L = ["<!-- AUTO-DATA:BEGIN 由 _board4_positions.py 生成，勿手改 -->"]
@@ -185,6 +215,8 @@ def render_md(catalog):
             L.append("")
         if it.get("key") == "dividend":
             _render_v4(L, it, catalog["generated"])
+        elif it.get("key") == "dividend_v15":
+            _render_v15(L, it, catalog["generated"])
         else:
             _render_v14(L, it, catalog["generated"])
     for w in catalog.get("warns", []):

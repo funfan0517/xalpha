@@ -1,0 +1,688 @@
+{
+  "anchor": "MACD",
+  "primary": "rule.py 主候选",
+  "cores": [
+    "MA+MACD[pow2]×MA+RSI[min->xs5]@0.65",
+    "MA+VOL+KDJ[hyst:0.67/0.33]×MA+RSI[min->xs5]@0.80",
+    "MA+MACD+RSI[hyst:0.67/0.33]×MA+RSI[min->xs5]@0.80",
+    "MA+RSI[min->xs5]"
+  ],
+  "primary_stats": {
+    "seg": [
+      0.6008034779370854,
+      0.6533801413676534,
+      0.48845550533318477
+    ],
+    "sharpe": 0.5044661104724693,
+    "ann": 0.02029782182285289,
+    "vol": 0.04023624461877628,
+    "mdd": -0.05514970929043206,
+    "calmar": 0.36804947993396525,
+    "exposure": 0.20634301320214007,
+    "turnover": 0.05032589291781419,
+    "const_sharpe": 0.26501216574013675
+  },
+  "primary_verdict": "路径A通过",
+  "primary_dseg": [
+    0.27067888631756476,
+    0.05382032062706754,
+    0.07423472688684285
+  ],
+  "eq_stats": {
+    "seg": [
+      0.573447231032836,
+      0.6342468390975142,
+      0.4919290296835881
+    ],
+    "sharpe": 0.503050820032467,
+    "ann": 0.01931500725221369,
+    "vol": 0.03839573753396743,
+    "mdd": -0.05724936563934713,
+    "calmar": 0.33738377773287687,
+    "exposure": 0.2037388314563696,
+    "turnover": 0.051059186253209654,
+    "const_sharpe": 0.2671368738140013
+  },
+  "eq_verdict": "路径A通过",
+  "eq_dseg": [
+    0.24332263941331533,
+    0.034687018356928334,
+    0.07770825123724617
+  ],
+  "per_code_best": {
+    "159218": "V23_primary",
+    "159326": "MA",
+    "159566": "MACD",
+    "159611": "V23_eq",
+    "159698": "VOL",
+    "159732": "KDJ",
+    "159819": "BOLL",
+    "159865": "VOL",
+    "159869": "BOLL",
+    "159870": "MA",
+    "159928": "V23_eq",
+    "159992": "KDJ",
+    "159996": "V23_primary",
+    "161725": "V23_eq",
+    "512000": "V23_eq",
+    "512010": "BOLL",
+    "512070": "V23_primary",
+    "512200": "MACD",
+    "512400": "MA",
+    "512480": "VOL",
+    "512660": "V23_primary",
+    "512800": "KDJ",
+    "512980": "MACD",
+    "515220": "MACD",
+    "515230": "BOLL",
+    "515790": "BOLL",
+    "515880": "V23_eq",
+    "516160": "RSI",
+    "516780": "RSI",
+    "516970": "VOL",
+    "562500": "MACD"
+  },
+  "win_count": {
+    "MA": 3,
+    "VOL": 4,
+    "MACD": 5,
+    "KDJ": 3,
+    "BOLL": 5,
+    "RSI": 2,
+    "V23_primary": 4,
+    "V23_eq": 5
+  },
+  "primary_vs_anchor": {
+    "beat_anchor": 15,
+    "sharpe_lift_median": -0.11718616858236292,
+    "dd_shallower": 23
+  },
+  "daily_signal": {
+    "date": "2026-12-28",
+    "prev_date": "2026-12-25",
+    "rule": "V23",
+    "daily_enabled": false,
+    "anchor": "MACD",
+    "portfolio": {
+      "sharpe": 0.5044661104724693,
+      "mdd": -0.05514970929043206,
+      "exposure": 0.20634301320214007,
+      "verdict": "路径A通过"
+    },
+    "buys": [
+      "159218 卫星ETF招商(0.65)",
+      "159326 电网设备ETF华夏(0.65)"
+    ],
+    "sells": [
+      "159928 消费ETF汇添富(0.00)",
+      "161725 白酒基金LOF(0.00)",
+      "515220 煤炭ETF国泰(0.00)"
+    ],
+    "holds": [
+      "512800 银行ETF华宝(1.00)",
+      "515230 软件ETF国泰(1.00)",
+      "159698 粮食ETF鹏华(0.65)",
+      "562500 机器人ETF华夏(0.09)"
+    ],
+    "rows": [
+      {
+        "code": "512800",
+        "name": "银行ETF华宝",
+        "weight": 1.0,
+        "prev_weight": 1.0,
+        "action": "持有",
+        "single": {
+          "MA": 1.0,
+          "VOL": 0.0,
+          "MACD": 1.0,
+          "KDJ": 1.0,
+          "BOLL": 0.0,
+          "RSI": 1.0
+        },
+        "best_strategy": "KDJ",
+        "primary_sharpe": -0.2395586696051893,
+        "anchor_sharpe": 0.20307602054425464
+      },
+      {
+        "code": "515230",
+        "name": "软件ETF国泰",
+        "weight": 1.0,
+        "prev_weight": 1.0,
+        "action": "持有",
+        "single": {
+          "MA": 1.0,
+          "VOL": 0.0,
+          "MACD": 1.0,
+          "KDJ": 1.0,
+          "BOLL": 0.0,
+          "RSI": 1.0
+        },
+        "best_strategy": "BOLL",
+        "primary_sharpe": -0.1393281464343756,
+        "anchor_sharpe": 0.028272770405306305
+      },
+      {
+        "code": "159218",
+        "name": "卫星ETF招商",
+        "weight": 0.65,
+        "prev_weight": 0.0,
+        "action": "买入",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_primary",
+        "primary_sharpe": 1.598038977176931,
+        "anchor_sharpe": 1.2749206339098624
+      },
+      {
+        "code": "159326",
+        "name": "电网设备ETF华夏",
+        "weight": 0.65,
+        "prev_weight": 0.0,
+        "action": "买入",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MA",
+        "primary_sharpe": 0.9297172756870029,
+        "anchor_sharpe": 1.5949946902336347
+      },
+      {
+        "code": "159698",
+        "name": "粮食ETF鹏华",
+        "weight": 0.65,
+        "prev_weight": 0.65,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "VOL",
+        "primary_sharpe": -0.5491404424844893,
+        "anchor_sharpe": -0.11944684676903977
+      },
+      {
+        "code": "562500",
+        "name": "机器人ETF华夏",
+        "weight": 0.0875,
+        "prev_weight": 0.0875,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 1.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 1.0
+        },
+        "best_strategy": "MACD",
+        "primary_sharpe": 0.08815265393289486,
+        "anchor_sharpe": 0.9664977712219733
+      },
+      {
+        "code": "159566",
+        "name": "储能电池ETF易方达",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MACD",
+        "primary_sharpe": 0.9674240670968653,
+        "anchor_sharpe": 1.4894779224878483
+      },
+      {
+        "code": "159611",
+        "name": "电力ETF广发",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_eq",
+        "primary_sharpe": -0.07162679725830237,
+        "anchor_sharpe": -0.7716265260656688
+      },
+      {
+        "code": "159732",
+        "name": "消费电子ETF华夏",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "KDJ",
+        "primary_sharpe": -0.5723419655763672,
+        "anchor_sharpe": 0.3572605722295877
+      },
+      {
+        "code": "159819",
+        "name": "人工智能ETF易方达",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "BOLL",
+        "primary_sharpe": 0.29450626124854695,
+        "anchor_sharpe": 0.5298944682620909
+      },
+      {
+        "code": "159865",
+        "name": "养殖ETF国泰",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "VOL",
+        "primary_sharpe": -1.1216699630104783,
+        "anchor_sharpe": -0.7259705504498367
+      },
+      {
+        "code": "159869",
+        "name": "游戏ETF华夏",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "BOLL",
+        "primary_sharpe": 0.5388354526349701,
+        "anchor_sharpe": 0.34132499562429586
+      },
+      {
+        "code": "159870",
+        "name": "化工ETF鹏华",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MA",
+        "primary_sharpe": 0.09826351676538575,
+        "anchor_sharpe": -0.3216721644069262
+      },
+      {
+        "code": "159928",
+        "name": "消费ETF汇添富",
+        "weight": 0.0,
+        "prev_weight": 0.7375,
+        "action": "卖出",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_eq",
+        "primary_sharpe": 0.8603767691816198,
+        "anchor_sharpe": 0.5030130461198904
+      },
+      {
+        "code": "159992",
+        "name": "创新药ETF银华",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "KDJ",
+        "primary_sharpe": -0.16539901165838083,
+        "anchor_sharpe": -0.6329767718291892
+      },
+      {
+        "code": "159996",
+        "name": "家电ETF国泰",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_primary",
+        "primary_sharpe": 0.8057616244049493,
+        "anchor_sharpe": 0.6140668805922098
+      },
+      {
+        "code": "161725",
+        "name": "白酒基金LOF",
+        "weight": 0.0,
+        "prev_weight": 0.7375,
+        "action": "卖出",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_eq",
+        "primary_sharpe": 0.6470286763084389,
+        "anchor_sharpe": 0.16997461248847842
+      },
+      {
+        "code": "512000",
+        "name": "券商ETF华宝",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_eq",
+        "primary_sharpe": 0.3200929340584428,
+        "anchor_sharpe": 0.23691948836104768
+      },
+      {
+        "code": "512010",
+        "name": "医药ETF易方达",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "BOLL",
+        "primary_sharpe": 0.250559476113414,
+        "anchor_sharpe": 0.21479890653080663
+      },
+      {
+        "code": "512070",
+        "name": "证券保险ETF易方达",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_primary",
+        "primary_sharpe": 0.1754233052317404,
+        "anchor_sharpe": 0.0567254668576165
+      },
+      {
+        "code": "512200",
+        "name": "房地产ETF南方",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MACD",
+        "primary_sharpe": -0.3313174855308327,
+        "anchor_sharpe": 0.05308025053244271
+      },
+      {
+        "code": "512400",
+        "name": "有色金属ETF南方",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MA",
+        "primary_sharpe": 0.19042598877971723,
+        "anchor_sharpe": 0.30761215736208014
+      },
+      {
+        "code": "512480",
+        "name": "半导体ETF国联安",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "VOL",
+        "primary_sharpe": 0.6825645251694448,
+        "anchor_sharpe": 0.8563137368975643
+      },
+      {
+        "code": "512660",
+        "name": "军工ETF国泰",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_primary",
+        "primary_sharpe": 0.40112306392579467,
+        "anchor_sharpe": 0.12525337591390184
+      },
+      {
+        "code": "512980",
+        "name": "传媒ETF广发",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MACD",
+        "primary_sharpe": 0.3944482840692207,
+        "anchor_sharpe": 0.882397022887575
+      },
+      {
+        "code": "515220",
+        "name": "煤炭ETF国泰",
+        "weight": 0.0,
+        "prev_weight": 0.0875,
+        "action": "卖出",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "MACD",
+        "primary_sharpe": -0.014748031567104122,
+        "anchor_sharpe": 0.24648188375864075
+      },
+      {
+        "code": "515790",
+        "name": "光伏ETF华泰柏瑞",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "BOLL",
+        "primary_sharpe": 0.29134873806184625,
+        "anchor_sharpe": 0.4503474219515444
+      },
+      {
+        "code": "515880",
+        "name": "通信ETF国泰",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "V23_eq",
+        "primary_sharpe": 1.042700373460418,
+        "anchor_sharpe": 0.7169623820786674
+      },
+      {
+        "code": "516160",
+        "name": "新能源ETF南方",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "RSI",
+        "primary_sharpe": 0.40235933306487187,
+        "anchor_sharpe": 0.6353468904009626
+      },
+      {
+        "code": "516780",
+        "name": "稀土ETF华泰柏瑞",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "RSI",
+        "primary_sharpe": 0.7281833131200044,
+        "anchor_sharpe": 0.6784856022602149
+      },
+      {
+        "code": "516970",
+        "name": "基建ETF广发",
+        "weight": 0.0,
+        "prev_weight": 0.0,
+        "action": "持有",
+        "single": {
+          "MA": 0.0,
+          "VOL": 0.0,
+          "MACD": 0.0,
+          "KDJ": 0.0,
+          "BOLL": 0.0,
+          "RSI": 0.0
+        },
+        "best_strategy": "VOL",
+        "primary_sharpe": -0.6911585914811053,
+        "anchor_sharpe": -0.7379538766496141
+      }
+    ]
+  }
+}

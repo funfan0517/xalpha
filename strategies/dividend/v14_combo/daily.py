@@ -1,6 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V14 · 流程第 7 步：按各标的稳健最适配策略决定每日操作执行口径（仓位）。
+"""V14 · 流程第 8 步：按最优每日操作执行口径推荐每日操作（仓位）。
+
+第 7 步 `research/07_daily_exec_opt/` 研究最优执行口径（`_daily_by_strategy.*` +
+`_weighted_blend.*` + 现行口径快照 `_v14_daily_signal.*`）；本步按第 7 步选定的
+「标的 → 稳健最适配策略」口径（`research/06_target_reverse/_target_reverse.json` 固化）
+推荐每日操作。
 
 读取 `research/06_target_reverse/_target_reverse.json` 固化的「标的 → 稳健最适配策略」
 （第 6 步按收益 + 三段稳定性综合分选出），对每只标的用其自身共同月窗与第 2 步冻结三件套
@@ -163,7 +168,7 @@ def main():
     # 2026-12-26 用户要求：每日操作口径按最新目标仓位降序排列（rank 仍保留第 6 步稳健适配排名）
     rows.sort(key=lambda x: (-x["best_m"], x["rank"]))
 
-    L = ["# V14 · 流程第 7 步：逐标的每日操作执行口径（仓位）", ""]
+    L = ["# V14 · 流程第 8 步：按最优每日操作执行口径推荐每日操作（仓位）", ""]
     lag_days = (date.today() - raw["asof"].date()).days
     L.append(f"> 生成 {date.today()} · 缓存截至 **{raw['asof'].date()}**"
              + f"（快照口径，缓存滞后 {lag_days} 天，非当日实时信号）· 脚本 "
@@ -171,6 +176,9 @@ def main():
     L.append("> 2026-12-26 经用户明确要求替换每日操作看板板块4 原 V9 卡片（静态缓存快照，不联网刷新）；"
              "模拟结果，非投资建议。")
     L += ["", "## 0. 执行口径", ""]
+    L.append("执行口径由第 7 步 `research/07_daily_exec_opt/` 研究确定（6 策略逐标的展开 "
+             "`_daily_by_strategy.md`、加权平均等方案对照 `_weighted_blend.md`、"
+             "现行口径快照 `_v14_daily_signal.md`），本步按最优口径推荐每日操作。")
     L.append("每只标的的「稳健最适配策略」来自 `research/06_target_reverse/_target_reverse.json`"
              f"（第 6 步收益 + 三段稳定性综合分，稳定性权重 "
              f"{tr['stab_weights']['top']+tr['stab_weights']['pos']+tr['stab_weights']['smooth']:.2f}）："
@@ -201,12 +209,16 @@ def main():
              "若把 7 只标的作为同一个组合同时执行，横截面选股只会落在最冷的 1 只上，"
              "不能把下表的逐标的仓位直接相加当作组合权重。")
     L += ["", "## 1. 逐标的每日操作仓位（★ 为第 6 步适配标的）", ""]
+    L.append(f"> 「数据日期」= 参与计算的最新已收盘日（`asof = {raw['asof'].date()}`，"
+             "全局统一截断至此日，非当日实时信号）；「最新目标仓位」对应的观测月末见本节末行。")
+    L.append("")
     L.append(_md_table(
-        ["排名", "标的", "稳健最适配策略", "来源", "稳健分", "三段夺冠",
+        ["排名", "标的", "数据日期", "稳健最适配策略", "来源", "稳健分", "三段夺冠",
          "主因子温度", "温度带", "板块闸", "最新目标仓位", "上月末", "Δ", "操作",
          "下次预演仓位", "预演Δ", "下次预演动作"],
         [[f"{r['rank']}" + (" ★" if r["selected"] else ""),
-          f"{r['code']} {r['short']}", f"`{r['best_lab']}`", r["source"],
+          f"{r['code']} {r['short']}", r["preview_asof"],
+          f"`{r['best_lab']}`", r["source"],
           _fmt(r["best_score"], 3), f"{r['best_top_rate']*3:.0f}/3",
           _fmt(r["t_focus"], 1), r["band"], r["gate_state"],
           f"{r['best_m']*100:.1f}%", f"{r['best_prev']*100:.1f}%",

@@ -7,8 +7,13 @@
   本模块不复制任何指标逻辑，规则的唯一实现仍在各变种目录；
 - 回测口径：家族 `_cost.py` + `backtest.py`（0~1 仓位、T 日收盘出信号 T+1 日收盘成交、
   单边 5bp、空仓货基 1.40% 年化、365 日历日、夏普 rf=0）；
-- 汇总口径：全池 31 只 ETF（_pool.CATS=(3,)）各自最长可用历史，按日期对齐成面板后
-  等权日再平衡组合（与 v11~v16 口径对比研究逐点一致，便于横向对照）；
+- 汇总口径：全池 52 只（与 `v20_vol_layer` 一致 = 第三类 31 只行业主题 ETF
+  + 第一/二类 21 条真实指数，均派生自 `data/reference/_universe.md`）按日期对齐成
+  面板（区间从 ETF 池最早起点 2015-01-05 起）后等权日再平衡组合（与 v11~v16 口径
+  对比研究逐点一致，便于横向对照）；
+  真实指数价格取 `data/market/_universe_index_klines.json`（与 v20 `index_data.py` 同源），
+  指标由收盘价现算（`_refresh_data._recompute`）；该库无成交量，故 21 条真实指数的
+  VOL 信号恒为 0（缺量，不降级到代理）；
 - 有效性判据：AGENTS.md §11 路径 A / B，两条路径均要求平均暴露 ≥20%；
 - 过拟合防线：同平均仓位恒定基准（分离「真实择时」与「降仓位」）、多重比较分布、
   70/30 前推样本外验证（见 03 / 04 步）。
@@ -54,6 +59,11 @@ MDD_WORSE_PP = 0.02
 MDD_GAIN_PP = 0.05
 WF_TRAIN = 0.70
 
+# v20_vol_layer 同口径排除行：203/204（标普等权总回报指数无免费真实指数日频源）、
+# 211~213（主动 QDII 无跟踪指数）。池本身仍由 `_universe.md` 派生，不硬编码代码表。
+V20_EXCLUDE = {203, 204, 211, 212, 213}
+_INDEX_LIB = os.path.join(_ROOT, "data", "market", "_universe_index_klines.json")
+
 
 def load_module(path, name):
     """按独立命名载入模块（可重复载入，避免 sys.modules 名字冲突）。"""
@@ -76,6 +86,51 @@ def load_core():
         for k, d in SIGNALS
     }
     return base, cost, pool, cc, rules
+
+
+def v20_index_rows():
+    """第一/二类 21 条真实指数 [(指数代码, 主题名)]（与 `v20_vol_layer/rule.py` 同口径）。"""
+    if _ROOT not in sys.path:
+        sys.path.insert(0, _ROOT)
+    from pipeline import universe
+
+    out = []
+    for r in universe.parse():
+        if str(r["num"])[0] not in ("1", "2") or r["num"] in V20_EXCLUDE:
+            continue
+        cs = universe.index_codes(r["index_code"])
+        if len(cs) != 1:
+            raise ValueError(
+                f"#{r['num']} {r['theme']} 指数代码列应恰有 1 条真实指数，实际 {cs}"
+            )
+        out.append((cs[0], r["theme"]))
+    return out
+
+
+def _read_index_lib():
+    try:
+        with open(_INDEX_LIB, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"读不到 {os.path.relpath(_INDEX_LIB, _ROOT)}: {exc}"
+        ) from exc
+
+
+def _index_series(lib, code):
+    """真实指数收盘 -> (dates, close)，与 v20 `index_data.series` 同口径（排序去空）。"""
+    node = lib.get(code)
+    if not node or not node.get("dates"):
+        raise KeyError(
+            f"真实指数 {code} 不在 {os.path.relpath(_INDEX_LIB, _ROOT)}"
+            "（先跑 python strategies/tech_indicators/v20_vol_layer/index_data.py --refresh）"
+        )
+    s = (
+        pd.Series(node["close"], index=pd.to_datetime(node["dates"]), dtype="float64")
+        .sort_index()
+        .dropna()
+    )
+    return [d.strftime("%Y-%m-%d") for d in s.index], [float(x) for x in s.to_numpy()]
 
 
 def arr(x):
@@ -118,6 +173,11 @@ def verdict(cand, bench):
 def load_panel():
     """构建六信号全池面板（所有脚本共用，保证严格同口径）。
 
+    标的池与 `v20_vol_layer` 一致 = 第三类 31 只行业主题 ETF（家族 `_pool.py`）
+    + 第一/二类 21 条真实指数（`_universe.md` 派生，`_universe_index_klines.json` 收盘价）。
+    面板区间从第三类 ETF 池最早起点（2015-01-05）起，真实指数在此区间内用 2015 年前
+    历史做指标预热（不引入前视）。
+
     返回 dict:
       codes / dates / idx / D / C / W / lag / cash / fee / ann
       ret    (D,C) 日收益，非活跃日 NaN
@@ -126,19 +186,59 @@ def load_panel():
       close  (D,C) 收盘价
       sig    {key: (D,C)} 第 t 日收盘算出的目标仓位（0/1，非活跃 0）
       bh_ret (D,) 全池等权买入持有日收益（与策略引擎同口径）
+      ind    {code: 指标字典}（ETF 取 `_indicators_hist.json`，真实指数由收盘价现算）
+      lk     {code: {"dates", "close"}}（合并后的 52 只全量行情，供因果检验）
+      bars   {code: {"dates", "close"}}（面板区间内的逐标的行情，供逐标的回测）
+      names  {code: 名称}
+      etf_codes / index_codes  两类标的代码（按 codes 顺序）
     """
     base, cost, pool, cc, rules = load_core()
     ind, lk = base.load()
-    codes = sorted(
-        c
-        for c in ind
-        if c in lk
-        and ind[c]["dates"] == lk[c]["dates"]
-        and len(lk[c]["dates"]) > base.WARMUP + 2
+    # 第三类 31 只场内 ETF（与 v20 的 ETF_ORDER 同源）
+    etf_rows = pool.rows()
+    names = {
+        r["code"]: (r.get("inner_name") or r.get("off_name") or r["code"])
+        for r in etf_rows
+    }
+    etf_codes = sorted(
+        r["code"]
+        for r in etf_rows
+        if r["code"] in ind
+        and r["code"] in lk
+        and ind[r["code"]]["dates"] == lk[r["code"]]["dates"]
+        and len(lk[r["code"]]["dates"]) > base.WARMUP + 2
     )
-    if not codes:
-        raise RuntimeError("标的池为空，无法构建面板")
-    dates = sorted(set().union(*(set(lk[c]["dates"]) for c in codes)))
+    # 第一/二类 21 条真实指数（与 v20 的 INDEX_ORDER 同源）：收盘价来自真实指数库，
+    # 指标由 `_refresh_data._recompute` 按收盘价现算（该库无成交量 -> volume 全 None，
+    # 故 VOL 信号对这些指数恒为 0，不引入代理量）。
+    import _refresh_data  # noqa: PLC0415  家族公用刷新器（data/tools 已在 sys.path）
+
+    idx_lib = _read_index_lib()
+    index_codes = []
+    for code, theme in v20_index_rows():
+        dates_i, close_i = _index_series(idx_lib, code)
+        if len(dates_i) <= base.WARMUP + 2:
+            continue
+        names[code] = theme
+        ind[code] = _refresh_data._recompute(
+            dates_i, close_i, [None] * len(dates_i)
+        )
+        lk[code] = {"dates": dates_i, "close": close_i}
+        index_codes.append(code)
+    if not etf_codes:
+        raise RuntimeError("第三类 ETF 标的池为空，无法构建面板")
+    index_set = set(index_codes)
+    codes = sorted(etf_codes + index_codes)
+    # 面板评价区间与原先 ETF 池口径一致：从第三类 ETF 池最早可用起点起
+    # （2015-01-05）。真实指数虽有 2005 年起的历史，但其 2005~2014 段没有
+    # 其它腿可比（31 只 ETF 全部未上市），保留会让面板早期只剩 21 条指数 +
+    # 31 个空槽，把三段检验的第一段算成退化夏普；预热所需历史仍在指标层保留。
+    panel_start = min(lk[c]["dates"][0] for c in etf_codes)
+    dates = sorted(
+        d
+        for d in set().union(*(set(lk[c]["dates"]) for c in codes))
+        if d >= panel_start
+    )
     dpos = {d: i for i, d in enumerate(dates)}
     D, C = len(dates), len(codes)
     W, lag = int(base.WARMUP), int(base.EXEC_LAG)
@@ -156,9 +256,14 @@ def load_panel():
     sigs = {k: np.zeros((D, C), dtype=float) for k in KEYS}
     # 因果自检记录：逐标的确认信号与规则模块一致、且无前视
     causal_checks = []
+    bars = {}       # 面板区间内的逐标的行情（与 panel["sig"][:, j][active] 等长）
     for j, code in enumerate(codes):
-        r, d = ind[code], lk[code]["dates"]
-        cl = base._arr(lk[code]["close"])
+        r, d_all = ind[code], lk[code]["dates"]
+        cl_all = base._arr(lk[code]["close"])
+        idx_keep = [i for i, x in enumerate(d_all) if x >= panel_start]
+        d = [d_all[i] for i in idx_keep]
+        cl = cl_all[idx_keep]
+        bars[code] = {"dates": d, "close": [float(x) for x in cl]}
         rows = np.array([dpos[x] for x in d], dtype=int)
         ret[rows[1:], j] = cl[1:] / cl[:-1] - 1.0
         ret[rows[0], j] = 0.0
@@ -168,16 +273,17 @@ def load_panel():
         # 买入持有的首根扣单边 5bp（与 base.backtest_bh 一致）
         bh_step[rows[0], j] = -fee
         bh_step[rows[1:], j] = ret[rows[1:], j]
-        n = len(cl)
+        n = len(cl_all)
         for k in KEYS:
-            s = np.asarray(rules[k].signal(cl, r), dtype=float).ravel()
+            s = np.asarray(rules[k].signal(cl_all, r), dtype=float).ravel()
             if len(s) != n:
                 raise AssertionError(f"{code}/{k}: 信号长度 {len(s)} != 收盘 {n}")
-            sigs[k][rows, j] = s
+            sigs[k][rows, j] = s[idx_keep]
         causal_checks.append(
             {
                 "code": code,
-                "bars": n,
+                "kind": "index" if code in index_set else "etf",
+                "bars": len(cl),
                 "start": d[0],
                 "end": d[-1],
                 "signals": list(KEYS),
@@ -202,6 +308,12 @@ def load_panel():
         "sig": sigs,
         "bh_ret": bh_ret,
         "meta": causal_checks,
+        "ind": ind,
+        "lk": lk,
+        "bars": bars,
+        "names": names,
+        "etf_codes": [c for c in codes if c not in index_set],
+        "index_codes": [c for c in codes if c in index_set],
         "base": base,
         "cost": cost,
         "pool": pool,

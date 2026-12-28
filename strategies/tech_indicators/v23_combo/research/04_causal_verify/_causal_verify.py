@@ -306,7 +306,36 @@ def main():
             seen.add(key)
             cores.append(x["label"])
     if not cores:
-        raise RuntimeError("第 3 步无 §11 通过候选，无法复核")
+        result = {
+            "anchor": anchor,
+            "seed": SEED,
+            "n_perm": N_PERM,
+            "n_random": N_RANDOM,
+            "passed_candidates": [],
+            "cores": [],
+            "core": {},
+            "random_baseline": None,
+        }
+        C.dump_json(OUT_JSON, result)
+        L = [
+            "# V23 · 流程第 4 步：过拟合防线复核",
+            "",
+            f"> 脚本 `strategies/tech_indicators/v23_combo/research/04_causal_verify/_causal_verify.py` · "
+            f"锚定 **{anchor}** · 第 3 步 §11 通过 0 个配置",
+            "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
+            "",
+            "## 复核结论",
+            "",
+            f"- 第 3 步 {opt.get('total_configs', '')} 个配置相对锚定 `{anchor}` 无一通过 §11，"
+            "无核心机制可进入置换 / 随机基线 / 邻域 / 逐年滚动 / 成本复核。",
+            f"- 详见 `../03_combo_opt/_combo_opt.md`；锚定组合夏普 "
+            f"{anchor_s['sharpe']:+.3f}、暴露 {anchor_s['exposure']:.1%}。",
+            "",
+            "> 研究产物，模拟结果，非投资建议。",
+        ]
+        C.write_text(OUT_MD, L)
+        print(f"第 3 步无 §11 通过候选（锚定 {anchor}），04 复核为空")
+        return
 
     core_res = {}
     for label in cores:

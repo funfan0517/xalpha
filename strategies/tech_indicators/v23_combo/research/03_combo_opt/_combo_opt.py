@@ -156,15 +156,16 @@ def xs_mom(w, panel, k):
             - 1.0
         )
     mom[~panel["prev_active"]] = np.nan
-    score = np.where(w > 0, mom, -np.inf)
-    score = np.nan_to_num(score, nan=-np.inf)
+    # 只用 w>0 且动量有限的标的；勿用默认 nan_to_num（会把 -inf 变成有限大数，
+    # 从而在全票 0 / 陈旧 bar 日仍按代码顺序硬选出前 k 只）
+    score = np.where((w > 0) & np.isfinite(mom), mom, -np.inf)
     out = np.zeros((D, Cnum), dtype=float)
     for t in range(D):
-        cand = np.flatnonzero(np.isfinite(score[t]) & (score[t] > -np.inf))
+        cand = np.flatnonzero(score[t] > -np.inf)
         if len(cand) == 0:
             continue
         top = cand[np.argsort(-score[t, cand])[:k]]
-        # 家族口径：每只入选 ETF 目标仓位 100%、禁止杠杆；选 k/31 只即投入 k/31 资金
+        # 家族口径：每只入选标的目标仓位 100%、禁止杠杆；选 k/C 只即投入 k/C 资金
         out[t, top] = 1.0
     return out
 

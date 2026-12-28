@@ -3,17 +3,14 @@
   "prev_date": "2026-12-25",
   "rule": "V23",
   "daily_enabled": false,
-  "anchor": "MACD",
+  "anchor": "BOLL",
   "portfolio": {
-    "sharpe": 0.5044661104724693,
-    "mdd": -0.05514970929043206,
-    "exposure": 0.20634301320214007,
-    "verdict": "路径A通过"
+    "sharpe": 0.5968163344881438,
+    "mdd": -0.03438721945152279,
+    "exposure": 0.1544280255135881,
+    "verdict": "不通过"
   },
-  "buys": [
-    "159218 卫星ETF招商(0.65)",
-    "159326 电网设备ETF华夏(0.65)"
-  ],
+  "buys": [],
   "sells": [
     "159928 消费ETF汇添富(0.00)",
     "161725 白酒基金LOF(0.00)",
@@ -22,7 +19,6 @@
   "holds": [
     "512800 银行ETF华宝(1.00)",
     "515230 软件ETF国泰(1.00)",
-    "159698 粮食ETF鹏华(0.65)",
     "562500 机器人ETF华夏(0.09)"
   ],
   "rows": [
@@ -41,8 +37,8 @@
         "RSI": 1.0
       },
       "best_strategy": "KDJ",
-      "primary_sharpe": -0.2395586696051893,
-      "anchor_sharpe": 0.20307602054425464
+      "primary_sharpe": -0.3015066811920116,
+      "anchor_sharpe": -0.026622417779276077
     },
     {
       "code": "515230",
@@ -59,62 +55,8 @@
         "RSI": 1.0
       },
       "best_strategy": "BOLL",
-      "primary_sharpe": -0.1393281464343756,
-      "anchor_sharpe": 0.028272770405306305
-    },
-    {
-      "code": "159218",
-      "name": "卫星ETF招商",
-      "weight": 0.65,
-      "prev_weight": 0.0,
-      "action": "买入",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "V23_primary",
-      "primary_sharpe": 1.598038977176931,
-      "anchor_sharpe": 1.2749206339098624
-    },
-    {
-      "code": "159326",
-      "name": "电网设备ETF华夏",
-      "weight": 0.65,
-      "prev_weight": 0.0,
-      "action": "买入",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "MA",
-      "primary_sharpe": 0.9297172756870029,
-      "anchor_sharpe": 1.5949946902336347
-    },
-    {
-      "code": "159698",
-      "name": "粮食ETF鹏华",
-      "weight": 0.65,
-      "prev_weight": 0.65,
-      "action": "持有",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "VOL",
-      "primary_sharpe": -0.5491404424844893,
-      "anchor_sharpe": -0.11944684676903977
+      "primary_sharpe": -0.2499764983431946,
+      "anchor_sharpe": 0.4779796893660003
     },
     {
       "code": "562500",
@@ -131,8 +73,188 @@
         "RSI": 1.0
       },
       "best_strategy": "MACD",
-      "primary_sharpe": 0.08815265393289486,
-      "anchor_sharpe": 0.9664977712219733
+      "primary_sharpe": 0.3434830662954802,
+      "anchor_sharpe": 0.6196463924423639
+    },
+    {
+      "code": "000001.SH",
+      "name": "上证指数",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": -0.026233363056345042,
+      "anchor_sharpe": 0.07744446382543789
+    },
+    {
+      "code": "000016.SH",
+      "name": "上证 50",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": -0.35106282470169387,
+      "anchor_sharpe": -0.19725976590205704
+    },
+    {
+      "code": "000300.SH",
+      "name": "沪深 300",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": 0.0022163192637056376,
+      "anchor_sharpe": 0.1800548716160946
+    },
+    {
+      "code": "000510.CSI",
+      "name": "中证 A500",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.11304014330114016,
+      "anchor_sharpe": 0.36472420280388995
+    },
+    {
+      "code": "000688.SH",
+      "name": "科创 50",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": -0.15916699652386032,
+      "anchor_sharpe": 0.459906969419529
+    },
+    {
+      "code": "000852.SH",
+      "name": "中证1000",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.040192191923416616,
+      "anchor_sharpe": 0.7497158572721684
+    },
+    {
+      "code": "000905.SH",
+      "name": "中证500",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.45143464537758665,
+      "anchor_sharpe": 0.5554815868612344
+    },
+    {
+      "code": "000906.SH",
+      "name": "中证 800",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": 0.06100003660340087,
+      "anchor_sharpe": 0.11305273405596027
+    },
+    {
+      "code": "159218",
+      "name": "卫星ETF招商",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "V23_primary",
+      "primary_sharpe": 2.3247731601596477,
+      "anchor_sharpe": 1.1104403817060138
+    },
+    {
+      "code": "159326",
+      "name": "电网设备ETF华夏",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MA",
+      "primary_sharpe": 0.6578317252500797,
+      "anchor_sharpe": 0.7273678427382058
     },
     {
       "code": "159566",
@@ -149,8 +271,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MACD",
-      "primary_sharpe": 0.9674240670968653,
-      "anchor_sharpe": 1.4894779224878483
+      "primary_sharpe": 1.3402529282415065,
+      "anchor_sharpe": 0.8060424549933465
     },
     {
       "code": "159611",
@@ -166,9 +288,27 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_eq",
-      "primary_sharpe": -0.07162679725830237,
-      "anchor_sharpe": -0.7716265260656688
+      "best_strategy": "VOL",
+      "primary_sharpe": -0.33132417533925695,
+      "anchor_sharpe": -0.6016369096687096
+    },
+    {
+      "code": "159698",
+      "name": "粮食ETF鹏华",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "VOL",
+      "primary_sharpe": -0.5277706249077012,
+      "anchor_sharpe": -0.2052937546354772
     },
     {
       "code": "159732",
@@ -185,8 +325,8 @@
         "RSI": 0.0
       },
       "best_strategy": "KDJ",
-      "primary_sharpe": -0.5723419655763672,
-      "anchor_sharpe": 0.3572605722295877
+      "primary_sharpe": -0.5237167839356517,
+      "anchor_sharpe": 0.23272564179337882
     },
     {
       "code": "159819",
@@ -203,8 +343,8 @@
         "RSI": 0.0
       },
       "best_strategy": "BOLL",
-      "primary_sharpe": 0.29450626124854695,
-      "anchor_sharpe": 0.5298944682620909
+      "primary_sharpe": 0.5201669469664209,
+      "anchor_sharpe": 0.7634665727331419
     },
     {
       "code": "159865",
@@ -221,8 +361,8 @@
         "RSI": 0.0
       },
       "best_strategy": "VOL",
-      "primary_sharpe": -1.1216699630104783,
-      "anchor_sharpe": -0.7259705504498367
+      "primary_sharpe": -0.9872725838513067,
+      "anchor_sharpe": -0.2685162597938806
     },
     {
       "code": "159869",
@@ -239,8 +379,8 @@
         "RSI": 0.0
       },
       "best_strategy": "BOLL",
-      "primary_sharpe": 0.5388354526349701,
-      "anchor_sharpe": 0.34132499562429586
+      "primary_sharpe": 0.450270823162797,
+      "anchor_sharpe": 0.7082587085364865
     },
     {
       "code": "159870",
@@ -257,8 +397,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MA",
-      "primary_sharpe": 0.09826351676538575,
-      "anchor_sharpe": -0.3216721644069262
+      "primary_sharpe": -0.005518609893661211,
+      "anchor_sharpe": -0.3054151097184534
     },
     {
       "code": "159928",
@@ -274,9 +414,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_eq",
-      "primary_sharpe": 0.8603767691816198,
-      "anchor_sharpe": 0.5030130461198904
+      "best_strategy": "MA",
+      "primary_sharpe": 0.6487454790531371,
+      "anchor_sharpe": 0.25005645606122473
     },
     {
       "code": "159992",
@@ -293,8 +433,8 @@
         "RSI": 0.0
       },
       "best_strategy": "KDJ",
-      "primary_sharpe": -0.16539901165838083,
-      "anchor_sharpe": -0.6329767718291892
+      "primary_sharpe": -0.17660149605137337,
+      "anchor_sharpe": -0.06405383760905958
     },
     {
       "code": "159996",
@@ -311,8 +451,8 @@
         "RSI": 0.0
       },
       "best_strategy": "V23_primary",
-      "primary_sharpe": 0.8057616244049493,
-      "anchor_sharpe": 0.6140668805922098
+      "primary_sharpe": 0.7442304706583514,
+      "anchor_sharpe": 0.3776098525901263
     },
     {
       "code": "161725",
@@ -328,9 +468,45 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_eq",
-      "primary_sharpe": 0.6470286763084389,
-      "anchor_sharpe": 0.16997461248847842
+      "best_strategy": "V23_primary",
+      "primary_sharpe": 0.6337500432900625,
+      "anchor_sharpe": -0.06794100700423625
+    },
+    {
+      "code": "399006.SZ",
+      "name": "创业板",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.7362012114566171,
+      "anchor_sharpe": 1.3414934466586095
+    },
+    {
+      "code": "399673.SZ",
+      "name": "创业板50",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.8544398362893301,
+      "anchor_sharpe": 1.2814801693636189
     },
     {
       "code": "512000",
@@ -346,9 +522,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_eq",
-      "primary_sharpe": 0.3200929340584428,
-      "anchor_sharpe": 0.23691948836104768
+      "best_strategy": "VOL",
+      "primary_sharpe": 0.3057945729178417,
+      "anchor_sharpe": 0.24486141959516436
     },
     {
       "code": "512010",
@@ -365,8 +541,8 @@
         "RSI": 0.0
       },
       "best_strategy": "BOLL",
-      "primary_sharpe": 0.250559476113414,
-      "anchor_sharpe": 0.21479890653080663
+      "primary_sharpe": 0.24752498580434598,
+      "anchor_sharpe": 0.4606482101831653
     },
     {
       "code": "512070",
@@ -383,8 +559,8 @@
         "RSI": 0.0
       },
       "best_strategy": "V23_primary",
-      "primary_sharpe": 0.1754233052317404,
-      "anchor_sharpe": 0.0567254668576165
+      "primary_sharpe": 0.11925682381397018,
+      "anchor_sharpe": -0.19231077389394552
     },
     {
       "code": "512200",
@@ -401,8 +577,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MACD",
-      "primary_sharpe": -0.3313174855308327,
-      "anchor_sharpe": 0.05308025053244271
+      "primary_sharpe": -0.448806787015844,
+      "anchor_sharpe": 0.017380389433224088
     },
     {
       "code": "512400",
@@ -419,8 +595,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MA",
-      "primary_sharpe": 0.19042598877971723,
-      "anchor_sharpe": 0.30761215736208014
+      "primary_sharpe": 0.1502989334067454,
+      "anchor_sharpe": 0.45246224138050606
     },
     {
       "code": "512480",
@@ -437,8 +613,8 @@
         "RSI": 0.0
       },
       "best_strategy": "VOL",
-      "primary_sharpe": 0.6825645251694448,
-      "anchor_sharpe": 0.8563137368975643
+      "primary_sharpe": 0.5527243547467543,
+      "anchor_sharpe": 0.6581505356336166
     },
     {
       "code": "512660",
@@ -454,9 +630,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_primary",
-      "primary_sharpe": 0.40112306392579467,
-      "anchor_sharpe": 0.12525337591390184
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.12838505804285444,
+      "anchor_sharpe": 0.3742786336956968
     },
     {
       "code": "512980",
@@ -473,8 +649,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MACD",
-      "primary_sharpe": 0.3944482840692207,
-      "anchor_sharpe": 0.882397022887575
+      "primary_sharpe": 0.3551379834121979,
+      "anchor_sharpe": 0.20131070379296487
     },
     {
       "code": "515220",
@@ -491,8 +667,8 @@
         "RSI": 0.0
       },
       "best_strategy": "MACD",
-      "primary_sharpe": -0.014748031567104122,
-      "anchor_sharpe": 0.24648188375864075
+      "primary_sharpe": -0.06022198826360334,
+      "anchor_sharpe": -0.3161044298773738
     },
     {
       "code": "515790",
@@ -509,8 +685,8 @@
         "RSI": 0.0
       },
       "best_strategy": "BOLL",
-      "primary_sharpe": 0.29134873806184625,
-      "anchor_sharpe": 0.4503474219515444
+      "primary_sharpe": 0.2839275885659465,
+      "anchor_sharpe": 0.7035983427187084
     },
     {
       "code": "515880",
@@ -526,9 +702,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "V23_eq",
-      "primary_sharpe": 1.042700373460418,
-      "anchor_sharpe": 0.7169623820786674
+      "best_strategy": "V23_primary",
+      "primary_sharpe": 1.2366938544534902,
+      "anchor_sharpe": 0.5540489670676074
     },
     {
       "code": "516160",
@@ -545,8 +721,8 @@
         "RSI": 0.0
       },
       "best_strategy": "RSI",
-      "primary_sharpe": 0.40235933306487187,
-      "anchor_sharpe": 0.6353468904009626
+      "primary_sharpe": 0.45769923926773587,
+      "anchor_sharpe": 0.4544325473653273
     },
     {
       "code": "516780",
@@ -563,8 +739,8 @@
         "RSI": 0.0
       },
       "best_strategy": "RSI",
-      "primary_sharpe": 0.7281833131200044,
-      "anchor_sharpe": 0.6784856022602149
+      "primary_sharpe": 0.7257118267982745,
+      "anchor_sharpe": 0.676119569874243
     },
     {
       "code": "516970",
@@ -581,8 +757,206 @@
         "RSI": 0.0
       },
       "best_strategy": "VOL",
-      "primary_sharpe": -0.6911585914811053,
-      "anchor_sharpe": -0.7379538766496141
+      "primary_sharpe": -0.7961355151153033,
+      "anchor_sharpe": -0.3531943963356962
+    },
+    {
+      "code": "899050.BJ",
+      "name": "北证50",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": -0.4214139588392557,
+      "anchor_sharpe": 0.6343728427921549
+    },
+    {
+      "code": "930793.CSI",
+      "name": "港股银行",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": -0.19837751446364357,
+      "anchor_sharpe": 0.4579140917488257
+    },
+    {
+      "code": "931643.CSI",
+      "name": "科创创业50",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 1.0295307782413827,
+      "anchor_sharpe": 1.03677588478559
+    },
+    {
+      "code": "932000.CSI",
+      "name": "中证2000",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": -0.25027993249960945,
+      "anchor_sharpe": 0.854695587315496
+    },
+    {
+      "code": "FTSE.GI",
+      "name": "英国富时 100",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "KDJ",
+      "primary_sharpe": 0.09880939813756993,
+      "anchor_sharpe": -0.22493754394210033
+    },
+    {
+      "code": "GDAXI.GI",
+      "name": "德国 DAX",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "V23_primary",
+      "primary_sharpe": 0.44924737448632585,
+      "anchor_sharpe": 0.21642760110728154
+    },
+    {
+      "code": "HSI.HI",
+      "name": "恒生指数",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": 0.40570276317313453,
+      "anchor_sharpe": 0.5044337789333758
+    },
+    {
+      "code": "HSTECH.HI",
+      "name": "恒生科技",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "BOLL",
+      "primary_sharpe": -0.08579423235792037,
+      "anchor_sharpe": 0.30723655749523904
+    },
+    {
+      "code": "N225.GI",
+      "name": "日经 225",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MA",
+      "primary_sharpe": 0.7189014082592299,
+      "anchor_sharpe": 0.8451044512654108
+    },
+    {
+      "code": "NDX.GI",
+      "name": "纳指 100",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "RSI",
+      "primary_sharpe": 0.34062430223724777,
+      "anchor_sharpe": 0.37288745359216807
+    },
+    {
+      "code": "SPX.GI",
+      "name": "标普 500",
+      "weight": 0.0,
+      "prev_weight": 0.0,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 0.0,
+        "BOLL": 0.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": 0.3211439564744484,
+      "anchor_sharpe": 0.26381161489893684
     }
   ]
 }

@@ -6,7 +6,8 @@
 `06_target_reverse/` 的职责：
   1. 主候选（`rule.py`）最新交易日的逐标的目标仓位与买入/卖出/持有动作；
   2. 第 4 步四个核心 §11 通过候选的等权信号集成 vs 主候选（能否降波动/提稳健）；
-  3. 逐标的反向映射：31 只 ETF 各自在 6 个单指标 + 3 个核心组合中表现最优者，
+  3. 逐标的反向映射：52 只标的（第三类 31 只行业 ETF + 第一/二类 21 条真实指数，
+     与 `v20_vol_layer` 标的池一致）各自在 6 个单指标 + 2 个核心组合中表现最优者，
      核对主候选的普适性边界（哪些标的不适合）。
 
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -57,15 +58,20 @@ def main():
     prim = C.eval_signal(W, panel)
     prim_tag, prim_dseg, prim_dfull, prim_dmdd = C.verdict(prim, anchor_s)
 
-    # 2. 通过候选等权集成（信号矩阵平均）
-    Ws = np.stack([CV.build_from_label(lab, panel) for lab in cores], axis=0)
-    W_eq = Ws.mean(axis=0)
-    eq_s = C.eval_signal(W_eq, panel)
-    eq_tag, eq_dseg, eq_dfull, eq_dmdd = C.verdict(eq_s, anchor_s)
+    # 2. 通过候选等权集成（信号矩阵平均）；第 4 步无核心候选时跳过
+    W_eq = None
+    if cores:
+        Ws = np.stack([CV.build_from_label(lab, panel) for lab in cores], axis=0)
+        W_eq = Ws.mean(axis=0)
+        eq_s = C.eval_signal(W_eq, panel)
+        eq_tag, eq_dseg, eq_dfull, eq_dmdd = C.verdict(eq_s, anchor_s)
+    else:
+        eq_s = None
+        eq_tag, eq_dseg, eq_dfull, eq_dmdd = "无通过候选", [], np.nan, np.nan
 
-    # 3. 逐标的反向映射（6 单指标 + 主候选 + 等权集成）
-    _, lk = panel["base"].load()
-    candidates = list(C.KEYS) + ["V23_primary", "V23_eq"]
+    # 3. 逐标的反向映射（6 单指标 + 主候选 [+ 等权集成]）
+    lk = panel["bars"]
+    candidates = list(C.KEYS) + ["V23_primary"] + (["V23_eq"] if cores else [])
     sig_by_code = {k: {} for k in candidates}
     for j, code in enumerate(panel["codes"]):
         ridx = np.where(panel["active"][:, j])[0]
@@ -106,10 +112,7 @@ def main():
 
     # 1. 最新交易日目标仓位与动作
     lw = R.latest_weights(panel)
-    names = {
-        r["code"]: r.get("inner_name") or r.get("off_name") or r["code"]
-        for r in panel["pool"].rows()
-    }
+    names = panel["names"]
     code_rows = []
     for j, code in enumerate(panel["codes"]):
         w, wp = lw["weights"][j], lw["prev_weights"][j]
@@ -191,7 +194,7 @@ def main():
             ],
         ),
         "",
-        "> 逐标的适配 = 该 ETF 在 6 单指标 + 2 组合候选中全样本夏普最高者，见 `_daily_exec_opt.md`。",
+        "> 逐标的适配 = 该标的在 6 单指标 + 2 组合候选中全样本夏普最高者，见 `_daily_exec_opt.md`。",
     ]
     C.write_text(SIG_MD, Lsig)
 
@@ -204,7 +207,11 @@ def main():
         },
         "primary_verdict": prim_tag,
         "primary_dseg": prim_dseg,
-        "eq_stats": {k: v for k, v in eq_s.items() if k not in ("eq", "dates", "ret")},
+        "eq_stats": (
+            {k: v for k, v in eq_s.items() if k not in ("eq", "dates", "ret")}
+            if eq_s is not None
+            else None
+        ),
         "eq_verdict": eq_tag,
         "eq_dseg": eq_dseg,
         "per_code_best": best_by_code,
@@ -221,7 +228,8 @@ def main():
         f"最新交易日 **{lw['date']}** · 锚定 **{anchor}**",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
-        "## 1. 主候选 vs 四个核心通过候选的等权集成",
+        "## 1. 主候选"
+        + (" vs 核心通过候选的等权集成" if cores else "（§11 相对锚定）"),
         "",
         C.md_table(
             ["口径", "夏普", "ΔSharpe", "三段差", "MDD差", "暴露", "日换手", "择时差", "§11"],
@@ -237,21 +245,31 @@ def main():
                     f"{prim_dfull - (prim['const_sharpe'] - anchor_s['const_sharpe']):+.3f}",
                     prim_tag,
                 ],
+            ]
+            + (
                 [
-                    "四核心等权集成",
-                    f"{eq_s['sharpe']:+.3f}",
-                    f"{eq_dfull:+.3f}",
-                    "/".join(f"{x:+.2f}" for x in eq_dseg),
-                    f"{eq_dmdd * 100:+.1f}pp",
-                    f"{eq_s['exposure']:.1%}",
-                    f"{eq_s['turnover']:.1%}",
-                    f"{eq_dfull - (eq_s['const_sharpe'] - anchor_s['const_sharpe']):+.3f}",
-                    eq_tag,
-                ],
-            ],
+                    [
+                        "四核心等权集成",
+                        f"{eq_s['sharpe']:+.3f}",
+                        f"{eq_dfull:+.3f}",
+                        "/".join(f"{x:+.2f}" for x in eq_dseg),
+                        f"{eq_dmdd * 100:+.1f}pp",
+                        f"{eq_s['exposure']:.1%}",
+                        f"{eq_s['turnover']:.1%}",
+                        f"{eq_dfull - (eq_s['const_sharpe'] - anchor_s['const_sharpe']):+.3f}",
+                        eq_tag,
+                    ],
+                ]
+                if eq_s is not None
+                else []
+            ),
         ),
         "",
-        "> 等权集成 = 四个核心 §11 通过候选的目标仓位矩阵逐点平均（无参数拟合）。",
+        (
+            "> 等权集成 = 四个核心 §11 通过候选的目标仓位矩阵逐点平均（无参数拟合）。"
+            if cores
+            else "> 第 4 步无 §11 通过候选，等权集成不可用。"
+        ),
         "",
         "## 2. 最新交易日操作口径",
         "",
@@ -260,7 +278,8 @@ def main():
         f"持有：{'、'.join(holds) if holds else '无'}。",
         "- 逐标的目标仓位与六条单指标信号明细见 `../daily/_v23_daily_signal.md` / `.json`。",
         "",
-        "## 3. 逐标的反向映射（31 只 ETF 各自最优策略）",
+        "## 3. 逐标的反向映射（"
+        f"{len(panel['codes'])} 只标的各自最优策略）",
         "",
         C.md_table(
             ["策略", "逐标的夏普最优只数"],
@@ -290,9 +309,14 @@ def main():
         "",
         "## 4. 执行口径结论",
         "",
-        "- 主候选与等权集成均通过 §11，但最新交易日目标仓位高度集中在少数动量领先的行业主题 ETF，"
-        "换手与成本敏感（见 `04_causal_verify` §5：10bp 即不通过 §11）。",
-        "- 按 AGENTS.md §9 / §11，本研究不进每日操作报告 / 调度，不改生产参数。",
+        f"- 主候选相对锚定 `{anchor}` 的 §11 判定为 **{prim_tag}**"
+        + (
+            f"，等权集成判定为 **{eq_tag}**。"
+            if eq_s is not None
+            else "；第 4 步无 §11 通过候选，等权集成不可用。"
+        ),
+        "- 逐标的最优策略含全样本选择偏差（仅作上界参考）；按 AGENTS.md §9 / §11，"
+        "本研究不进每日操作报告 / 调度，不改生产参数。",
         "",
         "> 研究产物，模拟结果，非投资建议。",
     ]
@@ -301,9 +325,9 @@ def main():
         "主候选",
         prim_tag,
         f"{prim['sharpe']:+.3f}",
-        "四核心等权",
+        "等权集成",
         eq_tag,
-        f"{eq_s['sharpe']:+.3f}",
+        f"{eq_s['sharpe']:+.3f}" if eq_s is not None else "",
     )
     print("逐标的适配", sorted(win_count.items(), key=lambda x: -x[1]))
 

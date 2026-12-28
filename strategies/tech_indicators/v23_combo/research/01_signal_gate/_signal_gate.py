@@ -44,11 +44,10 @@ CUT_FRACS = (0.40, 0.70)
 def causal_probe(panel):
     """未来价格扰动检验：替换切点后的收盘价，要求切点前信号逐点一致。"""
     base, rules = panel["base"], panel["rules"]
-    ind, lk = base.load()
     rows = []
     for code in panel["codes"]:
-        r, _d = ind[code], lk[code]["dates"]
-        cl = base._arr(lk[code]["close"])
+        r, _d = panel["ind"][code], panel["lk"][code]["dates"]
+        cl = base._arr(panel["lk"][code]["close"])
         n = len(cl)
         worst = 0
         for frac in CUT_FRACS:
@@ -128,6 +127,12 @@ def main():
         "mdd_gain_pp": C.MDD_GAIN_PP,
         "wf_train": C.WF_TRAIN,
         "pool_cats": list(pool.CATS),
+        "n_etf": len(panel["etf_codes"]),
+        "n_index": len(panel["index_codes"]),
+        "pool_desc": (
+            f"与 v20_vol_layer 一致：第三类 {len(panel['etf_codes'])} 只行业主题 ETF + "
+            f"第一/二类 {len(panel['index_codes'])} 条真实指数（_universe.md 派生）"
+        ),
         "n_codes": Cnum,
         "span": [dates[0], dates[-1]],
         "anchor": anchor,
@@ -179,9 +184,12 @@ def main():
         f"- **未来价格扰动检验**：对全部 {len(probes)} 只标的在 40%/70% 切点后替换收盘价，"
         "六条规则在切点前的信号输出逐点一致（最大前缀差异 0），确认无未来函数；"
         f"信号均为 0/1，执行滞后 `EXEC_LAG={lag}`（T 日收盘出信号、T+1 日收盘成交）。",
-        f"- **标的池**：`_pool.CATS={list(pool.CATS)}` 第三类 A 股行业主题 {Cnum} 只 ETF，"
-        f"各自最长可用历史对齐成面板（{dates[0]} ~ {dates[-1]}，{D} 个交易日）；"
-        "停牌缺口日不计收益/利息，上市首根不计货基利息。",
+        f"- **标的池**：与 `v20_vol_layer` 一致，共 {Cnum} 只 —— 第三类 A 股行业主题"
+        f" {len(panel['etf_codes'])} 只场内 ETF（`_pool.CATS={list(pool.CATS)}`）"
+        f" + 第一/二类 {len(panel['index_codes'])} 条真实指数（`_universe.md` 派生）；"
+        "21 条真实指数无成交量，故其 VOL 信号恒为 0；"
+        f"面板区间自第三类 ETF 池最早起点起对齐（{dates[0]} ~ {dates[-1]}，{D} 个交易日）；"
+        "停牌/休市缺口日不计收益/利息，上市首根不计货基利息。",
         "",
         "## 1. 冻结评估口径（下游 02~05 步不得另改）",
         "",

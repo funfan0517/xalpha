@@ -8,7 +8,7 @@
 
 输出：
   - 逐标的ield中位数（年化/回撤/夏普/曝光/跑赢 BH/回撤更小/交易数）；
-  - 全池等权组合绩效、§11 路径 A/B（相对 BH 与相对锚定 MACD）、择时差；
+  - 全池等权组合绩效、§11 路径 A/B（相对 BH 与相对锚定，锚定取单指标最强者）、择时差；
   - 年度分解（组合相对 BH 的年度超额与夏普差）；
   - 成本敏感性（单边 0 / 5 / 10bp，验证组合排序不是成本口径的产物）。
 
@@ -42,7 +42,7 @@ FEE_GRID = (0.0, 0.0005, 0.0010)
 
 
 def load_ind_lk(panel):
-    return panel["base"].load()
+    return panel["ind"], panel["bars"]
 
 
 def yearly_breakdown(panel, port_ret, exposure):
@@ -181,7 +181,9 @@ def main():
         "# V23 · 流程第 2 步：六单指标策略全景表",
         "",
         "> 脚本 `strategies/tech_indicators/v23_combo/research/02_single_table/_single_table.py` · "
-        "口径完全沿用第 1 步冻结件（31 只 ETF、WARMUP=60、T+1 收盘、单边 5bp、货基 1.40%、365 日）。",
+        f"口径完全沿用第 1 步冻结件（{len(panel['codes'])} 只标的 = 第三类 "
+        f"{len(panel['etf_codes'])} 只行业 ETF + 第一/二类 {len(panel['index_codes'])} 条真实指数，"
+        "WARMUP=60、T+1 收盘、单边 5bp、货基 1.40%、365 日）。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
         "## 1. 全池逐标的中位数（与家族 `backtest/_*_results.jsonl` 同口径）",

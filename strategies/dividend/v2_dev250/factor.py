@@ -1,57 +1,76 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V2 · dev250 指标与 0–100 绝对刻度分数（唯一计算源）。
+"""V2 · 年线乖离（dev250）单因子温度计算。
 
-替代 V4 的 `Wilder RSI14`，其余执行口径与 V4 完全相同：
+按 `rule.CALIB` / `rule.PCT_WIN` / `rule.PCT_MIN_N` 从 v14 面板原始列 `dev250`
+用 `v14_combo._factors.calibrate_by` 换算为统一 0–100 温度（T20：自身 20/40/60/80
+分位锚点），与 v14 生产锚定 `dev250`（`rule.BEST_CALIB["dev250"]="T20"`）逐位一致。
 
-* 数据：基金**累计净值**（`pool.load_navs` 的 `totvalue`，含分红再投）；
-* 原始值：`dev250 = close / MA250 − 1`，日频滚动、满 250 根才给值；
-* 分数：`score = clip(50 + 200 × dev250, 0, 100)`（越高越热/越贵），
-  与 RSI 一样保留**绝对刻度、不做分位化** —— 因此不依赖 36 个月预热，
-  样本起点与 V4 一致；
-* 标定：0% 乖离（价格正好在年线上）= 50 分（中轴）、+10% = 70 分
-  （与 V4 的清仓线对齐）、−10% = 30 分、±25% 封顶/封底。
-
-月末取分数做决策，与 V4 的「月末信号、下月生效」同口径。
+模块加载：把 v14_combo 置顶加入 sys.path 后直接 `import _factors`，复用其内化并导出的
+rule/_data/_factors/_engine，并与 V2 自己的 `rule.py`（注册名 v2_rule）隔离。
 """
 from __future__ import annotations
 
+import importlib.util
+import os
+import sys
+
 import pandas as pd
 
-import pool
-import rule as V2
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_STRAT = os.path.dirname(_HERE)
+_V14 = os.path.join(_STRAT, "v14_combo")
+for _p in (_HERE, _STRAT, _V14):   # _V14 置顶：确保 _factors 内 import rule 拿到 v14 的 rule
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 
-def dev250_series(nav: pd.Series, window: int = V2.WINDOW) -> pd.Series:
-    """年线乖离 `close / MA250 − 1`（日频滚动、满 250 根才给值）。"""
-    nav = nav.dropna().astype(float)
-    return nav / nav.rolling(window, min_periods=window).mean() - 1.0
+def _load(path: str, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
 
-def score_series(nav: pd.Series, window: int = V2.WINDOW) -> pd.Series:
-    """dev250 → 0–100 绝对刻度分数（越高越热）。"""
-    return (V2.MID + V2.SCALE * dev250_series(nav, window)).clip(0.0, 100.0)
+R2 = _load(os.path.join(_HERE, "rule.py"), "v2_rule")
+import _factors as CB  # noqa: E402
+
+R13, D13, F13, S13 = CB.R13, CB.D13, CB.F13, CB.S13
+
+if R13.POS_MULT_BY_FACTOR.get(R2.FACTOR) != R2.POS_MULT:
+    raise RuntimeError(
+        f"V2 仓位表与 v14 静态 {R2.FACTOR} 表不一致："
+        f"{R2.POS_MULT} vs {R13.POS_MULT_BY_FACTOR.get(R2.FACTOR)}"
+    )
+if (R13.BEST_CALIB.get(R2.FACTOR) != R2.CALIB
+        or (R13.PCT_WIN, R13.PCT_MIN_N) != (R2.PCT_WIN, R2.PCT_MIN_N)):
+    raise RuntimeError(
+        f"V2 温度口径与 v14 静态 {R2.FACTOR} 不一致：calib={R2.CALIB} "
+        f"win={R2.PCT_WIN}/{R2.PCT_MIN_N} vs v14 "
+        f"calib={R13.BEST_CALIB.get(R2.FACTOR)} win={R13.PCT_WIN}/{R13.PCT_MIN_N}"
+    )
 
 
-def _month_end(s: pd.Series) -> pd.Series:
-    return s.resample("ME").last().dropna()
+def factor_temp(panel: pd.DataFrame) -> pd.Series:
+    """单个指数完整面板 -> 年线乖离单因子温度（统一 0–100，越高越热）。"""
+    return F13.calibrate_by(panel[R2.SRC_COL].astype(float), R2.SIGN,
+                            calib=R2.CALIB, win=R2.PCT_WIN, min_n=R2.PCT_MIN_N)
 
 
-def load_dev(navs: pd.DataFrame | None = None) -> pd.DataFrame:
-    """月末 dev250 原始宽表（date × 基金）。"""
-    navs = pool.load_navs(codes=V2.CODES) if navs is None else navs
-    return pd.DataFrame({c: _month_end(dev250_series(navs[c].dropna()))
-                         for c in navs.columns}).sort_index()
+def heat_by_code(res: dict, code: str, history_only: bool = True) -> pd.Series:
+    """单指数温度序列；默认剔除 is_latest 最新行（与 v14 回测样本口径一致）。"""
+    panel = res[code]
+    t = factor_temp(panel)
+    if history_only:
+        t = t[~panel["is_latest"]]
+    return t
 
 
-def load_signal(navs: pd.DataFrame | None = None) -> pd.DataFrame:
-    """月末分数宽表（date × 基金），与 `_single_signal.load_signal('rsi', navs)` 同接口。"""
-    navs = pool.load_navs(codes=V2.CODES) if navs is None else navs
-    return pd.DataFrame({c: _month_end(score_series(navs[c].dropna()))
-                         for c in navs.columns}).sort_index()
+def load_raw(refresh: bool = False, asof: str | None = None):
+    """读 v14_combo 缓存 -> raw，不联网（refresh=True 时先刷新）。"""
+    return D13.load(refresh=refresh, asof=asof)
 
 
-def score_now(navs: pd.DataFrame) -> pd.Series:
-    """最新日度分数（预览用，与 V4 的 `rsi_now` 同口径）。"""
-    return pd.Series({c: float(score_series(navs[c].dropna()).iloc[-1])
-                      for c in navs.columns}).reindex(V2.CODES).dropna()
+def compute(raw: dict) -> dict:
+    return F13.compute(raw)

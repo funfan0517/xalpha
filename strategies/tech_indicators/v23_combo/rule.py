@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 """变种 23 · 六单指标组合优化（研究候选，非生产参数）。
 
-本文件是 V23 研究候选的**参数权威源**，全部数字来自
-`research/03_combo_opt/_combo_opt.json` 与 `research/04_causal_verify/_causal_verify.json`：
+本文件是 V23 研究候选的**参数权威源**，标的池与 `v20_vol_layer` 一致
+（第三类 31 只行业主题 ETF + 第一/二类 21 条真实指数 = 52 只，均派生自
+`data/reference/_universe.md`）；参数来自旧 31 只 ETF 池下的
+`research/03_combo_opt/_combo_opt.json` 与 `research/04_causal_verify/_causal_verify.json`。
 
   主候选 `MA+MACD[pow2]×MA+RSI[min->xs5]@0.65`
   - 分量 A：`MA+MACD[pow2]` = (MA信号 + MACD信号)/2 的平方（保守仓位聚合）；
   - 分量 B：`MA+RSI[min->xs5]` = MA 与 RSI 同时看多（AND）的标的中，
-    按过去 20 日收益取前 5 只、每只目标仓位 100%（家族禁止杠杆，故投入约 5/31 资金）；
+    按过去 20 日收益取前 5 只、每只目标仓位 100%（家族禁止杠杆，故投入约 5/52 资金）；
   - 集成：`W = (1−0.65)·A + 0.65·B`。
 
 信号严格因果（第 t 日只用 t 及以前数据），T 日收盘出信号、T+1 日收盘成交，
@@ -17,8 +19,10 @@
 **纪律（AGENTS.md §9 / §11）**：
   - `DAILY_ENABLED = False` —— 未注册 `pipeline/strategies.json`，不进每日操作报告 / 调度；
   - 不修改 v11~v16 任何 `rule.py`，不改变任何现行生产参数；
-  - 第 4 步复核显示置换 p=0.134（偏弱）、10bp 成本即不通过 §11，
-    故本配置**仅为研究候选**，不作为上线建议。
+  - 2026-12-28 池改为 52 只（同 v20）重跑后：第 3 步 1181 个配置相对锚定 BOLL 无一通过 §11，
+    主候选夏普 +0.597 vs BOLL +0.634（Δ −0.037、三段差 −0.07/+0.10/−0.16、平均暴露 15.4%
+    < 20% 门槛），§11 不通过；第 4 步无复核对象。
+    本配置**仅为研究候选（历史参数），不作为上线建议**。
 
 模拟结果，非投资建议。
 """
@@ -28,7 +32,7 @@ import numpy as np
 
 VARIANT = "V23"
 DAILY_ENABLED = False
-ANCHOR = "MACD"
+ANCHOR = "BOLL"
 SIGNAL_KEYS = ("MA", "VOL", "MACD", "KDJ", "BOLL", "RSI")
 
 # 组合参数（与 research/03_combo_opt 的网格一一对应）
@@ -41,7 +45,8 @@ MOM_WIN = 20
 LAMBDA = 0.65
 THRESHOLD = 0.01
 
-# 备选核心机制（第 4 步复核的其余三个 §11 通过候选）
+# 备选核心机制（旧 31 只 ETF 池下第 4 步复核的其余三个 §11 通过候选；
+# 2026-12-28 新 52 只池下无 §11 通过候选，保留作历史记录）
 ALTERNATIVES = (
     "MA+VOL+KDJ[hyst:0.67/0.33]×MA+RSI[min->xs5]@0.80",
     "MA+MACD+RSI[hyst:0.67/0.33]×MA+RSI[min->xs5]@0.80",
@@ -70,10 +75,12 @@ def xs_mom(w, panel, k=XS_K, win=MOM_WIN):
     with np.errstate(invalid="ignore", divide="ignore"):
         mom = close / np.vstack([np.full((win, Cnum), np.nan), close[:-win]]) - 1.0
     mom = np.where(prev, mom, np.nan)
-    score = np.nan_to_num(np.where(w > 0, mom, -np.inf), nan=-np.inf)
+    # 只用 w>0 且动量有限的标的；勿用默认 nan_to_num（会把 -inf 变成有限大数，
+    # 从而在全票 0 / 陈旧 bar 日仍按代码顺序硬选出前 k 只）
+    score = np.where((w > 0) & np.isfinite(mom), mom, -np.inf)
     out = np.zeros((D, Cnum), dtype=float)
     for t in range(D):
-        cand = np.flatnonzero(np.isfinite(score[t]) & (score[t] > -np.inf))
+        cand = np.flatnonzero(score[t] > -np.inf)
         if len(cand) == 0:
             continue
         out[t, cand[np.argsort(-score[t, cand])[:k]]] = 1.0

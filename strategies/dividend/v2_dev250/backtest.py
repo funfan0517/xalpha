@@ -1,217 +1,173 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V2 · dev250 年线乖离单指标红利策略 —— 回测与报告生成（对齐 `../v4_rsi/backtest.py`）
+"""V2 · 年线乖离单因子温度策略 —— 三样本回测与 §11 有效性判定。
 
-完全按 V4 的执行口径：全池 10 只、月末收盘算信号、下月首个交易日调仓、
-板块分数均值 ≥70 清仓 / ≥50 减半、横截面取分数最低 2 只等权、单边 0.03%。
+单因子 `dev250`（close / MA250 − 1，日频滚动、满 250 根才给值）由
+`v14_combo._factors.calibrate_by` 按 v14 静态生产口径（`T20` 换算公式、36 月窗 /
+最少 24 月）校准到统一 0–100 温度刻度，进 `rule.POS_MULT`（aggr_deep）动作表，
+在 3 个样本上以与 V14 完全一致的执行口径回测
+（月末再平衡、温度折扣 0.00/0.15/0.35/1.00、单边 0.10%、现金 1.5%/年）。
+温度读数与 `v14_combo` 生产锚定 `dev250`（`P_dev250`）逐位一致。
 
-报告含：① 主表（当前读数 / 回测 / 分年度 / 稳健性 / 读法）；② 阈值敏感性；
-③ 逐只最优策略（dev250 择时 vs 买入持有，计算在 `fit.py`）。
-
-产物（相对本文件）：backtest/_v2_report.md
+产物（相对本文件）：backtest/_v2_report.md · backtest/_v2_results.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9）。
 
-用法::
-
-    python strategies/dividend/v2_dev250/backtest.py
+用法：python strategies/dividend/v2_dev250/backtest.py
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+from datetime import date
 
+import numpy as np
 import pandas as pd
 
-_DIR = os.path.dirname(os.path.abspath(__file__))
-_STRAT = os.path.dirname(_DIR)
-for _p in (_DIR, _STRAT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-import _single_signal as S  # noqa: E402  pylint: disable=wrong-import-position
-import factor as FC  # noqa: E402  pylint: disable=wrong-import-position
-import fit  # noqa: E402  pylint: disable=wrong-import-position
-import pool  # noqa: E402  pylint: disable=wrong-import-position
-import rule  # noqa: E402  pylint: disable=wrong-import-position
-
-GRID = ((0.70, 0.50), (0.80, 0.50), (0.60, 0.40))   # (清仓线, 减半线)，与 V4 同网格
-OOS_START = "2025-01-01"
+import factor as FC  # noqa: E402
+R = FC.R2
+S = FC.S13
 
 
-def load() -> tuple:
-    """V2 池的 (贵度 q, 横截面键 xs, 原始分数 raw, 月度收益)。q = score/100。"""
-    navs = pool.load_navs(codes=rule.CODES)
-    rets = S.load_rets(navs)
-    raw = FC.load_signal(navs).reindex(rets.index)
-    return (raw / 100.0).loc[S.START:], raw.loc[S.START:], raw, rets
+def _seg_bounds(n: int):
+    a = int(round(n * R.SEG_SPLIT[0]))
+    b = int(round(n * (R.SEG_SPLIT[0] + R.SEG_SPLIT[1])))
+    return [(0, a), (a, b), (b, n)]
 
 
-def _run(codes: list[str]) -> dict:
-    """给定池，跑「横截面 topK + 时间择时」与等权基准，返回全样本与 2025+ 两段绩效。"""
-    navs = pool.load_navs(codes=codes)
-    rets = S.load_rets(navs)
-    raw = FC.load_signal(navs).reindex(rets.index)
-    q, xs = (raw / 100.0).loc[S.START:], raw.loc[S.START:]
-    sims, _, _ = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=rule.Q_OUT,
-                                q_half=rule.Q_HALF, base_label=f"基准：{len(codes)} 只等权")
-    best = sims[f"横截面 top{rule.TOP_K} + 时间择时"]
-    base = sims[S.base_key(sims)]
-    out = {"n": len(codes), "codes": list(codes)}
-    for tag, r in (("all", best), ("all_base", base),
-                   ("oos", best.loc[OOS_START:]), ("oos_base", base.loc[OOS_START:])):
-        st = S.stats(r.dropna())
-        out[tag] = (st["cagr"], st["dd"], st["calmar"])
-    out["n_oos"] = len(best.loc[OOS_START:].dropna())
-    return out
-
-
-def render_report(q: pd.DataFrame, raw: pd.DataFrame, rets: pd.DataFrame,
-                  sims: dict) -> str:
-    """与 V4 `S.render_report` 同骨架，仅把指标名/表头换成 dev250 分数。"""
-    codes, name = rule.CODES, rule.NAME
-    L = [f"# {rule.TITLE}", ""]
-    L += [f"> {s}" for s in rule.SUBTITLE]
-    L.append("")
-
-    # 一、当前读数
-    last = q.index[-1]
-    row = raw.loc[last].dropna()
-    order = {c: i + 1 for i, c in enumerate(row.sort_values().index)}
-    bq = float(S.board_q(q, S.available(q, rets)).iloc[-1]) * 100.0
-    L += ["## 一、当前读数", "",
-          "| 标的 | dev250 分数 | 贵度 q | 横截面便宜度排名 |", "|---|---:|---:|---:|"]
-    for c in codes:
-        if c not in q.columns or pd.isna(q[c].iloc[-1]):
+def run_sample(name: str, codes, kind: str, desc: str, raw: dict, res: dict) -> dict:
+    Rdf = S.synthetic_tr(res, codes) if kind == "synth" else S.fund_nav(codes)
+    T = pd.DataFrame({c: FC.heat_by_code(res, c) for c in codes})
+    common = T.dropna(how="any").index.intersection(Rdf.dropna(how="any").index).sort_values()
+    Rs, Ts = Rdf.loc[common], T.loc[common]
+    bench = S.bench_ew_bh(Rs)
+    bp = S.perf(bench, cash_y=R.CASH_Y)
+    nav = S.simulate(Rs, Ts, "opt", cost=R.COST, cash_y=R.CASH_Y, factor=R.FACTOR)
+    p = S.perf(nav, cash_y=R.CASH_Y)
+    d_sharpe = p["sharpe"] - bp["sharpe"]
+    seg_ds = []
+    for a, b in _seg_bounds(len(Rs)):
+        rs, ts = Rs.iloc[a:b], Ts.iloc[a:b]
+        if len(rs) < 3:
+            seg_ds.append(np.nan)
             continue
-        L.append(f"| {name.get(c, c)}({c}) | {raw[c].iloc[-1]:.1f} | "
-                 f"{q[c].iloc[-1]:.2f} | {order[c]}/{len(order)} |")
-    L += ["", f"> 板块分数均值（{len(codes)} 只 q ×100）**{bq:.1f}**"
-              f"（阈值 {rule.Q_HALF * 100:.0f} 减半 / {rule.Q_OUT * 100:.0f} 清仓）。"
-              "分数 = clip(50 + 200 × dev250, 0, 100)，与 RSI 同为 0–100 绝对刻度；"
-              "时间维度用板块均值，横截面取分数最低者。", ""]
+        sp = S.perf(S.simulate(rs, ts, "opt", cost=R.COST, cash_y=R.CASH_Y,
+                               factor=R.FACTOR), cash_y=R.CASH_Y)
+        seg_ds.append(sp["sharpe"] - S.perf(S.bench_ew_bh(rs), cash_y=R.CASH_Y)["sharpe"])
+    fine = all(np.isfinite(x) for x in seg_ds)
+    expo_ok = (p["exposure"] or 0.0) >= R.EXPO_FLOOR
+    a_ok = bool(fine and all(x > 0 for x in seg_ds)
+                and d_sharpe > R.PATH_A_FULL_DELTA
+                and p["mdd"] >= bp["mdd"] - R.MDD_WORSE_PP and expo_ok)
+    b_ok = bool(fine and all(x > -0.1 for x in seg_ds)
+                and d_sharpe > -0.1
+                and p["mdd"] > bp["mdd"] + R.PATH_B_MDD_GAIN_PP and expo_ok)
+    path = "A+B" if (a_ok and b_ok) else ("A" if a_ok else ("B" if b_ok else ""))
+    return dict(
+        name=name, codes=codes, kind=kind, desc=desc,
+        start=str(common[0].date()), end=str(common[-1].date()), n=len(common) - 1,
+        bench=bp,
+        cagr=p["cagr"], vol=p["vol"], mdd=p["mdd"], calmar=p["calmar"],
+        sharpe=p["sharpe"], total=p["total"], win=p["win"],
+        turnover=p["turnover"], exposure=p["exposure"],
+        d_sharpe=d_sharpe, d_calmar=p["calmar"] - bp["calmar"],
+        excess_cagr=p["cagr"] - bp["cagr"], mdd_gain=p["mdd"] - bp["mdd"],
+        seg_ds=seg_ds, valid=bool(a_ok or b_ok), path=path, expo_ok=expo_ok,
+    )
 
-    # 二、回测
-    L += [f"## 二、回测（{q.index[0]:%Y-%m} ~ {q.index[-1]:%Y-%m}，"
-          f"{len(q)} 月，成本单边 0.03%）", "",
-          "| 方案 | 年化 | 最大回撤 | Calmar | 波动 | 夏普 | 累计 | 平均仓位 |",
-          "|---|---:|---:|---:|---:|---:|---:|---:|"]
-    ok = S.available(q, rets)
-    base_w = S.equal_w(ok)
-    mult = S.time_mult(S.board_q(q, ok), rule.Q_OUT, rule.Q_HALF)
-    for nm, r in sims.items():
-        st = S.stats(r)
-        pos = float(base_w.mul(mult, axis=0).sum(axis=1).mean()) if "时间" in nm else 1.0
-        L.append(f"| {nm} | {S.fmt_pct(st['cagr'])} | {S.fmt_pct(st['dd'])} | "
-                 f"{st['calmar']:.2f} | {S.fmt_pct(st['vol'])} | {st['sharpe']:.2f} | "
-                 f"{S.fmt_pct(st['total'], 0)} | {pos:.0%} |")
-    n_switch = int((mult.diff().abs() > 1e-9).sum())
-    L += ["", f"- 时间维度仓位倍率变动 **{n_switch} 次** / {len(mult)} 个月；"
-              f"满仓 {int((mult >= 0.99).sum())} 月、减半 {int(((mult > 0.01) & (mult < 0.99)).sum())} 月、"
-              f"清仓 {int((mult <= 0.01).sum())} 月。", ""]
 
-    # 三、分年度
-    y = S.yearly(sims)
-    L += ["## 三、分年度收益", "", "| 年份 | " + " | ".join(y.columns) + " |",
-          "|---|" + "---:|" * len(y.columns)]
-    for ts, r in y.iterrows():
-        L.append(f"| {int(ts)} | " + " | ".join(S.fmt_pct(v) for v in r.values) + " |")
+def _num(v, nd=2, plus=False):
+    if v is None or not np.isfinite(float(v)):
+        return "—"
+    return f"{v:+.{nd}f}" if plus else f"{v:.{nd}f}"
+
+
+def _md_table(headers, lines):
+    return "\n".join(["| " + " | ".join(headers) + " |",
+                      "|" + "|".join(["---"] * len(headers)) + "|"] +
+                     ["| " + " | ".join(str(x) for x in row) + " |" for row in lines])
+
+
+def build_report(raw, samples) -> str:
+    L = ["# V2 · 年线乖离单因子温度策略 —— 三样本回测", ""]
+    L.append(f"> 生成 {date.today()} · 数据截至 **{raw['asof'].date()}** · 脚本 "
+             "`strategies/dividend/v2_dev250/backtest.py` · 参数 `strategies/dividend/v2_dev250/rule.py`。")
+    L.append("> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9）；模拟结果，非投资建议。")
+    L += ["", "## 0. 口径", ""]
+    L.append("年线乖离 `dev250 = close / MA250 − 1`（日频滚动、满 250 根才给值，sign=+1，越高越热）由 "
+             "`v14_combo._factors.calibrate_by` 按 v14 静态生产口径（`T20`：自身 20/40/60/80 分位 "
+             "→ 刻度 20/40/60/80；滚动 36 月、最少 24 月）校准到统一 0–100 温度刻度，"
+             "进 `rule.POS_MULT`（aggr_deep：≥85→0.00 / 75–85→0.15 / 65–75→0.35 / <65→1.00）动作表，"
+             "目标权重 = 系数/N，剩余现金。与 `v14_combo` 生产锚定 `dev250`（`P_dev250`）同源、逐位一致。")
     L.append("")
-
-    # 四、稳健性
-    rb = S.robustness(sims)
-    L += ["## 四、稳健性（剔除相对基准贡献最大的 N 个月后的年化）", "",
-          "| 方案 | 全部 | 剔除 3 月 | 剔除 5 月 |", "|---|---:|---:|---:|"]
-    for _, r in rb.iterrows():
-        L.append(f"| {r['方案']} | {S.fmt_pct(r['剔除0'])} | {S.fmt_pct(r['剔除3'])} | "
-                 f"{S.fmt_pct(r['剔除5'])} |")
-    L += ["", f"- 基准同口径：全部 {S.fmt_pct(S.stats(sims[S.base_key(sims)])['cagr'])}。", ""]
+    L.append("执行口径与 V14 一致：月末再平衡、单边 0.10%、现金 1.5%/年；"
+             "Sharpe = (年化 − 1.5%)/年化波动，Δ 相对各样本等权恒持基准。"
+             "有效性按 AGENTS.md §11 路径 A（三段 ΔSharpe 全 >0、全样本 >+0.1、MDD 恶化 ≤2pp）"
+             "或路径 B（三段 ΔSharpe 全 >−0.1、全样本 >−0.1、MDD 改善 >5pp），两条路径均要求平均仓位 ≥20%。")
+    L += ["", "## 1. 样本与逐样本绩效", ""]
+    L.append(_md_table(["样本", "共同月区间", "月数", "恒持年化", "恒持回撤", "恒持Calmar", "恒持Sharpe", "说明"],
+        [[s["name"], f"{s['start']}~{s['end']}", s["n"],
+          f"{s['bench']['cagr']:.2f}%", f"{s['bench']['mdd']:.1f}%",
+          f"{s['bench']['calmar']:.2f}", f"{s['bench']['sharpe']:.2f}", s["desc"]] for s in samples]))
+    L.append("")
+    L.append(_md_table(["样本", "年化", "回撤", "Calmar", "Sharpe", "ΔSharpe", "年化超额",
+                        "回撤改善", "平均仓位", "三段Δ", "§11", "路径"],
+        [[s["name"], f"{s['cagr']:.2f}%", f"{s['mdd']:.1f}%", f"{s['calmar']:.2f}",
+          f"{s['sharpe']:.2f}", _num(s["d_sharpe"], 2, True),
+          _num(s["excess_cagr"], 2, True) + "pp", _num(s["mdd_gain"], 2, True) + "pp",
+          f"{(s['exposure'] or 0)*100:.0f}%",
+          "/".join(_num(x, 2, True) for x in s["seg_ds"]),
+          "通过" if s["valid"] else "—", s["path"] or "—"] for s in samples]))
+    L.append("")
+    L.append("> 三样本共同窗取单因子温度与收益序列的交集，保证与 v14_combo 生产锚定 `dev250` 同窗可比。")
+    L += ["", "## 2. 三样本汇总", ""]
+    ex = float(np.mean([s["excess_cagr"] for s in samples]))
+    mk = float(np.mean([s["mdd_gain"] for s in samples]))
+    ds = float(np.mean([s["d_sharpe"] for s in samples]))
+    nv = sum(1 for s in samples if s["valid"])
+    L.append(f"- 平均年化超额 **{ex:+.2f}pp**、平均回撤改善 **{mk:+.2f}pp**、平均 ΔSharpe **{ds:+.3f}**；"
+             f"§11 通过 **{nv}/3** 样本（路径 {'/'.join(s['path'] or '—' for s in samples)}）。")
+    L.append("- 本策略固定采用 v14 `rule.py` 静态生产口径 dev250（36 月窗 + `T20` + `aggr_deep`，即 "
+             "`v14_combo/research/04_combo_opt/` 的生产锚定 `P_dev250`）；"
+             "第 2 步逐因子选型另给出 `W60/TPCT/uniform5` 研究口径（见 "
+             "`v14_combo/research/02_per_factor_table/_per_factor_table.md`），本策略不改生产参数。")
+    L += ["", "## 3. 温度档位与操作", ""]
+    L.append(_md_table(["温度", "状态", "建议操作"],
+        [[{85: "≥85", 75: "75–85", 65: "65–75", 45: "45–65", 35: "35–45", 20: "20–35", 0: "<20"}.get(lo, str(lo)),
+          nm, ac] for lo, nm, ac in R.BANDS]))
+    L.append("")
+    L.append("> 温度是纪律表，不是择时信号；每日读数见 `daily/_v2_signal.md`。"
+             "单因子优化与校准口径选型见 `v14_combo/research/02_per_factor_table/` 与 "
+             "`03_single_factor_opt/`；本策略固定采用 v14 静态生产口径，不切换生产参数（AGENTS.md §9 / §11）。")
+    L += ["", "## 4. 重跑", "", "```powershell",
+          "python strategies/dividend/v2_dev250/backtest.py", "```", ""]
     return "\n".join(L)
 
 
-def pool_compare() -> list[str]:
-    """5 只筛池 vs 全 10 只池 —— 同一套规则、同一段样本（与 V4 同对照）。"""
-    a = _run(list(pool.TIMING_CODES))
-    b = _run(list(pool.TIMING_CODES_ALL))
-    L = ["## 附一：筛选池（5 只） vs 全池（10 只）", "",
-         f"同一套规则（横截面 top{rule.TOP_K} + 板块分数 {rule.Q_OUT * 100:.0f}/"
-         f"{rule.Q_HALF * 100:.0f}），只差池子。现行实盘口径取 **全 {b['n']} 只**。",
-         "",
-         "| 池 | 只数 | 全样本 年化 | 回撤 | Calmar | "
-         f"{OOS_START[:4]} 起 年化 | 回撤 | Calmar |",
-         "|---|---:|---:|---:|---:|---:|---:|---:|"]
-    for tag, r in (("筛选池（ΔCalmar 双窗口 ≥0.10，历史 5 只）", a),
-                   (f"全池（现行口径，{b['n']} 只）", b)):
-        L.append(f"| {tag} | {r['n']} | "
-                 f"{S.fmt_pct(r['all'][0])} | {S.fmt_pct(r['all'][1])} | {r['all'][2]:.2f} | "
-                 f"{S.fmt_pct(r['oos'][0])} | {S.fmt_pct(r['oos'][1])} | {r['oos'][2]:.2f} |")
-        L.append(f"| └ 同池等权基准 | {r['n']} | "
-                 f"{S.fmt_pct(r['all_base'][0])} | {S.fmt_pct(r['all_base'][1])} | "
-                 f"{r['all_base'][2]:.2f} | {S.fmt_pct(r['oos_base'][0])} | "
-                 f"{S.fmt_pct(r['oos_base'][1])} | {r['oos_base'][2]:.2f} |")
-    L += ["", f"- 「{OOS_START[:4]} 起」= {b['n_oos']} 个月；旧 5 只筛池含选择偏差，"
-          "只作历史口径对照（详见 `../v4_rsi/research/_oos_pool.md`）。", ""]
-    return L
-
-
-def fit_table() -> list[str]:
-    """逐只最优策略：dev250 择时 vs 买入持有。"""
-    rows = fit.fit_all()
-    L = ["## 附二：逐只最优策略（dev250 择时 vs 买入持有）", "",
-         "单标的跑同一套 `dev250 分数 ≥70 清仓 / ≥50 减半`，与买入持有比 ΔCalmar。"
-         f"ΔCalmar ≥ +{fit.BEST_EPS:.2f} → 最优 = **dev250 择时**；否则 → 最优 = **买入持有**。",
-         "计算在 `fit.py`（唯一实现），每日报告与看板读同一份结果。", "",
-         "| 代码 | 名称 | 月数 | 持有 年化 | 持有 回撤 | 持有 Calmar | "
-         "择时 年化 | 择时 回撤 | 择时 Calmar | ΔCalmar | 最优策略 |",
-         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
-    for r in rows:
-        L.append(f"| {r['code']} | {r['name']} | {r['months']} | "
-                 f"{S.fmt_pct(r['cagr_hold'])} | {S.fmt_pct(r['dd_hold'])} | {r['calmar_hold']:.2f} | "
-                 f"{S.fmt_pct(r['cagr_sig'])} | {S.fmt_pct(r['dd_sig'])} | {r['calmar_sig']:.2f} | "
-                 f"{r['dcalmar']:+.2f} | {'dev250 择时' if r['best'] == 'dev250' else '买入持有'} |")
-    hold = [r for r in rows if r["best"] == "hold"]
-    L += ["",
-          f"- **{len(rows) - len(hold)} 只最优是 dev250 择时、{len(hold)} 只最优是买入持有**"
-          f"（{'、'.join(r['code'] for r in hold) or '无'}）。",
-          "- 标「买入持有」的标的被减仓是负和：V2 仍可能因横截面分数最低而持有它们，"
-          "但不必指望它们贡献择时收益。", ""]
-    return L
-
-
-def main() -> int:
-    q, xs, raw, rets = load()
-    sims, _, _ = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=rule.Q_OUT,
-                                q_half=rule.Q_HALF, base_label=rule.BASE_LABEL)
-
-    text = render_report(q, raw, rets, sims)
-    text += "\n" + "\n".join(S.conclusion(sims, rule.NOTE)) + "\n"
-
-    sens = ["## 附：阈值敏感性（时间维度）", "",
-            "| 清仓线 / 减半线 | 年化 | 最大回撤 | Calmar | 减半月数 | 清仓月数 |",
-            "|---|---:|---:|---:|---:|---:|"]
-    for qo, qh in GRID:
-        sm, _, mt = S.run_variants(q, rets, xs, k=rule.TOP_K, q_out=qo, q_half=qh,
-                                   base_label=rule.BASE_LABEL)
-        st = S.stats(sm["时间：板块贵度择时"])
-        sens.append(f"| 分数 {qo * 100:.0f} / {qh * 100:.0f} | {S.fmt_pct(st['cagr'])} | "
-                    f"{S.fmt_pct(st['dd'])} | {st['calmar']:.2f} | "
-                    f"{int(((mt > 0.01) & (mt < 0.99)).sum())} | {int((mt <= 0.01).sum())} |")
-    sens += ["", f"- 基准同口径 Calmar {S.stats(sims[S.base_key(sims)])['calmar']:.2f}。", ""]
-
-    text += "\n" + "\n".join(sens) + "\n"
-    text += "\n" + "\n".join(pool_compare()) + "\n"
-    text += "\n" + "\n".join(fit_table()) + "\n"
-    S.write(rule.OUT_MD, text)
-
-    base = S.stats(sims[S.base_key(sims)])
-    print(f"[v2] 样本 {rets.index[0]:%Y-%m}~{rets.index[-1]:%Y-%m} ({len(rets)} 月)")
-    for nm, r in sims.items():
-        st = S.stats(r)
-        print(f"[v2] {nm:24s} 年化 {st['cagr'] * 100:5.1f}%  回撤 {st['dd'] * 100:6.1f}%  "
-              f"Calmar {st['calmar']:5.2f}")
-    print(f"[v2] 基准 Calmar {base['calmar']:.2f} · 产物 -> "
-          f"{os.path.relpath(rule.OUT_MD, _STRAT)}")
-    return 0
+def main():
+    raw = FC.load_raw()
+    res = FC.compute(raw)
+    samples = []
+    for name, codes, kind, desc in R.SAMPLES:
+        print(f"[v2] {name} ...", flush=True)
+        samples.append(run_sample(name, codes, kind, desc, raw, res))
+    os.makedirs(R.BT_DIR, exist_ok=True)
+    with open(R.OUT_MD, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(build_report(raw, samples))
+    summary = dict(asof=raw["asof"].strftime("%Y-%m-%d"), factor=R.FACTOR,
+                   calib=R.CALIB, pos_mult=R.POS_MULT,
+                   cost=R.COST, cash_y=R.CASH_Y, samples=samples)
+    with open(R.OUT_JSON, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(summary, fh, ensure_ascii=False, indent=1, default=float)
+    print(f"[v2] → {R.OUT_MD}")
+    for s in samples:
+        print(f"  {s['name']}: 年化超额 {s['excess_cagr']:+.2f}pp · "
+              f"ΔSharpe {s['d_sharpe']:+.3f} · §11 {s['path'] or '—'}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

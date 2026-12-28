@@ -1,7 +1,7 @@
 # 红利基金策略族总览（V0–V12 / V14 · 手册 §4 防御底仓）
 
 > **每日操作（2026-10-26 起 V4；2026-10-30 起 V4 + V9）**：`run_daily_dividend.ps1` 现在跑
-> **V4 · RSI14 择时**（`v4_rsi/daily.py`，V4 专用池 5 只 = 561060/008163/090010/008115/016441）
+> **V4 · RSI14 择时**（`v4_rsi/daily.py`，全池 10 只，见 §2；2026-11-20 起，此前为 5 只筛池 561060/008163/090010/008115/016441）
 > + **V9 · 五因子估值温度**（`v9_temp5/daily.py` + `charts.py` + `dashboard.py`，6 只池，出逐只档位与 HTML 看板），
 > **不再跑 V0 打分**。V0 的 `v0_rank/` 未删除，可手动重跑作排序/估值参考。
 > 替换依据：单标的 RSI 择时适配度（`v4_rsi/daily/_v4_universe.html`）—— 只有 ΔCalmar 双窗口都为正的 5 只适合择时；
@@ -15,6 +15,40 @@
 V0 的**标的池（10 只红利基金）、打分模型（60% 业绩分 + 40% 价值分）、数据来源与覆盖、当前排序**
 已拆至 [`v0_rank/README.md`](v0_rank/README.md)，此处不再重复。V0 自 2026-10-26 起退出每日操作，
 `v0_rank/daily/_dividend_rank.{md,json}` 可手动重跑作排序/估值参考；现行每日信号由 V4 + V9 出。
+
+## 2. 红利标的池（10 只）与使用该池的策略
+
+**权威源**：`pool.py::POOL`（10 只，一指数一标的）；择时视图 `pool.py::TIMING_POOL_ALL` / `TIMING_CODES_ALL` 与其完全同集合（`pool.py` 里由 `POOL` 派生）。JSON 镜像 `data/_dividend_pool.json`。**池 ≠ 持仓**：各策略每月仍只在池内选排名靠前的少数标的（多为 top2）等权，其余权重 0；V4 / V12 再按板块档位缩放总仓位。
+
+| 代码 | 名称 | 跟踪指数 | 大类 | 通道 |
+|---|---|---|---|---|
+| 008163 | 南方标普红利低波50A | 标普中国A股大盘红利低波动50 | 红利低波 | 场外 |
+| 008115 | 天弘中证红利低波100C | 中证红利低波动100(930955) | 红利低波 | 场外 |
+| 007467 | 华泰柏瑞中证红利低波ETF联接C | 中证红利低波动(H30269) | 红利低波 | 场外 |
+| 007760 | 景顺长城沪港深红利成长低波C | 沪港深红利成长低波(931157) | 沪港深红利 | 场外 |
+| 090010 | 大成中证红利指数A | 中证红利(000922) | 中证红利 | 场外 |
+| 005125 | 华宝标普中国A股红利机会ETF联接C | 标普中国A股红利机会 | 红利机会 | 场外 |
+| 016441 | 华夏中证红利质量ETF联接C | 中证红利质量(931468) | 红利质量 | 场外 |
+| 561060 | 华安中证国有企业红利ETF | 中证国有企业红利(000824) | 国企红利 | 场内 |
+| 561580 | 华泰柏瑞中证中央企业红利ETF | 中证中央企业红利(000825) | 央企红利 | 场内 |
+| 018388 | 华泰柏瑞中证港股通高股息投资ETF联接C | 中证港股通高股息投资(930914) | 港股红利 | 场外 |
+
+**旧 5 只筛池**（`pool.py::TIMING_POOL`：561060 / 008163 / 090010 / 008115 / 016441）自 2026-11-20 起**仅**供 V8、V11 与历史复现使用，不再当作 V4 的池。
+
+### 哪些策略在用 10 标的池
+
+| 策略 | 用 10 池？ | 用法 / 口径 |
+|---|---|---|
+| V0 `v0_rank` | ✅ | `pool.POOL`：打分排名（`rank.py`）、五指标边际、回测基准（含全池基准） |
+| V4 `v4_rsi` | ✅（现行每日上板） | `pool.TIMING_POOL_ALL`，`POOL_MODE="all10"`（2026-11-20 起；`sel5` 可回退旧 5 池） |
+| V12 `v12_pe_gate` | ✅ | `pool.POOL`：与 V4 同池的 PE 分位闸门研究变种（不进每日） |
+| V9 `v9_temp5` | ⚠ 覆盖但不全交易 | 主表 6 只 + 副表 4 只 = 10 池全覆盖；交易/回测池仍 6 只（另 4 只无等权 PE/PB） |
+| V11 `v11_gate` | ⚠ 仅作对照 | 交易池 6 只（10 池子集）；`POOL_V4NOW` 引用 10 池只作 V4NOW 对照基线 |
+| V8 `v8_rsi12` | ❌ | 旧 5 池 `TIMING_POOL` |
+| V1 `v1_pe` / V2 `v2_dev250` / V14 `v14_combo` | ❌ | 7 个指数（7 只基金），不含 008163 / 005125 / 007760；V2 于 2026-12-28 重写为 v14 dev250 单因子 |
+| V3 / V5 / V6 / V7 | ❌ | `_single_signal.POOL` 7 只（不含 008163 / 005125 / 018388） |
+| V10 `v10_resonance` | ❌ | 单标的 `000922`（中证红利） |
+| 研究与数据脚本 | — | `research/_leg_engine.py`（best_by_fund / beat_best 的 10 条腿）、`research/weight_opt`、`v4_rsi/research/core_satellite` 用 `pool.POOL`；`yield_hist.py` / `pool_rule_v1.py` 遍历 10 池 |
 
 ## 5. 目录与产物（AGENTS §8.4）
 
@@ -57,7 +91,7 @@ strategies/dividend/
 | ⑤ **V9 每日（现行）** | `v9_temp5/daily.py` + `charts.py` + `dashboard.py` → `_v9_signal.{md,json}` + `charts/*.png` + `_v9_temp.html`（与 V4 同脚本；6 只池五因子温度，作加减仓额度参考，不调仓位） |
 | ⑤ V0 每日（仅手动） | `v0_rank/rank.py`（打分窗权权威源）→ `v0_rank/daily/_dividend_rank.{md,json}`（2026-10-26 退出每日流程） |
 | ③ V1 | `v1_pe/`（**PE 单因子温度策略**，源自 v14_combo 单因子 `pe`，复用 V14 自包含校准与动作表；2026-12-23 替换旧 `v1_spread/`）→ `v1_pe/backtest/_v1_report.md` · `v1_pe/daily/_v1_signal.md` |
-| ③ V2 | `v2_dev250/`（**dev250 单指标红利策略**，完全按 V4 口径，只把 RSI14 换成 dev250 分数 `clip(50+200×dev250,0,100)`；全池 10 只 + top2 + 板块 70/50 + 单边 0.03%；2026-12-24 重写，不再依赖 v14_combo）→ `v2_dev250/backtest/_v2_report.md` · `v2_dev250/daily/_v2_signal.{md,json}` · `daily/_v2_dashboard.html` · `daily/_v2_universe.html` |
+| ③ V2 | `v2_dev250/`（**年线乖离 dev250 单因子温度策略**，源自 v14_combo 单因子：复用 v14 自包含数据/因子校准/引擎，`T20` 换算 + `aggr_deep` 动作表、36 月窗、7 只红利指数、三样本 §11 3/3 A；2026-12-28 重写，旧 V4 口径 v2 的脚本与历史产物已删除）→ `v2_dev250/backtest/_v2_report.md` · `_v2_results.json` · `v2_dev250/daily/_v2_signal.{md,json}` |
 | ③ V3–V6 | `v3_yield/`（股息率）· `v4_rsi/`（RSI14）· `v5_spread/`（股债利差）· `v6_ratio/`（股债收益比）→ 各自 `backtest/_vN_report.md` |
 | ③ **V8** | `v8_rsi12/`（RSI12 = 12 日 + 80/50，与 V4 **同池**的参数孪生）→ `v8_rsi12/backtest/_v8_report.md`（含参数族 / 窗口×清仓线网格 / 窗口敏感性分解） |
 | ⑤ V8 今日信号（手动对照） | `v8_rsi12/daily.py` → `v8_rsi12/daily/_v8_signal.{md,json}`（**不进每日流程**，JSON 结构与 V4 对齐，便于并排比较） |
@@ -89,7 +123,7 @@ strategies/dividend/
 |---|---|---|---|
 | **V0 `v0_rank`** | **原打分策略**：60% 业绩分 + 40% 价值分，每日 topN=2 | 2016-09~2026-10 | ⚠ 打分只作排序参考：轮动未跑赢全池等权（8.1% vs 8.5%），**分散 > 择基** |
 | V1 `v1_pe` | **PE 单因子温度**（v14_combo `pe`，36 月滚动分位校准 + base POS_MULT 折扣） | 2016-12~2026-10 | ⚠ 防守型温和降风险：平均回撤改善 +3.95pp，但年化超额 −1.56pp、§11 仅 1/3（B/—/—）；旧 `v1_spread` 已删 |
-| V2 `v2_dev250` | **dev250 单指标**（按 V4 口径，仅把 RSI14 换成 dev250 分数；全池 10 只 + top2 + 70/50 + 0.03%） | 2020-01~2026-12 | ✅ Calmar 1.66 vs 基准 1.01（年化 10.0% vs 9.4%、回撤 −6.0% vs −9.3%、平均仓位 52%）；与 V4 同属「控回撤」型；2026-12-24 按 V4 口径重写 |
+| V2 `v2_dev250` | **dev250 单因子温度**（源自 v14_combo 单因子；复用 v14 数据/校准/引擎，`T20` + `aggr_deep`、36 月窗，7 指数三样本） | 样本 2016-12~2026-11（A股4）/ 2018-10~2026-11（含港股5）/ 2023-09~2026-11（7基金） | ✅ §11 3/3（A/A/A）：三样本平均年化超额 +2.91pp、回撤改善 +2.29pp、ΔSharpe +0.284、平均仓位 71–78%；2026-12-28 重写为 v14 单因子口径 |
 | V3 `v3_yield` | 股息率单指标 | 2020-01~2026-10 | ❌ Calmar 0.79 vs 基准 0.91 |
 | V4 `v4_rsi` | RSI14 单指标 | 同上 | ✅ **Calmar 1.44**，三档阈值全过，剔除 3 月仍领先 |
 | V5 `v5_spread` | 股债利差单指标 | 同上 | ❌ 横截面 ≡ V3（0 月差异），时间维度从不触发 |
@@ -208,12 +242,8 @@ python strategies/dividend/v0_rank/backtest_rank.py       # V0 打分窗权 walk
 python strategies/dividend/pool_rule_v1.py                # v1.0 利差读数卡（不替换 V0）
 python strategies/dividend/v1_pe/backtest.py        # V1 PE 单因子温度回测
 python strategies/dividend/v1_pe/daily.py           # V1 PE 单因子今日读数
-python strategies/dividend/v2_dev250/fit.py             # V2 逐只最优策略(dev250 vs 持有) → daily/_v2_fit.json
-python strategies/dividend/v2_dev250/backtest.py        # V2 回测（对齐 V4：全池 10 只 + top2 + 70/50）
-python strategies/dividend/v2_dev250/daily.py           # V2 今日信号：当前生效 + 预览 + 下个决策点（对齐 V4）
-python strategies/dividend/v2_dev250/chart.py           # V2 逐标的「净值 + dev250 分数」图（--ops 出操作总图）
-python strategies/dividend/v2_dev250/dashboard.py       # V2 卡片式看板 → daily/_v2_dashboard.html
-python strategies/dividend/v2_dev250/universe.py        # V2 单标的适配度页 → daily/_v2_universe.html
+python strategies/dividend/v2_dev250/backtest.py        # V2 三样本回测（dev250 单因子温度，§11 判定）→ backtest/_v2_report.md
+python strategies/dividend/v2_dev250/daily.py           # V2 今日读数与档位操作 → daily/_v2_signal.{md,json}
 python strategies/dividend/v3_yield/backtest.py  # V3 股息率
 python strategies/dividend/v4_rsi/backtest.py    # V4 RSI14（当前最优）
 python strategies/dividend/v4_rsi/daily.py       # V4 今日信号：档位 + 持仓 + 下个决策点

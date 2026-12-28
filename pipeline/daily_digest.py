@@ -481,12 +481,12 @@ def parse_dividend_v14(_cfg):
 
 
 def parse_dividend_v15(_cfg):
-    """V15 双因子温度分位闸 + 最冷单标的（10 列，按最新目标仓位降序）。"""
+    """V15 双因子温度分位闸 + 最冷单标的（10 列，按今日 Q 升序）。"""
     _it, d = _div_board4_item("dividend_v15")
     rows_src = d.get("rows") or []
     if not rows_src:
         raise ValueError("V15 信号缺少 rows：strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.json")
-    recs = sorted(rows_src, key=lambda r: (-float(r.get("m") or 0), float(r.get("q") or 999)))
+    recs = sorted(rows_src, key=lambda r: float(r.get("q_preview") or 999))
 
     def _f(v, nd=1, default=float("nan")):
         try:
@@ -570,8 +570,8 @@ def parse_dividend_v15(_cfg):
              "（W60 / T20 / sign=+1）逐标的换算 0–100 温度，几何融合 `Q=√(T_amt_chg·T_dd)`；"
              "分位闸在 `Q̄` 训练段（前 70%）上取清仓/减半阈值（≥c 清仓、≥h 减半、其余满仓），"
              "横截面 `xs1` 只选 Q 最低（最冷）的 1 只等权、乘以闸档得月末目标仓位，其余现金。"
-             "表格为 `strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.md` §1 的精简版，"
-             "「今日Q排名」= 预演日 Q 升序（1 为今日最冷），★ = 最新月末选中的标的。"
+             "表格为 `strategies/dividend/v15_amt_dd_xs1/daily/_v15_signal.md` 的精简版，"
+             "**按今日预演日 Q 升序排序**（第 1 行即今日最冷），★ = 最新月末选中的标的。"
              "**`xs1` 是组合层单标的集中持仓 —— 每期只持有最冷 1 只，7 行仓位不可相加或当作逐标的独立信号**。"
              "本卡为静态缓存快照，不联网刷新；需盘后手动跑 "
              "`python strategies/dividend/v14_combo/_data.py --refresh` 推进缓存。",

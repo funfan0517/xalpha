@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """V23 · 双口径每日操作对照（V23 主候选 / 逐标的最优策略）。
 
-按用户要求，在同一面板（31 只第三类行业主题 ETF、家族统一口径）上只输出两个口径：
+按用户要求，在同一面板（52 只标的 = 第三类 31 只行业主题 ETF + 第一/二类 21 条
+真实指数，与 `v20_vol_layer` 标的池一致，家族统一口径）上只输出两个口径：
   1. MA+MACD[pow2]×MA+RSI[min->xs5]@0.65 — V23 主候选（连续 0~1）
   2. 逐标的最优策略                     — 与 `_v23_daily_signal.md` 的「逐标的适配」同候选集
      （6 单指标 + V23 主候选 + 四核心等权集成），各标的取全样本夏普最高者；
@@ -44,7 +45,7 @@ VERIFY_JSON = os.path.join(_VERIFY, "_causal_verify.json")
 THR = R.THRESHOLD
 STRATS = (
     ("V23", "V23 主候选 · MA+MACD[pow2]×MA+RSI[min->xs5]@0.65"),
-    ("BEST", "逐标的最优策略（8 候选·含样本内偏差）"),
+    ("BEST", "逐标的最优策略（候选集见 best_pool·含样本内偏差）"),
 )
 
 
@@ -85,10 +86,7 @@ def op_text(items, show_prev=False):
 
 def main():
     panel = C.load_panel()
-    names = {
-        r["code"]: r.get("inner_name") or r.get("off_name") or r["code"]
-        for r in panel["pool"].rows()
-    }
+    names = panel["names"]
     codes = panel["codes"]
     W = {"V23": R.signal_panel(panel)}
 
@@ -96,10 +94,12 @@ def main():
     verify = json.load(open(VERIFY_JSON, encoding="utf-8"))
     pool_sig = {k: panel["sig"][k] for k in C.KEYS}
     pool_sig["V23_primary"] = W["V23"]
-    pool_sig["V23_eq"] = np.mean(
-        [CV.build_from_label(lab, panel) for lab in verify["cores"]], axis=0
-    )
-    _, lk = panel["base"].load()
+    cores = verify.get("cores") or []
+    if cores:
+        pool_sig["V23_eq"] = np.mean(
+            [CV.build_from_label(lab, panel) for lab in cores], axis=0
+        )
+    lk = panel["bars"]
     best_name, best_sharpe = {}, {}
     best_w = np.zeros_like(W["V23"])
     for j, code in enumerate(codes):
@@ -182,7 +182,9 @@ def main():
     L = [
         "# V23 · 双口径每日操作（V23 主候选 / 逐标的最优策略）",
         "",
-        f"> 行情截至 **{date}**（对比前一日 {prev_date}）· 31 只第三类行业主题 ETF · "
+        f"> 行情截至 **{date}**（对比前一日 {prev_date}）· {len(codes)} 只标的"
+        f"（第三类 {len(panel['etf_codes'])} 只行业 ETF + 第一/二类 "
+        f"{len(panel['index_codes'])} 条真实指数，与 `v20_vol_layer` 标的池一致）· "
         f"T 日收盘出信号、**T+1 日收盘成交** · 动作阈值 |Δw|>{THR:.2f}",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
@@ -199,7 +201,7 @@ def main():
                 "空仓",
                 "全样本夏普",
                 "全样本暴露",
-                "相对MACD §11",
+                "相对" + R.ANCHOR + " §11",
             ],
             [
                 [
@@ -218,15 +220,17 @@ def main():
             ],
         ),
         "",
-        "> 目标仓位 = 31 只 ETF 目标仓位均值（等权日再平衡下即投入资金占比）；"
-        "括号内为单只 ETF 的目标仓位（卖出列示 `前日→今日`），V23 主候选为连续仓位。",
+        f"> 目标仓位 = {len(codes)} 只标的目标仓位均值（等权日再平衡下即投入资金占比）；"
+        "括号内为单只标的的目标仓位（卖出列示 `前日→今日`），V23 主候选为连续仓位。",
         (
-            f"> ⚠ 行情新鲜度：{len(stale)}/{len(codes)} 只 ETF 末根仍停留在 {panel['dates'][-2]}，"
+            f"> ⚠ 行情新鲜度：{len(stale)}/{len(codes)} 只标的末根仍停留在 {panel['dates'][-2]}，"
             f"当日横截面比较含陈旧 bar（{'、'.join(stale)}）。"
             if stale
-            else "> 行情新鲜度：31/31 只 ETF 均更新至当日。"
+            else f"> 行情新鲜度：{len(codes)}/{len(codes)} 只标的均更新至当日。"
         ),
-        "> ⚠ 「逐标的最优策略」= 每只 ETF 在 6 单指标 + V23 主候选 + 四核心等权集成（共 8 个）中"
+        f"> ⚠ 「逐标的最优策略」= 每只标的在 6 单指标 + V23 主候选"
+        + (" + 四核心等权集成" if cores else "")
+        + f"（共 {len(pool_sig)} 个）中"
         "按**全样本夏普**选出的最高者，与 `_v23_daily_signal.md` 的「逐标的适配」列一致；"
         "该方法使用事后信息，仅作各标的潜在上限参考，**不具备事前可执行性**，"
         "实盘按此操作会有明显样本内选择偏差。",

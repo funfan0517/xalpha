@@ -181,7 +181,7 @@ def _render_v14(L, it, generated):
 def _render_v15(L, it, generated):
     d = it.get("signal") or {}
     rows = sorted(d.get("rows") or [],
-                  key=lambda r: (-float(r.get("m") or 0), float(r.get("q") or 999)))
+                  key=lambda r: float(r.get("q_preview") or 999))
     L.append(f"> 自动生成 {generated} · 缓存截至 {it.get('as_of') or '—'} · "
              f"数据源 `{it['data_source']}`（{it['name']}）。")
     L.append("")

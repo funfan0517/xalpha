@@ -40,7 +40,7 @@ def main():
     bh = C.eval_returns(panel["bh_ret"], 1.0, 0.0, panel)
     tag, _dseg, dfull, dmdd = C.verdict(port, anch)
 
-    _, lk = panel["base"].load()
+    lk = panel["bars"]
     rows = []
     for j, code in enumerate(panel["codes"]):
         ridx = np.where(panel["active"][:, j])[0]
@@ -83,7 +83,9 @@ def main():
     L = [
         "# V23 · 六单指标组合优化研究候选 · 全池回测",
         "",
-        f"> 数据截至 **{panel['dates'][-1]}** · {len(rows)} 只第三类行业主题 ETF · "
+        f"> 数据截至 **{panel['dates'][-1]}** · {len(rows)} 只标的"
+        f"（第三类 {len(panel['etf_codes'])} 只行业主题 ETF + 第一/二类 "
+        f"{len(panel['index_codes'])} 条真实指数，与 `v20_vol_layer` 标的池一致）· "
         "WARMUP=60 · T+1 日收盘成交 · 单边 5bp + 空仓货基 1.40% · 365 日历日 · 夏普 rf=0",
         "> ⚠ 研究产物，`daily.enabled=false`，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；"
         "模拟结果，非投资建议。",
@@ -95,7 +97,7 @@ def main():
         "② `MA+RSI[min->xs5]` = MA 与 RSI 同时看多者按过去 20 日动量取前 5 只、各 100% 仓位；"
         "③ 以 0.65 权重集成 ②、0.35 权重集成 ①。",
         "",
-        "## 2. 全池等权组合绩效（§11 相对锚定 MACD）",
+        f"## 2. 全池等权组合绩效（§11 相对锚定 {anchor}）",
         "",
         C.md_table(
             [
@@ -178,8 +180,12 @@ def main():
         "",
         "## 4. 研究定位",
         "",
-        "- 第 4 步复核：置换 p=0.134、10bp 成本即不通过 §11、邻域在 xs5/动量窗20 处为尖峰，"
-        "**不构成生产切换依据**。详细证据见 `research/03_combo_opt/`、`research/04_causal_verify/`、"
+        f"- 主候选相对锚定 `{anchor}` 的 §11 判定：**{tag}**（ΔSharpe {dfull:+.3f}、"
+        f"平均暴露 {port['exposure']:.1%}）。参数来自旧 31 只 ETF 池下的研究，"
+        "仅保留为研究记录，**不构成生产切换依据**。",
+        "- 新 52 只池下第 3 步 1181 个配置相对锚定无一通过 §11、第 4 步无复核对象"
+        "（见 `research/03_combo_opt/_combo_opt.md`、`research/04_causal_verify/_causal_verify.md`）；"
+        "旧 31 只 ETF 池的置换 p=0.134 / 邻域 xs5 尖峰 / 10bp 不通过等历史证据见 "
         "`research/_lessons.md`。",
         "",
         "> 研究产物，模拟结果，非投资建议。",

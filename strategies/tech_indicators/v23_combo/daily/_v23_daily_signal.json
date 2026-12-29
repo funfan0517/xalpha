@@ -3,22 +3,22 @@
   "prev_date": "2026-12-25",
   "rule": "V23",
   "daily_enabled": false,
-  "anchor": "BOLL",
+  "anchor": "MACD",
   "portfolio": {
-    "sharpe": 0.5968163344881438,
+    "sharpe": 0.5966924195837606,
     "mdd": -0.03438721945152279,
-    "exposure": 0.1544280255135881,
+    "exposure": 0.15443499062806285,
     "verdict": "不通过"
   },
   "buys": [],
   "sells": [
-    "159928 消费ETF汇添富(0.00)",
-    "161725 白酒基金LOF(0.00)",
-    "515220 煤炭ETF国泰(0.00)"
+    "159928 消费ETF汇添富(0.00)"
   ],
   "holds": [
     "512800 银行ETF华宝(1.00)",
     "515230 软件ETF国泰(1.00)",
+    "161725 白酒基金LOF(0.74)",
+    "515220 煤炭ETF国泰(0.09)",
     "562500 机器人ETF华夏(0.09)"
   ],
   "rows": [
@@ -38,7 +38,7 @@
       },
       "best_strategy": "KDJ",
       "primary_sharpe": -0.3015066811920116,
-      "anchor_sharpe": -0.026622417779276077
+      "anchor_sharpe": 0.20307602054425464
     },
     {
       "code": "515230",
@@ -56,7 +56,43 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": -0.2499764983431946,
-      "anchor_sharpe": 0.4779796893660003
+      "anchor_sharpe": 0.028272770405306305
+    },
+    {
+      "code": "161725",
+      "name": "白酒基金LOF",
+      "weight": 0.7375,
+      "prev_weight": 0.7375,
+      "action": "持有",
+      "single": {
+        "MA": 1.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 1.0,
+        "BOLL": 1.0,
+        "RSI": 1.0
+      },
+      "best_strategy": "V23_primary",
+      "primary_sharpe": 0.6252313378677054,
+      "anchor_sharpe": 0.16998065087959444
+    },
+    {
+      "code": "515220",
+      "name": "煤炭ETF国泰",
+      "weight": 0.0875,
+      "prev_weight": 0.0875,
+      "action": "持有",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 1.0,
+        "KDJ": 0.0,
+        "BOLL": 1.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "primary_sharpe": -0.05985981800942444,
+      "anchor_sharpe": 0.24954303353870064
     },
     {
       "code": "562500",
@@ -74,7 +110,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": 0.3434830662954802,
-      "anchor_sharpe": 0.6196463924423639
+      "anchor_sharpe": 0.9664977712219733
     },
     {
       "code": "000001.SH",
@@ -90,9 +126,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
+      "best_strategy": "V23_eq",
       "primary_sharpe": -0.026233363056345042,
-      "anchor_sharpe": 0.07744446382543789
+      "anchor_sharpe": 0.2831916060026944
     },
     {
       "code": "000016.SH",
@@ -110,7 +146,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": -0.35106282470169387,
-      "anchor_sharpe": -0.19725976590205704
+      "anchor_sharpe": 0.20383684685948994
     },
     {
       "code": "000300.SH",
@@ -126,9 +162,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.0022163192637056376,
-      "anchor_sharpe": 0.1800548716160946
+      "anchor_sharpe": 0.44669643945620274
     },
     {
       "code": "000510.CSI",
@@ -144,9 +180,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.11304014330114016,
-      "anchor_sharpe": 0.36472420280388995
+      "anchor_sharpe": 0.3623087197219232
     },
     {
       "code": "000688.SH",
@@ -164,7 +200,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": -0.15916699652386032,
-      "anchor_sharpe": 0.459906969419529
+      "anchor_sharpe": 0.48691391468576484
     },
     {
       "code": "000852.SH",
@@ -180,9 +216,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.040192191923416616,
-      "anchor_sharpe": 0.7497158572721684
+      "anchor_sharpe": 0.2790117281917279
     },
     {
       "code": "000905.SH",
@@ -198,9 +234,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.45143464537758665,
-      "anchor_sharpe": 0.5554815868612344
+      "anchor_sharpe": 0.17328226555627887
     },
     {
       "code": "000906.SH",
@@ -218,7 +254,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": 0.06100003660340087,
-      "anchor_sharpe": 0.11305273405596027
+      "anchor_sharpe": 0.5248227007848798
     },
     {
       "code": "159218",
@@ -236,7 +272,7 @@
       },
       "best_strategy": "V23_primary",
       "primary_sharpe": 2.3247731601596477,
-      "anchor_sharpe": 1.1104403817060138
+      "anchor_sharpe": 1.2749206339098624
     },
     {
       "code": "159326",
@@ -254,7 +290,7 @@
       },
       "best_strategy": "MA",
       "primary_sharpe": 0.6578317252500797,
-      "anchor_sharpe": 0.7273678427382058
+      "anchor_sharpe": 1.5949946902336347
     },
     {
       "code": "159566",
@@ -272,7 +308,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": 1.3402529282415065,
-      "anchor_sharpe": 0.8060424549933465
+      "anchor_sharpe": 1.4894779224878483
     },
     {
       "code": "159611",
@@ -290,7 +326,7 @@
       },
       "best_strategy": "VOL",
       "primary_sharpe": -0.33132417533925695,
-      "anchor_sharpe": -0.6016369096687096
+      "anchor_sharpe": -0.7716265260656688
     },
     {
       "code": "159698",
@@ -308,7 +344,7 @@
       },
       "best_strategy": "VOL",
       "primary_sharpe": -0.5277706249077012,
-      "anchor_sharpe": -0.2052937546354772
+      "anchor_sharpe": -0.11944684676903977
     },
     {
       "code": "159732",
@@ -326,7 +362,7 @@
       },
       "best_strategy": "KDJ",
       "primary_sharpe": -0.5237167839356517,
-      "anchor_sharpe": 0.23272564179337882
+      "anchor_sharpe": 0.3572605722295877
     },
     {
       "code": "159819",
@@ -342,9 +378,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.5201669469664209,
-      "anchor_sharpe": 0.7634665727331419
+      "anchor_sharpe": 0.5298944682620909
     },
     {
       "code": "159865",
@@ -362,7 +398,7 @@
       },
       "best_strategy": "VOL",
       "primary_sharpe": -0.9872725838513067,
-      "anchor_sharpe": -0.2685162597938806
+      "anchor_sharpe": -0.7259705504498367
     },
     {
       "code": "159869",
@@ -380,7 +416,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.450270823162797,
-      "anchor_sharpe": 0.7082587085364865
+      "anchor_sharpe": 0.34132499562429586
     },
     {
       "code": "159870",
@@ -398,7 +434,7 @@
       },
       "best_strategy": "MA",
       "primary_sharpe": -0.005518609893661211,
-      "anchor_sharpe": -0.3054151097184534
+      "anchor_sharpe": -0.3216721644069262
     },
     {
       "code": "159928",
@@ -416,7 +452,7 @@
       },
       "best_strategy": "MA",
       "primary_sharpe": 0.6487454790531371,
-      "anchor_sharpe": 0.25005645606122473
+      "anchor_sharpe": 0.5030130461198904
     },
     {
       "code": "159992",
@@ -434,7 +470,7 @@
       },
       "best_strategy": "KDJ",
       "primary_sharpe": -0.17660149605137337,
-      "anchor_sharpe": -0.06405383760905958
+      "anchor_sharpe": -0.6329767718291892
     },
     {
       "code": "159996",
@@ -452,25 +488,7 @@
       },
       "best_strategy": "V23_primary",
       "primary_sharpe": 0.7442304706583514,
-      "anchor_sharpe": 0.3776098525901263
-    },
-    {
-      "code": "161725",
-      "name": "白酒基金LOF",
-      "weight": 0.0,
-      "prev_weight": 0.7375,
-      "action": "卖出",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "V23_primary",
-      "primary_sharpe": 0.6337500432900625,
-      "anchor_sharpe": -0.06794100700423625
+      "anchor_sharpe": 0.6140668805922098
     },
     {
       "code": "399006.SZ",
@@ -488,7 +506,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.7362012114566171,
-      "anchor_sharpe": 1.3414934466586095
+      "anchor_sharpe": 0.5942538183790688
     },
     {
       "code": "399673.SZ",
@@ -506,7 +524,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.8544398362893301,
-      "anchor_sharpe": 1.2814801693636189
+      "anchor_sharpe": 0.5830630818732996
     },
     {
       "code": "512000",
@@ -522,9 +540,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "VOL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": 0.3057945729178417,
-      "anchor_sharpe": 0.24486141959516436
+      "anchor_sharpe": 0.23691948836104768
     },
     {
       "code": "512010",
@@ -542,7 +560,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.24752498580434598,
-      "anchor_sharpe": 0.4606482101831653
+      "anchor_sharpe": 0.21479890653080663
     },
     {
       "code": "512070",
@@ -560,7 +578,7 @@
       },
       "best_strategy": "V23_primary",
       "primary_sharpe": 0.11925682381397018,
-      "anchor_sharpe": -0.19231077389394552
+      "anchor_sharpe": 0.05674069291106607
     },
     {
       "code": "512200",
@@ -576,9 +594,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
+      "best_strategy": "V23_eq",
       "primary_sharpe": -0.448806787015844,
-      "anchor_sharpe": 0.017380389433224088
+      "anchor_sharpe": 0.05308025053244271
     },
     {
       "code": "512400",
@@ -596,7 +614,7 @@
       },
       "best_strategy": "MA",
       "primary_sharpe": 0.1502989334067454,
-      "anchor_sharpe": 0.45246224138050606
+      "anchor_sharpe": 0.30761215736208014
     },
     {
       "code": "512480",
@@ -614,7 +632,7 @@
       },
       "best_strategy": "VOL",
       "primary_sharpe": 0.5527243547467543,
-      "anchor_sharpe": 0.6581505356336166
+      "anchor_sharpe": 0.8563137368975643
     },
     {
       "code": "512660",
@@ -632,7 +650,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.12838505804285444,
-      "anchor_sharpe": 0.3742786336956968
+      "anchor_sharpe": 0.12525337591390184
     },
     {
       "code": "512980",
@@ -650,25 +668,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": 0.3551379834121979,
-      "anchor_sharpe": 0.20131070379296487
-    },
-    {
-      "code": "515220",
-      "name": "煤炭ETF国泰",
-      "weight": 0.0,
-      "prev_weight": 0.0875,
-      "action": "卖出",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "MACD",
-      "primary_sharpe": -0.06022198826360334,
-      "anchor_sharpe": -0.3161044298773738
+      "anchor_sharpe": 0.882397022887575
     },
     {
       "code": "515790",
@@ -686,7 +686,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.2839275885659465,
-      "anchor_sharpe": 0.7035983427187084
+      "anchor_sharpe": 0.4503474219515444
     },
     {
       "code": "515880",
@@ -704,7 +704,7 @@
       },
       "best_strategy": "V23_primary",
       "primary_sharpe": 1.2366938544534902,
-      "anchor_sharpe": 0.5540489670676074
+      "anchor_sharpe": 0.7169623820786674
     },
     {
       "code": "516160",
@@ -722,7 +722,7 @@
       },
       "best_strategy": "RSI",
       "primary_sharpe": 0.45769923926773587,
-      "anchor_sharpe": 0.4544325473653273
+      "anchor_sharpe": 0.6353468904009626
     },
     {
       "code": "516780",
@@ -740,7 +740,7 @@
       },
       "best_strategy": "RSI",
       "primary_sharpe": 0.7257118267982745,
-      "anchor_sharpe": 0.676119569874243
+      "anchor_sharpe": 0.6784856022602149
     },
     {
       "code": "516970",
@@ -758,7 +758,7 @@
       },
       "best_strategy": "VOL",
       "primary_sharpe": -0.7961355151153033,
-      "anchor_sharpe": -0.3531943963356962
+      "anchor_sharpe": -0.7379538766496141
     },
     {
       "code": "899050.BJ",
@@ -776,7 +776,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": -0.4214139588392557,
-      "anchor_sharpe": 0.6343728427921549
+      "anchor_sharpe": 0.408721005519704
     },
     {
       "code": "930793.CSI",
@@ -794,7 +794,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": -0.19837751446364357,
-      "anchor_sharpe": 0.4579140917488257
+      "anchor_sharpe": 0.024102185345939824
     },
     {
       "code": "931643.CSI",
@@ -812,7 +812,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 1.0295307782413827,
-      "anchor_sharpe": 1.03677588478559
+      "anchor_sharpe": 0.6494768971681217
     },
     {
       "code": "932000.CSI",
@@ -828,9 +828,9 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
+      "best_strategy": "V23_eq",
       "primary_sharpe": -0.25027993249960945,
-      "anchor_sharpe": 0.854695587315496
+      "anchor_sharpe": 0.4984318698315348
     },
     {
       "code": "FTSE.GI",
@@ -848,7 +848,7 @@
       },
       "best_strategy": "KDJ",
       "primary_sharpe": 0.09880939813756993,
-      "anchor_sharpe": -0.22493754394210033
+      "anchor_sharpe": 0.04078809944135606
     },
     {
       "code": "GDAXI.GI",
@@ -866,7 +866,7 @@
       },
       "best_strategy": "V23_primary",
       "primary_sharpe": 0.44924737448632585,
-      "anchor_sharpe": 0.21642760110728154
+      "anchor_sharpe": 0.30458844093840515
     },
     {
       "code": "HSI.HI",
@@ -884,7 +884,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": 0.40570276317313453,
-      "anchor_sharpe": 0.5044337789333758
+      "anchor_sharpe": -0.12423979644314488
     },
     {
       "code": "HSTECH.HI",
@@ -902,7 +902,7 @@
       },
       "best_strategy": "BOLL",
       "primary_sharpe": -0.08579423235792037,
-      "anchor_sharpe": 0.30723655749523904
+      "anchor_sharpe": -0.12984147711576954
     },
     {
       "code": "N225.GI",
@@ -920,7 +920,7 @@
       },
       "best_strategy": "MA",
       "primary_sharpe": 0.7189014082592299,
-      "anchor_sharpe": 0.8451044512654108
+      "anchor_sharpe": -0.14075935078173743
     },
     {
       "code": "NDX.GI",
@@ -938,7 +938,7 @@
       },
       "best_strategy": "RSI",
       "primary_sharpe": 0.34062430223724777,
-      "anchor_sharpe": 0.37288745359216807
+      "anchor_sharpe": 0.5936750532164299
     },
     {
       "code": "SPX.GI",
@@ -956,7 +956,7 @@
       },
       "best_strategy": "MACD",
       "primary_sharpe": 0.3211439564744484,
-      "anchor_sharpe": 0.26381161489893684
+      "anchor_sharpe": 0.6186846992916678
     }
   ]
 }

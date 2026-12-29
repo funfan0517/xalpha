@@ -4,7 +4,7 @@
 
 参照 `strategies/dividend/v14_combo/research/04_combo_opt/_combo_opt.py` 的结构：
 先定型机制网格与判据，再穷举，避免按结果反推阈值。全部评估沿用第 1 步冻结口径，
-以第 2 步锚定（全样本组合夏普最高的单指标策略）为 §11 参照基准。
+以第 1 步事前固定的锚定（MACD，不按全样本夏普改选）为 §11 参照基准。
 
 机制网格（先定型，后看结果）：
   A. 仓位聚合族：C(6,k), k=2..6 共 57 个非空子集 ×
@@ -21,8 +21,9 @@
 
 过拟合防线（内置）：
   同平均仓位恒定基准（择时差，分离「真实择时」与「降仓位」）、
-  全配置 ΔSharpe 多重比较分布（中位 / P90 / P95 / 超越最强单指标比例）、
-  70/30 前推样本外验证（后 30% 的夏普增量与超额）。
+  选择与评估分离：前 70% 训练段选优（先过滤平均暴露 ≥20%，按训练段 ΔSharpe 排序），
+  后 30% 仅作 OOS 验收；候选须全样本 §11 与 OOS §11 同时通过（accepted）才进第 4 步；
+  全配置 ΔSharpe 多重比较分布（中位 / P90 / P95 / 超越锚定比例 + 经验分位 p 值）。
 
 产物（相对本文件）：_combo_opt.md · _combo_opt.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -183,28 +184,66 @@ def sleeve_returns(panel, keys):
     return C.eval_returns(padded, exposure, panel=panel)
 
 
+def _win_metrics(s, anchor_w, is_anchor=False):
+    """窗口（训练段 / 样本外）指标：相对窗口内锚定的 §11 与差量。"""
+    tag, dseg, dfull, dmdd = C.verdict(s, anchor_w)
+    if is_anchor:
+        tag = "基准"
+    return {
+        "sharpe": s["sharpe"],
+        "d_sharpe": dfull,
+        "exposure": s["exposure"],
+        "mdd": s["mdd"],
+        "d_seg": dseg,
+        "d_mdd": dmdd,
+        "verdict": tag,
+    }
+
+
+def _accepted(tag, exposure, oos, is_anchor=False):
+    """全样本 §11 与 OOS §11 同时通过，且两端平均暴露 ≥20%。"""
+    return bool(
+        not is_anchor
+        and tag in ("路径A通过", "路径B通过")
+        and oos is not None
+        and oos["verdict"] in ("路径A通过", "路径B通过")
+        and exposure >= C.EXPO_FLOOR
+        and oos["exposure"] >= C.EXPO_FLOOR
+    )
+
+
+def _emp_p(val, arr):
+    """配置池经验分位 p 值（越大越显著的保守估计）。"""
+    return float((np.sum(arr >= val) + 1.0) / (len(arr) + 1.0))
+
+
 def evaluate(
-    panel, sig_or_ret, anchor, bh, oos_panel, anchor_oos, kind="signal", is_anchor=False
+    panel,
+    sig_or_ret,
+    anchor,
+    bh,
+    train_panel,
+    anchor_train,
+    oos_panel,
+    anchor_oos,
+    kind="signal",
+    is_anchor=False,
 ):
-    """统一评估：全样本 / §11 相对锚定 / 择时差 / 70-30 样本外。"""
+    """统一评估：全样本 / §11 相对锚定 / 择时差 / 训练段 70% / 样本外 30%。"""
     if kind == "signal":
         s = C.eval_signal(sig_or_ret, panel)
+        t = C.eval_signal(sig_or_ret, train_panel)
         o = C.eval_signal(sig_or_ret, oos_panel)
     else:
         s = sig_or_ret
+        t = None
         o = None
     tag, dseg, dfull, dmdd = C.verdict(s, anchor)
     if is_anchor:
         tag = "基准"
     timing = dfull - (s["const_sharpe"] - anchor["const_sharpe"])
-    oos = None
-    if o is not None:
-        oos = {
-            "sharpe": o["sharpe"],
-            "d_sharpe": o["sharpe"] - anchor_oos["sharpe"],
-            "exposure": o["exposure"],
-            "mdd": o["mdd"],
-        }
+    train = None if t is None else _win_metrics(t, anchor_train, is_anchor)
+    oos = None if o is None else _win_metrics(o, anchor_oos, is_anchor)
     return {
         "sharpe": s["sharpe"],
         "ann": s["ann"],
@@ -220,7 +259,9 @@ def evaluate(
         "timing": timing,
         "vs_bh": C.verdict(s, bh)[0],
         "verdict": tag,
+        "train": train,
         "oos": oos,
+        "accepted": _accepted(tag, s["exposure"], oos, is_anchor),
     }
 
 
@@ -230,10 +271,12 @@ def main():
     anchor = gate["frozen"]["anchor"]
     start = panel["W"] + 1
     split = int(start + (panel["D"] - start) * C.WF_TRAIN)
+    train_panel = C.slice_panel(panel, start, split)
     oos_panel = C.slice_panel(panel, split, panel["D"])
     bh = C.eval_returns(panel["bh_ret"], 1.0, 0.0, panel)
 
     anchor_s = C.eval_signal(panel["sig"][anchor], panel)
+    anchor_train = C.eval_signal(panel["sig"][anchor], train_panel)
     anchor_oos = C.eval_signal(panel["sig"][anchor], oos_panel)
     singles = {
         k: evaluate(
@@ -241,6 +284,8 @@ def main():
             panel["sig"][k],
             anchor_s,
             bh,
+            train_panel,
+            anchor_train,
             oos_panel,
             anchor_oos,
             is_anchor=(k == anchor),
@@ -249,27 +294,49 @@ def main():
     }
     sleeve_eq = sleeve_returns(panel, C.KEYS)
     sleeve_row = evaluate(
-        panel, sleeve_eq, anchor_s, bh, oos_panel, anchor_oos, kind="ret"
+        panel,
+        sleeve_eq,
+        anchor_s,
+        bh,
+        train_panel,
+        anchor_train,
+        oos_panel,
+        anchor_oos,
+        kind="ret",
     )
-    sleeve_oos = sleeve_returns(oos_panel, C.KEYS)
-    sleeve_row["oos"] = {
-        "sharpe": sleeve_oos["sharpe"],
-        "d_sharpe": sleeve_oos["sharpe"] - anchor_oos["sharpe"],
-        "exposure": sleeve_oos["exposure"],
-        "mdd": sleeve_oos["mdd"],
-    }
-    top3 = sorted(C.KEYS, key=lambda k: singles[k]["sharpe"], reverse=True)[:3]
+    sleeve_row["train"] = _win_metrics(
+        sleeve_returns(train_panel, C.KEYS), anchor_train
+    )
+    sleeve_row["oos"] = _win_metrics(
+        sleeve_returns(oos_panel, C.KEYS), anchor_oos
+    )
+    sleeve_row["accepted"] = _accepted(
+        sleeve_row["verdict"], sleeve_row["exposure"], sleeve_row["oos"]
+    )
+    top3 = sorted(
+        C.KEYS, key=lambda k: singles[k]["train"]["d_sharpe"], reverse=True
+    )[:3]
     sleeve_top3 = sleeve_returns(panel, top3)
     sleeve_top3_row = evaluate(
-        panel, sleeve_top3, anchor_s, bh, oos_panel, anchor_oos, kind="ret"
+        panel,
+        sleeve_top3,
+        anchor_s,
+        bh,
+        train_panel,
+        anchor_train,
+        oos_panel,
+        anchor_oos,
+        kind="ret",
     )
-    sleeve_top3_oos = sleeve_returns(oos_panel, top3)
-    sleeve_top3_row["oos"] = {
-        "sharpe": sleeve_top3_oos["sharpe"],
-        "d_sharpe": sleeve_top3_oos["sharpe"] - anchor_oos["sharpe"],
-        "exposure": sleeve_top3_oos["exposure"],
-        "mdd": sleeve_top3_oos["mdd"],
-    }
+    sleeve_top3_row["train"] = _win_metrics(
+        sleeve_returns(train_panel, top3), anchor_train
+    )
+    sleeve_top3_row["oos"] = _win_metrics(
+        sleeve_returns(oos_panel, top3), anchor_oos
+    )
+    sleeve_top3_row["accepted"] = _accepted(
+        sleeve_top3_row["verdict"], sleeve_top3_row["exposure"], sleeve_top3_row["oos"]
+    )
 
     cands = []
     for k in C.KEYS:
@@ -324,7 +391,16 @@ def main():
                 if mode == "hyst"
                 else (f":{param}" if param is not None else "")
             ) + "]"
-            rec = evaluate(panel, w, anchor_s, bh, oos_panel, anchor_oos)
+            rec = evaluate(
+                panel,
+                w,
+                anchor_s,
+                bh,
+                train_panel,
+                anchor_train,
+                oos_panel,
+                anchor_oos,
+            )
             cands.append(
                 {
                     "label": label,
@@ -343,7 +419,16 @@ def main():
         for ks in range(1, len(C.KEYS)):
             w = vote_signal(panel["sig"], C.KEYS, kb, ks)
             label = "+".join(C.KEYS) + f"[vote:{kb}/{ks}]"
-            rec = evaluate(panel, w, anchor_s, bh, oos_panel, anchor_oos)
+            rec = evaluate(
+                panel,
+                w,
+                anchor_s,
+                bh,
+                train_panel,
+                anchor_train,
+                oos_panel,
+                anchor_oos,
+            )
             cands.append(
                 {
                     "label": label,
@@ -364,7 +449,16 @@ def main():
             for mode in GATE_MODES:
                 w = breadth_gate(w0, panel, mode)
                 label = "+".join(sub) + f"[{base_mode}->{mode}]"
-                rec = evaluate(panel, w, anchor_s, bh, oos_panel, anchor_oos)
+                rec = evaluate(
+                    panel,
+                    w,
+                    anchor_s,
+                    bh,
+                    train_panel,
+                    anchor_train,
+                    oos_panel,
+                    anchor_oos,
+                )
                 cands.append(
                     {
                         "label": label,
@@ -379,7 +473,16 @@ def main():
             for kxs in XS_KS:
                 w = xs_mom(w0, panel, kxs)
                 label = "+".join(sub) + f"[{base_mode}->xs{kxs}]"
-                rec = evaluate(panel, w, anchor_s, bh, oos_panel, anchor_oos)
+                rec = evaluate(
+                    panel,
+                    w,
+                    anchor_s,
+                    bh,
+                    train_panel,
+                    anchor_train,
+                    oos_panel,
+                    anchor_oos,
+                )
                 cands.append(
                     {
                         "label": label,
@@ -392,21 +495,34 @@ def main():
                 )
                 rule_rows.append((label, w, rec))
 
-    # D. 跨层集成族：A 类前三 × B 类前三 × λ（按全样本夏普排序，先定 λ 网格）
-    def top_valid(rows, n=3):
+    # D. 跨层集成族：A 类前三 × B 类前三 × λ（按前 70% 训练段 ΔSharpe 选，先定 λ 网格）
+    def top_train(rows, n=3):
         return sorted(
-            [x for x in rows if x[2]["exposure"] >= C.EXPO_FLOOR],
-            key=lambda x: x[2]["sharpe"],
+            [
+                x
+                for x in rows
+                if x[2]["exposure"] >= C.EXPO_FLOOR and x[2]["train"] is not None
+            ],
+            key=lambda x: x[2]["train"]["d_sharpe"],
             reverse=True,
         )[:n]
 
     ens_rows = []
-    for la, wa, _ra in top_valid(agg_rows):
-        for lb, wb, _rb in top_valid(rule_rows):
+    for la, wa, _ra in top_train(agg_rows):
+        for lb, wb, _rb in top_train(rule_rows):
             for lam in LAMBDAS:
                 w = (1.0 - lam) * wa + lam * wb
                 label = f"{la}×{lb}@{lam:.2f}"
-                rec = evaluate(panel, w, anchor_s, bh, oos_panel, anchor_oos)
+                rec = evaluate(
+                    panel,
+                    w,
+                    anchor_s,
+                    bh,
+                    train_panel,
+                    anchor_train,
+                    oos_panel,
+                    anchor_oos,
+                )
                 cands.append(
                     {
                         "label": label,
@@ -424,28 +540,44 @@ def main():
                 )
                 ens_rows.append((label, w, rec))
 
-    # C2. 净值层混合：仓位聚合最优 × 六策略等权分仓
-    best_agg_label, best_agg_w, _ = top_valid(agg_rows, 1)[0]
+    # C2. 净值层混合：仓位聚合最优（训练段）× 六策略等权分仓
+    best_agg_label, best_agg_w, _ = top_train(agg_rows, 1)[0]
+    s_agg = C.eval_signal(best_agg_w, panel)
+    s_agg_train = C.eval_signal(best_agg_w, train_panel)
+    s_agg_oos = C.eval_signal(best_agg_w, oos_panel)
+    sleeve_train = sleeve_returns(train_panel, C.KEYS)
+    sleeve_oos = sleeve_returns(oos_panel, C.KEYS)
     for lam in LAMBDAS:
-        s_agg = C.eval_signal(best_agg_w, panel)
         port_ret = (1.0 - lam) * s_agg["ret"] + lam * sleeve_eq["ret"]
         exposure = (1.0 - lam) * s_agg["exposure"] + lam * sleeve_eq["exposure"]
-        ev = C.eval_returns(port_ret, exposure, panel=panel)
-        rec = evaluate(panel, ev, anchor_s, bh, oos_panel, anchor_oos, kind="ret")
-        o_agg = C.eval_signal(best_agg_w, oos_panel)
-        o_ret = (1.0 - lam) * o_agg["ret"] + lam * sleeve_oos["ret"]
-        o_exp = (1.0 - lam) * o_agg["exposure"] + lam * sleeve_oos["exposure"]
-        o_ev = C.eval_returns(np.concatenate([[0.0], o_ret]), o_exp, panel=oos_panel)
-        rec["oos"] = {
-            "sharpe": o_ev["sharpe"],
-            "d_sharpe": o_ev["sharpe"] - anchor_oos["sharpe"],
-            "exposure": o_ev["exposure"],
-            "mdd": o_ev["mdd"],
-        }
-        rec["timing"] = rec["d_sharpe"] - (
-            rec["const_sharpe"] - anchor_s["const_sharpe"]
+        # _stats_from_ret 从 W+1 起切片：此处补齐 W+1 个 0 前缀（与 sleeve_returns 同口径）
+        ev = C.eval_returns(
+            np.concatenate([np.zeros(panel["W"] + 1), port_ret]),
+            exposure,
+            panel=panel,
         )
-        rec["verdict"] = C.verdict(ev, anchor_s)[0]
+        rec = evaluate(
+            panel,
+            ev,
+            anchor_s,
+            bh,
+            train_panel,
+            anchor_train,
+            oos_panel,
+            anchor_oos,
+            kind="ret",
+        )
+        tr_ret = (1.0 - lam) * s_agg_train["ret"] + lam * sleeve_train["ret"]
+        tr_exp = (1.0 - lam) * s_agg_train["exposure"] + lam * sleeve_train["exposure"]
+        tr_ev = C.eval_returns(
+            np.concatenate([[0.0], tr_ret]), tr_exp, panel=train_panel
+        )
+        o_ret = (1.0 - lam) * s_agg_oos["ret"] + lam * sleeve_oos["ret"]
+        o_exp = (1.0 - lam) * s_agg_oos["exposure"] + lam * sleeve_oos["exposure"]
+        o_ev = C.eval_returns(np.concatenate([[0.0], o_ret]), o_exp, panel=oos_panel)
+        rec["train"] = _win_metrics(tr_ev, anchor_train)
+        rec["oos"] = _win_metrics(o_ev, anchor_oos)
+        rec["accepted"] = _accepted(rec["verdict"], rec["exposure"], rec["oos"])
         cands.append(
             {
                 "label": f"{best_agg_label}×sleeve_eq@{lam:.2f}",
@@ -457,39 +589,81 @@ def main():
             }
         )
 
-    # 多重比较分布：所有非对照配置相对锚定的 ΔSharpe
-    ds_all = np.array(
+    # 多重比较分布：所有非对照配置相对锚定的 ΔSharpe（全样本 / 训练段 / OOS）
+    non_ctrl = ("agg", "vote", "gate", "xs", "ensemble", "blend")
+    ds_all = np.array([x["d_sharpe"] for x in cands if x["family"] in non_ctrl])
+    train_all = np.array(
+        [x["train"]["d_sharpe"] for x in cands if x["family"] in non_ctrl]
+    )
+    oos_all = np.array(
         [
-            x["d_sharpe"]
+            x["oos"]["d_sharpe"]
             for x in cands
-            if x["family"] in ("agg", "vote", "gate", "xs", "ensemble", "blend")
+            if x["family"] in non_ctrl and x["oos"]
         ]
     )
     pass_all = [
-        x
-        for x in cands
-        if x["family"] in ("agg", "vote", "gate", "xs", "ensemble", "blend")
-        and x["verdict"] != "不通过"
+        x for x in cands if x["family"] in non_ctrl and x["verdict"] != "不通过"
     ]
     oos_win = [x for x in pass_all if x["oos"] and x["oos"]["d_sharpe"] > 0]
+    accepted_all = [
+        x for x in cands if x["family"] in non_ctrl and x.get("accepted")
+    ]
+    # 选择口径（2026-12-28 修订）：先过滤平均暴露 < 20%（§11 硬门槛），
+    # 再按前 70% 训练段 ΔSharpe 降序；后 30% OOS 与全样本 §11 只作验收，不参与排序
     top20 = sorted(
-        [x for x in cands if x["family"] not in ("single", "sleeve")],
-        key=lambda x: (x["verdict"] == "不通过", -x["sharpe"]),
+        [
+            x
+            for x in cands
+            if x["family"] not in ("single", "sleeve")
+            and x["exposure"] >= C.EXPO_FLOOR
+            and x["train"] is not None
+        ],
+        key=lambda x: (
+            -x["train"]["d_sharpe"],
+            -(x["oos"]["d_sharpe"] if x["oos"] else -1e9),
+            -x["sharpe"],
+        ),
     )[:20]
+    top20 = [
+        {
+            **x,
+            "emp_p_full": _emp_p(x["d_sharpe"], ds_all),
+            "emp_p_train": _emp_p(x["train"]["d_sharpe"], train_all),
+        }
+        for x in top20
+    ]
 
     fam_summary = {}
     for fam in FAMILIES:
         sub = [x for x in cands if x["family"] == fam]
-        best = max(sub, key=lambda x: (x["verdict"] != "不通过", x["sharpe"]))
+        elig = [
+            x
+            for x in sub
+            if x["exposure"] >= C.EXPO_FLOOR and x["train"] is not None
+        ]
+        pool = elig or sub
+        best = max(
+            pool,
+            key=lambda x: (
+                x["train"]["d_sharpe"] if x["train"] is not None else -1e9,
+                x["oos"]["d_sharpe"] if x["oos"] else -1e9,
+            ),
+        )
         fam_summary[fam] = {
             "n": len(sub),
             "n_pass": sum(x["verdict"] in ("路径A通过", "路径B通过") for x in sub),
             "n_oos_win": sum(bool(x["oos"] and x["oos"]["d_sharpe"] > 0) for x in sub),
+            "n_accepted": sum(bool(x.get("accepted")) for x in sub),
             "median_d_sharpe": float(np.median([x["d_sharpe"] for x in sub])),
             "best": best["label"],
             "best_sharpe": best["sharpe"],
             "best_verdict": best["verdict"],
+            "best_train_d": (
+                best["train"]["d_sharpe"] if best["train"] is not None else None
+            ),
             "best_oos": best["oos"],
+            "best_accepted": bool(best.get("accepted")),
         }
     result = {
         "anchor": anchor,
@@ -506,10 +680,20 @@ def main():
             "max": float(np.max(ds_all)),
             "n_pass": len(pass_all),
             "n_pass_oos_win": len(oos_win),
+            "n_accepted": len(accepted_all),
+            "train_median_d_sharpe": float(np.median(train_all)),
+            "train_p95": float(np.percentile(train_all, 95)),
+            "oos_median_d_sharpe": float(np.median(oos_all)),
+            "oos_p95": float(np.percentile(oos_all, 95)),
             "beat_anchor": int(np.sum(ds_all > 0)),
             "pass_rate": len(pass_all) / len(ds_all),
         },
         "top20": top20,
+        "accepted_candidates": [
+            x["label"]
+            for x in top20
+            if x.get("accepted") and x["family"] not in ("sleeve", "blend")
+        ],
         "vote_grid": {
             "row": "kb (买入票阈值)",
             "col": "ks (卖出票阈值)",
@@ -528,111 +712,155 @@ def main():
     }
     C.dump_json(OUT_JSON, result)
 
-    def fmt_oos(x):
-        o = x.get("oos")
-        return "—" if not o else f"{o['d_sharpe']:+.3f}"
+    def fmt_win(x, win="oos"):
+        w = x.get(win)
+        return "—" if not w else f"{w['d_sharpe']:+.3f}"
+
+    def fmt_tag(x, win="oos"):
+        w = x.get(win)
+        return "—" if not w else w["verdict"]
+
+    def by_label(lab):
+        return next(x for x in cands if x["label"] == lab)
+
+    acc_combos = [
+        x
+        for x in top20
+        if x.get("accepted") and x["family"] not in ("sleeve", "blend")
+    ]
 
     L = [
         "# V23 · 流程第 3 步：六单指标组合层机制搜索",
         "",
         f"> 脚本 `strategies/tech_indicators/v23_combo/research/03_combo_opt/_combo_opt.py` · "
-        f"数据截至 **{panel['dates'][-1]}** · 锚定 **{anchor}**（夏普 {anchor_s['sharpe']:+.3f}）· "
+        f"数据截至 **{panel['dates'][-1]}** · 固定锚定 **{anchor}**（夏普 {anchor_s['sharpe']:+.3f}）· "
         f"共 **{len(cands)}** 个配置",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
         "## 0. 搜索空间与判据（先定型，后看结果）",
         "",
-        "口径完全沿用 `01_signal_gate` 冻结件；所有候选以 **相对锚定** 的 AGENTS.md §11 "
-        "路径 A/B 判定（平均暴露 ≥20%），另报：同平均仓位恒定基准择时差、"
-        f"70/30 前推样本外（切点 {panel['dates'][split]}）夏普增量。",
+        "口径完全沿用 `01_signal_gate` 冻结件；锚定**事前固定**为 "
+        f"`{anchor}`（不按全样本夏普改选）。**选择与评估分离**："
+        f"前 70% 训练段（{panel['dates'][start]} ~ {panel['dates'][split - 1]}）用于排序，"
+        f"后 30% 样本外（{panel['dates'][split]} ~ {panel['dates'][-1]}）只作验收；"
+        f"排序先过滤平均暴露 < {C.EXPO_FLOOR:.0%}（§11 硬门槛），按训练段 ΔSharpe 降序；"
+        "候选须**全样本 §11 与 OOS §11 同时通过**（accepted）才进入第 4 步复核。"
+        "全样本夏普只作展示，不参与选优。",
         "",
         C.md_table(
             [
                 "机制族",
                 "配置数",
                 "§11 通过数",
+                "双通过数",
                 "OOS 胜出数",
                 "ΔSharpe 中位",
-                "最优配置",
-                "最优夏普",
-                "最优 §11",
+                "最优配置（训练段）",
+                "训练Δ",
+                "全样本夏普",
+                "全样本§11",
+                "OOS§11",
             ],
             [
                 [
                     f"{FAMILY_META[f][0]}（{f}）",
                     fam_summary[f]["n"],
                     fam_summary[f]["n_pass"],
+                    fam_summary[f]["n_accepted"],
                     fam_summary[f]["n_oos_win"],
                     f"{fam_summary[f]['median_d_sharpe']:+.3f}",
                     fam_summary[f]["best"],
+                    (
+                        f"{fam_summary[f]['best_train_d']:+.3f}"
+                        if fam_summary[f]["best_train_d"] is not None
+                        else "—"
+                    ),
                     f"{fam_summary[f]['best_sharpe']:+.3f}",
                     fam_summary[f]["best_verdict"],
+                    fmt_tag(by_label(fam_summary[f]["best"])),
                 ]
                 for f in FAMILIES
             ],
         ),
         "",
-        "## 1. 全样本 Top 20（§11 未通过者排后）",
+        f"## 1. 训练段排序 Top 20（先过滤平均暴露 < {C.EXPO_FLOOR:.0%}；"
+        "排序=前 70% 训练段 ΔSharpe，后 30% 仅验收）",
         "",
         C.md_table(
             [
                 "#",
                 "配置",
                 "族",
-                "夏普",
+                "训练Δ",
+                "OOS Δ",
+                "全样本夏普",
                 "ΔSharpe",
                 "三段差",
                 "MDD差",
                 "暴露",
-                "日换手",
                 "择时差",
-                "OOS Δ",
-                "§11",
+                "全样本§11",
+                "OOS§11",
+                "入选",
             ],
             [
                 [
                     i + 1,
                     x["label"],
                     x["family"],
+                    fmt_win(x, "train"),
+                    fmt_win(x, "oos"),
                     f"{x['sharpe']:+.3f}",
                     f"{x['d_sharpe']:+.3f}",
                     "/".join(f"{v:+.2f}" for v in x["d_seg"]),
                     f"{x['d_mdd'] * 100:+.1f}pp",
                     f"{x['exposure']:.1%}",
-                    f"{x['turnover']:.1%}",
                     f"{x['timing']:+.3f}",
-                    fmt_oos(x),
                     x["verdict"],
+                    fmt_tag(x, "oos"),
+                    "✓" if x.get("accepted") else "",
                 ]
                 for i, x in enumerate(top20)
             ],
         ),
         "",
-        "## 2. 每机制族最优（含对照组）",
+        "> 入选 = 全样本 §11 与 OOS §11 同时通过（accepted）；仅带 ✓ 且非净值层混合的配置"
+        "进入第 4 步复核。",
+        "",
+        "## 2. 每机制族最优（按训练段 ΔSharpe 选，含对照组）",
         "",
         C.md_table(
-            ["族", "最优配置", "夏普", "三段差", "ΔSharpe", "MDD差", "暴露", "择时差", "OOS Δ", "§11"],
+            [
+                "族",
+                "最优配置",
+                "全样本夏普",
+                "训练Δ",
+                "OOS Δ",
+                "三段差",
+                "ΔSharpe",
+                "MDD差",
+                "暴露",
+                "择时差",
+                "全样本§11",
+                "OOS§11",
+            ],
             [
                 [
                     f,
                     fam_summary[f]["best"],
-                    f"{next(x['sharpe'] for x in cands if x['label'] == fam_summary[f]['best']):+.3f}",
+                    f"{by_label(fam_summary[f]['best'])['sharpe']:+.3f}",
+                    fmt_win(by_label(fam_summary[f]["best"]), "train"),
+                    fmt_win(by_label(fam_summary[f]["best"]), "oos"),
                     "/".join(
                         f"{v:+.2f}"
-                        for v in next(
-                            x["d_seg"]
-                            for x in cands
-                            if x["label"] == fam_summary[f]["best"]
-                        )
+                        for v in by_label(fam_summary[f]["best"])["d_seg"]
                     ),
-                    f"{next(x['d_sharpe'] for x in cands if x['label'] == fam_summary[f]['best']):+.3f}",
-                    f"{next(x['d_mdd'] for x in cands if x['label'] == fam_summary[f]['best']) * 100:+.1f}pp",
-                    f"{next(x['exposure'] for x in cands if x['label'] == fam_summary[f]['best']):.1%}",
-                    f"{next(x['timing'] for x in cands if x['label'] == fam_summary[f]['best']):+.3f}",
-                    fmt_oos(
-                        next(x for x in cands if x["label"] == fam_summary[f]["best"])
-                    ),
+                    f"{by_label(fam_summary[f]['best'])['d_sharpe']:+.3f}",
+                    f"{by_label(fam_summary[f]['best'])['d_mdd'] * 100:+.1f}pp",
+                    f"{by_label(fam_summary[f]['best'])['exposure']:.1%}",
+                    f"{by_label(fam_summary[f]['best'])['timing']:+.3f}",
                     fam_summary[f]["best_verdict"],
+                    fmt_tag(by_label(fam_summary[f]["best"])),
                 ]
                 for f in FAMILIES
             ],
@@ -659,32 +887,65 @@ def main():
         "",
         "## 3. 过拟合防线：多重比较分布与样本外",
         "",
-        f"- 搜索配置 {result['multiplicity']['n']} 个：ΔSharpe 中位 "
+        f"- 搜索配置 {result['multiplicity']['n']} 个：全样本 ΔSharpe 中位 "
         f"{result['multiplicity']['median_d_sharpe']:+.3f} / P90 {result['multiplicity']['p90']:+.3f} / "
         f"P95 {result['multiplicity']['p95']:+.3f} / 最大 {result['multiplicity']['max']:+.3f}；"
-        f"超越锚定 {result['multiplicity']['beat_anchor']} 个，通过 §11 "
+        f"训练段 ΔSharpe 中位 {result['multiplicity']['train_median_d_sharpe']:+.3f} / "
+        f"P95 {result['multiplicity']['train_p95']:+.3f}；"
+        f"OOS ΔSharpe 中位 {result['multiplicity']['oos_median_d_sharpe']:+.3f} / "
+        f"P95 {result['multiplicity']['oos_p95']:+.3f}。",
+        f"- 超越锚定 {result['multiplicity']['beat_anchor']} 个，通过全样本 §11 "
         f"{result['multiplicity']['n_pass']} 个（{result['multiplicity']['pass_rate']:.1%}），"
-        f"其中 OOS 同样胜出锚定 {result['multiplicity']['n_pass_oos_win']} 个。",
+        f"其中 OOS 同样胜出锚定 {result['multiplicity']['n_pass_oos_win']} 个；"
+        f"**全样本 §11 + OOS §11 双通过（accepted）{result['multiplicity']['n_accepted']} 个**。"
+        "Top 20 每行附配置池经验分位 p 值（全样本 / 训练段，见 JSON `emp_p_full` / `emp_p_train`），"
+        "用于衡量多重比较下该 ΔSharpe 的稀有程度。",
         f"- **净值层分仓对照**：六策略等权分仓夏普 {sleeve_row['sharpe']:+.3f}"
-        f"（§11 {sleeve_row['verdict']}、OOS Δ {sleeve_row['oos']['d_sharpe']:+.3f}），"
-        f"前三分仓（含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
-        "- 全样本排序含选择偏差；Top 20 仅为第 4 步复核候选池，不作为上线依据。",
+        f"（§11 {sleeve_row['verdict']}、OOS Δ {fmt_win(sleeve_row, 'oos')}），"
+        f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
+        f"- 训练段排序仅使用前 70% 信息，后 30% OOS 与全样本 §11 只用于验收；"
+        f"Top 20 先过滤平均暴露 < {C.EXPO_FLOOR:.0%}（排除低仓位货基伪影），"
+        "入选配置仍需第 4 步置换 / 随机基线 / 邻域 / 逐年滚动 / 成本复核，不作为上线依据。",
         "",
         "## 4. 结论与下一步",
         "",
-        f"- 组合层最优（§11 通过且 OOS 胜出者）见 §1，需在 `04_robust_verify` 过"
-        "置换检验、同 k 随机子集基线、参数邻域、逐年滚动等防线后方可讨论研究候选地位。",
-        "- 按 AGENTS.md §9 / §11，本研究不进每日操作报告 / 调度，不改任何生产参数。",
+    ]
+    if acc_combos:
+        L.append(
+            f"- 训练段 Top 20 中**全样本 §11 与 OOS §11 双通过**的非对照配置 "
+            f"{len(acc_combos)} 个："
+            + "、".join(f"`{x['label']}`" for x in acc_combos)
+            + "；进入第 4 步过置换检验、同 k 随机子集基线、参数邻域、逐年滚动与成本敏感性复核。"
+        )
+    else:
+        L.append(
+            "- 训练段 Top 20 中**无同时通过全样本 §11 与 OOS §11 的非对照配置**（accepted = 0）；"
+            "第 4 步无复核对象。"
+        )
+    L += [
+        "- 锚定固定为 MACD、选择段与验收段分离后，全样本夏普排序不再参与选优，"
+        "避免「按全样本最大值定锚定 + 按全样本夏普选组合」的双重样本内选择。",
+        "- 按 AGENTS.md §9 / §11，本研究不进每日操作报告 / 调度，不改任何生产参数；"
+        "单因子是否可上线仍以 v11~v16 各自生产口径的稳健性为准。",
         "",
         "> 研究产物，模拟结果，非投资建议。",
     ]
     C.write_text(OUT_MD, L)
-    print("总配置", len(cands), "§11通过", len(pass_all), "OOS胜出", len(oos_win))
+    print(
+        "总配置",
+        len(cands),
+        "§11通过",
+        len(pass_all),
+        "双通过",
+        len(accepted_all),
+        "OOS胜出",
+        len(oos_win),
+    )
     for f in FAMILIES:
         fs = fam_summary[f]
         print(
-            f"  {f:9s} n={fs['n']:4d} pass={fs['n_pass']:4d} best={fs['best']} "
-            f"sharpe={fs['best_sharpe']:+.3f} {fs['best_verdict']}"
+            f"  {f:9s} n={fs['n']:4d} pass={fs['n_pass']:4d} acc={fs['n_accepted']:4d} "
+            f"best={fs['best']} sharpe={fs['best_sharpe']:+.3f} {fs['best_verdict']}"
         )
 
 

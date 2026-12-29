@@ -66,6 +66,10 @@ def main():
         )
     outdir = os.path.join(_HERE, "backtest")
     os.makedirs(outdir, exist_ok=True)
+    opt_p = os.path.join(_RES, "03_combo_opt", "_combo_opt.json")
+    opt = json.load(open(opt_p, encoding="utf-8")) if os.path.exists(opt_p) else None
+    ver_p = os.path.join(_RES, "04_causal_verify", "_causal_verify.json")
+    ver = json.load(open(ver_p, encoding="utf-8")) if os.path.exists(ver_p) else None
     jpath = os.path.join(outdir, "_v23_results.jsonl")
     with open(jpath, "w", encoding="utf-8") as f:
         for x in rows:
@@ -97,7 +101,7 @@ def main():
         "② `MA+RSI[min->xs5]` = MA 与 RSI 同时看多者按过去 20 日动量取前 5 只、各 100% 仓位；"
         "③ 以 0.65 权重集成 ②、0.35 权重集成 ①。",
         "",
-        f"## 2. 全池等权组合绩效（§11 相对锚定 {anchor}）",
+        f"## 2. 全池等权组合绩效（§11 相对固定锚定 {anchor}）",
         "",
         C.md_table(
             [
@@ -180,12 +184,20 @@ def main():
         "",
         "## 4. 研究定位",
         "",
-        f"- 主候选相对锚定 `{anchor}` 的 §11 判定：**{tag}**（ΔSharpe {dfull:+.3f}、"
+        f"- 主候选相对固定锚定 `{anchor}` 的 §11 判定：**{tag}**（ΔSharpe {dfull:+.3f}、"
         f"平均暴露 {port['exposure']:.1%}）。参数来自旧 31 只 ETF 池下的研究，"
         "仅保留为研究记录，**不构成生产切换依据**。",
-        "- 新 52 只池下第 3 步 1181 个配置相对锚定无一通过 §11、第 4 步无复核对象"
-        "（见 `research/03_combo_opt/_combo_opt.md`、`research/04_causal_verify/_causal_verify.md`）；"
-        "旧 31 只 ETF 池的置换 p=0.134 / 邻域 xs5 尖峰 / 10bp 不通过等历史证据见 "
+        (
+            f"- 现行选型口径（2026-12-28 修订）：锚定事前固定为 `{anchor}`（不按全样本夏普改选）；"
+            f"第 3 步 {opt['total_configs']} 个配置在前 70% 训练段排序（先过滤暴露 ≥20%）、"
+            "后 30% 仅作 OOS 验收，全样本 §11 + OOS §11 双通过 "
+            f"{opt['multiplicity'].get('n_accepted', 0)} 个；第 4 步复核 "
+            f"{len((ver or {}).get('cores', []))} 个核心"
+            "（见 `research/03_combo_opt/_combo_opt.md`、`research/04_causal_verify/_causal_verify.md`）。"
+            if opt
+            else "- 第 3 步产物尚未生成（先跑 `research/03_combo_opt/_combo_opt.py`）。"
+        ),
+        "- 旧 31 只 ETF 池下的历史证据（置换 p=0.134 / 邻域 xs5 尖峰 / 10bp 不通过等）见 "
         "`research/_lessons.md`。",
         "",
         "> 研究产物，模拟结果，非投资建议。",

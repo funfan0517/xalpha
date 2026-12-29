@@ -3,7 +3,8 @@
 """V23 · 流程第 4 步：过拟合防线复核（置换 / 随机配对 / 邻域 / 逐年滚动 / 成本）。
 
 参照 `strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`
-的四道防线，对第 3 步通过 §11 的候选做复核：
+的四道防线，对第 3 步**训练段选优、全样本 §11 与后 30% OOS §11 双通过（accepted）**的
+候选做复核：
 
   1. 置换检验：对候选的因果信号分量做循环平移（保留自相关、破坏与收益的同步性），
      200 次置换得 ΔSharpe 零分布与单侧 p 值；
@@ -11,8 +12,8 @@
      子集×机制配置的中位 / P95，看候选是否只是多重比较的幸运挑点；
   3. 参数邻域：横截面 top-k ∈ {4,5,6,7,8,10,12,15}、动量窗 ∈ {10,15,20,30,40}、
      集成 λ ∈ {0.20,...,0.80}，查邻域是中位平台还是尖峰；
-  4. 逐年滚动前推：按自然年扩展窗，测试块内相对锚定的 ΔSharpe 胜率、
-     相对同平均仓位恒定基准的择时胜率（机制无拟合参数，检验时间稳定性）；
+  4. 逐年滚动前推：按自然年逐年检验（仅用截至上一年末的因果信号与当年的收益，
+     相对锚定的 ΔSharpe 胜率、相对同平均仓位恒定基准的择时胜率）；
   5. 成本敏感性：单边 0 / 5 / 10 / 20bp 下是否仍通过 §11。
 
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -93,8 +95,12 @@ def build_from_label(label, panel, mom_win=CO.MOM_WIN, xs_k=None, lam=None):
         sub = head.split("[")[0].split("+")
         base = head.split("[")[1]
         return CO.breadth_gate(
-            CO.agg_signal(panel["sig"], sub, base), panel, mode.rstrip("]")
+            CO.agg_signal(panel["sig"], sub, base), panel, mode.split("]")[0]
         )
+    m = re.match(r"^(.+)\[(mean|min|max|pow05|pow2)\]$", label)
+    if m:
+        sub = m.group(1).split("+")
+        return CO.agg_signal(panel["sig"], sub, m.group(2))
     raise ValueError(f"无法重建配置: {label}")
 
 
@@ -211,32 +217,33 @@ def random_pair_baseline(panel, anchor, bh, rng):
 
 
 def neighborhood(label, panel, anchor, bh):
-    """横截面 k / 动量窗 / 集成 λ 邻域稳健性。"""
+    """横截面 k / 动量窗 / 集成 λ 邻域稳健性（仅检验该配置实际使用的参数）。"""
     out = {"xs_k": [], "mom_win": [], "lam": []}
-    for k in XS_K_NEIGH:
-        out["xs_k"].append(
-            {
-                "k": k,
-                **{
-                    kk: vv
-                    for kk, vv in eval_label(label, panel, anchor, bh, xs_k=k).items()
-                    if kk != "w"
-                },
-            }
-        )
-    for win in MOM_NEIGH:
-        out["mom_win"].append(
-            {
-                "win": win,
-                **{
-                    kk: vv
-                    for kk, vv in eval_label(
-                        label, panel, anchor, bh, mom_win=win
-                    ).items()
-                    if kk != "w"
-                },
-            }
-        )
+    if "->xs" in label:
+        for k in XS_K_NEIGH:
+            out["xs_k"].append(
+                {
+                    "k": k,
+                    **{
+                        kk: vv
+                        for kk, vv in eval_label(label, panel, anchor, bh, xs_k=k).items()
+                        if kk != "w"
+                    },
+                }
+            )
+        for win in MOM_NEIGH:
+            out["mom_win"].append(
+                {
+                    "win": win,
+                    **{
+                        kk: vv
+                        for kk, vv in eval_label(
+                            label, panel, anchor, bh, mom_win=win
+                        ).items()
+                        if kk != "w"
+                    },
+                }
+            )
     if "×" in label:
         for lam in LAM_NEIGH:
             out["lam"].append(
@@ -266,9 +273,8 @@ def rolling_year(label, panel, anchor, bh, base_label):
         te = np.flatnonzero(dates.year == y)
         if len(te) < 60:
             continue
-        # 测试窗用截止到上一年末的历史因果信号 + 本窗收益（无前视）
-        tr_end = int(np.flatnonzero(dates.year == y)[0])
-        te_panel = C.slice_panel(panel, tr_end, panel["D"])
+        # 每年独立测试窗：信号已是全历史因果计算，测试窗只取当年的收益（无前视）
+        te_panel = C.slice_panel(panel, int(te[0]), int(te[-1]) + 1)
         s = C.eval_signal(w, te_panel)
         b = C.eval_signal(panel["sig"][anchor], te_panel)
         _, _, dfull, dmdd = C.verdict(s, b)
@@ -296,7 +302,13 @@ def main():
     bh = C.eval_returns(panel["bh_ret"], 1.0, 0.0, panel)
     rng = np.random.default_rng(SEED)
 
-    passed = [x for x in opt["top20"] if x["verdict"] in ("路径A通过", "路径B通过")]
+    # 第 3 步短名单（训练段选优 Top 20）中，通过全样本 §11 + OOS §11 双验收的
+    # 信号层配置；净值层混合 / 分仓（blend / sleeve）无法还原为 (D,C) 目标仓位，排除
+    passed = [
+        x
+        for x in opt["top20"]
+        if x.get("accepted") and x["family"] not in ("sleeve", "blend")
+    ]
     # 去重到核心机制（同一族的 λ 变体只保留最优与最差两端，避免重复统计）
     cores = []
     seen = set()
@@ -326,7 +338,8 @@ def main():
             "",
             "## 复核结论",
             "",
-            f"- 第 3 步 {opt.get('total_configs', '')} 个配置相对锚定 `{anchor}` 无一通过 §11，"
+            f"- 第 3 步 {opt.get('total_configs', '')} 个配置经训练段选优、"
+            f"无同时通过全样本 §11 与后 30% OOS §11 的非对照配置（锚定 `{anchor}`），"
             "无核心机制可进入置换 / 随机基线 / 邻域 / 逐年滚动 / 成本复核。",
             f"- 详见 `../03_combo_opt/_combo_opt.md`；锚定组合夏普 "
             f"{anchor_s['sharpe']:+.3f}、暴露 {anchor_s['exposure']:.1%}。",
@@ -389,7 +402,8 @@ def main():
         "# V23 · 流程第 4 步：过拟合防线复核",
         "",
         f"> 脚本 `strategies/tech_indicators/v23_combo/research/04_causal_verify/_causal_verify.py` · "
-        f"锚定 **{anchor}** · 第 3 步 §11 通过 {len(passed)} 个配置，去重核心机制 {len(cores)} 个",
+        f"固定锚定 **{anchor}** · 第 3 步双通过（全样本 §11 + OOS §11）{len(passed)} 个配置，"
+        f"去重核心机制 {len(cores)} 个",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
         "## 1. 置换检验（循环平移因果分量，200 次）",
@@ -425,37 +439,41 @@ def main():
     ]
     for lab in cores:
         nb = core_res[lab]["neighborhood"]
-        L += [
-            f"### {lab}",
-            "",
-            C.md_table(
-                ["横截面 k", "夏普", "ΔSharpe", "暴露", "§11"],
-                [
+        L += [f"### {lab}", ""]
+        if nb["xs_k"]:
+            L += [
+                C.md_table(
+                    ["横截面 k", "夏普", "ΔSharpe", "暴露", "§11"],
                     [
-                        x["k"],
-                        f"{x['sharpe']:+.3f}",
-                        f"{x['d_sharpe']:+.3f}",
-                        f"{x['exposure']:.1%}",
-                        x["verdict"],
-                    ]
-                    for x in nb["xs_k"]
-                ],
-            ),
-            "",
-            C.md_table(
-                ["动量窗", "夏普", "ΔSharpe", "暴露", "§11"],
-                [
+                        [
+                            x["k"],
+                            f"{x['sharpe']:+.3f}",
+                            f"{x['d_sharpe']:+.3f}",
+                            f"{x['exposure']:.1%}",
+                            x["verdict"],
+                        ]
+                        for x in nb["xs_k"]
+                    ],
+                ),
+                "",
+            ]
+        if nb["mom_win"]:
+            L += [
+                C.md_table(
+                    ["动量窗", "夏普", "ΔSharpe", "暴露", "§11"],
                     [
-                        x["win"],
-                        f"{x['sharpe']:+.3f}",
-                        f"{x['d_sharpe']:+.3f}",
-                        f"{x['exposure']:.1%}",
-                        x["verdict"],
-                    ]
-                    for x in nb["mom_win"]
-                ],
-            ),
-        ]
+                        [
+                            x["win"],
+                            f"{x['sharpe']:+.3f}",
+                            f"{x['d_sharpe']:+.3f}",
+                            f"{x['exposure']:.1%}",
+                            x["verdict"],
+                        ]
+                        for x in nb["mom_win"]
+                    ],
+                ),
+                "",
+            ]
         if nb["lam"]:
             L += [
                 "",
@@ -475,7 +493,7 @@ def main():
             ]
         L.append("")
 
-    L += ["## 4. 逐年滚动前推（扩展窗测试块）", ""]
+    L += ["## 4. 逐年滚动前推（每年独立测试窗）", ""]
     for lab in cores:
         rr = core_res[lab]["rolling"]
         L += [
@@ -532,7 +550,9 @@ def main():
         f"逐年胜率区间 {min(all_roll):.0%} ~ {max(all_roll):.0%}。",
         f"- 随机基线 P95 {rand['random_p95']:+.3f} vs 核心最优 "
         f"{br['full']['d_sharpe']:+.3f}（超越 {beat_random:.0%}）。",
-        "- 机制全部为事前定型、无参数拟合；但配置数量 1148 个，全样本最优含选择偏差。",
+        f"- 第 3 步 {opt.get('total_configs', '—')} 个配置、"
+        "锚定事前固定为 MACD 且选择（前 70% 训练段）与验收（后 30% OOS）分离；"
+        "但配置数量大，全样本最优仍含选择偏差。",
         "按 AGENTS.md §9 / §11，复核结果仅作研究候选，**不进每日操作报告 / 调度，不改生产参数**。",
         "",
         "> 研究产物，模拟结果，非投资建议。",

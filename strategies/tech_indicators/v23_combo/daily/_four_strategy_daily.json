@@ -11,12 +11,10 @@
     "000852.SH",
     "000905.SH",
     "000906.SH",
-    "161725",
     "399006.SZ",
     "399673.SZ",
     "512200",
     "512400",
-    "515220",
     "516780",
     "899050.BJ",
     "930793.CSI",
@@ -39,15 +37,16 @@
     "KDJ",
     "BOLL",
     "RSI",
-    "V23_primary"
+    "V23_primary",
+    "V23_eq"
   ],
   "strats": {
     "V23": {
       "label": "V23 主候选 · MA+MACD[pow2]×MA+RSI[min->xs5]@0.65",
       "date": "2026-12-28",
       "prev_date": "2026-12-25",
-      "target_exposure": 0.040144230769230765,
-      "prev_exposure": 0.07019230769230768,
+      "target_exposure": 0.05600961538461538,
+      "prev_exposure": 0.07019230769230769,
       "buys": [],
       "sells": [
         {
@@ -55,18 +54,6 @@
           "name": "消费ETF汇添富",
           "weight": 0.0,
           "prev_weight": 0.7375
-        },
-        {
-          "code": "161725",
-          "name": "白酒基金LOF",
-          "weight": 0.0,
-          "prev_weight": 0.7375
-        },
-        {
-          "code": "515220",
-          "name": "煤炭ETF国泰",
-          "weight": 0.0,
-          "prev_weight": 0.0875
         }
       ],
       "holds": [
@@ -81,6 +68,18 @@
           "name": "软件ETF国泰",
           "weight": 1.0,
           "prev_weight": 1.0
+        },
+        {
+          "code": "161725",
+          "name": "白酒基金LOF",
+          "weight": 0.7375,
+          "prev_weight": 0.7375
+        },
+        {
+          "code": "515220",
+          "name": "煤炭ETF国泰",
+          "weight": 0.0875,
+          "prev_weight": 0.0875
         },
         {
           "code": "562500",
@@ -138,36 +137,24 @@
         "SPX.GI"
       ],
       "buys_txt": "—",
-      "sells_txt": "159928 消费ETF汇添富(0.74→0.00)、161725 白酒基金LOF(0.74→0.00)、515220 煤炭ETF国泰(0.09→0.00)",
-      "holds_txt": "512800 银行ETF华宝(1.00)、515230 软件ETF国泰(1.00)、562500 机器人ETF华夏(0.09)",
-      "sharpe": 0.5968163344881438,
+      "sells_txt": "159928 消费ETF汇添富(0.74→0.00)",
+      "holds_txt": "512800 银行ETF华宝(1.00)、515230 软件ETF国泰(1.00)、161725 白酒基金LOF(0.74)、515220 煤炭ETF国泰(0.09)、562500 机器人ETF华夏(0.09)",
+      "sharpe": 0.5966924195837606,
       "mdd": -0.03438721945152279,
-      "full_exposure": 0.1544280255135881,
+      "full_exposure": 0.15443499062806285,
       "verdict_vs_macd": "不通过"
     },
     "BEST": {
       "label": "逐标的最优策略（候选集见 best_pool·含样本内偏差）",
       "date": "2026-12-28",
       "prev_date": "2026-12-25",
-      "target_exposure": 0.038461538461538464,
+      "target_exposure": 0.071875,
       "prev_exposure": 0.09110576923076923,
       "buys": [],
       "sells": [
         {
           "code": "159928",
           "name": "消费ETF汇添富",
-          "weight": 0.0,
-          "prev_weight": 1.0
-        },
-        {
-          "code": "161725",
-          "name": "白酒基金LOF",
-          "weight": 0.0,
-          "prev_weight": 0.7375
-        },
-        {
-          "code": "515220",
-          "name": "煤炭ETF国泰",
           "weight": 0.0,
           "prev_weight": 1.0
         }
@@ -180,10 +167,22 @@
           "prev_weight": 1.0
         },
         {
+          "code": "515220",
+          "name": "煤炭ETF国泰",
+          "weight": 1.0,
+          "prev_weight": 1.0
+        },
+        {
           "code": "562500",
           "name": "机器人ETF华夏",
           "weight": 1.0,
           "prev_weight": 1.0
+        },
+        {
+          "code": "161725",
+          "name": "白酒基金LOF",
+          "weight": 0.7375,
+          "prev_weight": 0.7375
         }
       ],
       "empty": [
@@ -236,11 +235,11 @@
         "SPX.GI"
       ],
       "buys_txt": "—",
-      "sells_txt": "159928 消费ETF汇添富(1.00→0.00)、161725 白酒基金LOF(0.74→0.00)、515220 煤炭ETF国泰(1.00→0.00)",
-      "holds_txt": "512800 银行ETF华宝(1.00)、562500 机器人ETF华夏(1.00)",
-      "sharpe": 0.9309445423761089,
-      "mdd": -0.05101431227255304,
-      "full_exposure": 0.2513862857540687,
+      "sells_txt": "159928 消费ETF汇添富(1.00→0.00)",
+      "holds_txt": "512800 银行ETF华宝(1.00)、515220 煤炭ETF国泰(1.00)、562500 机器人ETF华夏(1.00)、161725 白酒基金LOF(0.74)",
+      "sharpe": 0.9255752123996728,
+      "mdd": -0.052507393563734905,
+      "full_exposure": 0.24854189894365333,
       "verdict_vs_macd": "路径A通过"
     }
   },
@@ -262,6 +261,32 @@
         "V23": {
           "w": 1.0,
           "wp": 1.0,
+          "act": "持有"
+        },
+        "BEST": {
+          "w": 1.0,
+          "wp": 1.0,
+          "act": "持有"
+        }
+      }
+    },
+    {
+      "code": "515220",
+      "name": "煤炭ETF国泰",
+      "single": {
+        "MA": 0.0,
+        "VOL": 0.0,
+        "MACD": 1.0,
+        "KDJ": 0.0,
+        "BOLL": 1.0,
+        "RSI": 0.0
+      },
+      "best_strategy": "MACD",
+      "best_sharpe": 0.24954303353870064,
+      "s": {
+        "V23": {
+          "w": 0.0875,
+          "wp": 0.0875,
           "act": "持有"
         },
         "BEST": {
@@ -324,6 +349,32 @@
       }
     },
     {
+      "code": "161725",
+      "name": "白酒基金LOF",
+      "single": {
+        "MA": 1.0,
+        "VOL": 0.0,
+        "MACD": 0.0,
+        "KDJ": 1.0,
+        "BOLL": 1.0,
+        "RSI": 1.0
+      },
+      "best_strategy": "V23_primary",
+      "best_sharpe": 0.6252313378677054,
+      "s": {
+        "V23": {
+          "w": 0.7375,
+          "wp": 0.7375,
+          "act": "持有"
+        },
+        "BEST": {
+          "w": 0.7375,
+          "wp": 0.7375,
+          "act": "持有"
+        }
+      }
+    },
+    {
       "code": "000001.SH",
       "name": "上证指数",
       "single": {
@@ -334,8 +385,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
-      "best_sharpe": 0.2831916060026944,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.4496395127324702,
       "s": {
         "V23": {
           "w": 0.0,
@@ -386,8 +437,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
-      "best_sharpe": 0.44669643945620274,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.4656273759369358,
       "s": {
         "V23": {
           "w": 0.0,
@@ -412,8 +463,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
-      "best_sharpe": 0.36472420280388995,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.5170284581818125,
       "s": {
         "V23": {
           "w": 0.0,
@@ -464,8 +515,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
-      "best_sharpe": 0.7497158572721684,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.7681630598913752,
       "s": {
         "V23": {
           "w": 0.0,
@@ -490,8 +541,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
-      "best_sharpe": 0.5554815868612344,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.7141691278135291,
       "s": {
         "V23": {
           "w": 0.0,
@@ -621,7 +672,7 @@
         "RSI": 0.0
       },
       "best_strategy": "VOL",
-      "best_sharpe": -0.07401772051426628,
+      "best_sharpe": -0.10983472992261464,
       "s": {
         "V23": {
           "w": 0.0,
@@ -698,8 +749,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
-      "best_sharpe": 0.7634665727331419,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.8096969818197943,
       "s": {
         "V23": {
           "w": 0.0,
@@ -870,32 +921,6 @@
       }
     },
     {
-      "code": "161725",
-      "name": "白酒基金LOF",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "V23_primary",
-      "best_sharpe": 0.6337500432900625,
-      "s": {
-        "V23": {
-          "w": 0.0,
-          "wp": 0.7375,
-          "act": "卖出"
-        },
-        "BEST": {
-          "w": 0.0,
-          "wp": 0.7375,
-          "act": "卖出"
-        }
-      }
-    },
-    {
       "code": "399006.SZ",
       "name": "创业板",
       "single": {
@@ -958,8 +983,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "VOL",
-      "best_sharpe": 0.31891350150963166,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.32634317186883505,
       "s": {
         "V23": {
           "w": 0.0,
@@ -1036,8 +1061,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "MACD",
-      "best_sharpe": 0.05308025053244271,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.1706874173080244,
       "s": {
         "V23": {
           "w": 0.0,
@@ -1152,32 +1177,6 @@
           "w": 0.0,
           "wp": 0.0,
           "act": "空仓"
-        }
-      }
-    },
-    {
-      "code": "515220",
-      "name": "煤炭ETF国泰",
-      "single": {
-        "MA": 0.0,
-        "VOL": 0.0,
-        "MACD": 0.0,
-        "KDJ": 0.0,
-        "BOLL": 0.0,
-        "RSI": 0.0
-      },
-      "best_strategy": "MACD",
-      "best_sharpe": 0.24648188375864075,
-      "s": {
-        "V23": {
-          "w": 0.0,
-          "wp": 0.0875,
-          "act": "卖出"
-        },
-        "BEST": {
-          "w": 0.0,
-          "wp": 1.0,
-          "act": "卖出"
         }
       }
     },
@@ -1400,8 +1399,8 @@
         "BOLL": 0.0,
         "RSI": 0.0
       },
-      "best_strategy": "BOLL",
-      "best_sharpe": 0.854695587315496,
+      "best_strategy": "V23_eq",
+      "best_sharpe": 0.958535804097248,
       "s": {
         "V23": {
           "w": 0.0,

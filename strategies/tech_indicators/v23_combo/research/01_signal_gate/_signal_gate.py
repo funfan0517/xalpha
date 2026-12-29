@@ -11,7 +11,8 @@
   2. 信号全景：逐标的信号长度、覆盖日期、活跃仓位、两两信号相关与一致率；
   3. 基线定位：六条单指标策略的全池等权组合绩效、§11 路径 A/B（相对买入持有）、
      同平均仓位恒定基准与择时差（分离「真实择时」与「降仓位」）；
-  4. 冻结口径：WARMUP / EXEC_LAG / 成本 / 货基 / 年化 / 30-30-40 分段 / 暴露≥20%，
+  4. 冻结口径：WARMUP / EXEC_LAG / 成本 / 货基 / 年化 / 30-30-40 分段 / 暴露≥20%、
+     锚定**事前固定**为生产锚定 MACD（不按全样本夏普改选，全样本最强单指标仅作展示），
      下游 02~05 步一律复用 `_combo_common`，不得各改一套。
 
 产物（相对本文件）：_signal_gate.md · _signal_gate.json
@@ -109,9 +110,13 @@ def main():
             "timing": dfull - (s["const_sharpe"] - bh["sharpe"]),
             "vs_bh": {"tag": tag, "dseg": dseg, "dfull": dfull, "dmdd": dmdd},
         }
-    anchor = max(C.KEYS, key=lambda k: single[k]["sharpe"])
+    anchor = C.FIXED_ANCHOR
+    if anchor not in single:
+        raise AssertionError(f"固定锚定 {anchor} 不在六单指标中")
     if single[anchor]["exposure"] < C.EXPO_FLOOR:
         raise AssertionError("锚定策略暴露低于 20%，§11 口径失效")
+    # 全样本夏普最高的单指标仅作展示，不再作为锚定（避免结果驱动的基准选择）
+    surface_best = max(C.KEYS, key=lambda k: single[k]["sharpe"])
 
     frozen = {
         "warmup": W,
@@ -136,6 +141,8 @@ def main():
         "n_codes": Cnum,
         "span": [dates[0], dates[-1]],
         "anchor": anchor,
+        "anchor_policy": "事前固定为生产锚定 MACD，不随全样本夏普改选",
+        "surface_best": surface_best,
         "engine": "research/_combo_common.py::eval_signal（与 _calibers_common.portfolio_stats 同口径）",
     }
     result = {
@@ -203,7 +210,11 @@ def main():
                 ["年化", "365 日历日", "夏普 rf=0（现金收益已计入净值）"],
                 ["组合汇总", "全池等权日再平衡", "与 v11~v16 口径对比研究 `_calibers_common` 同口径"],
                 ["§11 分段", "前30% / 中30% / 后40%", "路径 A/B 均要求平均暴露 ≥20%"],
-                ["锚定基准", anchor, "六单指标中全样本组合夏普最高者；另附买入持有"],
+                [
+                    "锚定基准",
+                    anchor,
+                    "事前固定为生产锚定（不按全样本夏普改选）；买入持有始终并列参照",
+                ],
             ],
         ),
         "",
@@ -267,9 +278,12 @@ def main():
         f"（{'、'.join(k for k in C.KEYS if single[k]['vs_bh']['tag'] != '不通过')}），"
         f"夏普区间 {min(single[k]['sharpe'] for k in C.KEYS):+.3f} ~ "
         f"{max(single[k]['sharpe'] for k in C.KEYS):+.3f}。",
-        f"- 锚定策略 = **{anchor}**（夏普 {single[anchor]['sharpe']:+.3f}、"
-        f"暴露 {single[anchor]['exposure']:.1%}、择时差 {single[anchor]['timing']:+.3f}）；"
-        "后续组合优化以相对该锚定的 §11 路径 A/B 作为有效性判据。",
+        f"- 锚定策略事前固定为 **{anchor}**（夏普 {single[anchor]['sharpe']:+.3f}、"
+        f"暴露 {single[anchor]['exposure']:.1%}、择时差 {single[anchor]['timing']:+.3f}），"
+        "不按全样本夏普改选；"
+        f"全样本夏普最高的单指标为 {surface_best}（{single[surface_best]['sharpe']:+.3f}），"
+        "仅作展示对照。后续组合优化以相对该固定锚定的 §11 路径 A/B 作为有效性判据，"
+        "买入持有始终并列参照。",
         "- 信号相关结构决定组合空间：趋势类（MA / MACD / KDJ / RSI）高度同向，"
         "量能（VOL）与波动突破（BOLL）提供差异化；具体数值见 §2 与 `_signal_gate.json`。",
         "",

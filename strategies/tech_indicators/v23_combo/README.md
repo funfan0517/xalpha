@@ -5,7 +5,9 @@
 做**信号层组合机制优化**与过拟合防线复核。
 
 > ⚠ **研究策略，不上板**：`rule.py::DAILY_ENABLED = False`，未注册 `pipeline/strategies.json`，
-> 不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改任何生产参数。模拟结果，非投资建议。
+> 不单独出卡；2026-12-29 用户明确要求把 `daily/_overlay_daily.json` 的今日仓位前五作为
+> 板块5 卡片第 5 行 `v23_overlay` 展示（`run_daily_tech_indicators.ps1` 刷新），
+> 不改任何生产参数。模拟结果，非投资建议。
 
 ## 口径（沿用家族权威源，01 步冻结）
 
@@ -38,7 +40,7 @@
 | `research/03_combo_opt/` | 1181 个配置：仓位聚合 / 宽度闸 / 横截面动量 / 跨层集成 / 分仓对照（训练段排序 + OOS 验收） | `_combo_opt.{md,json}` |
 | `research/04_causal_verify/` | 置换 / 随机基线 / 邻域 / 逐年滚动 / 成本防线 | `_causal_verify.{md,json}` |
 | `research/05_daily_exec_opt/` | 通过候选等权集成 + 逐标的反向映射 | `_daily_exec_opt.{md,json}` |
-| `daily/` | **每日推荐操作**（V23 主候选 / 逐标的最优策略，买入与持有按仓位降序带名称） | `_four_strategy_daily.{md,json}` · `_v23_daily_signal.{md,json}` |
+| `daily/` | **每日推荐操作**（2026-12-29 用户定：全池统一默认执行口径 `MACD+BOLL[pow2]`，逐标最优仅作事后参照；附全样本回测与 4 候选横向对照；另含 V23×V20 自适应波动层叠加回测与推荐；2026-12-29 用户追加：`_overlay_daily.json` 今日仓位前五作为看板板块5 第 5 行 `MACD+BOLL+波动层` 展示，由 `run_daily_tech_indicators.ps1` 第 [4/6] 步刷新） | `_default_daily.py` · `_default_daily.{md,json}` · `_default_bt.jsonl` · `_overlay_daily.py` · `_overlay_daily.{md,json}` · `_overlay_bt.jsonl` |
 | `research/_lessons.md` | 经验、教训与现行纪律 | — |
 
 ## 核心结论（数据截至 2026-12-28 · 新 52 只标的池 · 固定锚定 MACD）
@@ -64,6 +66,13 @@
 - 旧 31 只 ETF 池下的历史结论（主候选夏普 +0.506、7 个配置通过 §11、置换 p=0.134 等）
   保留在 `research/_lessons.md`，仅作历史记录；按新池与新口径结论，本变种仅为研究候选，
   不构成上线依据（AGENTS.md §9 / §11）。
+- 2026-12-29 用户决定：`daily/` 以固定规则 `MACD+BOLL[pow2]`（夏普 +0.662、
+  Δ+0.123、暴露 21.7%、相对 MACD 路径 A 通过）为**默认执行口径**，全池 52 只标的统一
+  套用；逐标的最适配（`_top3_daily.json`）仅作事后上界参照（+0.788，含选择偏差）。
+  `rule.py::DAILY_ENABLED=False` 与不上板纪律不变。
+- 2026-12-29 用户追加：看板板块5 卡片加入第 5 行 `MACD+BOLL+波动层-今日仓位前五`
+  （`v23_overlay`，读 `daily/_overlay_daily.json`，展示今日仓位降序前五）；叠加主口径
+  平均暴露 14.6% 低于 §11 的 20% 门槛（§11 不通过），仅作参考展示。
 
 ## 复现
 
@@ -74,5 +83,7 @@ python strategies/tech_indicators/v23_combo/research/03_combo_opt/_combo_opt.py
 python strategies/tech_indicators/v23_combo/research/04_causal_verify/_causal_verify.py
 python strategies/tech_indicators/v23_combo/research/05_daily_exec_opt/_daily_exec_opt.py
 python strategies/tech_indicators/v23_combo/backtest.py
-python strategies/tech_indicators/v23_combo/daily/_four_strategy_daily.py
+python strategies/tech_indicators/v23_combo/research/05_daily_exec_opt/_top3_daily.py
+python strategies/tech_indicators/v23_combo/daily/_default_daily.py
+python strategies/tech_indicators/v23_combo/daily/_overlay_daily.py
 ```

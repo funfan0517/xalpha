@@ -22,7 +22,7 @@
 | 2 全期口径 | 🟡 无盘中源 | 研究产物 `_daily_positions.json`（全历史组合 + 上一收盘决策），不重算 |
 | 3 风格轮动 v0/v5 | 🟢 三个指数用**自己的实时点位**接成今日 bar | `get_rt("SH000688"/"SZ399006"/"SH000922")` |
 | 4 红利 V4/V14/V15 | 🟡 无盘中源 | 场外累计净值 + V14/V15 静态缓存仓位快照 |
-| 5 技术指标（最优策略日频/周频 + V20 日频/月频，四行） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（rule_full 日频/周频 + V20 日频/月频），预演不重算 |
+| 5 技术指标（最优策略日频/周频 + V20 日频/月频 + MACD+BOLL+波动层，五行） | 🟡 无盘中源 | 收盘后目录 `data/digest/board5/_tech_board5_positions.json`（rule_full 日频/周频 + V20 日频/月频 + V23×V20 叠加），预演不重算 |
 
 > 2026-12-16 起板块2 只有一张「每日目标仓位」卡（全期），由收盘后研究产物直接算出，
 > 预演不重算它，也不再有 v14~v20 变种卡（目录已删除）、v2/v3 临时产物不再进看板。
@@ -383,7 +383,7 @@ def main():
     # 先取要用的实时价（板块3 的三个指数；失败只影响对应卡片）
     rt = rt_prices(list(_PROXY))
 
-    # 各策略重算（全部落在临时树）；板块5 自 2026-12-25 起四行（最优策略日频/周频 + V20 日频/月频），无盘中源，不重算
+    # 各策略重算（全部落在临时树）；板块5 自 2026-12-29 起五行（最优策略日频/周频 + V20 日频/月频 + MACD+BOLL+波动层），无盘中源，不重算
     blocks = [
         ("板块3 风格轮动", lambda: preview_growth_div(rt)),
     ]
@@ -417,7 +417,7 @@ def main():
     # 用临时树覆盖可预演板块的卡片
     # 板块3 自 2026-11-23 起只出 v5 一张卡（v0 已下板）：v0 产物仍在临时树里重算，
     # 但**不回填 entries** —— 否则已撤掉的卡会被覆盖回来。
-    # 板块5 四行 = 最优策略日频/周频 + V20 波动层日频/月频（无盘中源），
+    # 板块5 五行 = 最优策略日频/周频 + V20 波动层日频/月频 + MACD+BOLL+波动层（无盘中源），
     # 卡片直接沿用收盘口径解析结果（读仓库真实 board5 目录）。
     with _rooted(_TMP):
         if ok.get("板块3 风格轮动") and "gd_v5" in entries:
@@ -433,17 +433,18 @@ def main():
             _mark(entries[key], "🟢", f"盘中价入信号（{t} 快照当收盘）")
     if "tech_indicators" in entries:
         _mark(entries["tech_indicators"], "🟡",
-              "无盘中源（板块5 为最优策略日频/周频 + V20 日频/月频四行，沿用上一收盘产物）")
+              "无盘中源（板块5 为最优策略日频/周频 + V20 日频/月频 + MACD+BOLL+波动层五行，沿用上一收盘产物）")
         entries["tech_indicators"]["note"] += (
-            "\n\n> **本卡盘中口径（2026-12-25 起四行）**："
+            "\n\n> **本卡盘中口径（2026-12-29 起五行）**："
             "`data/digest/board5/_tech_board5_positions.json`（`rule_full/daily/_daily_ops.md`、"
-            "`rule_full/weekly/_weekly_ops.md`、`v20_vol_layer/daily/_v20_vol_layer_daily.json` 与 "
-            "`v20_vol_layer/monthly/_v20_vol_layer_monthly.json`）由收盘后生成，"
+            "`rule_full/weekly/_weekly_ops.md`、`v20_vol_layer/daily/_v20_vol_layer_daily.json`、"
+            "`v20_vol_layer/monthly/_v20_vol_layer_monthly.json` 与 "
+            "`v23_combo/daily/_overlay_daily.json`）由收盘后生成，"
             "预演版**不重算**，沿用上一收盘/上周/上月信号；其余策略（V2/V3/V6/V7/V11/V17/V22）"
             "与旧 daily_top5 仍移出板块5。")
     # 板块6 只有 V7 上板（2026-11-21 起）；其余变种停用后不会出现在 entries 里，
     # 这里仍一并列出 —— 万一哪天重新上板，口径标注不会漏。
-    for key in ("permanent", "vol_legs", "dividend", "dividend_v14", "dividend_v15", "bond_cash",
+    for key in ("permanent", "vol_legs", "vol_universe12", "dividend", "dividend_v14", "dividend_v15", "bond_cash",
                 "bond_cash_v1", "bond_cash_v2", "bond_cash_v3", "bond_cash_v4",
                 "bond_cash_v5", "bond_cash_v6", "bond_cash_v7", "bond_cash_v8"):
         if key in entries:
@@ -457,7 +458,8 @@ def main():
                 "\n\n> 预演版不重画产物 PNG（图是收盘口径的，塞进来会被误读）。")
 
 
-    # 板块2 的「全期口径」卡：**不重算**。
+    # 板块2 的「全期口径」卡与「扩充12标的最终执行策略」卡：**不重算**。
+    # 后者读 `leg_rank_universe12/daily/_daily_ops.md` 全量开/关层研究快照，同样沿用上一收盘。
     # 它读 `_board2_positions.py` 按人工指定表算出的收盘后仓位目录（每日只按指定策略重算，
     # 不再每日跑全量开/关层对比），预演只沿用该产物；且七条腿口径混杂（A股 15:00 / 港股 16:00 /
     # 美股次日凌晨），本来就不存在统一的盘中快照。

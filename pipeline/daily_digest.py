@@ -216,7 +216,7 @@ def _blocks(doc):
 
 def _entry(key, name, as_of, badge, tone, summary, rows, stats=None,
            note="", src="", error="", cols=None, img="", img_cap="", all_rows=False,
-           imgs=None, data="", col_cls=None):
+           imgs=None, data="", col_cls=None, headless=False):
     """``all_rows=True``: 该卡不受看板「只看有动作」筛选影响 —— 用于「池子本身就小、
     空仓标的的读数（RSI/温度）也是决策依据」的卡片，例如红利 V4 的 5 只择时池。
 
@@ -250,6 +250,7 @@ def _entry(key, name, as_of, badge, tone, summary, rows, stats=None,
         "img_cap": img_cap,
         "imgs": imgs or [],
         "all_rows": bool(all_rows),
+        "headless": bool(headless),
     }
 
 
@@ -814,10 +815,48 @@ def _rule_full_row(legs, code, field, field_desc, sharp, n, dropped, hi=False):
                   "hold", "日频总仓位前五", detail)
 
 
+def _v23_overlay_row_from_item(it, code=None, ref=None):
+    """由 board5 目录的 V23×V20 叠加条目拼一行「今日仓位前五」（2026-12-29 用户追加）。"""
+    top = it.get("top5") or []
+    items = []
+    for i, x in enumerate(top[:5]):
+        mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
+        nm = x.get("name") or x.get("code") or "—"
+        leg_code = x.get("code") or ""
+        wt = float(x.get("weight") or 0)
+        txt = f"{mark} {nm}(`{leg_code}`) **{wt:.1%}**"
+        act = x.get("action") or ""
+        if act and act != "持有":
+            txt += f"（{act}）"
+        if x.get("stale"):
+            txt += f" ⚠数据 {x.get('data_date') or '—'}"
+        items.append(txt)
+    n = int(it.get("n_legs") or len(it.get("legs") or []))
+    avg_t = float(it.get("avg_target") or 0)
+    avg_s = float(it.get("avg_state") or 0)
+    nbuy = int(it.get("n_buy") or 0)
+    nsell = int(it.get("n_sell") or 0)
+    nhold = int(it.get("n_hold") or 0)
+    nempty = int(it.get("n_empty") or 0)
+    stale = it.get("stale") or []
+    detail = ("\n".join(items)
+              + f"\n{n} 只平均今日仓位 {avg_t:.1%}（前日 {avg_s:.1%}）；"
+              + f"买入 {nbuy} / 卖出 {nsell} / 持有 {nhold} / 空仓 {nempty}；"
+              + "今日仓位 = 原版 MACD+BOLL[pow2] 仓位 × V20 缩放（全局趋势 20%/震荡 10%）")
+    if stale:
+        detail += f"；行情陈旧：{', '.join(stale)}（按各自末根有效日计算）"
+    if ref:
+        detail += f"\n明细：`{ref}`"
+    return _row(code or "MACD+BOLL+波动层-今日仓位前五",
+                f"{n} 只 · 平均仓位 {avg_t:.1%}",
+                "hold", "今日仓位前五", detail)
+
+
 def parse_tech_indicators(_cfg):
-    """板块5（技术指标）：2026-12-25 用户指定四行
+    """板块5（技术指标）：2026-12-25 用户指定前四行，2026-12-29 用户追加第 5 行
     1. 最优策略-日频-总仓位前五；2. 最优策略-周频-总仓位前五★；
-    3. V20 波动层-日频-总仓位前五；4. V20波动层-月频-总仓位前五★。
+    3. V20 波动层-日频-总仓位前五；4. V20波动层-月频-总仓位前五★；
+    5. MACD+BOLL+波动层-今日仓位前五（V23 默认口径 × V20 自适应波动层）。
 
     读 `data/digest/board5/_tech_board5_positions.json`（由
     `strategies/tech_indicators/research/_board5_positions.py` 生成）。
@@ -829,6 +868,7 @@ def parse_tech_indicators(_cfg):
     v20 = next((it for it in items if it.get("key") == "v20_vol_layer"), None)
     v20_m = next((it for it in items if it.get("key") == "v20_vol_layer_month"), None)
     ops = next((it for it in items if it.get("key") == "rule_full_ops"), None)
+    ov = next((it for it in items if it.get("key") == "v23_overlay"), None)
     if not ops:
         raise ValueError(f"板块5 仓位目录缺少 rule_full_ops：{_TECH_BOARD5_POS}")
     legs = ops.get("legs") or []
@@ -883,7 +923,13 @@ def parse_tech_indicators(_cfg):
             v20_m, code="V20波动层-月频-总仓位前五★",
             ref="monthly/_v20_vol_layer_monthly.md", hi=True))
 
-    # summary / stats：四行各自的前五均值与领跑标的
+    # 5. MACD+BOLL+波动层-今日仓位前五（2026-12-29 用户追加）
+    if ov:
+        rows.append(_v23_overlay_row_from_item(
+            ov, code="MACD+BOLL+波动层-今日仓位前五",
+            ref="strategies/tech_indicators/v23_combo/daily/_overlay_daily.md"))
+
+    # summary / stats：五行各自的前五均值与领跑标的
     summ, stats = [], []
     v_avg = v_avg_t = 0.0
     for label, field, _desc in _RULE_OPS_ROWS:
@@ -913,20 +959,34 @@ def parse_tech_indicators(_cfg):
             v_avg, v_avg_t = avg, avg_t
     o_avg = float(ops.get("top5_avg_total") or 0)
     v_m_avg = float(v20_m.get("avg_state") or 0) if v20_m else 0.0
+    ov_t = float(ov.get("avg_target") or 0) if ov else 0.0
+    if ov:
+        ov_s = float(ov.get("avg_state") or 0)
+        ov_txt = "、".join(
+            f"{x.get('name')} {float(x.get('weight') or 0):.1%}"
+            for x in (ov.get("top5") or [])[:5])
+        summ.append(f"MACD+BOLL+波动层-今日仓位前五 平均 {ov_t:.1%}（前日 {ov_s:.1%}）：{ov_txt}")
+        stats.append(["MACD+BOLL+波动层 平均仓位", f"{ov_t:.1%}"])
     badge = (f"V20 日 {v_avg:.0%}/月 {v_m_avg:.0%} · 最优日频前五 {o_avg:.0%}")
+    if ov:
+        badge += f" · MACD+BOLL+波动层 {ov_t:.1%}"
     summary = "；".join(summ)
     data_parts = []
     for it in (v20, v20_m):
         if it and it.get("as_of"):
             tag = "V20 日频行情" if it is v20 else "V20 月频行情"
             data_parts.append(f"{tag} {it['as_of']}")
+    if ov and ov.get("as_of"):
+        data_parts.append(f"MACD+BOLL+波动层行情 {ov['as_of']}")
     if as_of:
         data_parts.append(f"最优策略行情 {as_of}")
     note = (
-        "**板块5 = 最优策略日频/周频总仓位前五 + V20 波动层日频/月频总仓位前五（四行）**"
-        "（2026-12-25 用户指定行顺序与命名：1. 最优策略-日频-总仓位前五；"
+        "**板块5 = 最优策略日频/周频总仓位前五 + V20 波动层日频/月频总仓位前五"
+        " + MACD+BOLL+波动层今日仓位前五（五行）**"
+        "（2026-12-25 用户指定前四行顺序与命名：1. 最优策略-日频-总仓位前五；"
         "2. 最优策略-周频-总仓位前五★；3. V20 波动层-日频-总仓位前五；"
-        "4. V20波动层-月频-总仓位前五★；★ = 琥珀底重点标注；"
+        "4. V20波动层-月频-总仓位前五★；2026-12-29 用户追加第 5 行 "
+        "`MACD+BOLL+波动层-今日仓位前五`；★ = 琥珀底重点标注；"
         "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 仍已删掉）。"
         "**最优策略-日频**读 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`"
         "（绝对夏普 ≥ 0.60）按总仓位降序取前五：总仓位 = 已自带波动层时取今日仓位（不重复叠乘），"
@@ -942,9 +1002,17 @@ def parse_tech_indicators(_cfg):
         "月频档（月末定仓 `TV_BY_LEG_MONTH`，无月中加减仓）报告见 "
         "`strategies/tech_indicators/v20_vol_layer/monthly/_v20_vol_layer_monthly.md`；"
         "月频档按 AGENTS.md §9 不单独出卡，只作为本卡一行展示。"
+        "**MACD+BOLL+波动层**（2026-12-29 用户要求加入）读 "
+        "`strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`"
+        "（报告见 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.md`）："
+        "V23 默认执行口径 `MACD+BOLL[pow2]`（0/0.25/1.00 三档）仓位 × V20 自适应波动层缩放"
+        "（`clip(TV(ER20)/vol20, 0, 1)`，全局趋势 20%/震荡 10%，不引入逐标的 TV 与死区），"
+        "按今日仓位（= 原版仓位 × V20 缩放）降序取前五；该叠加口径平均暴露约 14.6%，"
+        "按 AGENTS.md §11 不通过，仅作参考展示。"
         "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
-        "tech_indicators", "技术指标 · 最优策略日频/周频 + V20 波动层日频/月频（四行）",
+        "tech_indicators",
+        "技术指标 · 最优策略日频/周频 + V20 波动层日频/月频 + MACD+BOLL+波动层（五行）",
         as_of, badge, "hold", summary, rows, stats, note=note,
         src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
         data=" · ".join(data_parts),
@@ -1628,6 +1696,94 @@ def parse_vol_full(_cfg):
     )
 
 
+_VOL_U12_OPS_MD = "strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md"
+
+
+def parse_vol_universe12(_cfg):
+    """板块2 · 扩充12标的最终执行策略：3 行 × 12 列横排（按今日仓位降序）。
+
+    第 1 行【标的】、第 2 行【今日仓位】、第 3 行【年化 / 回撤 / 夏普】，每列一个标的；
+    数据源为 ``strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md``
+    的「## 1. 今日操作总表」；按表头名取列，避免列序变动导致错位。
+    """
+    path = os.path.join(_ROOT, _VOL_U12_OPS_MD)
+    if not os.path.exists(path):
+        return _entry(
+            "vol_universe12", "波动类 · 扩充12标的最终执行策略", None, "待刷新", "none",
+            f"未找到 {_VOL_U12_OPS_MD}", [],
+            error="missing " + _VOL_U12_OPS_MD)
+    lines = _read(path).splitlines()
+    cutoff = next((ln for ln in lines if "行情截止" in ln), "")
+    as_of = None
+    for m in re.finditer(r"\d{4}-\d{2}-\d{2}", cutoff):
+        as_of = m.group(0)  # 取最后一个（最新日期）
+    mc = re.search(r"行情截止：\*\*([^*]+)\*\*", cutoff)
+    cutoff_txt = mc.group(1) if mc else (as_of or "—")
+    in_sec, header, items = False, None, []
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("## "):
+            in_sec = s.startswith("## 1.")
+            header = None
+            continue
+        if not in_sec or not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if all(set(c) <= set("-: ") for c in cells):
+            continue
+        if header is None:
+            header = cells
+            continue
+        if len(cells) < len(header):
+            continue
+        rec = dict(zip(header, cells))
+        pos, ann, mdd, shp = (_num(rec.get(k)) for k in ("今日仓位", "年化", "回撤", "夏普"))
+        if None in (pos, ann, mdd, shp):
+            continue
+        items.append(dict(name=rec.get("标的") or "—", pos=pos, ann=ann, mdd=mdd, shp=shp))
+    items.sort(key=lambda x: -x["pos"])
+    names = [it["name"] for it in items]
+    row_pos = [f"{it['pos']:.1f}%" for it in items]
+    row_perf = [f"{it['ann']:.2f}% / {it['mdd']:.2f}% / {it['shp']:.3f}" for it in items]
+
+    def _hrow(label, vals, cls):
+        return _row(label, label, "hold", label, label,
+                    cells=[{"v": label, "cls": "u12 lbl"}]
+                          + [{"v": v, "cls": f"u12 {cls}".strip()} for v in vals])
+
+    rows = [_hrow("标的", names, "name"),
+            _hrow("今日仓位", row_pos, "pos"),
+            _hrow("年化 / 回撤 / 夏普", row_perf, "")]
+    n_held = sum(1 for it in items if it["pos"] > 0.005)
+    total = sum(it["pos"] for it in items)
+    note = ("**扩充12标的最终执行策略卡**（2026-12-29 用户要求加入板块2）：读 "
+            "`strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md` 的「今日操作总表」，"
+            "按**今日仓位降序**排列，**3 行 × 12 列**：第 1 行标的、第 2 行今日仓位、"
+            "第 3 行年化 / 回撤 / 夏普（每列一个标的）。"
+            "最终执行策略来自开/关层同尺对比与最终择优（`comparison/_final_selection.json`），"
+            "其中 #208 恒生指数=开层 v13、#210 港股银行=开层 v12 为 2026-12-29 用户指定（观察级）。"
+            "仓位是**单腿目标**（每腿上限 100%），12 只简单合计不是账户组合权重；"
+            "本卡为研究产物快照，不随每日操作重跑全量研究，刷新行情后需手动依次跑 "
+            "`_universe12.py --refresh`、`_leg_rank_universe12.py`（开/关层）、"
+            "`comparison/_final_selection.py`、`daily/_daily_ops.py` 再重绘看板。非投资建议。")
+    return _entry(
+        "vol_universe12", "波动类 · 扩充12标的最终执行策略", as_of,
+        f"有仓 {n_held}/{len(items)}", "buy" if n_held else "none",
+        f"3 行 × 12 列（标的 / 今日仓位 / 年化·回撤·夏普），按今日仓位降序；"
+        f"有仓 {n_held}/{len(items)}，仓位简单合计 {total:.1f}%（单腿目标，非组合权重）",
+        rows,
+        [["标的", str(len(items))], ["有仓", str(n_held)],
+         ["仓位合计", f"{total:.1f}%"], ["行情截止", str(as_of or "—")]],
+        note=note,
+        src=_rel(path),
+        data=f"行情 {cutoff_txt}（缓存最新已收盘 bar）",
+        cols=[""] + names,
+        col_cls=["lbl"] + ["u12"] * len(items),
+        all_rows=True,
+        headless=True,
+    )
+
+
 # ---------------------------------------------------------------- 波动类 · 近五年口径（已删除）
 # 2026-12-18 用户要求：删除 leg_rank_5y 对比目录，并移除板块2 的 5y 卡片。
 # 历史归档里旧的 `vol_5y` 记录由 `_normalize_vol_history` 在归档/渲染时摘掉。
@@ -2135,6 +2291,7 @@ def parse_bond_cash_v5(_cfg):
 PARSERS = {
     "dividend": parse_dividend,
     "vol_full": parse_vol_full,
+    "vol_universe12": parse_vol_universe12,
     "dividend_v14": parse_dividend_v14,
     "dividend_v15": parse_dividend_v15,
     "growth_div_rotation": parse_growth_div,
@@ -2206,6 +2363,7 @@ _TECH_ROW_MAP = {
 _TECH_ROW_ORDER = [
     "最优策略-日频-总仓位前五", "最优策略-周频-总仓位前五★",
     "V20 波动层-日频-总仓位前五", "V20波动层-月频-总仓位前五★",
+    "MACD+BOLL+波动层-今日仓位前五",
 ]
 
 
@@ -2499,6 +2657,13 @@ td.num.sell{color:var(--sell);font-weight:600}
 td.mny,th.mny{text-align:right;font-variant-numeric:tabular-nums}
 td.mny{white-space:pre-line;line-height:1.55;font-size:12.5px}
 th.mny{white-space:normal;min-width:150px}
+/* 扩充12标的 3 行 × 12 列横排卡（headless）：窄列允许折行，首列行标签加粗 */
+td.u12{white-space:normal;font-size:12px;line-height:1.45;padding:8px 6px;text-align:center;
+  font-variant-numeric:tabular-nums}
+td.u12.lbl{white-space:nowrap;text-align:left;font-weight:650;color:var(--ink);background:#fafbfe;
+  padding:8px 12px}
+td.u12.name{font-weight:650;color:var(--ink)}
+td.u12.pos{font-weight:650;color:var(--hold)}
 code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f5fa;
   border-radius:4px;padding:0 4px;font-size:12px}
 .empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
@@ -2633,8 +2798,8 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
       var tc = ccls[i] || (i === cols.length - 1 && cols.length <= 4 ? 'h-d' : '');
       return '<th' + (tc ? ' class="' + esc(tc) + '"' : '') + '>' + esc(c) + '</th>';
     }).join('');
-    var body = rows.length ? '<div class="tbwrap"><table><thead><tr>' + ths +
-        '</tr></thead><tbody>' +
+    var thead = s.headless ? '' : '<thead><tr>' + ths + '</tr></thead>';
+    var body = rows.length ? '<div class="tbwrap"><table>' + thead + '<tbody>' +
         rows.map(function(r){
           if (r.sep) {   // 分组空行（板块4 红利 V9 的主表 / † 副表之间）
             return '<tr class="rowsep"><td colspan="' + cols.length + '"></td></tr>';

@@ -19,6 +19,8 @@ data/
 │   ├── _us_index_klines.json     # 美股指数（2010 起，历史缓存）
 │   ├── _us_index_long.json       # 美股指数（1985 起，超长历史）
 │   ├── _ohlcv.json               # 七腿场内 ETF 完整 OHLCV
+│   ├── _universe_index_klines.json # `_universe.md` 第一/二类 21 条真实指数收盘（v20_vol_layer 维护）
+│   ├── _universe_index_ohlcv.json  # 扩充研究 12 条真实指数 OHLCV（leg_rank_universe12 维护）
 │   ├── _etf_cv_klines.json       # 技术指标家族 ETF 收盘+成交量
 │   ├── _otc_nav.json             # 场外基金净值（nav/tot）
 │   ├── _gold_xau.csv             # 伦敦金现

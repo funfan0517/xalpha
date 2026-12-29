@@ -977,7 +977,7 @@ def _rule_full_row(legs, code, field, field_desc, sharp, n, dropped, hi=False):
 
 
 def _v23_overlay_row_from_item(it, code=None, ref=None):
-    """由 board5 目录的 V23×V20 叠加条目拼一行「今日仓位前五」（琥珀底 ★ 重点标注）。"""
+    """由 board5 目录的 V23×V20 叠加条目拼一行「今日仓位前五」（普通行，非重点标注）。"""
     top = it.get("top5") or []
     items = []
     for i, x in enumerate(top[:5]):
@@ -1008,13 +1008,13 @@ def _v23_overlay_row_from_item(it, code=None, ref=None):
         detail += f"；行情陈旧：{', '.join(stale)}（按各自末根有效日计算）"
     if ref:
         detail += f"\n明细：`{ref}`"
-    return _hi_row(code or "V23×V20 叠加-今日仓位前五★",
-                   f"{n} 只 · 平均仓位 {avg_t:.1%}",
-                   "hold", "今日仓位前五★", detail)
+    return _row(code or "V23×V20 叠加-今日仓位前五★",
+                f"{n} 只 · 平均仓位 {avg_t:.1%}",
+                "hold", "今日仓位前五★", detail)
 
 
 def _v23_overlay_7d_lock_row_from_item(it, code=None, ref=None):
-    """由 board5 目录的 V23×V20 叠加(7 日锁仓)条目拼一行「叠加锁仓执行仓位前五」。"""
+    """由 board5 目录的 V23×V20 叠加(7 日锁仓)条目拼一行「叠加锁仓执行仓位前五」（琥珀底 ★ 重点标注）。"""
     top = it.get("top5") or []
     items = []
     for i, x in enumerate(top[:5]):
@@ -1053,14 +1053,14 @@ def _v23_overlay_7d_lock_row_from_item(it, code=None, ref=None):
     detail += "；平均暴露 14.7% < 20%，按 §11 不通过，仅作参考展示"
     if ref:
         detail += f"\n明细：`{ref}`"
-    return _row(code or "【v23*v20_7d_lock】叠加锁仓执行前五",
-                f"{n} 只 · 平均执行仓位 {avg_t:.1%}",
-                "hold", "叠加锁仓执行前五", detail)
+    return _hi_row(code or "【v23*v20_7d_lock】叠加锁仓执行前五",
+                   f"{n} 只 · 平均执行仓位 {avg_t:.1%}",
+                   "hold", "叠加锁仓执行前五", detail)
 
 
 def parse_tech_indicators(_cfg):
     """板块5（技术指标）：2026-12-29 用户要求去掉 V20 波动层日频/月频两行，
-    保留三行并重点标注 V23×V20 叠加，再新增一行【v23*v20_7d_lock】叠加锁仓执行前五：
+    保留四行并把重点标注从 V23×V20 叠加改为【v23*v20_7d_lock】叠加锁仓执行前五：
     1. 最优策略-日频-总仓位前五；2. 最优策略-周频-总仓位前五★；
     3. V23×V20 叠加-今日仓位前五★（V23 默认口径 × V20 自适应波动层）；
     4. 【v23*v20_7d_lock】叠加锁仓执行前五（7 日 FIFO 锁仓口径，叠加锁仓执行仓位）。
@@ -1117,13 +1117,13 @@ def parse_tech_indicators(_cfg):
             f"{wo_decision} 信号 · 买入 {wo_buy:.0%}",
             "hold", "周频总仓位前五", detail))
 
-    # 3. V23×V20 叠加-今日仓位前五★（2026-12-29 用户要求重点标注）
+    # 3. V23×V20 叠加-今日仓位前五★（2026-12-29 用户要求取消重点标注）
     if ov:
         rows.append(_v23_overlay_row_from_item(
             ov, code="V23×V20 叠加-今日仓位前五★",
             ref="strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md"))
 
-    # 4. 【v23*v20_7d_lock】叠加锁仓执行前五（2026-12-29 用户要求新增）
+    # 4. 【v23*v20_7d_lock】叠加锁仓执行前五（2026-12-29 用户要求新增，并改为重点标注）
     if ov7:
         rows.append(_v23_overlay_7d_lock_row_from_item(
             ov7, code="【v23*v20_7d_lock】叠加锁仓执行前五",
@@ -1173,15 +1173,16 @@ def parse_tech_indicators(_cfg):
     if as_of:
         data_parts.append(f"最优策略行情 {as_of}")
     note = (
-        "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五★"
-        " + 【v23*v20_7d_lock】叠加锁仓执行前五（四行 · 重点标注）**"
+        "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五"
+        " + 【v23*v20_7d_lock】叠加锁仓执行前五（四行 · 重点标注：周频与【v23*v20_7d_lock】行）**"
         "（2026-12-25 用户指定前四行顺序与命名：1. 最优策略-日频-总仓位前五；"
         "2. 最优策略-周频-总仓位前五★；3. V20 波动层-日频-总仓位前五；"
         "4. V20波动层-月频-总仓位前五★；2026-12-29 用户追加第 5 行 "
         "`MACD+BOLL+波动层-今日仓位前五`；2026-12-29 用户要求去掉 V20 波动层日频/月频两行，"
         "并把 `V23×V20 叠加-今日仓位前五★` 重点标注（琥珀底 ★）；"
         "同日用户要求新增一行 `【v23*v20_7d_lock】`，展示 7 日 FIFO 锁仓口径下的"
-        "【叠加锁仓执行仓位】前五；"
+        "【叠加锁仓执行仓位】前五；同日用户最新要求：取消 `V23×V20 叠加-今日仓位前五★` 的"
+        "重点标注，重点标注改为 `【v23*v20_7d_lock】叠加锁仓执行前五`（琥珀底 ★）；"
         "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 仍已删掉）。"
         "**最优策略-日频**读 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`"
         "（绝对夏普 ≥ 0.60）按总仓位降序取前五：总仓位 = 已自带波动层时取今日仓位（不重复叠乘），"
@@ -1210,7 +1211,7 @@ def parse_tech_indicators(_cfg):
         "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
         "tech_indicators",
-        "技术指标 · 最优策略日频/周频 + V23×V20 叠加★ + v23*v20_7d_lock（四行 · 重点标注）",
+        "技术指标 · 最优策略日频/周频 + V23×V20 叠加 + 【v23*v20_7d_lock】重点（四行 · 重点标注）",
         as_of, badge, "hold", summary, rows, stats, note=note,
         src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
         data=" · ".join(data_parts),
@@ -2565,20 +2566,21 @@ def _normalize_vol_history(db, entries):
 _TECH_ROW_MAP = {
     "最优策略 · ★ 总仓位前五": ("最优策略-日频-总仓位前五", "日频总仓位前五", False),
     "最优策略 · ★ 本周前五": ("最优策略-周频-总仓位前五★", "周频总仓位前五", True),
-    "V23×V20 叠加-今日仓位前五★": ("V23×V20 叠加-今日仓位前五★", "今日仓位前五★", True),
-    "MACD+BOLL+波动层-今日仓位前五": ("V23×V20 叠加-今日仓位前五★", "今日仓位前五★", True),
+    "V23×V20 叠加-今日仓位前五★": ("V23×V20 叠加-今日仓位前五★", "今日仓位前五★", False),
+    "MACD+BOLL+波动层-今日仓位前五": ("V23×V20 叠加-今日仓位前五★", "今日仓位前五★", False),
+    "【v23*v20_7d_lock】叠加锁仓执行前五": ("【v23*v20_7d_lock】叠加锁仓执行前五", "叠加锁仓执行前五", True),
 }
 _TECH_ROW_ORDER = [
     "最优策略-日频-总仓位前五", "最优策略-周频-总仓位前五★",
-    "V23×V20 叠加-今日仓位前五★",
+    "V23×V20 叠加-今日仓位前五★", "【v23*v20_7d_lock】叠加锁仓执行前五",
 ]
 
 
 def _normalize_tech_history(db):
     """历史归档收敛：2026-12-25 / 2026-12-29 用户改版。
     渲染期从所有历史日期的板块5 卡片里摘掉旧「今日仓位前五 / 波动层仓位前五」与
-    「V20 波动层-日频/月频」行，并把剩下的行统一映射到新名称与顺序
-    （json 原档不动；V23×V20 叠加行标记为琥珀底重点标注）。
+    「V20 波动层-日频/月频」行，并把剩下的行统一映射到新名称、顺序与重点标注
+    （json 原档不动；重点标注 = 周频★ 与【v23*v20_7d_lock】行，琥珀底 ★）。
     """
     for run in (db.get("runs") or {}).values():
         ent = (run.get("strategies") or {}).get("tech_indicators")
@@ -2636,8 +2638,8 @@ def _normalize_tech_history(db):
         if ent.get("name"):
             nm = str(ent["name"])
             if nm.startswith("技术指标"):
-                nm = ("技术指标 · 最优策略日频/周频 + V23×V20 叠加★ + v23*v20_7d_lock"
-                      "（四行 · 重点标注）")
+                nm = ("技术指标 · 最优策略日频/周频 + V23×V20 叠加"
+                      " + 【v23*v20_7d_lock】重点（四行 · 重点标注）")
             ent["name"] = nm
 
 
@@ -2904,6 +2906,19 @@ code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f5
 .figs .figcap{text-align:center;padding-top:5px}
 .figs .figcap b{color:var(--ink);font-weight:600}
 .fig img{cursor:zoom-in}
+/* 卡片图片默认折叠：点「查看图片」才展开（原生 details，不与外层卡片折叠冲突） */
+.figbox{margin:4px 18px 12px;border:1px solid var(--line);border-radius:10px;
+  overflow:hidden;background:#fafbfe}
+.figbox>summary{list-style:none;cursor:pointer;padding:7px 12px;font-size:12.5px;
+  font-weight:600;color:#5b6478;user-select:none}
+.figbox>summary::-webkit-details-marker{display:none}
+.figbox>summary:hover{background:#f2f5fa;color:var(--ink)}
+.figbox>summary::before{content:'▸ ';font-size:11px}
+.figbox[open]>summary::before{content:'▾ '}
+.figbox[open]>summary{border-bottom:1px solid var(--line)}
+.figbox .fign{font-weight:400;color:var(--muted);font-size:11.5px}
+.figbox>.fig{padding:10px 12px 12px}
+.figbox .figs{padding:10px 12px 4px}
 .zoomwrap{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:18px;
   background:rgba(10,16,30,.88);cursor:zoom-out}
 .zoomwrap.on{display:grid}
@@ -3040,7 +3055,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
                  '</td><td class="d">' + md(r.d) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
       : '<div class="empty">' + (s.rows && s.rows.length ? '当前筛选下无明细' : '无明细产物') + '</div>';
-    // 带图的卡片默认展开（图是该策略的正文，不该藏在折叠里）
+    // 卡片默认展开口径：搜索或有动作行；图片已收进「查看图片」折叠块，不再撑开卡片
     // file:// 下不能带查询串（Chrome 会拒绝加载 file 路径 + ?d=），所以只在 http 下做防缓存
     var bust = location.protocol === 'file:' ? '' : ('?d=' + encodeURIComponent(cur));
     // 图三级来源，任一可用即显示：
@@ -3071,8 +3086,13 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
         (f.cap ? '<figcaption class="figcap">' + md(f.cap) + '</figcaption>' : '') +
         '</figure>';
     }).join('') : '';
-    if (figs.length > 1) fig = '<div class="figs">' + fig + '</div>';
-    var open = (q || figs.length || (s.rows || []).some(function(r){ return r.act !== 'none'; }))
+    // 所有图片（单图 / 多图图墙）默认收在「查看图片」里，点一下才加载显示
+    var figbox = figs.length
+      ? '<details class="figbox"><summary>查看图片 <span class="fign">(' + figs.length +
+        ' 张)</span></summary>' + (figs.length > 1 ? '<div class="figs">' + fig + '</div>' : fig) +
+        '</details>'
+      : '';
+    var open = (q || (s.rows || []).some(function(r){ return r.act !== 'none'; }))
       ? ' open' : '';
     var cls = s.error ? ' card err' : ' card';
     // 预演版与正式版的**操作不一致**提示（只有 intraday_preview 会填 s.diff）
@@ -3089,7 +3109,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 22px 40px;color:var(--muted);fon
       (s.data ? (' · 源数据 ' + esc(s.data)) : '') +
       (s.rows ? (' · ' + s.rows.length + ' 行') : '') + '</div></summary>' +
       (chips ? '<div class="chips">' + chips + '</div>' : '') +
-      body + fig + (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
+      body + figbox + (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
       (s.src ? '<div class="src">' + esc(s.src) + '</div>' : '') +
       '</details></div>';
   }

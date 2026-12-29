@@ -6,6 +6,8 @@
 # 2026-12-29 用户要求: 板块5 追加一行 【v23*v20_7d_lock】叠加锁仓执行前五(读 research_7d_lock/
 #   06_v23×v20_7d_lock/_v20_overlay.json, 7 日 FIFO 锁仓口径), 产物由本脚本第 [5/7] 步刷新;
 #   板块5 自 2026-12-29 起四行 = 最优策略日频 + 最优策略周频★ + V23×V20 叠加★ + 【v23*v20_7d_lock】。
+# 2026-12-29 用户最新要求: 取消 V23×V20 叠加-今日仓位前五★ 的重点标注, 重点标注改为
+#   【v23*v20_7d_lock】叠加锁仓执行前五(琥珀底 ★; 仅看板标注变更, 本脚本步骤不变)。
 # 2026-12-29 稍早用户要求: 板块5 卡片追加第 5 行 `MACD+BOLL+波动层`(展示 v23_combo/research/06_v23×v20/daily/_overlay_daily.md
 #   中今日仓位前五), 产物由本脚本第 [4/6] 步刷新; 当时板块5 为五行。
 # 2026-12-24 用户要求: 把 V20 每日操作重新加入板块5 卡片并重点标注(琥珀底 ★); V20 池已扩至 52 只
@@ -71,6 +73,6 @@ Write-Host "      V20 每日操作: strategies\tech_indicators\v20_vol_layer\dai
 Write-Host "      V23×V20 叠加每日操作: strategies\tech_indicators\v23_combo\research\06_v23×v20\daily\_overlay_daily.md"
 Write-Host "      V23×V20 叠加(7日锁仓)每日操作: strategies\tech_indicators\v23_combo\research_7d_lock\06_v23×v20_7d_lock\_v20_overlay.md"
 Write-Host "      最优策略每日操作: strategies\tech_indicators\research\rule_full\daily\_daily_ops.md"
-Write-Host "      看板: data\digest\_daily_digest.html 板块5（最优策略日频/周频★ + V23×V20 叠加★ + 【v23*v20_7d_lock】，四行）"
+Write-Host "      看板: data\digest\_daily_digest.html 板块5（最优策略日频/周频★ + V23×V20 叠加 + 【v23*v20_7d_lock】重点，四行）"
 Write-Host "[i] V20 全池 = 31 只行业 ETF + 21 条真实指数 = 52 只（产物仅作行情刷新与备查, 不再上卡）."
-Write-Host "[i] 板块5 中 V23×V20 叠加行为重点标注(琥珀底 ★); 机械规则, 非投资建议."
+Write-Host "[i] 板块5 中【v23*v20_7d_lock】叠加锁仓执行前五行为重点标注(琥珀底 ★); 机械规则, 非投资建议."

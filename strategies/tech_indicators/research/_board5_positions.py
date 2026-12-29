@@ -7,14 +7,13 @@ data/digest/board5/_tech_board5_positions.json，供 pipeline/daily_digest.py::p
 渲染期直接读取（不重算策略，保持看板轻量），与板块1 `_board1_positions.py`、
 板块2 `_board2_positions.py` 的分工一致。
 
-板块5 自 2026-12-25 起四行，2026-12-29 起五行：
+板块5 自 2026-12-29 起三行（用户要求去掉 V20 波动层日频/月频两行，并重点标注 V23×V20 叠加）：
 - 最优策略-日频-总仓位前五（rule_full_ops）：读 rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60
   的标的按总仓位降序）；
 - 最优策略-周频-总仓位前五★（weekly_ops）：读 rule_full/weekly/_weekly_ops.md；
-- V20 波动层-日频-总仓位前五（v20_vol_layer）：全池 52 只逐标的仓位，取前五；
-- V20波动层-月频-总仓位前五★（v20_vol_layer_month）：读 monthly/_v20_vol_layer_monthly.json；
-- MACD+BOLL+波动层-今日仓位前五（v23_overlay）：读 v23_combo/daily/_overlay_daily.json
+- V23×V20 叠加-今日仓位前五★（v23_overlay）：读 v23_combo/daily/_overlay_daily.json
   （V23 默认口径 MACD+BOLL[pow2] × V20 自适应波动层全局 20%/10% 缩放，按今日仓位降序前五）。
+V20 波动层日频/月频（v20_vol_layer / v20_vol_layer_month）解析分支保留以兼容旧清单，现不再列入。
 其余策略（V2/V3/V6/V7/V11/V17/V22）与旧研究目录 daily_top5 全部删掉。
 
 用法：python strategies/tech_indicators/research/_board5_positions.py
@@ -366,7 +365,7 @@ def run():
     as_of = max(dates) if dates else None
     data = " · ".join(
         (f"V20 行情 {it.get('as_of')}" if str(it.get("key") or "").startswith("v20_vol_layer")
-         else f"MACD+BOLL+波动层行情 {it.get('as_of')}" if it.get("key") == "v23_overlay"
+         else f"V23×V20 叠加行情 {it.get('as_of')}" if it.get("key") == "v23_overlay"
          else f"最优策略行情 {it.get('as_of')}")
         for it in items if it.get("as_of"))
     data += f" · 周度前五信号 {weekly_ops['decision']}"
@@ -406,7 +405,7 @@ def render_md(catalog):
                     + (f"（{n_etf} 只 ETF + {n_idx} 条真实指数）" if n_etf or n_idx else ""))
         elif it.get("key") == "v23_overlay":
             desc = (f"{it['n_legs']} 只逐标的今日仓位"
-                    f"（{it.get('base_strategy') or 'MACD+BOLL[pow2]'} × V20 缩放，按今日仓位降序前五）")
+                    f"（{it.get('base_strategy') or 'MACD+BOLL[pow2]'} × V20 缩放，按今日仓位降序前五；★ 重点标注）")
         else:
             desc = (f"前五（最优策略夏普≥{float(it.get('sharpe_min') or 0.6):.2f}，"
                     f"保留 {it.get('n_kept')} 只）")
@@ -436,7 +435,7 @@ def render_md(catalog):
             L.append(f"> 全池观察：平均仓位 {it['avg_state']:.0%} / 平均目标 {it['avg_target']:.0%}"
                      "（逐标的独立，无跨标的等权组合净值）。")
         elif it.get("key") == "v23_overlay":
-            L.append(f"## 已解析仓位（{it['name']} · 按今日仓位从高到低）")
+            L.append(f"## 已解析仓位（{it['name']} · V23×V20 叠加★ · 按今日仓位从高到低）")
             L.append("")
             L.append("| 排名 | 标的 | 代码 | 今日仓位 | 前日仓位 | V20缩放 | 原版仓位 | 今日动作 |")
             L.append("|---:|---|---|---:|---:|---:|---:|---|")

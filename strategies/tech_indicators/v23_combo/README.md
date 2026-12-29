@@ -40,6 +40,7 @@
 | `research/03_combo_opt/` | 1181 个配置：仓位聚合 / 宽度闸 / 横截面动量 / 跨层集成 / 分仓对照（训练段排序 + OOS 验收） | `_combo_opt.{md,json}` |
 | `research/04_causal_verify/` | 置换 / 随机基线 / 邻域 / 逐年滚动 / 成本防线 | `_causal_verify.{md,json}` |
 | `research/05_daily_exec_opt/` | 通过候选等权集成 + 逐标的反向映射 | `_daily_exec_opt.{md,json}` |
+| `research/06_same_caliber/` | 方案 A 同口径对比：V23 / V20 / rule_full 在 31 只 ETF 子面板 + 52 只全池参照（`_sig9` 复用、ETF 前复权价重算、rule_full 31 策略等权） | `_same_caliber.{md,json}` |
 | `daily/` | **每日推荐操作**（2026-12-29 用户定：全池统一默认执行口径 `MACD+BOLL[pow2]`，逐标最优仅作事后参照；附全样本回测与 4 候选横向对照；另含 V23×V20 自适应波动层叠加回测与推荐；2026-12-29 用户追加：`_overlay_daily.json` 今日仓位前五作为看板板块5 第 5 行 `MACD+BOLL+波动层` 展示，由 `run_daily_tech_indicators.ps1` 第 [4/6] 步刷新） | `_default_daily.py` · `_default_daily.{md,json}` · `_default_bt.jsonl` · `_overlay_daily.py` · `_overlay_daily.{md,json}` · `_overlay_bt.jsonl` |
 | `research/_lessons.md` | 经验、教训与现行纪律 | — |
 
@@ -73,6 +74,11 @@
 - 2026-12-29 用户追加：看板板块5 卡片加入第 5 行 `MACD+BOLL+波动层-今日仓位前五`
   （`v23_overlay`，读 `daily/_overlay_daily.json`，展示今日仓位降序前五）；叠加主口径
   平均暴露 14.6% 低于 §11 的 20% 门槛（§11 不通过），仅作参考展示。
+- 2026-12-29 方案 A 同口径对比（`research/06_same_caliber/_same_caliber.md`）：31 只 ETF
+  子面板（同池同价同 V23 引擎）夏普 = rule_full 31 策略等权去执行层 +0.655 / 原执行层
+  +0.617、V23×V20 +0.672、V20 月末 +0.559、V23 原版 +0.500、锚定 MACD +0.463、
+  V20 日频 +0.414、买入持有 +0.104；rule_full 夏普含样本内逐标的选择偏差，仅作参照。
+  52 只全池参照（V20 日频/月末 +0.616/+0.800、V23 原版 +0.662、V23×V20 +0.836）。
 
 ## 复现
 
@@ -82,6 +88,7 @@ python strategies/tech_indicators/v23_combo/research/02_single_table/_single_tab
 python strategies/tech_indicators/v23_combo/research/03_combo_opt/_combo_opt.py
 python strategies/tech_indicators/v23_combo/research/04_causal_verify/_causal_verify.py
 python strategies/tech_indicators/v23_combo/research/05_daily_exec_opt/_daily_exec_opt.py
+python strategies/tech_indicators/v23_combo/research/06_same_caliber/_same_caliber.py
 python strategies/tech_indicators/v23_combo/backtest.py
 python strategies/tech_indicators/v23_combo/research/05_daily_exec_opt/_top3_daily.py
 python strategies/tech_indicators/v23_combo/daily/_default_daily.py

@@ -32,8 +32,8 @@
       "no": 5,
       "key": "tech",
       "title": "技术指标 · 最优策略日频/周频 + V23×V20 叠加★",
-      "desc": "**人工指定策略**（2026-12-21 用户要求）按 `data/digest/board5/_tech_board5_picks.md`：2026-12-25 用户指定板块5 前四行：1. `最优策略-日频-总仓位前五`（`rule_full/daily/_daily_ops.md`，夏普 ≥ 0.60 按总仓位降序）；2. `最优策略-周频-总仓位前五★`（`weekly/_weekly_ops.md` + 周五生效）；3. `V20 波动层-日频-总仓位前五`（净值图见 `v20_vol_layer/daily/_v20_daily_top5.md`）；4. `V20波动层-月频-总仓位前五★`（月末定仓档，见 `v20_vol_layer/monthly/_v20_vol_layer_monthly.md`）。2026-12-29 用户追加第 5 行：5. `MACD+BOLL+波动层-今日仓位前五`（`strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`，V23 默认口径 `MACD+BOLL[pow2]` × V20 自适应波动层全局 20%/10% 缩放，按今日仓位降序前五；报告见 `v23_combo/daily/_overlay_daily.md`）。**2026-12-29 用户要求**：去掉 V20 波动层日频/月频两行，并把 `V23×V20 叠加` 行重点标注（琥珀底 ★）；板块5 现为三行 = 最优策略日频、最优策略周频★、V23×V20 叠加★。",
-      "note": "**2026-12-29 用户要求**：去掉板块5「V20 波动层-日频-总仓位前五」与「V20波动层-月频-总仓位前五★」两行，并把 `V23×V20 叠加-今日仓位前五★` 行重点标注（琥珀底 ★，与周频★同款）；板块5 现为三行（最优策略日频/周频 + V23×V20 叠加★）。V20 每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新（同时刷新 ETF 与真实指数两路行情），只是不再上卡。**同日稍早**：板块5 卡片曾追加第 5 行 `MACD+BOLL+波动层`（读 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`，展示今日仓位前五），`run_daily_tech_indicators.ps1` 增加一步刷新 `_overlay_daily.json`。**2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注（琥珀底 ★）**：V20 池已扩至 52 只（31 只行业 ETF + 21 条真实指数，信号用真实指数计算；执行走场外基金），`run_daily_tech_indicators.ps1` 第 1 步刷新 `_v20_vol_layer_daily.json`。**2026-12-21 改版（用户要求：板块5 只保留 V20，其余都删掉）**：V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌) 与旧研究目录 daily_top5 的看板展示与每日汇总全部移除（各自回测/研究产物原样保留，可手动重跑）；同日删除 `strategies/tech_indicators/research/daily_top5/`，改为把 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位列入板块5。今日仓位由 `strategies/tech_indicators/research/_board5_positions.py` 生成目录 `data/digest/board5/_tech_board5_positions.json`，渲染期只读目录不重算。**执行口径（2026-12-10 全家族统一）：T 日收盘出信号、T+1 日收盘成交**。"
+      "desc": "**人工指定策略**（2026-12-21 用户要求）按 `data/digest/board5/_tech_board5_picks.md`：2026-12-25 用户指定板块5 前四行：1. `最优策略-日频-总仓位前五`（`rule_full/daily/_daily_ops.md`，夏普 ≥ 0.60 按总仓位降序）；2. `最优策略-周频-总仓位前五★`（`weekly/_weekly_ops.md` + 周五生效）；3. `V20 波动层-日频-总仓位前五`（净值图见 `v20_vol_layer/daily/_v20_daily_top5.md`）；4. `V20波动层-月频-总仓位前五★`（月末定仓档，见 `v20_vol_layer/monthly/_v20_vol_layer_monthly.md`）。2026-12-29 用户追加第 5 行：5. `MACD+BOLL+波动层-今日仓位前五`（`strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`，V23 默认口径 `MACD+BOLL[pow2]` × V20 自适应波动层全局 20%/10% 缩放，按今日仓位降序前五；报告见 `v23_combo/v23_v20/daily/_overlay_daily.md`）。**2026-12-29 用户要求**：去掉 V20 波动层日频/月频两行，并把 `V23×V20 叠加` 行重点标注（琥珀底 ★）；板块5 现为三行 = 最优策略日频、最优策略周频★、V23×V20 叠加★。",
+      "note": "**2026-12-29 用户要求**：去掉板块5「V20 波动层-日频-总仓位前五」与「V20波动层-月频-总仓位前五★」两行，并把 `V23×V20 叠加-今日仓位前五★` 行重点标注（琥珀底 ★，与周频★同款）；板块5 现为三行（最优策略日频/周频 + V23×V20 叠加★）。V20 每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新（同时刷新 ETF 与真实指数两路行情），只是不再上卡。**同日稍早**：板块5 卡片曾追加第 5 行 `MACD+BOLL+波动层`（读 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`，展示今日仓位前五），`run_daily_tech_indicators.ps1` 增加一步刷新 `_overlay_daily.json`。**2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注（琥珀底 ★）**：V20 池已扩至 52 只（31 只行业 ETF + 21 条真实指数，信号用真实指数计算；执行走场外基金），`run_daily_tech_indicators.ps1` 第 1 步刷新 `_v20_vol_layer_daily.json`。**2026-12-21 改版（用户要求：板块5 只保留 V20，其余都删掉）**：V2(MACD+KDJ) / V3(MACD+BOLL) / V6(4 票打分) / V7(风格路由) / V11(MA 基线) / V17(八态仓位) / V22(BOLL+RSI 超跌) 与旧研究目录 daily_top5 的看板展示与每日汇总全部移除（各自回测/研究产物原样保留，可手动重跑）；同日删除 `strategies/tech_indicators/research/daily_top5/`，改为把 `rule_full/daily/_daily_ops.md` 的最优策略前五及仓位列入板块5。今日仓位由 `strategies/tech_indicators/research/_board5_positions.py` 生成目录 `data/digest/board5/_tech_board5_positions.json`，渲染期只读目录不重算。**执行口径（2026-12-10 全家族统一）：T 日收盘出信号、T+1 日收盘成交**。"
     },
     {
       "no": 6,
@@ -1229,14 +1229,14 @@
     },
     "tech_indicators": {
       "name": "技术指标（板块5 · 最优策略日频/周频 + V23×V20 叠加★）",
-      "source_methodology": "strategies/tech_indicators/README.md；板块5 三行 = rule_full 最优策略日频/周频总仓位前五 + V23×V20 叠加（v23_combo/daily/_overlay_daily.json，★ 重点标注）；2026-12-29 用户要求去掉 V20 波动层日频/月频两行；其余 V2/V3/V6/V7/V11/V17/V22 与旧 daily_top5 目录已删除/移除",
+      "source_methodology": "strategies/tech_indicators/README.md；板块5 三行 = rule_full 最优策略日频/周频总仓位前五 + V23×V20 叠加（v23_combo/v23_v20/daily/_overlay_daily.json，★ 重点标注）；2026-12-29 用户要求去掉 V20 波动层日频/月频两行；其余 V2/V3/V6/V7/V11/V17/V22 与旧 daily_top5 目录已删除/移除",
       "universe": {
         "offshore_pool": "data/reference/_universe.md",
         "inner_mapping": "data/reference/_universe.md (场内对应列, 由 pipeline/universe.py 派生; 2026-12-11 起第三类 31 只, 经 tech_indicators/_pool.py; V20 2026-12-24 起另含第一/二类 21 条真实指数)",
         "note": "V20 全池 = 31 只行业 ETF + 21 条真实指数（第一类 101-113 与第二类 201-210 除 203/204/211-213），真实指数信号用指数收盘计算；其余家族策略仍为第三类 31 只"
       },
       "rules": [
-        "V23×V20 叠加（2026-12-29 用户要求重点标注，板块5 第 3 行★）: 读 strategies/tech_indicators/v23_combo/daily/_overlay_daily.json（V23 默认口径 MACD+BOLL[pow2] 仓位 × V20 自适应波动层全局 20%/10% 缩放，不引入逐标的 TV 与死区），按今日仓位（= 原版仓位 × V20 缩放）降序取前五；报告见 v23_combo/daily/_overlay_daily.md；该叠加平均暴露约 14.6%，按 §11 不通过，仅作参考展示",
+        "V23×V20 叠加（2026-12-29 用户要求重点标注，板块5 第 3 行★）: 读 strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json（V23 默认口径 MACD+BOLL[pow2] 仓位 × V20 自适应波动层全局 20%/10% 缩放，不引入逐标的 TV 与死区），按今日仓位（= 原版仓位 × V20 缩放）降序取前五；报告见 v23_combo/v23_v20/daily/_overlay_daily.md；该叠加平均暴露约 14.6%，按 §11 不通过，仅作参考展示",
         "最优策略仓位前五: 读 research/rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60 的标的按总仓位降序），取总仓位前五；另加本周前五（weekly/_weekly_ops.md，★ 重点标注）；旧 research/daily_top5/ 已删除",
         "V20 波动层: 每日产物仍由 run_daily_tech_indicators.ps1 第 1 步刷新（全池 52 只 = 31 ETF + 21 真实指数，同时刷新 ETF 与真实指数两路行情）；2026-12-29 用户要求起日频/月频两行不再上板块5 卡片",
         "增删板块5 保留策略只改 data/digest/board5/_tech_board5_picks.md 并重跑 strategies/tech_indicators/research/_board5_positions.py；V17/V22 等其余策略已退出每日操作与看板（回测/研究产物保留，可手动跑）",
@@ -1267,7 +1267,7 @@
       },
       "daily": {
         "enabled": true,
-        "enabled_note": "2026-11-19 已在看板（规则生效前上板，追认历史状态）；2026-12-21 用户要求板块5 只保留 V20 波动层，其余策略删掉；2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注；2026-12-29 用户要求板块5 卡片追加第 5 行 MACD+BOLL+波动层（v23_combo/daily/_overlay_daily.json 今日仓位前五）；同日用户要求去掉 V20 波动层日频/月频两行，并把 V23×V20 叠加行重点标注（板块5 现为三行）",
+        "enabled_note": "2026-11-19 已在看板（规则生效前上板，追认历史状态）；2026-12-21 用户要求板块5 只保留 V20 波动层，其余策略删掉；2026-12-24 用户要求把 V20 每日操作重新加入板块5 卡片并重点标注；2026-12-29 用户要求板块5 卡片追加第 5 行 MACD+BOLL+波动层（v23_combo/v23_v20/daily/_overlay_daily.json 今日仓位前五）；同日用户要求去掉 V20 波动层日频/月频两行，并把 V23×V20 叠加行重点标注（板块5 现为三行）",
         "block": "tech",
         "codes": [],
         "strategies": [

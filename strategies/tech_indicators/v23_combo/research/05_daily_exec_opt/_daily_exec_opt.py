@@ -4,7 +4,8 @@
 
 参照 `strategies/dividend/v14_combo/research/07_daily_exec_opt/` 与
 `06_target_reverse/` 的职责：
-  1. 主候选（`rule.py`）最新交易日的逐标的目标仓位与买入/卖出/持有动作；
+  1. 历史研究主候选（`rule.py::research_primary_panel`）最新交易日的逐标的目标仓位与买入/卖出/持有动作；
+     （V23 默认执行口径已改为 `MACD+BOLL[pow2]`，见 `daily/_default_daily.py`，本脚本保留旧口径复现研究产物）；
   2. 第 4 步通过复核的核心候选的等权信号集成 vs 主候选（能否降波动/提稳健）；
   3. 逐标的反向映射：52 只标的（第三类 31 只行业 ETF + 第一/二类 21 条真实指数，
      与 `v20_vol_layer` 标的池一致）各自在 6 个单指标 + 2 个核心组合中表现最优者，
@@ -54,7 +55,7 @@ def main():
         open(os.path.join(_VERIFY, "_causal_verify.json"), encoding="utf-8")
     )
     cores = verify["cores"]
-    W = R.signal_panel(panel)
+    W = R.research_primary_panel(panel)
     prim = C.eval_signal(W, panel)
     prim_tag, prim_dseg, prim_dfull, prim_dmdd = C.verdict(prim, anchor_s)
 
@@ -111,7 +112,7 @@ def main():
     }
 
     # 1. 最新交易日目标仓位与动作
-    lw = R.latest_weights(panel)
+    lw = R.research_primary_weights(panel)
     names = panel["names"]
     code_rows = []
     for j, code in enumerate(panel["codes"]):

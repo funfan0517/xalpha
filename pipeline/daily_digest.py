@@ -1069,7 +1069,7 @@ def parse_tech_indicators(_cfg):
     if ov:
         rows.append(_v23_overlay_row_from_item(
             ov, code="V23×V20 叠加-今日仓位前五★",
-            ref="strategies/tech_indicators/v23_combo/daily/_overlay_daily.md"))
+            ref="strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md"))
 
     # summary / stats：三行各自的前五均值与领跑标的
     summ, stats = [], []
@@ -1116,8 +1116,8 @@ def parse_tech_indicators(_cfg):
         "每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、"
         "T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），"
         "总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。"
-        "**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`"
-        "（报告见 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.md`）："
+        "**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`"
+        "（报告见 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md`）："
         "V23 默认执行口径 `MACD+BOLL[pow2]`（0/0.25/1.00 三档）仓位 × V20 自适应波动层缩放"
         "（`clip(TV(ER20)/vol20, 0, 1)`，全局趋势 20%/震荡 10%，不引入逐标的 TV 与死区），"
         "按今日仓位（= 原版仓位 × V20 缩放）降序取前五；该叠加口径平均暴露约 14.6%，"

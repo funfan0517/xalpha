@@ -43,11 +43,12 @@ from _rule_plot import plot_stage3  # noqa: E402
 OUT_MD = os.path.join(_HERE, "_rule_full.md")
 OUT_JSONL = os.path.join(_HERE, "_rule_full.jsonl")
 
-# 用户指定定级覆盖（2026-12-21 用户明确指令）：(标的, 策略) -> 目标定级
+# 用户指定定级覆盖（用户明确指令）：(标的, 策略) -> (目标定级, 指令日期)
 # 仅改定级用于展示与阶段二成分；闸门/留出字段一律保留原值，便于复核是否过闸。
 USER_TIER_OVERRIDE = {
-    ("基建ETF广发", "v3 MACD+BOLL"): "配置",
-    ("消费ETF汇添富", "v20 自适应波动层"): "配置",
+    ("基建ETF广发", "v3 MACD+BOLL"): ("配置", "2026-12-21"),
+    ("消费ETF汇添富", "v20 自适应波动层"): ("配置", "2026-12-21"),
+    ("白酒基金LOF", "v4 BOLL_KDJ_MACD"): ("配置", "2026-12-29"),
 }
 
 
@@ -57,9 +58,10 @@ def apply_user_override(rows):
     for r in rows:
         key = (r.get("name"), r.get("label"))
         if key in USER_TIER_OVERRIDE and r.get("stage") == 1:
+            tier, dt = USER_TIER_OVERRIDE[key]
             r["tier_original"] = r["tier"]
-            r["tier"] = USER_TIER_OVERRIDE[key]
-            r["user_override"] = "2026-12-21 用户指定升为配置级"
+            r["tier"] = tier
+            r["user_override"] = f"{dt} 用户指定升为配置级"
             changed.append(r)
     return changed
 
@@ -133,13 +135,14 @@ def main():
         f.write(build_md(s1, s2, meta))
     if overrides:
         with io.open(OUT_MD, "a", encoding="utf-8", newline="\n") as f:
-            f.write("\n## 用户指定定级覆盖（2026-12-21）\n\n")
+            f.write("\n## 用户指定定级覆盖\n\n")
             f.write("> 按用户明确指令覆盖定级；闸门/留出字段保留原值，便于复核是否过闸。\n\n")
-            f.write(RC.fmt(["标的", "策略", "原定级", "覆盖后", "三闸", "留出Δ", "是否自然过闸"], [
+            f.write(RC.fmt(["标的", "策略", "原定级", "覆盖后", "三闸", "留出Δ", "是否自然过闸", "指令日期"], [
                 [r["name"], r["label"], r.get("tier_original", "—"), r["tier"],
                  f"{int(r['gate1'])}{int(r['gate2'])}{int(r['gate3'])}",
                  RC.num(r["holdout"]["delta_sharpe"], 2),
-                 "是" if (r["gate1"] and r["gate2"] and r["gate3"] and r["holdout"]["pass_"]) else "否"]
+                 "是" if (r["gate1"] and r["gate2"] and r["gate3"] and r["holdout"]["pass_"]) else "否",
+                 r["user_override"].split()[0]]
                 for r in overrides
             ]) + "\n")
     with io.open(OUT_JSONL, "w", encoding="utf-8", newline="\n") as f:

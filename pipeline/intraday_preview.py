@@ -438,7 +438,7 @@ def main():
             "\n\n> **本卡盘中口径（2026-12-29 起三行）**："
             "`data/digest/board5/_tech_board5_positions.json`（`rule_full/daily/_daily_ops.md`、"
             "`rule_full/weekly/_weekly_ops.md` 与 "
-            "`v23_combo/daily/_overlay_daily.json`）由收盘后生成，"
+            "`v23_combo/v23_v20/daily/_overlay_daily.json`）由收盘后生成，"
             "预演版**不重算**，沿用上一收盘/上周信号；V20 波动层日频/月频两行已撤出板块5"
             "（每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新）；其余策略（V2/V3/V6/V7/V11/V17/V22）"
             "与旧 daily_top5 仍移出板块5。")

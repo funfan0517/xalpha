@@ -11,7 +11,7 @@ data/digest/board5/_tech_board5_positions.json，供 pipeline/daily_digest.py::p
 - 最优策略-日频-总仓位前五（rule_full_ops）：读 rule_full/daily/_daily_ops.md（最优策略夏普 ≥ 0.60
   的标的按总仓位降序）；
 - 最优策略-周频-总仓位前五★（weekly_ops）：读 rule_full/weekly/_weekly_ops.md；
-- V23×V20 叠加-今日仓位前五★（v23_overlay）：读 v23_combo/daily/_overlay_daily.json
+- V23×V20 叠加-今日仓位前五★（v23_overlay）：读 v23_combo/v23_v20/daily/_overlay_daily.json
   （V23 默认口径 MACD+BOLL[pow2] × V20 自适应波动层全局 20%/10% 缩放，按今日仓位降序前五）。
 V20 波动层日频/月频（v20_vol_layer / v20_vol_layer_month）解析分支保留以兼容旧清单，现不再列入。
 其余策略（V2/V3/V6/V7/V11/V17/V22）与旧研究目录 daily_top5 全部删掉。

@@ -3,7 +3,7 @@
 # 2026-12-29 用户要求: 板块5 去掉 V20 波动层日频/月频两行(V20 每日扫描仍保留, 只负责刷新行情与产物),
 #   并把 V23×V20 叠加行重点标注(琥珀底 ★); 板块5 自 2026-12-29 起三行 =
 #   最优策略-日频-总仓位前五 + 最优策略-周频-总仓位前五★ + V23×V20 叠加-今日仓位前五★。
-# 2026-12-29 稍早用户要求: 板块5 卡片追加第 5 行 `MACD+BOLL+波动层`(展示 v23_combo/daily/_overlay_daily.md
+# 2026-12-29 稍早用户要求: 板块5 卡片追加第 5 行 `MACD+BOLL+波动层`(展示 v23_combo/v23_v20/daily/_overlay_daily.md
 #   中今日仓位前五), 产物由本脚本第 [4/6] 步刷新; 当时板块5 为五行。
 # 2026-12-24 用户要求: 把 V20 每日操作重新加入板块5 卡片并重点标注(琥珀底 ★); V20 池已扩至 52 只
 #   (31 只行业 ETF + 21 条真实指数, 信号用真实指数计算), 产物由本脚本第 [1/6] 步刷新。
@@ -12,7 +12,7 @@
 # 只跑看板板块5 要的产物(2026-11-25 用户要求「和看板无关的策略不要执行」):
 #   _panel.py 自检 · v20_vol_layer/daily/_v20_vol_layer_daily.{md,json}(行情刷新; 产物不再上卡)
 #   · rule_full/_rule_full.jsonl + _index_klines.json · rule_full/daily/_daily_ops.md
-#   · v23_combo/daily/_overlay_daily.{md,json} + _overlay_bt.jsonl
+#   · v23_combo/v23_v20/daily/_overlay_daily.{md,json} + _overlay_bt.jsonl
 #   · data/digest/board5/_tech_board5_positions.json
 # 用法: powershell -ExecutionPolicy Bypass -File run_daily_tech_indicators.ps1
 $ErrorActionPreference = "Stop"
@@ -45,7 +45,7 @@ if ($LASTEXITCODE -ne 0) { throw "rule_full daily ops failed" }
 
 # [4/6] V23×V20 叠加每日操作(板块5 第 3 行★ 的数据源; 读 _overlay_daily.json 今日仓位前五)
 Write-Host "[4/6] V23×V20 叠加每日操作 (MACD+BOLL[pow2] × V20 全局 20%/10% 缩放...)"
-python -W ignore strategies\tech_indicators\v23_combo\daily\_overlay_daily.py
+python -W ignore strategies\tech_indicators\v23_combo\v23_v20\daily\_overlay_daily.py
 if ($LASTEXITCODE -ne 0) { throw "v23 overlay daily failed" }
 
 # [5/6] 板块5 仓位目录(读 rule_full 每日操作表 + V23 叠加产物, 供看板 render)
@@ -58,7 +58,7 @@ Write-Host ""
 Write-Host "Done. 板块5 维护表: data\digest\board5\_tech_board5_picks.md"
 Write-Host "      板块5 仓位目录: data\digest\board5\_tech_board5_positions.json"
 Write-Host "      V20 每日操作: strategies\tech_indicators\v20_vol_layer\daily\_v20_vol_layer_daily.md"
-Write-Host "      V23×V20 叠加每日操作: strategies\tech_indicators\v23_combo\daily\_overlay_daily.md"
+Write-Host "      V23×V20 叠加每日操作: strategies\tech_indicators\v23_combo\v23_v20\daily\_overlay_daily.md"
 Write-Host "      最优策略每日操作: strategies\tech_indicators\research\rule_full\daily\_daily_ops.md"
 Write-Host "      看板: data\digest\_daily_digest.html 板块5（最优策略日频/周频★ + V23×V20 叠加★，三行）"
 Write-Host "[i] V20 全池 = 31 只行业 ETF + 21 条真实指数 = 52 只（产物仅作行情刷新与备查, 不再上卡）."

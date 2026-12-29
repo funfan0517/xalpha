@@ -5,7 +5,7 @@
 做**信号层组合机制优化**与过拟合防线复核。
 
 > ⚠ **研究策略，不上板**：`rule.py::DAILY_ENABLED = False`，未注册 `pipeline/strategies.json`，
-> 不单独出卡；2026-12-29 用户明确要求把 `daily/_overlay_daily.json` 的今日仓位前五作为
+> 不单独出卡；2026-12-29 用户明确要求把 `v23_v20/daily/_overlay_daily.json` 的今日仓位前五作为
 > 板块5 卡片第 5 行 `v23_overlay` 展示（`run_daily_tech_indicators.ps1` 刷新），
 > 不改任何生产参数。模拟结果，非投资建议。
 
@@ -33,7 +33,7 @@
 | 目录 | 职责 | 产物 |
 |---|---|---|
 | `rule.py` | 研究候选参数权威源 + 面板信号实现 | `DAILY_ENABLED=False` |
-| `backtest.py` | 主候选全池回测 | `backtest/_v23_report.md` · `_v23_results.jsonl` |
+| `backtest.py` | 默认执行口径 `MACD+BOLL[pow2]` 全池回测 | `backtest/_v23_report.md` · `_v23_results.jsonl` |
 | `research/_combo_common.py` | 共用面板引擎、§11 判定、同仓恒定基准 | — |
 | `research/01_signal_gate/` | 未来价格扰动因果闸门 + 六信号全景 + 口径冻结 | `_signal_gate.{md,json}` |
 | `research/02_single_table/` | 六单指标逐标的中位数 / 组合 / 年度 / 成本敏感性 | `_single_table.{md,json}` |
@@ -41,7 +41,9 @@
 | `research/04_causal_verify/` | 置换 / 随机基线 / 邻域 / 逐年滚动 / 成本防线 | `_causal_verify.{md,json}` |
 | `research/05_daily_exec_opt/` | 通过候选等权集成 + 逐标的反向映射 | `_daily_exec_opt.{md,json}` |
 | `research/06_same_caliber/` | 方案 A 同口径对比：V23 / V20 / rule_full 在 31 只 ETF 子面板 + 52 只全池参照（`_sig9` 复用、ETF 前复权价重算、rule_full 31 策略等权） | `_same_caliber.{md,json}` |
-| `daily/` | **每日推荐操作**（2026-12-29 用户定：全池统一默认执行口径 `MACD+BOLL[pow2]`，逐标最优仅作事后参照；附全样本回测与 4 候选横向对照；另含 V23×V20 自适应波动层叠加回测与推荐；2026-12-29 用户追加：`_overlay_daily.json` 今日仓位前五作为看板板块5 第 5 行 `MACD+BOLL+波动层` 展示，由 `run_daily_tech_indicators.ps1` 第 [4/6] 步刷新） | `_default_daily.py` · `_default_daily.{md,json}` · `_default_bt.jsonl` · `_overlay_daily.py` · `_overlay_daily.{md,json}` · `_overlay_bt.jsonl` |
+| `daily/` | **每日推荐操作**（2026-12-29 用户定：全池统一默认执行口径 `MACD+BOLL[pow2]`，逐标最优仅作事后参照；附全样本回测与 4 候选横向对照；V23×V20 叠加每日口径已独立至 `v23_v20/daily/`） | `_default_daily.py` · `_default_daily.{md,json}` · `_default_bt.jsonl` |
+| `v23_v20/daily/` | V23×V20 叠加**日频**回测与每日操作（`_overlay_daily.json` 今日仓位前五作为看板板块5 第 5 行 `MACD+BOLL+波动层` 展示，由 `run_daily_tech_indicators.ps1` 第 [4/6] 步刷新） | `_overlay_daily.py` · `_overlay_daily.{md,json}` · `_overlay_bt.jsonl` |
+| `v23_v20/weekly/` | V23×V20 叠加**周频**操作与日/周效果对照（2026-12-29 用户要求「建个周频操作目录看下效果」；研究产物，不上板、不进每日调度） | `_overlay_weekly.py` · `_overlay_weekly.{md,json}` · `_overlay_weekly_bt.jsonl` |
 | `research/_lessons.md` | 经验、教训与现行纪律 | — |
 
 ## 核心结论（数据截至 2026-12-28 · 新 52 只标的池 · 固定锚定 MACD）
@@ -72,7 +74,7 @@
   套用；逐标的最适配（`_top3_daily.json`）仅作事后上界参照（+0.788，含选择偏差）。
   `rule.py::DAILY_ENABLED=False` 与不上板纪律不变。
 - 2026-12-29 用户追加：看板板块5 卡片加入第 5 行 `MACD+BOLL+波动层-今日仓位前五`
-  （`v23_overlay`，读 `daily/_overlay_daily.json`，展示今日仓位降序前五）；叠加主口径
+  （`v23_overlay`，读 `v23_v20/daily/_overlay_daily.json`，展示今日仓位降序前五）；叠加主口径
   平均暴露 14.6% 低于 §11 的 20% 门槛（§11 不通过），仅作参考展示。
 - 2026-12-29 方案 A 同口径对比（`research/06_same_caliber/_same_caliber.md`）：31 只 ETF
   子面板（同池同价同 V23 引擎）夏普 = rule_full 31 策略等权去执行层 +0.655 / 原执行层
@@ -92,5 +94,6 @@ python strategies/tech_indicators/v23_combo/research/06_same_caliber/_same_calib
 python strategies/tech_indicators/v23_combo/backtest.py
 python strategies/tech_indicators/v23_combo/research/05_daily_exec_opt/_top3_daily.py
 python strategies/tech_indicators/v23_combo/daily/_default_daily.py
-python strategies/tech_indicators/v23_combo/daily/_overlay_daily.py
+python strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.py
+python strategies/tech_indicators/v23_combo/v23_v20/weekly/_overlay_weekly.py
 ```

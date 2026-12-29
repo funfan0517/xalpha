@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """V23 × V20 · `MACD+BOLL[pow2]` 叠加 V20 自适应波动层：回测与每日操作推荐。
 
-用户 2026-12-29 追加：在 `daily/` 下展示 V23 默认执行口径叠加 V20 自适应波动层的
+用户 2026-12-29 追加：在 `v23_v20/daily/` 下展示 V23 默认执行口径叠加 V20 自适应波动层的
 回测结果与每日操作推荐。
 
 叠加口径（字面叠加，主口径）：
@@ -25,7 +25,7 @@
 
 产物（相对本文件）：
   _overlay_daily.md · _overlay_daily.json · _overlay_bt.jsonl
-用法：python strategies/tech_indicators/v23_combo/daily/_overlay_daily.py
+用法：python strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.py
 """
 from __future__ import annotations
 
@@ -36,9 +36,10 @@ import sys
 import numpy as np
 import pandas as pd
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_V23 = os.path.dirname(_HERE)
-_TI = os.path.dirname(_V23)
+_HERE = os.path.dirname(os.path.abspath(__file__))       # .../v23_combo/v23_v20/daily
+_V23V20 = os.path.dirname(_HERE)                         # .../v23_combo/v23_v20
+_V23 = os.path.dirname(_V23V20)                          # .../v23_combo
+_TI = os.path.dirname(_V23)                              # .../tech_indicators
 _RES = os.path.join(_V23, "research")
 _OPT = os.path.join(_RES, "05_daily_exec_opt")
 _VERIFY = os.path.join(_RES, "04_causal_verify")
@@ -283,7 +284,7 @@ def main():
     L = [
         "# V23 × V20 · 叠加自适应波动层的回测结果与每日操作推荐",
         "",
-        f"> 脚本 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.py` · "
+        f"> 脚本 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.py` · "
         f"全局最新交易日 **{asof}** · {len(codes)} 只标的"
         f"（第三类 {len(panel['etf_codes'])} 只行业 ETF + 第一/二类 "
         f"{len(panel['index_codes'])} 条真实指数，与 `v20_vol_layer` 池一致）",

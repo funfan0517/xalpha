@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""变种 23 · 组合优化研究候选的全池回测（非生产策略）。
+"""变种 23 · 默认执行口径 `MACD+BOLL[pow2]` 的全池回测（非生产策略）。
 
-规则本体与参数在 `rule.py`（主候选 `MA+MACD[pow2]×MA+RSI[min->xs5]@0.65`），
+规则本体与参数在 `rule.py`（默认口径 `MACD+BOLL[pow2]` = `((MACD信号+BOLL信号)/2)²`，
+用户 2026-12-29 决定，全池 52 只统一套用）；与 `daily/_default_daily.py` 同源。
 评估口径与家族完全一致（`_cost.py` / `backtest.py`）：
 0~1 仓位、T 日收盘出信号 T+1 日收盘成交、单边 5bp、空仓货基 1.40%、365 日历日、夏普 rf=0。
 
@@ -85,7 +86,7 @@ def main():
             )
 
     L = [
-        "# V23 · 六单指标组合优化研究候选 · 全池回测",
+        f"# V23 · 默认执行口径 `{R.DEFAULT_STRATEGY}` · 全池回测",
         "",
         f"> 数据截至 **{panel['dates'][-1]}** · {len(rows)} 只标的"
         f"（第三类 {len(panel['etf_codes'])} 只行业主题 ETF + 第一/二类 "
@@ -94,12 +95,13 @@ def main():
         "> ⚠ 研究产物，`daily.enabled=false`，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；"
         "模拟结果，非投资建议。",
         "",
-        "## 1. 主候选规则（`rule.py`）",
+        "## 1. 默认执行口径规则（`rule.py`）",
         "",
-        "`MA+MACD[pow2]×MA+RSI[min->xs5]@0.65`："
-        "① `MA+MACD[pow2]` = 两信号均值平方；"
-        "② `MA+RSI[min->xs5]` = MA 与 RSI 同时看多者按过去 20 日动量取前 5 只、各 100% 仓位；"
-        "③ 以 0.65 权重集成 ②、0.35 权重集成 ①。",
+        f"`{R.DEFAULT_STRATEGY}` = `(({'信号 + '.join(R.DEFAULT_KEYS)}信号) / 2)²`："
+        "MACD 与 BOLL 同时看多时按两信号均值平方给出 0~1 连续仓位"
+        "（用户 2026-12-29 决定，全池 52 只标的统一套用，与 `daily/_default_daily.py` 同源）；"
+        "历史研究主候选 `MA+MACD[pow2]×MA+RSI[min->xs5]@0.65` 仅保留在 "
+        "`rule.py::research_primary_panel` 供旧研究产物复现。",
         "",
         f"## 2. 全池等权组合绩效（§11 相对固定锚定 {anchor}）",
         "",
@@ -119,7 +121,7 @@ def main():
             ],
             [
                 [
-                    "V23 主候选",
+                    f"V23 默认口径·{R.DEFAULT_STRATEGY}",
                     f"{port['sharpe']:+.3f}",
                     "/".join(f"{x:+.2f}" for x in port["seg"]),
                     C.pct(port["ann"], 1, True),
@@ -184,9 +186,12 @@ def main():
         "",
         "## 4. 研究定位",
         "",
-        f"- 主候选相对固定锚定 `{anchor}` 的 §11 判定：**{tag}**（ΔSharpe {dfull:+.3f}、"
-        f"平均暴露 {port['exposure']:.1%}）。参数来自旧 31 只 ETF 池下的研究，"
-        "仅保留为研究记录，**不构成生产切换依据**。",
+        f"- 默认口径 `{R.DEFAULT_STRATEGY}` 相对固定锚定 `{anchor}` 的 §11 判定："
+        f"**{tag}**（ΔSharpe {dfull:+.3f}、三段差 "
+        + "/".join(f"{x:+.2f}" for x in C.verdict(port, anch)[1])
+        + f"、MDD 差 {dmdd * 100:+.1f}pp、平均暴露 {port['exposure']:.1%}），"
+        "为 2026-12-29 用户指定的 V23 默认执行口径；按用户指令跳过第 4 步因果复核，"
+        "仍为研究候选，**不构成生产切换依据**。",
         (
             f"- 现行选型口径（2026-12-28 修订）：锚定事前固定为 `{anchor}`（不按全样本夏普改选）；"
             f"第 3 步 {opt['total_configs']} 个配置在前 70% 训练段排序（先过滤暴露 ≥20%）、"
@@ -207,7 +212,7 @@ def main():
         f.write("\n".join(L) + "\n")
     print("报告:", rpt)
     print("明细:", jpath)
-    print("V23", f"{port['sharpe']:+.3f}", "§11", tag, "vs锚定", f"{dfull:+.3f}")
+    print("V23", R.DEFAULT_STRATEGY, f"{port['sharpe']:+.3f}", "§11", tag, "vs锚定", f"{dfull:+.3f}")
 
 
 if __name__ == "__main__":

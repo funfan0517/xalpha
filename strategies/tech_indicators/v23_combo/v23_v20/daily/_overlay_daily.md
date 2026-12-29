@@ -1,6 +1,6 @@
 # V23 × V20 · 叠加自适应波动层的回测结果与每日操作推荐
 
-> 脚本 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.py` · 全局最新交易日 **2026-12-28** · 52 只标的（第三类 31 只行业 ETF + 第一/二类 21 条真实指数，与 `v20_vol_layer` 池一致）
+> 脚本 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.py` · 全局最新交易日 **2026-12-28** · 52 只标的（第三类 31 只行业 ETF + 第一/二类 21 条真实指数，与 `v20_vol_layer` 池一致）
 > 叠加口径：`W = MACD+BOLL[pow2] × clip(TV(ER20)/vol20, 0, 1)`；V20 风险预算取全局趋势 20% / 震荡 10%、ER(20) 滞回 0.40/0.30、vol20 = 20 日年化波动，直接调用 `v20_vol_layer/vol_layer.py::raw_scale`，**不引入 V20 的 40 只逐标的 TV 覆盖与死区**，避免再叠一层样本内拟合。
 > T 日收盘出信号、**T+1 日收盘成交**，动作阈值 |Δw| > 1%；`rule.py::DAILY_ENABLED=False` 不变，不注册 pipeline 策略、不单独出卡；2026-12-29 用户要求作为板块5 卡片第 5 行（`v23_overlay`）展示今日仓位前五，由 `run_daily_tech_indicators.ps1` 刷新（AGENTS.md §9 需用户明确授权），模拟结果，非投资建议。
 

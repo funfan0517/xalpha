@@ -5,7 +5,7 @@
 > 3. `V20 波动层-日频-总仓位前五`（`v20_vol_layer/daily/_v20_daily_top5.md`）；
 > 4. `V20波动层-月频-总仓位前五★`（`v20_vol_layer/monthly/_v20_vol_layer_monthly.md`）。
 > 2026-12-29 用户追加第 5 行：`MACD+BOLL+波动层-今日仓位前五`（`v23_overlay`，读
-> `strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`：V23 默认执行口径
+> `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`：V23 默认执行口径
 > `MACD+BOLL[pow2]` 仓位 × V20 自适应波动层全局 20%/10% 缩放，按今日仓位降序取前五）。
 > 2026-12-29 用户要求：**去掉 V20 波动层日频/月频两行，并把 `V23×V20 叠加` 行重点标注**
 > （琥珀底 ★）。板块5 现为三行：最优策略日频、最优策略周频★、V23×V20 叠加★。
@@ -18,7 +18,7 @@
   （最优策略夏普 ≥ 0.60 的保留标的，按**总仓位**降序取前五）；周频读
   `rule_full/weekly/_weekly_ops.md`（每周四收盘选前五、每只买入 20%×总仓位）。
 - V23×V20 叠加（`v23_overlay`，2026-12-29 用户要求加入并重点标注）：读
-  `v23_combo/daily/_overlay_daily.json`（`v23_combo/daily/_overlay_daily.py` 生成，报告见
+  `v23_combo/v23_v20/daily/_overlay_daily.json`（`v23_combo/v23_v20/daily/_overlay_daily.py` 生成，报告见
   `_overlay_daily.md`），V23 默认执行口径 `MACD+BOLL[pow2]` 仓位 × V20 自适应波动层
   全局 20%/10% 缩放（`clip(TV(ER20)/vol20, 0, 1)`，不引入逐标的 TV 与死区），
   按**今日仓位**（= 原版仓位 × V20 缩放）降序取前五；`run_daily_tech_indicators.ps1` 负责刷新。
@@ -37,18 +37,18 @@
 | 策略 | key | 策略来源 | 备注 |
 |---|---|---|---|
 | 最优策略日频总仓位前五 | rule_full_ops | strategies/tech_indicators/research/rule_full/daily/_daily_ops.md | 最优策略夏普≥0.60，按总仓位降序前五 |
-| MACD+BOLL+波动层 | v23_overlay | strategies/tech_indicators/v23_combo/daily/_overlay_daily.json | V23 默认口径 MACD+BOLL[pow2] × V20 自适应波动层（全局 20%/10%），按今日仓位降序前五；★ 重点标注 |
+| MACD+BOLL+波动层 | v23_overlay | strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json | V23 默认口径 MACD+BOLL[pow2] × V20 自适应波动层（全局 20%/10%），按今日仓位降序前五；★ 重点标注 |
 
 <!-- AUTO-DATA:BEGIN 由 _board5_positions.py 生成，勿手改 -->
 > 自动生成 2026-12-29 · 行情截止 2026-12-28 · 数据源 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`（最优策略日频总仓位前五，前五（最优策略夏普≥0.60，保留 22 只））。
-> 自动生成 2026-12-29 · 行情截止 2026-12-28 · 数据源 `strategies/tech_indicators/v23_combo/daily/_overlay_daily.json`（MACD+BOLL+波动层，52 只逐标的今日仓位（MACD+BOLL[pow2] × V20 缩放，按今日仓位降序前五；★ 重点标注））。
+> 自动生成 2026-12-29 · 行情截止 2026-12-28 · 数据源 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`（MACD+BOLL+波动层，52 只逐标的今日仓位（MACD+BOLL[pow2] × V20 缩放，按今日仓位降序前五；★ 重点标注））。
 
 ## 已解析仓位（最优策略日频总仓位前五 · 按总仓位从高到低）
 
 | 排名 | 标的 | 代码 | 最优策略 | 夏普 | 今日仓位 | 波动层仓位 | 总仓位口径 | 总仓位 |
 |---:|---|---|---|---:|---:|---:|---|---:|
 | 1 | ★ 券商ETF华宝 | 512000 | v20 自适应波动层（沿用单体） | +0.66 | 100.0% | 100.0% | 已含层·不叠 | 100.0% |
-| 2 | ★ 白酒基金LOF | 161725 | 买入持有（沿用单体） | +0.66 | 100.0% | 36.7% | 今日×波动层 | 36.7% |
+| 2 | ★ 白酒基金LOF | 161725 | v4 BOLL_KDJ_MACD（沿用单体） | +0.91 | 100.0% | 36.7% | 今日×波动层 | 36.7% |
 | 3 | ★ 消费ETF汇添富 | 159928 | v20 自适应波动层（沿用单体） | +0.81 | 29.3% | 29.3% | 已含层·不叠 | 29.3% |
 | 4 | ★ 家电ETF国泰 | 159996 | v20 自适应波动层（沿用单体） | +0.88 | 28.7% | 28.7% | 已含层·不叠 | 28.7% |
 | 5 | ★ 软件ETF国泰 | 515230 | v17 八态（沿用单体） | +1.05 | 20.0% | 14.2% | 今日×波动层 | 2.8% |

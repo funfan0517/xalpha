@@ -34973,7 +34973,7 @@
    }
   },
   "2026-12-29": {
-   "run_at": "2026-12-29 15:31",
+   "run_at": "2026-12-29 19:14",
    "strategies": {
     "permanent": {
      "key": "permanent",
@@ -35747,11 +35747,11 @@
       "u12",
       "u12"
      ],
-     "note": "**扩充12标的最终执行策略卡**（2026-12-29 用户要求加入板块2）：读 `strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md` 的「今日操作总表」，按**今日仓位降序**排列，**3 行 × 12 列**：第 1 行标的、第 2 行今日仓位、第 3 行年化 / 回撤 / 夏普（每列一个标的）。最终执行策略来自开/关层同尺对比与最终择优（`comparison/_final_selection.json`），其中 #208 恒生指数=开层 v13、#210 港股银行=开层 v12 为 2026-12-29 用户指定（观察级）。仓位是**单腿目标**（每腿上限 100%），12 只简单合计不是账户组合权重；本卡为研究产物快照，不随每日操作重跑全量研究，刷新行情后需手动依次跑 `_universe12.py --refresh`、`_leg_rank_universe12.py`（开/关层）、`comparison/_final_selection.py`、`daily/_daily_ops.py` 再重绘看板。非投资建议。",
+     "note": "**扩充12标的最终执行策略卡**（2026-12-29 用户要求加入板块2）：读 `strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md` 的「今日操作总表」，按**今日仓位降序**排列，**3 行 × 12 列**：第 1 行标的、第 2 行今日仓位、第 3 行年化 / 回撤 / 夏普（每列一个标的）。最终执行策略来自开/关层同尺对比与最终择优（`comparison/_final_selection.json`），其中 #208 恒生指数=开层 v13、#210 港股银行=开层 v12 为 2026-12-29 用户指定（观察级）。仓位是**单腿目标**（每腿上限 100%），12 只简单合计不是账户组合权重；本卡为研究产物快照，不随每日操作重跑全量研究，刷新行情后需手动依次跑 `_universe12.py --refresh`、`_leg_rank_universe12.py`（开/关层）、`comparison/_final_selection.py`、`daily/_daily_ops.py` 再重绘看板；下方对比总览图由 `daily/_plot_curves.py` 生成。非投资建议。",
      "src": "strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md",
      "error": "",
-     "img": "",
-     "img_cap": "",
+     "img": "strategies/vol_legs/research/leg_rank_universe12/daily/charts/_curves_grid.png",
+     "img_cap": "板块2 扩充12标的最终执行策略对比总览（恒持基准 / 自适应波动层 / 基础策略组件 / 最终执行策略 ★，各腿起点归 1）· 手动重跑 `daily/_plot_curves.py` 重画",
      "imgs": [],
      "all_rows": true,
      "headless": true
@@ -36168,8 +36168,8 @@
      "note": "板块4 总览卡（2026-12-29 用户要求；原 V4 / V14 / V15 三张明细卡默认隐藏，可在板块4 底部展开）：第一列为 10 只红利基金；第二至四列为 V15 / V14 / V4 的【现仓位 → 预演仓位】；第五列为三策略的【平均现仓位 → 平均预演仓位】，按平均预演仓位降序排序。**V4 档位**：当前 满仓（100%）（倍率 ×1，板块 RSI 48.3）、预演 减半（50%）（倍率 ×0.5，板块 RSI 58.0）。**V15 / V14 的仓位按 V4 档位缩放**：现仓位 × V4 当前倍率、预演仓位 × V4 预演倍率，表格直接显示缩放后的最终仓位，不再展示乘法过程；V4 列为 V4 自身经档位缩放后的单只仓位。第五列平均仓位 = 调整后的 V15 / V14 / V4 三者等权平均。V15/V14 只覆盖 7 类指数标的，按跟踪指数代码（`pool.py::POOL` 的 `csi`）与基金对应：`008163` / `007760` / `005125` 不在其覆盖范围，该两列记 `—`，计算平均仓位时按 0% 计入。「现仓位」= 各策略最新已确认目标仓位（V15 `m` / V14 `best_m` / V4 已确认 `positions`），「预演仓位」= 下次或最新预演目标仓位（V15/V14 `preview_m` / V4 `preview_weight`）；V15/V14 为静态缓存快照，非当日实时信号。",
      "src": "data/digest/board4/_div_board4_picks.md",
      "error": "",
-     "img": "",
-     "img_cap": "",
+     "img": "strategies/dividend/v16_eq_v15_v14_v4/backtest/_v16_compare.png",
+     "img_cap": "V16 vs 恒持 / V4 / V15 / V14（统一口径 · 总资金 100% · 无杠杆；月末信号次月生效 · 单边 0.10% · 空仓 1.5%/年；点击放大）",
      "imgs": [],
      "all_rows": true,
      "headless": false
@@ -37136,12 +37136,12 @@
     },
     "tech_indicators": {
      "key": "tech_indicators",
-     "name": "技术指标 · 最优策略日频/周频 + V23×V20 叠加★（三行 · 重点标注）",
+     "name": "技术指标 · 最优策略日频/周频 + V23×V20 叠加★ + v23*v20_7d_lock（四行 · 重点标注）",
      "as_of": "2026-12-28",
-     "data": "V23×V20 叠加行情 2026-12-28 · 最优策略行情 2026-12-28",
-     "badge": "最优日频前五 40% · V23×V20 3.9%",
+     "data": "v23*v20_7d_lock 行情 2026-12-29 · V23×V20 叠加行情 2026-12-29 · 最优策略行情 2026-12-28",
+     "badge": "最优日频前五 40% · V23×V20 3.9% · 7d_lock 4.9%",
      "tone": "hold",
-     "summary": "最优策略-日频-总仓位前五 平均 39%：券商ETF华宝 100.0%、白酒基金LOF 36.7%、消费ETF汇添富 29.3%、家电ETF国泰 28.7%、软件ETF国泰 2.8%；最优策略-周频-总仓位前五 2026-12-17 信号：买入 41%、现金 59%；V23×V20 叠加-今日仓位前五★ 平均 3.9%（前日 3.0%）：德国 DAX 69.8%、煤炭ETF国泰 57.2%、银行ETF华宝 22.8%、英国富时 100 20.9%、白酒基金LOF 9.6%",
+     "summary": "最优策略-日频-总仓位前五 平均 39%：券商ETF华宝 100.0%、白酒基金LOF 36.7%、消费ETF汇添富 29.3%、家电ETF国泰 28.7%、软件ETF国泰 2.8%；最优策略-周频-总仓位前五 2026-12-17 信号：买入 41%、现金 59%；V23×V20 叠加-今日仓位前五★ 平均 3.9%（前日 3.0%）：德国 DAX 69.8%、煤炭ETF国泰 57.2%、银行ETF华宝 22.8%、英国富时 100 20.9%、白酒基金LOF 9.6%；【v23*v20_7d_lock】叠加锁仓执行前五 平均 4.9%（前日 3.1%）：德国 DAX 69.8%、消费ETF汇添富 54.6%、煤炭ETF国泰 48.3%、白酒基金LOF 38.1%、软件ETF国泰 25.8%",
      "stats": [
       [
        "最优策略日频总仓位前五",
@@ -37154,6 +37154,10 @@
       [
        "V23×V20 叠加 平均仓位",
        "3.9%"
+      ],
+      [
+       "v23*v20_7d_lock 平均执行仓位",
+       "4.9%"
       ]
      ],
      "rows": [
@@ -37194,7 +37198,7 @@
        "n": "52 只 · 平均仓位 3.9%",
        "act": "hold",
        "a": "今日仓位前五★",
-       "d": "① 德国 DAX(`GDAXI.GI`) **69.8%**（买入）\n② 煤炭ETF国泰(`515220`) **57.2%**（买入）\n③ 银行ETF华宝(`512800`) **22.8%**（买入）\n④ 英国富时 100(`FTSE.GI`) **20.9%**（买入） ⚠数据 2026-12-24\n⑤ 白酒基金LOF(`161725`) **9.6%**\n52 只平均今日仓位 3.9%（前日 3.0%）；买入 4 / 卖出 1 / 持有 4 / 空仓 43；今日仓位 = 原版 MACD+BOLL[pow2] 仓位 × V20 缩放（全局趋势 20%/震荡 10%）；行情陈旧：FTSE.GI（按各自末根有效日计算）\n明细：`strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md`",
+       "d": "① 德国 DAX(`GDAXI.GI`) **69.8%**（买入） ⚠数据 2026-12-28\n② 煤炭ETF国泰(`515220`) **57.2%**（买入） ⚠数据 2026-12-28\n③ 银行ETF华宝(`512800`) **22.8%**（买入） ⚠数据 2026-12-28\n④ 英国富时 100(`FTSE.GI`) **20.9%**（买入） ⚠数据 2026-12-24\n⑤ 白酒基金LOF(`161725`) **9.6%** ⚠数据 2026-12-28\n52 只平均今日仓位 3.9%（前日 3.0%）；买入 4 / 卖出 1 / 持有 4 / 空仓 43；今日仓位 = 原版 MACD+BOLL[pow2] 仓位 × V20 缩放（全局趋势 20%/震荡 10%）；行情陈旧：GDAXI.GI, 515220, 512800, FTSE.GI, 161725, NDX.GI, 159928, 000001.SH, 000016.SH, 000300.SH, 000510.CSI, 000688.SH, 000852.SH, 000905.SH, 000906.SH, 399006.SZ, 399673.SZ, 512010, 512200, 512400, 512480, 515880, 516160, 516780, 899050.BJ, 930793.CSI, 931643.CSI, 932000.CSI, HSI.HI, HSTECH.HI, N225.GI, SPX.GI（按各自末根有效日计算）\n明细：`strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md`",
        "cells": [
         {
          "v": "V23×V20 叠加-今日仓位前五★",
@@ -37209,10 +37213,17 @@
          "cls": "hi a hold"
         },
         {
-         "v": "① 德国 DAX(`GDAXI.GI`) **69.8%**（买入）\n② 煤炭ETF国泰(`515220`) **57.2%**（买入）\n③ 银行ETF华宝(`512800`) **22.8%**（买入）\n④ 英国富时 100(`FTSE.GI`) **20.9%**（买入） ⚠数据 2026-12-24\n⑤ 白酒基金LOF(`161725`) **9.6%**\n52 只平均今日仓位 3.9%（前日 3.0%）；买入 4 / 卖出 1 / 持有 4 / 空仓 43；今日仓位 = 原版 MACD+BOLL[pow2] 仓位 × V20 缩放（全局趋势 20%/震荡 10%）；行情陈旧：FTSE.GI（按各自末根有效日计算）\n明细：`strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md`",
+         "v": "① 德国 DAX(`GDAXI.GI`) **69.8%**（买入） ⚠数据 2026-12-28\n② 煤炭ETF国泰(`515220`) **57.2%**（买入） ⚠数据 2026-12-28\n③ 银行ETF华宝(`512800`) **22.8%**（买入） ⚠数据 2026-12-28\n④ 英国富时 100(`FTSE.GI`) **20.9%**（买入） ⚠数据 2026-12-24\n⑤ 白酒基金LOF(`161725`) **9.6%** ⚠数据 2026-12-28\n52 只平均今日仓位 3.9%（前日 3.0%）；买入 4 / 卖出 1 / 持有 4 / 空仓 43；今日仓位 = 原版 MACD+BOLL[pow2] 仓位 × V20 缩放（全局趋势 20%/震荡 10%）；行情陈旧：GDAXI.GI, 515220, 512800, FTSE.GI, 161725, NDX.GI, 159928, 000001.SH, 000016.SH, 000300.SH, 000510.CSI, 000688.SH, 000852.SH, 000905.SH, 000906.SH, 399006.SZ, 399673.SZ, 512010, 512200, 512400, 512480, 515880, 516160, 516780, 899050.BJ, 930793.CSI, 931643.CSI, 932000.CSI, HSI.HI, HSTECH.HI, N225.GI, SPX.GI（按各自末根有效日计算）\n明细：`strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md`",
          "cls": "hi d"
         }
        ]
+      },
+      {
+       "c": "【v23*v20_7d_lock】叠加锁仓执行前五",
+       "n": "52 只 · 平均执行仓位 4.9%",
+       "act": "hold",
+       "a": "叠加锁仓执行前五",
+       "d": "① 德国 DAX(`GDAXI.GI`) **69.8%**（买入） ⚠数据 2026-12-28\n② 消费ETF汇添富(`159928`) **54.6%**（锁仓顺延 54.6%） ⚠数据 2026-12-28\n③ 煤炭ETF国泰(`515220`) **48.3%**（锁仓顺延 48.3%） ⚠数据 2026-12-28\n④ 白酒基金LOF(`161725`) **38.1%**（锁仓顺延 38.1%） ⚠数据 2026-12-28\n⑤ 软件ETF国泰(`515230`) **25.8%**（买入）\n52 只平均叠加锁仓执行仓位 4.9%（前日 3.1%；信号均值 1.8%、原版锁仓执行均值 9.6%）；买入 2 / 卖出 0 / 持有 4 / 空仓 46；7 日 FIFO 锁仓口径（7 日内卖出 1.5%、其余免费）：V23 默认 VOL+MACD+BOLL+RSI[vote:3] 信号 × V20 缩放后再经锁仓顺延；行情陈旧：000001.SH, 000016.SH, 000300.SH, 000510.CSI, 000688.SH, 000852.SH, 000905.SH, 000906.SH, 159928, 161725, 399006.SZ, 399673.SZ, 512010, 512200, 512400, 512480, 512800, 515220, 515880, 516160, 516780, 899050.BJ, 930793.CSI, 931643.CSI, 932000.CSI, FTSE.GI, GDAXI.GI, HSI.HI, HSTECH.HI, N225.GI, NDX.GI, SPX.GI（按各自末根有效日计算）；平均暴露 14.7% < 20%，按 §11 不通过，仅作参考展示\n明细：`strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.md`"
       }
      ],
      "cols": [
@@ -37222,7 +37233,7 @@
       "该排序的前五明细"
      ],
      "col_cls": [],
-     "note": "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五★（三行 · 重点标注）**（2026-12-25 用户指定前四行顺序与命名：1. 最优策略-日频-总仓位前五；2. 最优策略-周频-总仓位前五★；3. V20 波动层-日频-总仓位前五；4. V20波动层-月频-总仓位前五★；2026-12-29 用户追加第 5 行 `MACD+BOLL+波动层-今日仓位前五`；2026-12-29 用户要求去掉 V20 波动层日频/月频两行，并把 `V23×V20 叠加-今日仓位前五★` 重点标注（琥珀底 ★）；V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 仍已删掉）。**最优策略-日频**读 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`（绝对夏普 ≥ 0.60）按总仓位降序取前五：总仓位 = 已自带波动层时取今日仓位（不重复叠乘），否则 今日仓位 × 波动层仓位。**最优策略-周频**读 `strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md`，每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`（报告见 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md`）：V23 默认执行口径 `MACD+BOLL[pow2]`（0/0.25/1.00 三档）仓位 × V20 自适应波动层缩放（`clip(TV(ER20)/vol20, 0, 1)`，全局趋势 20%/震荡 10%，不引入逐标的 TV 与死区），按今日仓位（= 原版仓位 × V20 缩放）降序取前五；该叠加口径平均暴露约 14.6%，按 AGENTS.md §11 不通过，仅作参考展示。V20 波动层日频/月频两行不再上卡，每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新（同时刷新 ETF 与真实指数两路行情），需要时可直接查看 `strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.md` 与 `strategies/tech_indicators/v20_vol_layer/monthly/_v20_vol_layer_monthly.md`。维护表：`data/digest/board5/_tech_board5_picks.md`。",
+     "note": "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五★ + 【v23*v20_7d_lock】叠加锁仓执行前五（四行 · 重点标注）**（2026-12-25 用户指定前四行顺序与命名：1. 最优策略-日频-总仓位前五；2. 最优策略-周频-总仓位前五★；3. V20 波动层-日频-总仓位前五；4. V20波动层-月频-总仓位前五★；2026-12-29 用户追加第 5 行 `MACD+BOLL+波动层-今日仓位前五`；2026-12-29 用户要求去掉 V20 波动层日频/月频两行，并把 `V23×V20 叠加-今日仓位前五★` 重点标注（琥珀底 ★）；同日用户要求新增一行 `【v23*v20_7d_lock】`，展示 7 日 FIFO 锁仓口径下的【叠加锁仓执行仓位】前五；V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 仍已删掉）。**最优策略-日频**读 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`（绝对夏普 ≥ 0.60）按总仓位降序取前五：总仓位 = 已自带波动层时取今日仓位（不重复叠乘），否则 今日仓位 × 波动层仓位。**最优策略-周频**读 `strategies/tech_indicators/research/rule_full/weekly/_weekly_ops.md`，每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.json`（报告见 `strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md`）：V23 默认执行口径 `MACD+BOLL[pow2]`（0/0.25/1.00 三档）仓位 × V20 自适应波动层缩放（`clip(TV(ER20)/vol20, 0, 1)`，全局趋势 20%/震荡 10%，不引入逐标的 TV 与死区），按今日仓位（= 原版仓位 × V20 缩放）降序取前五；该叠加口径平均暴露约 14.6%，按 AGENTS.md §11 不通过，仅作参考展示。**【v23*v20_7d_lock】**读 `strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.json`（报告见 `strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.md`）：7 日 FIFO 锁仓 +「7 日内卖出 1.5%、其余免费」口径下，V23 默认 `VOL+MACD+BOLL+RSI[vote:3]` 信号 × V20 自适应波动层缩放，再经锁仓顺延得到【叠加锁仓执行仓位】，按该列降序取前五；该叠加平均暴露约 14.7%，按 AGENTS.md §11 不通过，仅作参考展示。V20 波动层日频/月频两行不再上卡，每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新（同时刷新 ETF 与真实指数两路行情），需要时可直接查看 `strategies/tech_indicators/v20_vol_layer/daily/_v20_vol_layer_daily.md` 与 `strategies/tech_indicators/v20_vol_layer/monthly/_v20_vol_layer_monthly.md`。维护表：`data/digest/board5/_tech_board5_picks.md`。",
      "src": "data/digest/board5/_tech_board5_picks.md",
      "error": "",
      "img": "",

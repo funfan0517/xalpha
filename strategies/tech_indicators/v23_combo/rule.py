@@ -7,7 +7,7 @@
 
   默认执行口径 `MACD+BOLL[pow2]`（用户 2026-12-29 决定，全池 52 只统一套用）
   - `W = ((MACD信号 + BOLL信号) / 2)²`（0~1 连续仓位，agg 族最优）；
-  - 由 `signal_panel()` / `latest_weights()` 实现，`backtest.py` 与 `daily/_default_daily.py`
+  - 由 `signal_panel()` / `latest_weights()` 实现，`backtest.py` 与 `research/05_daily_exec_opt/daily/_default_daily.py`
     必须以此口径为准。
 
   历史研究主候选 `MA+MACD[pow2]×MA+RSI[min->xs5]@0.65`（仅作历史记录）
@@ -47,7 +47,7 @@ DAILY_ENABLED = False
 ANCHOR = "MACD"
 SIGNAL_KEYS = ("MA", "VOL", "MACD", "KDJ", "BOLL", "RSI")
 
-# 默认执行口径（2026-12-29 用户决定，与 daily/_default_daily.py::DEFAULT_STRATEGY 一致）
+# 默认执行口径（2026-12-29 用户决定，与 research/05_daily_exec_opt/daily/_default_daily.py::DEFAULT_STRATEGY 一致）
 DEFAULT_STRATEGY = "MACD+BOLL[pow2]"
 DEFAULT_KEYS = ("MACD", "BOLL")
 DEFAULT_MODE = "pow2"

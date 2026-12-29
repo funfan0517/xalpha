@@ -285,6 +285,8 @@ def _hi_row(code, name, act, label, detail=""):
 # 板块4「稳健红利」仓位目录 / 维护表（strategies/dividend/research/_board4_positions.py 生成）
 _DIV_BOARD4_POS = "data/digest/board4/_div_board4_positions.json"
 _DIV_BOARD4_PICKS = "data/digest/board4/_div_board4_picks.md"
+# 板块4 总览卡下方的 V16 统一口径对比图（2026-12-29 用户要求）
+_DIV_SUMMARY_IMG = "strategies/dividend/v16_eq_v15_v14_v4/backtest/_v16_compare.png"
 
 
 def _div_board4_item(key):
@@ -469,6 +471,9 @@ def parse_dividend_summary(_cfg):
               "V4 现仓位 → 预演仓位", "三策略平均 现仓位 → 预演仓位"],
         col_cls=["", "num", "num", "num", "num"],
         all_rows=True,
+        img=(_DIV_SUMMARY_IMG if os.path.exists(os.path.join(_ROOT, _DIV_SUMMARY_IMG)) else ""),
+        img_cap="V16 vs 恒持 / V4 / V15 / V14（统一口径 · 总资金 100% · 无杠杆；"
+                "月末信号次月生效 · 单边 0.10% · 空仓 1.5%/年；点击放大）",
     )
 
 
@@ -1008,11 +1013,57 @@ def _v23_overlay_row_from_item(it, code=None, ref=None):
                    "hold", "今日仓位前五★", detail)
 
 
+def _v23_overlay_7d_lock_row_from_item(it, code=None, ref=None):
+    """由 board5 目录的 V23×V20 叠加(7 日锁仓)条目拼一行「叠加锁仓执行仓位前五」。"""
+    top = it.get("top5") or []
+    items = []
+    for i, x in enumerate(top[:5]):
+        mark = _TOP_MARKS[i] if i < len(_TOP_MARKS) else f"{i + 1}."
+        nm = x.get("name") or x.get("code") or "—"
+        leg_code = x.get("code") or ""
+        wt = float(x.get("weight") or 0)
+        txt = f"{mark} {nm}(`{leg_code}`) **{wt:.1%}**"
+        gap = float(x.get("lock_gap") or 0)
+        act = x.get("action") or ""
+        if gap > 0:
+            txt += f"（锁仓顺延 {gap:.1%}）"
+        elif act and act != "持有":
+            txt += f"（{act}）"
+        if x.get("stale"):
+            txt += f" ⚠数据 {x.get('data_date') or '—'}"
+        items.append(txt)
+    n = int(it.get("n_legs") or len(it.get("legs") or []))
+    avg_t = float(it.get("avg_target") or 0)
+    avg_s = float(it.get("avg_state") or 0)
+    sig_m = float(it.get("signal_exposure_mean") or 0)
+    base_m = float(it.get("base_exec_exposure_mean") or 0)
+    nbuy = int(it.get("n_buy") or 0)
+    nsell = int(it.get("n_sell") or 0)
+    nhold = int(it.get("n_hold") or 0)
+    nempty = int(it.get("n_empty") or 0)
+    stale = it.get("stale") or []
+    detail = ("\n".join(items)
+              + f"\n{n} 只平均叠加锁仓执行仓位 {avg_t:.1%}（前日 {avg_s:.1%}；"
+              + f"信号均值 {sig_m:.1%}、原版锁仓执行均值 {base_m:.1%}）；"
+              + f"买入 {nbuy} / 卖出 {nsell} / 持有 {nhold} / 空仓 {nempty}；"
+              + "7 日 FIFO 锁仓口径（7 日内卖出 1.5%、其余免费）："
+              + "V23 默认 VOL+MACD+BOLL+RSI[vote:3] 信号 × V20 缩放后再经锁仓顺延")
+    if stale:
+        detail += f"；行情陈旧：{', '.join(stale)}（按各自末根有效日计算）"
+    detail += "；平均暴露 14.7% < 20%，按 §11 不通过，仅作参考展示"
+    if ref:
+        detail += f"\n明细：`{ref}`"
+    return _row(code or "【v23*v20_7d_lock】叠加锁仓执行前五",
+                f"{n} 只 · 平均执行仓位 {avg_t:.1%}",
+                "hold", "叠加锁仓执行前五", detail)
+
+
 def parse_tech_indicators(_cfg):
     """板块5（技术指标）：2026-12-29 用户要求去掉 V20 波动层日频/月频两行，
-    保留三行并重点标注 V23×V20 叠加：
+    保留三行并重点标注 V23×V20 叠加，再新增一行【v23*v20_7d_lock】叠加锁仓执行前五：
     1. 最优策略-日频-总仓位前五；2. 最优策略-周频-总仓位前五★；
-    3. V23×V20 叠加-今日仓位前五★（V23 默认口径 × V20 自适应波动层）。
+    3. V23×V20 叠加-今日仓位前五★（V23 默认口径 × V20 自适应波动层）；
+    4. 【v23*v20_7d_lock】叠加锁仓执行前五（7 日 FIFO 锁仓口径，叠加锁仓执行仓位）。
 
     读 `data/digest/board5/_tech_board5_positions.json`（由
     `strategies/tech_indicators/research/_board5_positions.py` 生成）。
@@ -1023,6 +1074,7 @@ def parse_tech_indicators(_cfg):
         raise ValueError(f"板块5 仓位目录为空：{_TECH_BOARD5_POS}")
     ops = next((it for it in items if it.get("key") == "rule_full_ops"), None)
     ov = next((it for it in items if it.get("key") == "v23_overlay"), None)
+    ov7 = next((it for it in items if it.get("key") == "v23_overlay_7d_lock"), None)
     if not ops:
         raise ValueError(f"板块5 仓位目录缺少 rule_full_ops：{_TECH_BOARD5_POS}")
     legs = ops.get("legs") or []
@@ -1069,9 +1121,15 @@ def parse_tech_indicators(_cfg):
     if ov:
         rows.append(_v23_overlay_row_from_item(
             ov, code="V23×V20 叠加-今日仓位前五★",
-            ref="strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md"))
+            ref="strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md"))
 
-    # summary / stats：三行各自的前五均值与领跑标的
+    # 4. 【v23*v20_7d_lock】叠加锁仓执行前五（2026-12-29 用户要求新增）
+    if ov7:
+        rows.append(_v23_overlay_7d_lock_row_from_item(
+            ov7, code="【v23*v20_7d_lock】叠加锁仓执行前五",
+            ref="strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.md"))
+
+    # summary / stats：四行各自的前五均值与领跑标的
     summ, stats = [], []
     for label, field, _desc in _RULE_OPS_ROWS:
         top = sorted(legs, key=lambda x: -float(x.get(field) or 0))[:5]
@@ -1092,22 +1150,38 @@ def parse_tech_indicators(_cfg):
             for x in (ov.get("top5") or [])[:5])
         summ.append(f"V23×V20 叠加-今日仓位前五★ 平均 {ov_t:.1%}（前日 {ov_s:.1%}）：{ov_txt}")
         stats.append(["V23×V20 叠加 平均仓位", f"{ov_t:.1%}"])
+    ov7_t = float(ov7.get("avg_target") or 0) if ov7 else 0.0
+    if ov7:
+        ov7_s = float(ov7.get("avg_state") or 0)
+        ov7_txt = "、".join(
+            f"{x.get('name')} {float(x.get('weight') or 0):.1%}"
+            for x in (ov7.get("top5") or [])[:5])
+        summ.append(f"【v23*v20_7d_lock】叠加锁仓执行前五 平均 {ov7_t:.1%}"
+                    f"（前日 {ov7_s:.1%}）：{ov7_txt}")
+        stats.append(["v23*v20_7d_lock 平均执行仓位", f"{ov7_t:.1%}"])
     badge = f"最优日频前五 {o_avg:.0%}"
     if ov:
         badge += f" · V23×V20 {ov_t:.1%}"
+    if ov7:
+        badge += f" · 7d_lock {ov7_t:.1%}"
     summary = "；".join(summ)
     data_parts = []
+    if ov7 and ov7.get("as_of"):
+        data_parts.append(f"v23*v20_7d_lock 行情 {ov7['as_of']}")
     if ov and ov.get("as_of"):
         data_parts.append(f"V23×V20 叠加行情 {ov['as_of']}")
     if as_of:
         data_parts.append(f"最优策略行情 {as_of}")
     note = (
-        "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五★（三行 · 重点标注）**"
+        "**板块5 = 最优策略日频/周频总仓位前五 + V23×V20 叠加今日仓位前五★"
+        " + 【v23*v20_7d_lock】叠加锁仓执行前五（四行 · 重点标注）**"
         "（2026-12-25 用户指定前四行顺序与命名：1. 最优策略-日频-总仓位前五；"
         "2. 最优策略-周频-总仓位前五★；3. V20 波动层-日频-总仓位前五；"
         "4. V20波动层-月频-总仓位前五★；2026-12-29 用户追加第 5 行 "
         "`MACD+BOLL+波动层-今日仓位前五`；2026-12-29 用户要求去掉 V20 波动层日频/月频两行，"
         "并把 `V23×V20 叠加-今日仓位前五★` 重点标注（琥珀底 ★）；"
+        "同日用户要求新增一行 `【v23*v20_7d_lock】`，展示 7 日 FIFO 锁仓口径下的"
+        "【叠加锁仓执行仓位】前五；"
         "V2/V3/V6/V7/V11/V17/V22 与旧研究目录 daily_top5 仍已删掉）。"
         "**最优策略-日频**读 `strategies/tech_indicators/research/rule_full/daily/_daily_ops.md`"
         "（绝对夏普 ≥ 0.60）按总仓位降序取前五：总仓位 = 已自带波动层时取今日仓位（不重复叠乘），"
@@ -1116,11 +1190,18 @@ def parse_tech_indicators(_cfg):
         "每周四收盘按波动层仓位降序选前五、每只实际买入 20%×总仓位、"
         "T 日收盘决策→T+1 净值成交→T+2 起算收益（同 `_weekly_rank_timing.md`），"
         "总仓位为 0 的标的当周不买入（留现金 1.40% 货基），含全样本前视偏差、非样本外。"
-        "**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json`"
-        "（报告见 `strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.md`）："
+        "**V23×V20 叠加**读 `strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.json`"
+        "（报告见 `strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.md`）："
         "V23 默认执行口径 `MACD+BOLL[pow2]`（0/0.25/1.00 三档）仓位 × V20 自适应波动层缩放"
         "（`clip(TV(ER20)/vol20, 0, 1)`，全局趋势 20%/震荡 10%，不引入逐标的 TV 与死区），"
         "按今日仓位（= 原版仓位 × V20 缩放）降序取前五；该叠加口径平均暴露约 14.6%，"
+        "按 AGENTS.md §11 不通过，仅作参考展示。"
+        "**【v23*v20_7d_lock】**读 "
+        "`strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.json`"
+        "（报告见 `strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.md`）："
+        "7 日 FIFO 锁仓 +「7 日内卖出 1.5%、其余免费」口径下，V23 默认 "
+        "`VOL+MACD+BOLL+RSI[vote:3]` 信号 × V20 自适应波动层缩放，再经锁仓顺延得到"
+        "【叠加锁仓执行仓位】，按该列降序取前五；该叠加平均暴露约 14.7%，"
         "按 AGENTS.md §11 不通过，仅作参考展示。"
         "V20 波动层日频/月频两行不再上卡，每日产物仍由 `run_daily_tech_indicators.ps1` 第 1 步刷新"
         "（同时刷新 ETF 与真实指数两路行情），需要时可直接查看 "
@@ -1129,7 +1210,7 @@ def parse_tech_indicators(_cfg):
         "维护表：`data/digest/board5/_tech_board5_picks.md`。")
     return _entry(
         "tech_indicators",
-        "技术指标 · 最优策略日频/周频 + V23×V20 叠加★（三行 · 重点标注）",
+        "技术指标 · 最优策略日频/周频 + V23×V20 叠加★ + v23*v20_7d_lock（四行 · 重点标注）",
         as_of, badge, "hold", summary, rows, stats, note=note,
         src=_rel(os.path.join(_ROOT, _TECH_BOARD5_PICKS)),
         data=" · ".join(data_parts),
@@ -1814,6 +1895,9 @@ def parse_vol_full(_cfg):
 
 
 _VOL_U12_OPS_MD = "strategies/vol_legs/research/leg_rank_universe12/daily/_daily_ops.md"
+# 板块2 扩充12标的最终执行策略对比总览图（由 daily/_plot_curves.py 绘制，手动重跑刷新）
+_VOL_U12_GRID_IMG = ("strategies/vol_legs/research/leg_rank_universe12/"
+                     "daily/charts/_curves_grid.png")
 
 
 def parse_vol_universe12(_cfg):
@@ -1882,7 +1966,8 @@ def parse_vol_universe12(_cfg):
             "仓位是**单腿目标**（每腿上限 100%），12 只简单合计不是账户组合权重；"
             "本卡为研究产物快照，不随每日操作重跑全量研究，刷新行情后需手动依次跑 "
             "`_universe12.py --refresh`、`_leg_rank_universe12.py`（开/关层）、"
-            "`comparison/_final_selection.py`、`daily/_daily_ops.py` 再重绘看板。非投资建议。")
+            "`comparison/_final_selection.py`、`daily/_daily_ops.py` 再重绘看板；"
+            "下方对比总览图由 `daily/_plot_curves.py` 生成。非投资建议。")
     return _entry(
         "vol_universe12", "波动类 · 扩充12标的最终执行策略", as_of,
         f"有仓 {n_held}/{len(items)}", "buy" if n_held else "none",
@@ -1896,6 +1981,11 @@ def parse_vol_universe12(_cfg):
         data=f"行情 {cutoff_txt}（缓存最新已收盘 bar）",
         cols=[""] + names,
         col_cls=["lbl"] + ["u12"] * len(items),
+        img=(_VOL_U12_GRID_IMG
+             if os.path.exists(os.path.join(_ROOT, _VOL_U12_GRID_IMG)) else ""),
+        img_cap="板块2 扩充12标的最终执行策略对比总览（恒持基准 / 自适应波动层 / "
+                "基础策略组件 / 最终执行策略 ★，各腿起点归 1）"
+                "· 手动重跑 `daily/_plot_curves.py` 重画",
         all_rows=True,
         headless=True,
     )
@@ -2546,7 +2636,8 @@ def _normalize_tech_history(db):
         if ent.get("name"):
             nm = str(ent["name"])
             if nm.startswith("技术指标"):
-                nm = "技术指标 · 最优策略日频/周频 + V23×V20 叠加★（三行 · 重点标注）"
+                nm = ("技术指标 · 最优策略日频/周频 + V23×V20 叠加★ + v23*v20_7d_lock"
+                      "（四行 · 重点标注）")
             ent["name"] = nm
 
 

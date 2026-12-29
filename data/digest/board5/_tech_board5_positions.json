@@ -1,8 +1,8 @@
 {
   "generated": "2026-12-29",
-  "as_of": "2026-12-28",
+  "as_of": "2026-12-29",
   "source_md": "data/digest/board5/_tech_board5_picks.md",
-  "data": "最优策略行情 2026-12-28 · V23×V20 叠加行情 2026-12-28 · 周度前五信号 2026-12-17",
+  "data": "最优策略行情 2026-12-28 · V23×V20 叠加行情 2026-12-29 · V23×V20 叠加(7日锁仓)行情 2026-12-29 · 周度前五信号 2026-12-17",
   "warns": [],
   "items": [
     {
@@ -514,19 +514,50 @@
       "name": "MACD+BOLL+波动层",
       "source": "v23_overlay",
       "strat": "MACD+BOLL+波动层",
-      "data_source": "strategies/tech_indicators/v23_combo/v23_v20/daily/_overlay_daily.json",
-      "as_of": "2026-12-28",
+      "data_source": "strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.json",
+      "as_of": "2026-12-29",
       "base_strategy": "MACD+BOLL[pow2]",
       "overlay": "W = MACD+BOLL[pow2] × clip(TV(ER20)/vol20, 0, 1)（V20 全局 20%/10%）",
       "n_legs": 52,
-      "avg_state": 0.029922745491827517,
-      "avg_target": 0.038830110963228824,
+      "avg_state": 0.03017284457524341,
+      "avg_target": 0.038898606869382416,
       "n_buy": 4,
       "n_sell": 1,
       "n_hold": 4,
       "n_empty": 43,
       "stale": [
-        "FTSE.GI"
+        "GDAXI.GI",
+        "515220",
+        "512800",
+        "FTSE.GI",
+        "161725",
+        "NDX.GI",
+        "159928",
+        "000001.SH",
+        "000016.SH",
+        "000300.SH",
+        "000510.CSI",
+        "000688.SH",
+        "000852.SH",
+        "000905.SH",
+        "000906.SH",
+        "399006.SZ",
+        "399673.SZ",
+        "512010",
+        "512200",
+        "512400",
+        "512480",
+        "515880",
+        "516160",
+        "516780",
+        "899050.BJ",
+        "930793.CSI",
+        "931643.CSI",
+        "932000.CSI",
+        "HSI.HI",
+        "HSTECH.HI",
+        "N225.GI",
+        "SPX.GI"
       ],
       "top5": [
         {
@@ -539,7 +570,7 @@
           "v20_scale": 0.6979380686741943,
           "base_weight": 1.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "rank": 2,
@@ -551,7 +582,7 @@
           "v20_scale": 0.5724235292840523,
           "base_weight": 1.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "rank": 3,
@@ -563,7 +594,7 @@
           "v20_scale": 0.9106759940342508,
           "base_weight": 0.25,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "rank": 4,
@@ -587,7 +618,7 @@
           "v20_scale": 0.38413559011500553,
           "base_weight": 0.25,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         }
       ],
       "legs": [
@@ -600,7 +631,7 @@
           "v20_scale": 0.6979380686741943,
           "base_weight": 1.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "515220",
@@ -611,7 +642,7 @@
           "v20_scale": 0.5724235292840523,
           "base_weight": 1.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512800",
@@ -622,7 +653,7 @@
           "v20_scale": 0.9106759940342508,
           "base_weight": 0.25,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "FTSE.GI",
@@ -644,7 +675,7 @@
           "v20_scale": 0.38413559011500553,
           "base_weight": 0.25,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "NDX.GI",
@@ -655,28 +686,28 @@
           "v20_scale": 0.35644064651596896,
           "base_weight": 0.25,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "562500",
           "name": "机器人ETF华夏",
-          "weight": 0.06362122182907406,
-          "prev_weight": 0.05390806338659157,
+          "weight": 0.06612250024699896,
+          "prev_weight": 0.06362122182907406,
           "action": "持有",
-          "v20_scale": 0.25448488731629626,
+          "v20_scale": 0.26449000098799585,
           "base_weight": 0.25,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
           "code": "515230",
           "name": "软件ETF国泰",
-          "weight": 0.06337984088305885,
-          "prev_weight": 0.06008784698791495,
+          "weight": 0.06444034958512063,
+          "prev_weight": 0.06337984088305885,
           "action": "持有",
-          "v20_scale": 0.2535193635322354,
+          "v20_scale": 0.2577613983404825,
           "base_weight": 0.25,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -688,7 +719,7 @@
           "v20_scale": 0.5431180470707481,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000001.SH",
@@ -699,7 +730,7 @@
           "v20_scale": 1.0,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000016.SH",
@@ -710,7 +741,7 @@
           "v20_scale": 1.0,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000300.SH",
@@ -721,7 +752,7 @@
           "v20_scale": 1.0,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000510.CSI",
@@ -732,7 +763,7 @@
           "v20_scale": 1.0,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000688.SH",
@@ -743,7 +774,7 @@
           "v20_scale": 0.6800975767962115,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000852.SH",
@@ -754,7 +785,7 @@
           "v20_scale": 0.370849745911042,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000905.SH",
@@ -765,7 +796,7 @@
           "v20_scale": 0.4965989583267456,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "000906.SH",
@@ -776,7 +807,7 @@
           "v20_scale": 1.0,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "159218",
@@ -784,9 +815,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.24037846965002485,
+          "v20_scale": 0.24408723977810637,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -795,9 +826,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5117966960177458,
+          "v20_scale": 0.5146001389396389,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -806,9 +837,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7505361526139234,
+          "v20_scale": 0.7567029519212817,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -819,7 +850,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -828,9 +859,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6274793226287153,
+          "v20_scale": 0.6357177167792826,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -839,9 +870,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5723566909533958,
+          "v20_scale": 0.5694707678849691,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -850,9 +881,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.31060401533557935,
+          "v20_scale": 0.30921338189855013,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -861,9 +892,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6169021625898007,
+          "v20_scale": 0.6181863982081653,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -872,9 +903,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.3501938139493387,
+          "v20_scale": 0.36945012280161454,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -883,9 +914,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.500799356670988,
+          "v20_scale": 0.4986587395746171,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -894,9 +925,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6290859859885134,
+          "v20_scale": 0.6562755293980645,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -905,9 +936,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6675198321703607,
+          "v20_scale": 0.7020580115626882,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -919,7 +950,7 @@
           "v20_scale": 0.7148632916223201,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "399673.SZ",
@@ -930,7 +961,7 @@
           "v20_scale": 0.6512014246442924,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512000",
@@ -940,7 +971,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -952,7 +983,7 @@
           "v20_scale": 0.7118410652049694,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512070",
@@ -960,9 +991,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.9447757386558359,
+          "v20_scale": 0.9823490652749249,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -974,7 +1005,7 @@
           "v20_scale": 0.4411024352017451,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512400",
@@ -985,7 +1016,7 @@
           "v20_scale": 0.40609810302696797,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512480",
@@ -996,7 +1027,7 @@
           "v20_scale": 0.6347030191165748,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "512660",
@@ -1004,9 +1035,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.3492952651993266,
+          "v20_scale": 0.35388401733896224,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -1015,9 +1046,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.3262417854462852,
+          "v20_scale": 0.3497291018038848,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -1026,9 +1057,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.4144086978696283,
+          "v20_scale": 0.4110751866695263,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -1040,7 +1071,7 @@
           "v20_scale": 0.19880843184524194,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "516160",
@@ -1051,7 +1082,7 @@
           "v20_scale": 0.5039402459292956,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "516780",
@@ -1062,7 +1093,7 @@
           "v20_scale": 0.30479622171363063,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "516970",
@@ -1070,9 +1101,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6310640940679224,
+          "v20_scale": 0.6256052362215034,
           "base_weight": 0.0,
-          "data_date": "2026-12-28",
+          "data_date": "2026-12-29",
           "stale": false
         },
         {
@@ -1084,7 +1115,7 @@
           "v20_scale": 0.2483387725966048,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "930793.CSI",
@@ -1095,7 +1126,7 @@
           "v20_scale": 0.7319143837812546,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "931643.CSI",
@@ -1106,7 +1137,7 @@
           "v20_scale": 0.6868466986345616,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "932000.CSI",
@@ -1117,7 +1148,7 @@
           "v20_scale": 0.30534949510567566,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "HSI.HI",
@@ -1128,7 +1159,7 @@
           "v20_scale": 0.7669847369231146,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "HSTECH.HI",
@@ -1139,7 +1170,7 @@
           "v20_scale": 0.3972852156083815,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "N225.GI",
@@ -1150,7 +1181,7 @@
           "v20_scale": 0.3973182435697058,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         },
         {
           "code": "SPX.GI",
@@ -1161,10 +1192,872 @@
           "v20_scale": 0.48969114031655714,
           "base_weight": 0.0,
           "data_date": "2026-12-28",
-          "stale": false
+          "stale": true
         }
       ],
       "note": "V23 默认口径 MACD+BOLL[pow2] × V20 自适应波动层（全局 20%/10%），按今日仓位降序前五；★ 重点标注"
+    },
+    {
+      "key": "v23_overlay_7d_lock",
+      "name": "【v23*v20_7d_lock】",
+      "source": "v23_overlay_7d_lock",
+      "strat": "【v23*v20_7d_lock】",
+      "data_source": "strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.json",
+      "as_of": "2026-12-29",
+      "base_strategy": "VOL+MACD+BOLL+RSI[vote:3]",
+      "overlay": "W = W_default × clip(TV(ER20)/vol20, 0, 1)，V20 全局 20%/10%，ER 0.40/0.30",
+      "caliber": "7日FIFO锁仓 + 7日内卖出1.5%/其余免费 + 空仓货基1.40% + 无双边费用",
+      "n_legs": 52,
+      "avg_state": 0.031194,
+      "avg_target": 0.04939165384615385,
+      "signal_exposure_mean": 0.01837882692307692,
+      "base_exec_exposure_mean": 0.09615384615384616,
+      "n_buy": 2,
+      "n_sell": 0,
+      "n_hold": 4,
+      "n_empty": 46,
+      "stale": [
+        "000001.SH",
+        "000016.SH",
+        "000300.SH",
+        "000510.CSI",
+        "000688.SH",
+        "000852.SH",
+        "000905.SH",
+        "000906.SH",
+        "159928",
+        "161725",
+        "399006.SZ",
+        "399673.SZ",
+        "512010",
+        "512200",
+        "512400",
+        "512480",
+        "512800",
+        "515220",
+        "515880",
+        "516160",
+        "516780",
+        "899050.BJ",
+        "930793.CSI",
+        "931643.CSI",
+        "932000.CSI",
+        "FTSE.GI",
+        "GDAXI.GI",
+        "HSI.HI",
+        "HSTECH.HI",
+        "N225.GI",
+        "NDX.GI",
+        "SPX.GI"
+      ],
+      "top5": [
+        {
+          "rank": 1,
+          "code": "GDAXI.GI",
+          "name": "德国 DAX",
+          "weight": 0.697938,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.697938,
+          "base_weight": 1.0,
+          "overlay_signal": 0.697938,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "rank": 2,
+          "code": "159928",
+          "name": "消费ETF汇添富",
+          "weight": 0.546088,
+          "prev_weight": 0.546088,
+          "action": "持有",
+          "v20_scale": 0.543118,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.546088,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "rank": 3,
+          "code": "515220",
+          "name": "煤炭ETF国泰",
+          "weight": 0.483371,
+          "prev_weight": 0.492817,
+          "action": "持有",
+          "v20_scale": 0.572424,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.483371,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "rank": 4,
+          "code": "161725",
+          "name": "白酒基金LOF",
+          "weight": 0.381391,
+          "prev_weight": 0.381391,
+          "action": "持有",
+          "v20_scale": 0.384136,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.381391,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "rank": 5,
+          "code": "515230",
+          "name": "软件ETF国泰",
+          "weight": 0.257761,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.257761,
+          "base_weight": 1.0,
+          "overlay_signal": 0.257761,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        }
+      ],
+      "legs": [
+        {
+          "code": "GDAXI.GI",
+          "name": "德国 DAX",
+          "weight": 0.697938,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.697938,
+          "base_weight": 1.0,
+          "overlay_signal": 0.697938,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "159928",
+          "name": "消费ETF汇添富",
+          "weight": 0.546088,
+          "prev_weight": 0.546088,
+          "action": "持有",
+          "v20_scale": 0.543118,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.546088,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "515220",
+          "name": "煤炭ETF国泰",
+          "weight": 0.483371,
+          "prev_weight": 0.492817,
+          "action": "持有",
+          "v20_scale": 0.572424,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.483371,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "161725",
+          "name": "白酒基金LOF",
+          "weight": 0.381391,
+          "prev_weight": 0.381391,
+          "action": "持有",
+          "v20_scale": 0.384136,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.381391,
+          "locked": true,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "515230",
+          "name": "软件ETF国泰",
+          "weight": 0.257761,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.257761,
+          "base_weight": 1.0,
+          "overlay_signal": 0.257761,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "562500",
+          "name": "机器人ETF华夏",
+          "weight": 0.201817,
+          "prev_weight": 0.201817,
+          "action": "持有",
+          "v20_scale": 0.26449,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.201817,
+          "locked": true,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "000001.SH",
+          "name": "上证指数",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000016.SH",
+          "name": "上证 50",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000300.SH",
+          "name": "沪深 300",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000510.CSI",
+          "name": "中证 A500",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000688.SH",
+          "name": "科创 50",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.680098,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000852.SH",
+          "name": "中证1000",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.37085,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000905.SH",
+          "name": "中证500",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.496599,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "000906.SH",
+          "name": "中证 800",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "159218",
+          "name": "卫星ETF招商",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.244087,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159326",
+          "name": "电网设备ETF华夏",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.5146,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159566",
+          "name": "储能电池ETF易方达",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.756703,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159611",
+          "name": "电力ETF广发",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159698",
+          "name": "粮食ETF鹏华",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.635718,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159732",
+          "name": "消费电子ETF华夏",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.569471,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159819",
+          "name": "人工智能ETF易方达",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.309213,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159865",
+          "name": "养殖ETF国泰",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.618186,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159869",
+          "name": "游戏ETF华夏",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.36945,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159870",
+          "name": "化工ETF鹏华",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.498659,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159992",
+          "name": "创新药ETF银华",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.656276,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "159996",
+          "name": "家电ETF国泰",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.702058,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "399006.SZ",
+          "name": "创业板",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.714863,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "399673.SZ",
+          "name": "创业板50",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.651201,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512000",
+          "name": "券商ETF华宝",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 1.0,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "512010",
+          "name": "医药ETF易方达",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.711841,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512070",
+          "name": "证券保险ETF易方达",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.982349,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "512200",
+          "name": "房地产ETF南方",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.441102,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512400",
+          "name": "有色金属ETF南方",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.406098,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512480",
+          "name": "半导体ETF国联安",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.634703,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512660",
+          "name": "军工ETF国泰",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.353884,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "512800",
+          "name": "银行ETF华宝",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.910676,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "512980",
+          "name": "传媒ETF广发",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.349729,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "515790",
+          "name": "光伏ETF华泰柏瑞",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.411075,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "515880",
+          "name": "通信ETF国泰",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.198808,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "516160",
+          "name": "新能源ETF南方",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.50394,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "516780",
+          "name": "稀土ETF华泰柏瑞",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.304796,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "516970",
+          "name": "基建ETF广发",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.625605,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-29",
+          "stale": false
+        },
+        {
+          "code": "899050.BJ",
+          "name": "北证50",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.248339,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "930793.CSI",
+          "name": "港股银行",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.731914,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "931643.CSI",
+          "name": "科创创业50",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.686847,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "932000.CSI",
+          "name": "中证2000",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.305349,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "FTSE.GI",
+          "name": "英国富时 100",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.83596,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-24",
+          "stale": true
+        },
+        {
+          "code": "HSI.HI",
+          "name": "恒生指数",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.766985,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "HSTECH.HI",
+          "name": "恒生科技",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.397285,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "N225.GI",
+          "name": "日经 225",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.397318,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "NDX.GI",
+          "name": "纳指 100",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.356441,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        },
+        {
+          "code": "SPX.GI",
+          "name": "标普 500",
+          "weight": 0.0,
+          "prev_weight": 0.0,
+          "action": "空仓",
+          "v20_scale": 0.489691,
+          "base_weight": 0.0,
+          "overlay_signal": 0.0,
+          "lock_gap": 0.0,
+          "locked": false,
+          "data_date": "2026-12-28",
+          "stale": true
+        }
+      ],
+      "note": "7日锁仓口径：V23 默认 vote:3 × V20 缩放，按【叠加锁仓执行仓位】降序取前五"
     }
   ],
   "weekly_ops": {

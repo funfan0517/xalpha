@@ -45,7 +45,8 @@ V0 的**标的池（10 只红利基金）、打分模型（60% 业绩分 + 40% �
 | V9 `v9_temp5` | ⚠ 覆盖但不全交易 | 主表 6 只 + 副表 4 只 = 10 池全覆盖；交易/回测池仍 6 只（另 4 只无等权 PE/PB） |
 | V11 `v11_gate` | ⚠ 仅作对照 | 交易池 6 只（10 池子集）；`POOL_V4NOW` 引用 10 池只作 V4NOW 对照基线 |
 | V8 `v8_rsi12` | ❌ | 旧 5 池 `TIMING_POOL` |
-| V1 `v1_pe` / V2 `v2_dev250` / V14 `v14_combo` | ❌ | 7 个指数（7 只基金），不含 008163 / 005125 / 007760；V2 于 2026-12-28 重写为 v14 dev250 单因子 |
+| V1 `v1_pe` / V2 `v2_dev250` / V14 `v14_combo` / V15 `v15_amt_dd_xs1` | ❌ | 7 个指数（7 只基金），不含 008163 / 005125 / 007760；V2 于 2026-12-28 重写为 v14 dev250 单因子 |
+| V16 `v16_eq_v15_v14_v4` | ✅ | 板块4 总览卡口径固化为策略：10 只基金逐只 `(v15+v14+v4_base)/3 × v4_mult`（V4 档位只乘一次）；未覆盖 3 只按 0% 计；回测/对比图统一为总资金 100% 无杠杆口径（V14 按 1/7 资金）；`daily.enabled=false` |
 | V3 / V5 / V6 / V7 | ❌ | `_single_signal.POOL` 7 只（不含 008163 / 005125 / 018388） |
 | V10 `v10_resonance` | ❌ | 单标的 `000922`（中证红利） |
 | 研究与数据脚本 | — | `research/_leg_engine.py`（best_by_fund / beat_best 的 10 条腿）、`research/weight_opt`、`v4_rsi/research/core_satellite` 用 `pool.POOL`；`yield_hist.py` / `pool_rule_v1.py` 遍历 10 池 |
@@ -71,6 +72,8 @@ strategies/dividend/
   v11_gate/            V11 · 温度闸门（V9 温度 × V4 RSI14，已否决：不接仓位层），未接每日流程
   v12_pe_gate/         V12 · PE 分位闸门 × V4 RSI14（已否决：不接），未接每日流程
   v14_combo/           V14 · 各类单因子策略对比优化平台（自包含：内化 _data/_factors/_engine + data/ 缓存；八因子统一温度口径，36 月窗 + aggr；已删组合策略/每日操作旧历史；最优单因子 dev250）；研究产物，未接每日流程
+  v15_amt_dd_xs1/      V15 · 双因子温度分位闸 + 最冷单标的（板块4 隐藏卡 dividend_v15）
+  v16_eq_v15_v14_v4/   V16 · (v15+v14+v4_base)/3 × v4_mult（板块4 总览卡口径固化；rule.py / RULES.md / daily.py / backtest.py；未上板）
   research/            ④ 专项分析（不属于任何版本）
     _leg_engine.py     单标的共同引擎（数据 / 信号原语 / 同尺模拟），两个课题共用
     backtest_rsi14.py（单标的 RSI14）
@@ -236,6 +239,9 @@ python strategies/dividend/v11_gate/_temp_board.py        # V11 板块温度(6�
 python strategies/dividend/v11_gate/backtest.py           # V11 闸门消融+网格+三把刀 → backtest/_v11_report.md
 python strategies/dividend/v11_gate/daily.py              # V11 今日读数(闸门状态, 不出仓位建议) → daily/_v11_signal.md
 python strategies/dividend/v12_pe_gate/backtest.py        # V12 PE 分位闸门 × V4 RSI14（结论：不接）→ backtest/_v12_report.md
+python strategies/dividend/v16_eq_v15_v14_v4/daily.py        # V16 板块4 总览卡口径信号（手动，未上板）→ daily/_v16_signal.{md,json}
+python strategies/dividend/v16_eq_v15_v14_v4/backtest.py     # V16 历史月度回测（手动，未上板）→ backtest/_v16_backtest.{md,json}
+python strategies/dividend/v16_eq_v15_v14_v4/chart.py        # V16 vs 恒持/V4/V15/V14 净值+回撤对比图 → backtest/_v16_compare.png
 python strategies/dividend/v14_combo/research/02_single_factor_opt/_single_factor_opt.py  # 单因子三层优化 + 八因子对比 → research/02_single_factor_opt/_single_factor_opt.md
 python strategies/dividend/v0_rank/rank.py --refresh      # V0 打分排序 + 推荐操作(已退出每日流程)
 python strategies/dividend/v0_rank/backtest_rank.py       # V0 打分窗权 walk-forward 调优回测

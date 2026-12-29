@@ -3,12 +3,12 @@
 """变种 23 · 默认执行口径 `MACD+BOLL[pow2]` 的全池回测（非生产策略）。
 
 规则本体与参数在 `rule.py`（默认口径 `MACD+BOLL[pow2]` = `((MACD信号+BOLL信号)/2)²`，
-用户 2026-12-29 决定，全池 52 只统一套用）；与 `daily/_default_daily.py` 同源。
+用户 2026-12-29 决定，全池 52 只统一套用）；与 `research/05_daily_exec_opt/daily/_default_daily.py` 同源。
 评估口径与家族完全一致（`_cost.py` / `backtest.py`）：
 0~1 仓位、T 日收盘出信号 T+1 日收盘成交、单边 5bp、空仓货基 1.40%、365 日历日、夏普 rf=0。
 
 产物（相对本文件）：
-  backtest/_v23_report.md · backtest/_v23_results.jsonl
+  research/05_daily_exec_opt/backtest/_v23_report.md · research/05_daily_exec_opt/backtest/_v23_results.jsonl
 
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），模拟结果，非投资建议。
 
@@ -65,7 +65,7 @@ def main():
                 "d_sharpe": m["sharpe"] - am["sharpe"],
             }
         )
-    outdir = os.path.join(_HERE, "backtest")
+    outdir = os.path.join(_RES, "05_daily_exec_opt", "backtest")
     os.makedirs(outdir, exist_ok=True)
     opt_p = os.path.join(_RES, "03_combo_opt", "_combo_opt.json")
     opt = json.load(open(opt_p, encoding="utf-8")) if os.path.exists(opt_p) else None
@@ -99,7 +99,7 @@ def main():
         "",
         f"`{R.DEFAULT_STRATEGY}` = `(({'信号 + '.join(R.DEFAULT_KEYS)}信号) / 2)²`："
         "MACD 与 BOLL 同时看多时按两信号均值平方给出 0~1 连续仓位"
-        "（用户 2026-12-29 决定，全池 52 只标的统一套用，与 `daily/_default_daily.py` 同源）；"
+        "（用户 2026-12-29 决定，全池 52 只标的统一套用，与 `research/05_daily_exec_opt/daily/_default_daily.py` 同源）；"
         "历史研究主候选 `MA+MACD[pow2]×MA+RSI[min->xs5]@0.65` 仅保留在 "
         "`rule.py::research_primary_panel` 供旧研究产物复现。",
         "",

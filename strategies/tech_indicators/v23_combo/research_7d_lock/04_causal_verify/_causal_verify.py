@@ -3,7 +3,7 @@
 """V23 · 7日锁仓新研究线 · 流程第 4 步：过拟合防线复核（置换 / 随机配对 / 邻域 / 逐年滚动 / 锁仓天数）。
 
 参照 `strategies/dividend/v14_combo/research/05_causal_verify/_causal_verify.py`
-的四道防线，对第 3 步**训练段选优、全样本 §11 与后 30% OOS §11 双通过（accepted）**的
+的四道防线，对第 3 步**训练段选优、doc/_strategy_rule.md §8 三闸 + §9 留出验收全过（accepted）**的
 候选做复核：
 
   1. 置换检验：对候选的因果信号分量做循环平移（保留自相关、破坏与收益的同步性），
@@ -303,7 +303,7 @@ def main():
     bh = C.eval_returns(panel["bh_ret"], 1.0, 0.0, panel)
     rng = np.random.default_rng(SEED)
 
-    # 第 3 步短名单（训练段选优 Top 20）中，通过全样本 §11 + OOS §11 双验收的
+    # 第 3 步短名单（训练段选优 Top 20）中，通过三闸 + 留出验收的
     # 信号层配置；净值层混合 / 分仓（blend / sleeve）无法还原为 (D,C) 目标仓位，排除
     passed = [
         x
@@ -334,13 +334,13 @@ def main():
             "# V23 · 流程第 4 步：过拟合防线复核",
             "",
             f"> 脚本 `strategies/tech_indicators/v23_combo/research_7d_lock/04_causal_verify/_causal_verify.py` · "
-            f"锚定 **{anchor}** · 第 3 步 §11 通过 0 个配置",
+            f"锚定 **{anchor}** · 第 3 步三闸 + 留出通过 0 个配置",
             "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
             "",
             "## 复核结论",
             "",
             f"- 第 3 步 {opt.get('total_configs', '')} 个配置经训练段选优、"
-            f"无同时通过全样本 §11 与后 30% OOS §11 的非对照配置（锚定 `{anchor}`），"
+            f"无同时通过 doc/_strategy_rule.md §8 三闸与 §9 留出验收的非对照配置（锚定 `{anchor}`），"
             "无核心机制可进入置换 / 随机基线 / 邻域 / 逐年滚动 / 锁仓天数复核。",
             f"- 详见 `../03_combo_opt/_combo_opt.md`；锚定组合夏普 "
             f"{anchor_s['sharpe']:+.3f}、暴露 {anchor_s['exposure']:.1%}。",
@@ -348,7 +348,7 @@ def main():
             "> 研究产物，模拟结果，非投资建议。",
         ]
         C.write_text(OUT_MD, L)
-        print(f"第 3 步无 §11 通过候选（锚定 {anchor}），04 复核为空")
+        print(f"第 3 步无三闸 + 留出通过候选（锚定 {anchor}），04 复核为空")
         return
 
     core_res = {}
@@ -403,7 +403,7 @@ def main():
         "# V23 · 7日锁仓新研究线 · 流程第 4 步：过拟合防线复核",
         "",
         f"> 脚本 `strategies/tech_indicators/v23_combo/research_7d_lock/04_causal_verify/_causal_verify.py` · "
-        f"固定锚定 **{anchor}** · 第 3 步双通过（全样本 §11 + OOS §11）{len(passed)} 个配置，"
+        f"固定锚定 **{anchor}** · 第 3 步三闸 + 留出验收全过 {len(passed)} 个配置，"
         f"去重核心机制 {len(cores)} 个",
         "> 所有配置均施加 7 个自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其他免费」，无双边费用。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",

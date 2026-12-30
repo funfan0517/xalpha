@@ -165,8 +165,8 @@ def main():
         "# V23 · 7日锁仓新研究线 · 流程第 2 步：六单指标策略全景表",
         "",
         "> 脚本 `strategies/tech_indicators/v23_combo/research_7d_lock/02_single_table/_single_table.py` · "
-        f"口径完全沿用第 1 步冻结件（{len(panel['codes'])} 只标的 = 第三类 "
-        f"{len(panel['etf_codes'])} 只行业 ETF + 第一/二类 {len(panel['index_codes'])} 条真实指数，"
+        f"口径完全沿用第 1 步冻结件（{len(panel['codes'])} 只标的 = "
+        f"{panel.get('pool_desc', '第三类 A 股行业主题场内基金')}，"
         "WARMUP=60、T+1 收盘、7 日 FIFO 锁仓、7 日内卖出 1.5%/其余免费、货基 1.40%、365 日）。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",

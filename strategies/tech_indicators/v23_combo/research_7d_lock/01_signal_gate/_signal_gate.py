@@ -136,9 +136,9 @@ def main():
         "pool_cats": list(pool.CATS),
         "n_etf": len(panel["etf_codes"]),
         "n_index": len(panel["index_codes"]),
-        "pool_desc": (
-            f"与 v20_vol_layer 一致：第三类 {len(panel['etf_codes'])} 只行业主题 ETF + "
-            f"第一/二类 {len(panel['index_codes'])} 条真实指数（_universe.md 派生）"
+        "pool_desc": panel.get(
+            "pool_desc",
+            f"第三类 A 股行业主题场内基金 {len(panel['etf_codes'])} 只（_pool.CATS=[3]）",
         ),
         "n_codes": Cnum,
         "span": [dates[0], dates[-1]],
@@ -200,10 +200,8 @@ def main():
         f"- **未来价格扰动检验**：对全部 {len(probes)} 只标的在 40%/70% 切点后替换收盘价，"
         "六条规则在切点前的信号输出逐点一致（最大前缀差异 0），确认无未来函数；"
         f"信号均为 0/1，执行滞后 `EXEC_LAG={lag}`（T 日收盘出信号、T+1 日收盘成交）。",
-        f"- **标的池**：与 `v20_vol_layer` 一致，共 {Cnum} 只 —— 第三类 A 股行业主题"
-        f" {len(panel['etf_codes'])} 只场内 ETF（`_pool.CATS={list(pool.CATS)}`）"
-        f" + 第一/二类 {len(panel['index_codes'])} 条真实指数（`_universe.md` 派生）；"
-        "21 条真实指数无成交量，故其 VOL 信号恒为 0；"
+        f"- **标的池**：{panel.get('pool_desc', '第三类 A 股行业主题场内基金')}；"
+        "不含第一/二类真实指数，全部标的均有真实成交量，VOL 信号不再有恒 0 的缺量腿；"
         f"面板区间自第三类 ETF 池最早起点起对齐（{dates[0]} ~ {dates[-1]}，{D} 个交易日）；"
         "停牌/休市缺口日不计收益/利息，上市首根不计货基利息。",
         "",

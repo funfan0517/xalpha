@@ -61,12 +61,37 @@ if int(EG.MIN_HOLD_DAYS) != MIN_HOLD_DAYS or float(EG.REDEEM_FEE_7D) != REDEEM_F
 
 
 def load_panel():
-    """复用旧 52 只面板，仅把单边 5bp 改为 0（其余免费）并标注锁仓口径。"""
+    """构建 31 只第三类 A 股行业主题场内基金（`_pool.CATS=(3,)`）面板。
+
+    从旧 52 只面板截取 ETF 列（剔除第一/二类 21 条真实指数），并重算等权
+    BH 日收益；费率改为「7 日内卖出 1.5%，其他免费」（单边 5bp 归零）。
+    """
     p = dict(_LC.load_panel())
     p["fee"] = FEE_SIDE
     p["lock_days"] = MIN_HOLD_DAYS
     p["redeem_fee"] = REDEEM_FEE_7D
     p["caliber"] = CALIBER
+    keep = list(p["etf_codes"])
+    keep_set = set(keep)
+    cols = [p["codes"].index(c) for c in keep]
+    p["codes"] = keep
+    p["etf_codes"] = keep
+    p["index_codes"] = []
+    p["C"] = len(keep)
+    for k in ("ret", "close", "active", "prev_active"):
+        p[k] = p[k][:, cols]
+    p["sig"] = {k: v[:, cols] for k, v in p["sig"].items()}
+    p["bh_ret"] = (
+        np.nansum(np.where(p["active"], np.nan_to_num(p["ret"]), 0.0), axis=1)
+        / p["C"]
+    )
+    p["meta"] = [m for m in p["meta"] if m["code"] in keep_set]
+    for k in ("ind", "lk", "bars", "names"):
+        p[k] = {c: v for c, v in p[k].items() if c in keep_set}
+    p["pool_desc"] = (
+        f"第三类 A 股行业主题场内基金 {len(keep)} 只（_pool.CATS="
+        f"{list(p['pool'].CATS)}，含 161725 白酒基金 LOF）"
+    )
     p["full_idx"] = p["idx"]      # 供 slice_panel 子窗口在全历史上先算锁仓再切片
     p["a"] = 0
     return p

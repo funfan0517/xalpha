@@ -77,12 +77,12 @@ STRATEGY_NOTE = {
     "BOLL": "单指标布林带信号（01 步相对买入持有 §11 通过）",
     "MACD": "单指标 MACD 信号（01 步相对买入持有 §11 通过；事前固定 §11 锚定）",
     "RSI": "单指标 RSI 信号（01 步相对买入持有 §11 通过）",
-    COMBO_VOTE: "6 指标中 VOL+MACD+BOLL+RSI 四信号 ≥3 票即满仓（agg 族最优；"
-    "03 步训练段排序第 1、全样本 §11 与 OOS §11 双通过）",
+    COMBO_VOTE: "6 指标中 VOL+MACD+BOLL+RSI 四信号 ≥3 票即满仓（agg 族 vote:3；"
+    "03 步展示组合·1）",
     COMBO_ENS: "0.8 × `VOL+MACD+BOLL+RSI[vote:3]` + 0.2 × `MACD+RSI[min→xs10]`"
-    "（跨层集成族最优；全样本夏普最高，双通过）",
+    "（跨层集成族；03 步展示组合·2）",
     COMBO_GATE: "MACD+BOLL 均值聚合 × 全池宽度闸 gate2（宽度<50% 时仓位减半；"
-    "gate 族最优；2026-12-29 用户指定替换原组合第 3 名）",
+    "gate 族；2026-12-29 用户指定替换原组合第 3 名）",
 }
 
 
@@ -522,9 +522,10 @@ def main():
             [[ROLE[lab], f"`{lab}`", STRATEGY_NOTE[lab]] for lab in STRATS],
         ),
         "",
-        "- **v23 默认执行策略** = `VOL+MACD+BOLL+RSI[vote:3]`（组合·1）：03 步训练段 ΔSharpe 排序第 1、"
-        "全样本 §11 与 OOS §11 双通过，按既定选择口径取第 1，不按全样本夏普改选"
-        "（`VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.20` 全样本夏普略高 +0.741，但训练段 Δ 略低）。",
+        f"- **v23 默认执行策略** = `{DEFAULT_STRATEGY}`（组合·1）：沿用 52 只全池 03 步训练段 ΔSharpe 排序第 1 "
+        "所选定的默认执行策略，本次仅更换标的池、不重选策略（全样本夏普 "
+        f"{port[DEFAULT_STRATEGY]['stats']['sharpe']:+.3f}、§11 {port[DEFAULT_STRATEGY]['verdict']}；"
+        f"`{COMBO_ENS}` 全样本夏普 {port[COMBO_ENS]['stats']['sharpe']:+.3f}）。",
         "- **逐标的最优执行策略** = 每只标的在以上 6 个策略中全样本夏普最高者；"
         "按全样本逐标选优，含严重选择偏差，仅作上界参照，见 §2。",
         "- 沿用 03 步展示约定：组合第 3 名 `MACD+BOLL[mean->gate2]` 为 2026-12-29 用户指定替换"
@@ -546,7 +547,7 @@ def main():
         f"相对 `{ANCHOR}` 判定 **{best_tag}**；逐标选优直接看全样本夏普，"
         f"该数字含选择偏差，**不能当作可实现收益**。",
         "",
-        "## 2. 逐标的最优执行策略（52 只标的）",
+        f"## 2. 逐标的最优执行策略（{len(codes)} 只标的）",
         "",
         C.md_table(
             ["策略", "逐标夏普最优只数", "占比"],
@@ -617,8 +618,8 @@ def main():
         f"- v23 默认执行策略取 `{DEFAULT_STRATEGY}`（全样本夏普 {port[DEFAULT_STRATEGY]['stats']['sharpe']:+.3f}、"
         f"§11 {port[DEFAULT_STRATEGY]['verdict']}）；其逐标最优胜出 "
         f"{win_count[DEFAULT_STRATEGY]}/{len(codes)} 只。",
-        f"- 逐标最优执行策略中 `MACD+BOLL[mean->gate2]` 胜出最多（{win_count[COMBO_GATE]} 只），"
-        "但其组合 §11 的 OOS 判定不通过（见 03 步）；逐标最优拼接组合"
+        f"- 逐标最优执行策略中 `{max(STRATS, key=lambda x: (win_count[x], -STRATS.index(x)))}` "
+        f"胜出最多（{max(win_count.values())} 只）；逐标最优拼接组合"
         f"（夏普 {best_s['sharpe']:+.3f}）含全样本选择偏差，只作上界参照。",
         "- 本步跳过 04 步因果复核（用户 2026-12-29 指令）；按 AGENTS.md §9 / §11，"
         "本研究不进每日操作报告 / 调度，不改生产参数。",
@@ -779,8 +780,12 @@ def main():
         "",
         "- 6 策略逐标回测明细见 `../_daily_bt.jsonl`；机器可读每日操作见 `_v23_daily_ops.json`；"
         "研究结论见 `../_daily_exec_opt.md`。",
-        "- 逐标最优策略按全样本逐标夏普选优（`MACD+BOLL[mean->gate2]` 16 只、RSI 10 只、BOLL 9 只、"
-        "MACD 7 只、`VOL+MACD+BOLL+RSI[vote:3]` 7 只、集成 3 只）；默认执行策略 `VOL+MACD+BOLL+RSI[vote:3]` "
+        "- 逐标最优策略按全样本逐标夏普选优（"
+        + "、".join(
+            f"`{lab}` {win_count[lab]} 只"
+            for lab in sorted(STRATS, key=lambda x: (-win_count[x], STRATS.index(x)))
+        )
+        + f"）；默认执行策略 `{DEFAULT_STRATEGY}` "
         "按 03 步训练段排序第 1 选定，不按全样本夏普改选。",
         "- 行情陈旧标的按各自末根有效交易日计算并标 ⚠，不代表当日真实成交价；"
         "7 日锁仓下，卖出只能卖已满 7 个自然日的份额，未满期部分顺延。",

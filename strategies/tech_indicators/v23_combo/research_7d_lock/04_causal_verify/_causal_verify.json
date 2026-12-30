@@ -43,6 +43,38 @@
     ],
     "combo_pool_passed_n": 59
   },
+  "multiplicity": {
+    "n": 1173,
+    "median_d_sharpe": -0.01785141893337261,
+    "p90": 0.13879392826449485,
+    "p95": 0.18961703715354228,
+    "max": 0.468471122876432,
+    "n_pass": 248,
+    "n_pass_oos_win": 218,
+    "n_accepted": 59,
+    "train_median_d_sharpe": -0.12581958302409502,
+    "train_p95": 0.1434525249050041,
+    "oos_median_d_sharpe": 0.08304843131661183,
+    "oos_p95": 0.42421233254074026,
+    "beat_anchor": 517,
+    "pass_rate": 0.21142369991474852
+  },
+  "sleeve_control": {
+    "eq": {
+      "label": "sleeve_eq(6)",
+      "sharpe": 0.4149598079286484,
+      "d_sharpe": -0.048812770180179044,
+      "verdict": "不通过",
+      "oos_d_sharpe": 0.06497542667296952
+    },
+    "top3": {
+      "label": "sleeve_top3(参考)",
+      "sharpe": 0.4602386589084189,
+      "d_sharpe": -0.0035339192004085196,
+      "verdict": "不通过",
+      "oos_d_sharpe": 0.09837471843207701
+    }
+  },
   "passed_candidates": [
     "MA+MACD[min]",
     "MA+MACD[hyst:0.75/0.5]",
@@ -642,6 +674,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.062180579216354344,
+      "emp_p_train": 0.00596252129471891,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -918,6 +952,8 @@
         ],
         "vote": []
       },
+      "emp_p_full": 0.13458262350936967,
+      "emp_p_train": 0.016183986371379896,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -1015,6 +1051,8 @@
         ],
         "vote": []
       },
+      "emp_p_full": 0.13287904599659284,
+      "emp_p_train": 0.08858603066439523,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -1161,6 +1199,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.10902896081771721,
+      "emp_p_train": 0.08943781942078365,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -1484,6 +1524,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.15417376490630325,
+      "emp_p_train": 0.0919931856899489,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -1807,6 +1849,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.14906303236797275,
+      "emp_p_train": 0.09284497444633731,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -1953,6 +1997,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.03833049403747871,
+      "emp_p_train": 0.1030664395229983,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -2050,6 +2096,8 @@
         ],
         "vote": []
       },
+      "emp_p_full": 0.09795570698466781,
+      "emp_p_train": 0.1260647359454855,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -2163,6 +2211,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.18568994889267462,
+      "emp_p_train": 0.12947189097103917,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -2276,6 +2326,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.20954003407155025,
+      "emp_p_train": 0.1362862010221465,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -2422,6 +2474,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.10477001703577513,
+      "emp_p_train": 0.13798977853492334,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -2568,6 +2622,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.06047700170357751,
+      "emp_p_train": 0.14310051107325383,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -2714,6 +2770,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.039182282793867124,
+      "emp_p_train": 0.15587734241908008,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -2860,6 +2918,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.1567291311754685,
+      "emp_p_train": 0.16098807495741055,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -2957,6 +3017,8 @@
         ],
         "vote": []
       },
+      "emp_p_full": 0.20868824531516184,
+      "emp_p_train": 0.16269165247018738,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -3103,6 +3165,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.08943781942078365,
+      "emp_p_train": 0.1643952299829642,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -3249,6 +3313,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.09114139693356048,
+      "emp_p_train": 0.16609880749574105,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -3395,6 +3461,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.07751277683134583,
+      "emp_p_train": 0.1695059625212947,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -3541,6 +3609,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.028960817717206135,
+      "emp_p_train": 0.18313458262350937,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -3654,6 +3724,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.21465076660988075,
+      "emp_p_train": 0.1848381601362862,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -3800,6 +3872,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.11754684838160136,
+      "emp_p_train": 0.19931856899488926,
       "screen": {
         "core_checks": {
           "置换p<0.05": true,
@@ -3913,6 +3987,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.24701873935264054,
+      "emp_p_train": 0.2010221465076661,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,
@@ -4026,6 +4102,8 @@
         "hyst": [],
         "vote": []
       },
+      "emp_p_full": 0.2580919931856899,
+      "emp_p_train": 0.2061328790459966,
       "screen": {
         "core_checks": {
           "置换p<0.05": false,

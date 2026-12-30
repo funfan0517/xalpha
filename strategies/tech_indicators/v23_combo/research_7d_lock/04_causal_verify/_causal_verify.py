@@ -19,6 +19,10 @@
   3. 参数邻域 ≥70% 跑赢锚定：邻域点 ΔSharpe > 0 的占比 ≥70%（平台 vs 尖峰；不再要求邻域点本身
      过 §11 三段闸，避免「邻域仍跑赢锚定但某段略差」被误判为尖峰）。
 已按用户要求删除不计票的辅助诊断：§11 全样本对账、PBO 复核、逐年滚动前推、锁仓天数敏感性。
+2026-12-30 用户口径（过拟合防线移入本步）：03 步 §4「过拟合防线：多重比较分布与样本外」
+移入本步 §2 —— 全配置池 ΔSharpe 多重比较分布（全样本 / 训练段 / OOS）、超越锚定 /
+闸1 / 留出胜出 / accepted 计数、核心机制配置池经验分位 p 值（emp_p_full / emp_p_train）
+与净值层分仓对照，均由本步基于 03 步 cands 计算并写入 _causal_verify.{md,json}。
 
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -336,6 +340,16 @@ def core_screen(label, core, search_p95):
     }
 
 
+def _emp_p(val, arr):
+    """配置池经验分位 p 值（越大越显著的保守估计）。"""
+    return float((np.sum(arr >= val) + 1.0) / (len(arr) + 1.0))
+
+
+def _fmt_win_oos(x, win="oos"):
+    w = x.get(win)
+    return "—" if not w else f"{w['d_sharpe']:+.3f}"
+
+
 def main():
     opt = json.load(open(OPT_JSON, encoding="utf-8"))
     panel = C.load_panel()
@@ -383,6 +397,51 @@ def main():
         )
     core_rows = [passed_by[lab] for lab in cores]
 
+    # 过拟合防线（2026-12-30 用户口径，从 03 步 §4 移入本步）：
+    # 非对照配置池 ΔSharpe 多重比较分布 / 样本外 / 准入计数
+    non_ctrl = ("agg", "vote", "gate", "xs", "ensemble", "blend")
+    pool_c = [x for x in opt["cands"] if x["family"] in non_ctrl]
+    all_search_vals = np.array([x["d_sharpe"] for x in pool_c])
+    train_all = np.array([x["train"]["d_sharpe"] for x in pool_c])
+    oos_all = np.array([x["oos"]["d_sharpe"] for x in pool_c if x.get("oos")])
+    pass_all = [x for x in pool_c if x.get("gate1")]
+    oos_win = [x for x in pass_all if x.get("oos") and x["oos"]["d_sharpe"] > 0]
+    accepted_all = [x for x in pool_c if x.get("accepted")]
+    multiplicity = {
+        "n": int(len(all_search_vals)),
+        "median_d_sharpe": float(np.median(all_search_vals)),
+        "p90": float(np.percentile(all_search_vals, 90)),
+        "p95": float(np.percentile(all_search_vals, 95)),
+        "max": float(np.max(all_search_vals)),
+        "n_pass": len(pass_all),
+        "n_pass_oos_win": len(oos_win),
+        "n_accepted": len(accepted_all),
+        "train_median_d_sharpe": float(np.median(train_all)),
+        "train_p95": float(np.percentile(train_all, 95)),
+        "oos_median_d_sharpe": float(np.median(oos_all)),
+        "oos_p95": float(np.percentile(oos_all, 95)),
+        "beat_anchor": int(np.sum(all_search_vals > 0)),
+        "pass_rate": len(pass_all) / len(all_search_vals),
+    }
+    sleeve_eq_row = by_label["sleeve_eq(6)"]
+    sleeve_top3_row = by_label["sleeve_top3(参考)"]
+    sleeve_control = {
+        "eq": {
+            "label": sleeve_eq_row["label"],
+            "sharpe": sleeve_eq_row["sharpe"],
+            "d_sharpe": sleeve_eq_row["d_sharpe"],
+            "verdict": sleeve_eq_row["verdict"],
+            "oos_d_sharpe": (sleeve_eq_row.get("oos") or {}).get("d_sharpe"),
+        },
+        "top3": {
+            "label": sleeve_top3_row["label"],
+            "sharpe": sleeve_top3_row["sharpe"],
+            "d_sharpe": sleeve_top3_row["d_sharpe"],
+            "verdict": sleeve_top3_row["verdict"],
+            "oos_d_sharpe": (sleeve_top3_row.get("oos") or {}).get("d_sharpe"),
+        },
+    }
+
     def _seed_of(label):
         w = CO.build_from_label(label, panel)
         h = hashlib.md5(np.round(w, 6).astype(np.float32).tobytes()).hexdigest()
@@ -396,6 +455,8 @@ def main():
             "seed": SEED,
             "n_perm": N_PERM,
             "n_random": N_RANDOM,
+            "multiplicity": multiplicity,
+            "sleeve_control": sleeve_control,
             "passed_candidates": [],
             "cores": [],
             "core": {},
@@ -414,6 +475,13 @@ def main():
             f"- 第 3 步 {opt.get('total_configs', '')} 个配置经训练段选优、"
             f"无同时通过 doc/_strategy_rule.md §8 三闸与 §9 留出验收的非对照配置（锚定 `{anchor}`），"
             "无核心机制可进入置换 / 全搜索阈值 / 邻域复核。",
+            f"- 全配置池多重比较分布（{multiplicity['n']} 个非对照配置）：全样本 ΔSharpe 中位 "
+            f"{multiplicity['median_d_sharpe']:+.3f} / P95 {multiplicity['p95']:+.3f}；"
+            f"超越锚定 {multiplicity['beat_anchor']} 个、通过闸1 {multiplicity['n_pass']} 个、"
+            f"三闸 + 留出验收全过（accepted）{multiplicity['n_accepted']} 个。",
+            f"- **净值层分仓对照**：六策略等权分仓夏普 {sleeve_eq_row['sharpe']:+.3f}"
+            f"（闸1 {sleeve_eq_row['verdict']}、留出 Δ {_fmt_win_oos(sleeve_eq_row)}），"
+            f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
             f"- 详见 `../03_combo_opt/_combo_opt.md`；锚定组合夏普 "
             f"{anchor_s['sharpe']:+.3f}、暴露 {anchor_s['exposure']:.1%}。",
             "",
@@ -433,23 +501,19 @@ def main():
             "full": {kk: vv for kk, vv in ev.items() if kk != "w"},
             "perm": perm,
             "neighborhood": neigh,
+            "emp_p_full": _emp_p(by_label[label]["d_sharpe"], all_search_vals),
+            "emp_p_train": _emp_p(
+                by_label[label]["train"]["d_sharpe"], train_all
+            ),
         }
     rand = random_pair_baseline(panel, anchor_s, bh, np.random.default_rng(SEED + 1000))
     # 全搜索 P95 口径：非对照配置中**暴露 ≥13%** 的配置（与 accepted 暴露下限一致）。
     # 低暴露配置靠空仓计息抬高 ΔSharpe，会把阈值从 0.105 虚抬到 0.190，仅作参考。
-    all_search_vals = np.array(
-        [
-            x["d_sharpe"]
-            for x in opt["cands"]
-            if x["family"] in ("agg", "vote", "gate", "xs", "ensemble", "blend")
-        ]
-    )
     search_vals = np.array(
         [
             x["d_sharpe"]
-            for x in opt["cands"]
-            if x["family"] in ("agg", "vote", "gate", "xs", "ensemble", "blend")
-            and x["exposure"] >= C.EXPO_FLOOR - 1e-9
+            for x in pool_c
+            if x["exposure"] >= C.EXPO_FLOOR - 1e-9
         ]
     )
     all_search_p95 = float(np.percentile(all_search_vals, 95))
@@ -498,6 +562,8 @@ def main():
             "single_passed": [x["label"] for x in single_passed],
             "combo_pool_passed_n": len(passed),
         },
+        "multiplicity": multiplicity,
+        "sleeve_control": sleeve_control,
         "passed_candidates": [x["label"] for x in passed],
         "cores_all": cores_all,
         "cores": cores,
@@ -574,7 +640,8 @@ def main():
         f"固定锚定 **{anchor}** · 03 步 accepted {len(passed)} 个配置 → 二段质量过滤 "
         f"{cp.get('combo_quality_n', '—')} 个 → 权重矩阵精确去重 "
         f"{cp.get('dedup', {}).get('unique_w_n', '—')} 个 → 规范化机制 key 核心机制 {len(cores)} 个"
-        "（去重与二段质量过滤在 03 步完成；本步只做核心三证复核，§11 全样本对账与 PBO 已按用户要求移除）",
+        "（去重与二段质量过滤在 03 步完成；本步做核心三证复核 + 过拟合防线（多重比较分布 / 样本外 /"
+        " 分仓对照，2026-12-30 从 03 步 §4 移入）；§11 全样本对账与 PBO 已按用户要求移除）",
         "> 所有配置均施加 7 个自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其他免费」，无双边费用。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
@@ -622,8 +689,29 @@ def main():
             ],
         ),
         "",
-        "## 2. 多重比较（全搜索 P95 + 随机基线参考）",
+        "## 2. 过拟合防线：多重比较分布与样本外",
         "",
+        f"- 搜索配置 {multiplicity['n']} 个：全样本 ΔSharpe 中位 "
+        f"{multiplicity['median_d_sharpe']:+.3f} / P90 {multiplicity['p90']:+.3f} / "
+        f"P95 {multiplicity['p95']:+.3f} / 最大 {multiplicity['max']:+.3f}；"
+        f"训练段 ΔSharpe 中位 {multiplicity['train_median_d_sharpe']:+.3f} / "
+        f"P95 {multiplicity['train_p95']:+.3f}；"
+        f"OOS ΔSharpe 中位 {multiplicity['oos_median_d_sharpe']:+.3f} / "
+        f"P95 {multiplicity['oos_p95']:+.3f}。",
+        f"- 超越锚定 {multiplicity['beat_anchor']} 个，通过闸1（全样本）"
+        f"{multiplicity['n_pass']} 个（{multiplicity['pass_rate']:.1%}），"
+        f"其中留出段同样胜出锚定 {multiplicity['n_pass_oos_win']} 个；"
+        f"**三闸（闸1+闸2+闸3）+ 留出验收全过（accepted）{multiplicity['n_accepted']} 个**。"
+        "核心机制配置池经验分位 p 值（全样本 / 训练段，见 JSON `core[label].emp_p_full` / "
+        "`emp_p_train`）与 03 步 Top 20 的闸2 三段名次、闸3 年均调仓次数，"
+        "用于衡量多重比较下该 ΔSharpe 的稀有程度。",
+        f"- **净值层分仓对照**：六策略等权分仓夏普 {sleeve_eq_row['sharpe']:+.3f}"
+        f"（闸1 {sleeve_eq_row['verdict']}、留出 Δ {_fmt_win_oos(sleeve_eq_row)}），"
+        f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
+        "- 务实口径：训练段排序仅使用前 70% 信息，全样本三闸与后 30% 留出段用于 accepted 筛选"
+        "（留出信息已进入选择，不再视为独立留出验收）；"
+        f"Top 20 先过滤平均暴露 < {C.EXPO_FLOOR:.0%}（AGENTS.md §11 暴露下限，排除低仓位货基伪影），"
+        "入选配置仍须通过本步置换 / 全搜索 P95 / 邻域复核，不作为上线依据。",
         f"- 同 k=2 子集 × 5 种聚合 + 4 种宽度闸全枚举 {rand['n_pairs']} 对，ΔSharpe 中位 "
         f"{np.median([x['d_sharpe'] for x in rand['pairs']]):+.3f}、"
         f"P95 {np.percentile([x['d_sharpe'] for x in rand['pairs']], 95):+.3f}；"

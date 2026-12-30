@@ -329,22 +329,6 @@
       "best_accepted": false
     }
   },
-  "multiplicity": {
-    "n": 1173,
-    "median_d_sharpe": -0.01785141893337261,
-    "p90": 0.13879392826449485,
-    "p95": 0.18961703715354228,
-    "max": 0.468471122876432,
-    "n_pass": 248,
-    "n_pass_oos_win": 218,
-    "n_accepted": 59,
-    "train_median_d_sharpe": -0.12581958302409502,
-    "train_p95": 0.1434525249050041,
-    "oos_median_d_sharpe": 0.08304843131661183,
-    "oos_p95": 0.42421233254074026,
-    "beat_anchor": 517,
-    "pass_rate": 0.21142369991474852
-  },
   "top20": [
     {
       "label": "MACD+RSI[min->gate3]",
@@ -431,9 +415,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.062180579216354344,
-      "emp_p_train": 0.00596252129471891
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min->gate2]",
@@ -520,9 +502,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.11839863713798977,
-      "emp_p_train": 0.008517887563884156
+      "gate2": true
     },
     {
       "label": "VOL+MACD+RSI[min->gate2]",
@@ -610,9 +590,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.11328790459965929,
-      "emp_p_train": 0.009369676320272573
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
@@ -699,9 +677,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.131175468483816,
-      "emp_p_train": 0.011073253833049404
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
@@ -788,9 +764,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.131175468483816,
-      "emp_p_train": 0.011073253833049404
+      "gate2": true
     },
     {
       "label": "VOL+KDJ[min->gate3]",
@@ -877,9 +851,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 1,
-      "gate2": true,
-      "emp_p_full": 0.10817717206132879,
-      "emp_p_train": 0.01192504258943782
+      "gate2": true
     },
     {
       "label": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
@@ -967,9 +939,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.1260647359454855,
-      "emp_p_train": 0.012776831345826235
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.65",
@@ -1056,9 +1026,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.14395229982964225,
-      "emp_p_train": 0.014480408858603067
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
@@ -1145,9 +1113,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.14395229982964225,
-      "emp_p_train": 0.014480408858603067
+      "gate2": true
     },
     {
       "label": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
@@ -1235,9 +1201,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.13458262350936967,
-      "emp_p_train": 0.016183986371379896
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.50",
@@ -1324,9 +1288,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.15843270868824533,
-      "emp_p_train": 0.01788756388415673
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.50",
@@ -1413,9 +1375,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.15843270868824533,
-      "emp_p_train": 0.01788756388415673
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.35",
@@ -1502,9 +1462,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.1797274275979557,
-      "emp_p_train": 0.020442930153321975
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.35",
@@ -1591,9 +1549,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.1797274275979557,
-      "emp_p_train": 0.020442930153321975
+      "gate2": true
     },
     {
       "label": "VOL+MACD[min->gate2]",
@@ -1680,9 +1636,7 @@
       "bottom": 782,
       "hit": 1,
       "nbottom": 0,
-      "gate2": false,
-      "emp_p_full": 0.19420783645655879,
-      "emp_p_train": 0.02129471890971039
+      "gate2": false
     },
     {
       "label": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.50",
@@ -1770,9 +1724,7 @@
       "bottom": 782,
       "hit": 3,
       "nbottom": 0,
-      "gate2": true,
-      "emp_p_full": 0.14991482112436116,
-      "emp_p_train": 0.022146507666098807
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->xs15]@0.65",
@@ -1859,9 +1811,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 1,
-      "gate2": true,
-      "emp_p_full": 0.26490630323679726,
-      "emp_p_train": 0.026405451448040886
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->xs15]@0.65",
@@ -1948,9 +1898,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 1,
-      "gate2": true,
-      "emp_p_full": 0.26490630323679726,
-      "emp_p_train": 0.026405451448040886
+      "gate2": true
     },
     {
       "label": "MACD+RSI[min]×MACD+RSI[min->xs15]@0.80",
@@ -2037,9 +1985,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 1,
-      "gate2": true,
-      "emp_p_full": 0.27512776831345825,
-      "emp_p_train": 0.028109028960817718
+      "gate2": true
     },
     {
       "label": "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->xs15]@0.80",
@@ -2126,9 +2072,7 @@
       "bottom": 782,
       "hit": 2,
       "nbottom": 1,
-      "gate2": true,
-      "emp_p_full": 0.27512776831345825,
-      "emp_p_train": 0.028109028960817718
+      "gate2": true
     }
   ],
   "accepted_candidates": [
@@ -2328,7 +2272,7 @@
     }
   },
   "candidate_pool": {
-    "rule": "单指标全选 + 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥0.5×训练段 ΔSharpe，排除训练段好/留出段差），再按权重矩阵精确去重 + 规范化机制 key（去 @λ / ->gate2|3 / ->xsN / hyst 阈值；两信号 hyst:0.75/0.5≡min）去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）；不再按族取前 1/3；04 步只做核心三证与 PBO 复核",
+    "rule": "单指标全选 + 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥0.5×训练段 ΔSharpe，排除训练段好/留出段差），再按权重矩阵精确去重 + 规范化机制 key（去 @λ / ->gate2|3 / ->xsN / hyst 阈值；两信号 hyst:0.75/0.5≡min）去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）；不再按族取前 1/3；04 步做过拟合防线（多重比较分布 / 样本外 / 分仓对照）与核心三证复核",
     "single_all": [
       "MA",
       "VOL",

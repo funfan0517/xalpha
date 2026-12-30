@@ -26,14 +26,16 @@
   再按「权重矩阵精确去重（目标仓位矩阵 w 逐元素相同
   视为同一策略）+ 规范化机制 key（去 @λ / 宽度闸档位 gate2|3 / xs_k / hyst 阈值；两信号
   hyst:0.75/0.5 ≡ min）」去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）。
-  04 步只对这批核心机制做核心三证（置换 / 全搜索 P95 / 邻域）+ §11 全样本对账 + PBO 复核并选前三。
+  04 步对这批核心机制做过拟合防线（§2：多重比较分布 / 样本外 / 分仓对照）+ 核心三证
+  （置换 / 全搜索 P95 / 邻域）复核并选前三（§11 全样本对账与 PBO 已按用户要求移除）。
   务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选
   （留出信息已进入筛选，不再视为独立留出验收）。
   前 70% 训练段排序不变（先过滤平均暴露 ≥ AGENTS.md §11 的 13%，按训练段 ΔSharpe 降序；
   跨层集成族组件沿用首轮 ENS_EXPO_FLOOR=20% 冻结网格），
   候选须通过全样本三闸（闸1 有效性路径 A/B + 闸2 三段名次一致性 + 闸3 年均调仓 <50 次/年）
   且后 30% OOS 留出验收通过（accepted）；其余步骤 01/02/05/06 同步 AGENTS.md §11（2026-12-30 对齐 doc §8 闸1）。
-  全配置 ΔSharpe 多重比较分布（中位 / P90 / P95 / 超越锚定比例 + 经验分位 p 值）。
+  全配置 ΔSharpe 多重比较分布（中位 / P90 / P95 / 超越锚定比例 + 经验分位 p 值）与净值层
+  分仓对照由第 4 步基于本步 cands 计算展示（2026-12-30 用户口径，过拟合防线移至 04 步 §2）。
 
 产物（相对本文件）：_combo_opt.md · _combo_opt.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -245,11 +247,6 @@ def holdout_quality(x):
         and oo > QUAL_HOLDOUT_MIN
         and oo >= QUAL_HOLDOUT_RATIO * tr
     )
-
-
-def _emp_p(val, arr):
-    """配置池经验分位 p 值（越大越显著的保守估计）。"""
-    return float((np.sum(arr >= val) + 1.0) / (len(arr) + 1.0))
 
 
 def evaluate(
@@ -721,10 +718,7 @@ def main():
         x.update(TG.gate2(rk, n_cand))
         x["accepted"] = _accepted(x, x["oos"])
 
-    # 多重比较分布：所有非对照配置相对锚定的 ΔSharpe（全样本 / 训练段 / OOS）
-    ds_all = np.array([x["d_sharpe"] for x in pool_c])
-    train_all = np.array([x["train"]["d_sharpe"] for x in pool_c])
-    oos_all = np.array([x["oos"]["d_sharpe"] for x in pool_c if x["oos"]])
+    # 准入计数（多重比较分布 / 经验分位 p 值由第 4 步基于 cands 计算展示）
     pass_all = [x for x in pool_c if x["gate1"]]
     oos_win = [x for x in pass_all if x["oos"] and x["oos"]["d_sharpe"] > 0]
     accepted_all = [x for x in pool_c if x["accepted"]]
@@ -744,21 +738,13 @@ def main():
             -x["sharpe"],
         ),
     )[:20]
-    top20 = [
-        {
-            **x,
-            "emp_p_full": _emp_p(x["d_sharpe"], ds_all),
-            "emp_p_train": _emp_p(x["train"]["d_sharpe"], train_all),
-        }
-        for x in top20
-    ]
 
     # 核心机制去重（2026-12-30 用户口径，从 04 前置到 03）：
     # 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再按
     # ① 权重矩阵精确去重（目标仓位矩阵 w 逐元素相同视为同一策略）；
     # ② 规范化机制 key（去 @λ / 宽度闸档位 gate2|3 / xs_k / hyst 阈值；两信号 hyst:0.75/0.5≡min）；
     # 同 key 保留训练段 ΔSharpe 最高者（并列优先非 hyst 标签），得到核心机制；
-    # 不再按族取前 1/3；03 步只出核心机制，04 步只做核心三证与 PBO 复核。
+    # 不再按族取前 1/3；03 步只出核心机制，04 步做过拟合防线 + 核心三证复核。
     def _mech_key(label):
         s = label.split("@")[0]
         s = re.sub(r"->gate[23]", "->gate", s)
@@ -864,22 +850,6 @@ def main():
         "total_configs": len(cands),
         "family_meta": FAMILY_META,
         "family_summary": fam_summary,
-        "multiplicity": {
-            "n": int(len(ds_all)),
-            "median_d_sharpe": float(np.median(ds_all)),
-            "p90": float(np.percentile(ds_all, 90)),
-            "p95": float(np.percentile(ds_all, 95)),
-            "max": float(np.max(ds_all)),
-            "n_pass": len(pass_all),
-            "n_pass_oos_win": len(oos_win),
-            "n_accepted": len(accepted_all),
-            "train_median_d_sharpe": float(np.median(train_all)),
-            "train_p95": float(np.percentile(train_all, 95)),
-            "oos_median_d_sharpe": float(np.median(oos_all)),
-            "oos_p95": float(np.percentile(oos_all, 95)),
-            "beat_anchor": int(np.sum(ds_all > 0)),
-            "pass_rate": len(pass_all) / len(ds_all),
-        },
         "top20": top20,
         "accepted_candidates": [
             x["label"]
@@ -901,7 +871,7 @@ def main():
             },
         },
         "candidate_pool": {
-            "rule": "单指标全选 + 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥0.5×训练段 ΔSharpe，排除训练段好/留出段差），再按权重矩阵精确去重 + 规范化机制 key（去 @λ / ->gate2|3 / ->xsN / hyst 阈值；两信号 hyst:0.75/0.5≡min）去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）；不再按族取前 1/3；04 步只做核心三证与 PBO 复核",
+            "rule": "单指标全选 + 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥0.5×训练段 ΔSharpe，排除训练段好/留出段差），再按权重矩阵精确去重 + 规范化机制 key（去 @λ / ->gate2|3 / ->xsN / hyst 阈值；两信号 hyst:0.75/0.5≡min）去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）；不再按族取前 1/3；04 步做过拟合防线（多重比较分布 / 样本外 / 分仓对照）与核心三证复核",
             "single_all": [x["label"] for x in single_all],
             "combo_all_n": len(combo_all),
             "combo_accepted_n": len(accepted_combo_raw),
@@ -1127,7 +1097,8 @@ def main():
         f"{len(w_groups) - n_pool} 个；同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst 标签）。"
         "训练段 ΔSharpe 用于排序；全样本三闸与留出验收用于 accepted 定级"
         "（留出信息已进入筛选，不再视为独立留出验收）。"
-        "核心三证（置换 / 全搜索 P95 / 邻域）+ §11 全样本对账 + PBO 复核与前三选取交由第 4 步"
+        "过拟合防线（多重比较分布 / 样本外 / 分仓对照）+ 核心三证（置换 / 全搜索 P95 / 邻域）"
+        "复核与前三选取交由第 4 步"
         "（见 `../04_causal_verify/_causal_verify.md`）。",
         "",
         "### 单指标全选（6 个，按全样本夏普排序；锚定仍固定为 MACD）",
@@ -1273,32 +1244,11 @@ def main():
         ),
         "",
         "> 完整核心机制标签见 `_combo_opt.json` 的 `candidate_pool`（`single_all` / `core_mechanisms` / `dedup`），"
-        "逐配置指标见 `cands`；本步不定前三，避免未过三闸/留出验收或未被防线复核的配置直接胜出。",
+        "逐配置指标见 `cands`；本步不定前三，避免未过三闸/留出验收或未被防线复核的配置直接胜出。"
+        "过拟合防线（配置池多重比较分布、样本外与净值层分仓对照）见 "
+        "`../04_causal_verify/_causal_verify.md` §2（2026-12-30 用户口径，从本步移出）。",
         "",
-        "## 4. 过拟合防线：多重比较分布与样本外",
-        "",
-        f"- 搜索配置 {result['multiplicity']['n']} 个：全样本 ΔSharpe 中位 "
-        f"{result['multiplicity']['median_d_sharpe']:+.3f} / P90 {result['multiplicity']['p90']:+.3f} / "
-        f"P95 {result['multiplicity']['p95']:+.3f} / 最大 {result['multiplicity']['max']:+.3f}；"
-        f"训练段 ΔSharpe 中位 {result['multiplicity']['train_median_d_sharpe']:+.3f} / "
-        f"P95 {result['multiplicity']['train_p95']:+.3f}；"
-        f"OOS ΔSharpe 中位 {result['multiplicity']['oos_median_d_sharpe']:+.3f} / "
-        f"P95 {result['multiplicity']['oos_p95']:+.3f}。",
-        f"- 超越锚定 {result['multiplicity']['beat_anchor']} 个，通过闸1（全样本）"
-        f"{result['multiplicity']['n_pass']} 个（{result['multiplicity']['pass_rate']:.1%}），"
-        f"其中留出段同样胜出锚定 {result['multiplicity']['n_pass_oos_win']} 个；"
-        f"**三闸（闸1+闸2+闸3）+ 留出验收全过（accepted）{result['multiplicity']['n_accepted']} 个**。"
-        "Top 20 每行附配置池经验分位 p 值（全样本 / 训练段，见 JSON `emp_p_full` / `emp_p_train`）"
-        "与闸2 三段名次、闸3 年均调仓次数，用于衡量多重比较下该 ΔSharpe 的稀有程度。",
-        f"- **净值层分仓对照**：六策略等权分仓夏普 {sleeve_row['sharpe']:+.3f}"
-        f"（闸1 {sleeve_row['verdict']}、留出 Δ {fmt_win(sleeve_row, 'oos')}），"
-        f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
-        f"- 务实口径：训练段排序仅使用前 70% 信息，全样本三闸与后 30% 留出段用于 accepted 筛选"
-        "（留出信息已进入选择，不再视为独立留出验收）；"
-        f"Top 20 先过滤平均暴露 < {EXPO_FLOOR:.0%}（AGENTS.md §11 暴露下限，排除低仓位货基伪影），"
-        "入选配置仍需第 4 步置换 / 全搜索 P95 / 邻域复核，不作为上线依据。",
-        "",
-        "## 5. 结论与下一步",
+        "## 4. 结论与下一步",
         "",
     ]
     L.append(
@@ -1306,7 +1256,7 @@ def main():
         f"经二段质量过滤（训练段 Δ>0、留出段 Δ>0 且留出 ≥{QUAL_HOLDOUT_RATIO:g}×训练，余 {len(accepted_combo)} 个）"
         f"、权重矩阵精确去重（{len(w_groups)} 个）→ 规范化机制 key（{n_pool} 个）；"
         f"全池 {len(combo_all)} 个配置中三闸 + 留出验收全过 {len(accepted_all)} 个（按族分布见 §3）；"
-        "交由第 4 步做置换检验、全搜索 P95、参数邻域、PBO 复核，"
+        "交由第 4 步做核心三证（置换检验、全搜索 P95、参数邻域）与过拟合防线复核，"
         "按核心三证通过数 + 训练段 ΔSharpe 排序选出组合前三，并选出单指标前三。"
     )
     L += [

@@ -1,5 +1,5 @@
 {
-  "asof": "2026-12-29",
+  "asof": "2026-12-30",
   "anchor": "MACD",
   "default_strategy": "MACD+RSI[min->gate3]",
   "strategies": [
@@ -8,7 +8,7 @@
     "MA",
     "MACD+RSI[min->gate3]",
     "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80"
+    "VOL+MACD[mean->gate3]"
   ],
   "roles": {
     "BOLL": "单因子·1",
@@ -16,15 +16,15 @@
     "MA": "单因子·3",
     "MACD+RSI[min->gate3]": "组合·1（默认执行）",
     "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": "组合·2",
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": "组合·3"
+    "VOL+MACD[mean->gate3]": "组合·3"
   },
   "strategy_note": {
     "BOLL": "单指标 BOLL（04 步相对 BH 闸1 通过后按全样本夏普入选单指标前三）",
     "MACD": "单指标 MACD（04 步相对 BH 闸1 通过后按全样本夏普入选单指标前三）",
     "MA": "单指标 MA（04 步相对 BH 闸1 通过后按全样本夏普入选单指标前三）",
-    "MACD+RSI[min->gate3]": "04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 入选组合前三（第 1 名；五道防线复核见 `../04_causal_verify/_causal_verify.md`）",
-    "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": "04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 入选组合前三（第 2 名；五道防线复核见 `../04_causal_verify/_causal_verify.md`）",
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": "04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 入选组合前三（第 3 名；五道防线复核见 `../04_causal_verify/_causal_verify.md`）"
+    "MACD+RSI[min->gate3]": "04 步三闸 + 留出验收通过的核心机制，按核心三证通过数 → 训练段 ΔSharpe 入选组合前三（第 1 名；复核见 `../04_causal_verify/_causal_verify.md`）",
+    "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": "04 步三闸 + 留出验收通过的核心机制，按核心三证通过数 → 训练段 ΔSharpe 入选组合前三（第 2 名；复核见 `../04_causal_verify/_causal_verify.md`）",
+    "VOL+MACD[mean->gate3]": "04 步三闸 + 留出验收通过的核心机制，按核心三证通过数 → 训练段 ΔSharpe 入选组合前三（第 3 名；复核见 `../04_causal_verify/_causal_verify.md`）"
   },
   "threshold": 0.01,
   "lock_days": 7,
@@ -37,24 +37,24 @@
           "seg": [
             0.5777795457283006,
             0.6298248754165993,
-            0.5148768950231751
+            0.5148356350421088
           ],
-          "sharpe": 0.47700878381145406,
-          "ann": 0.030460519746662973,
-          "vol": 0.06385735604965928,
+          "sharpe": 0.47700432826964106,
+          "ann": 0.030455253874028365,
+          "vol": 0.06384691305528913,
           "mdd": -0.07248951720945751,
-          "calmar": 0.4202058576090071,
-          "exposure": 0.23167736344289971,
-          "turnover": 0.03248020782786818,
-          "const_sharpe": 0.25872789813545427
+          "calmar": 0.4201332143795124,
+          "exposure": 0.2315978857882023,
+          "turnover": 0.032469065389505274,
+          "const_sharpe": 0.2579677262044417
         },
         "verdict": "路径A通过",
         "d_seg": [
           0.11992321558957791,
           -0.11816589304968184,
-          0.0906776987958231
+          0.09297113377433786
         ],
-        "d_sharpe": 0.01198233331170262,
+        "d_sharpe": 0.013231750160813627,
         "d_mdd": 0.011839971807536265
       },
       "MACD": {
@@ -62,16 +62,16 @@
           "seg": [
             0.4578563301387227,
             0.7479907684662811,
-            0.424199196227352
+            0.421864501267771
           ],
-          "sharpe": 0.46502645049975144,
-          "ann": 0.03147655046202247,
-          "vol": 0.06768765610686331,
+          "sharpe": 0.46377257810882744,
+          "ann": 0.03138700136076311,
+          "vol": 0.06767757052120907,
           "mdd": -0.08432948901699377,
-          "calmar": 0.373256743624753,
-          "exposure": 0.314554861858688,
-          "turnover": 0.05796727299739406,
-          "const_sharpe": 0.2163712851428585
+          "calmar": 0.3721948481679774,
+          "exposure": 0.31448506983441776,
+          "turnover": 0.05794738714044813,
+          "const_sharpe": 0.2155737941116361
         },
         "verdict": "基准",
         "d_seg": [],
@@ -83,24 +83,24 @@
           "seg": [
             0.8869292236856182,
             0.4443439387580178,
-            0.3869897745149142
+            0.3868337578414828
           ],
-          "sharpe": 0.39987729173787273,
-          "ann": 0.02186080702128712,
-          "vol": 0.054668788333240244,
+          "sharpe": 0.3998036024324294,
+          "ann": 0.021853206838603256,
+          "vol": 0.05465985475280117,
           "mdd": -0.09371588163287348,
-          "calmar": 0.23326683418425878,
-          "exposure": 0.2719076295176841,
-          "turnover": 0.04673148450579395,
-          "const_sharpe": 0.2353079685355354
+          "calmar": 0.2331857360549829,
+          "exposure": 0.2718334092521739,
+          "turnover": 0.04671545312174394,
+          "const_sharpe": 0.23452552675912952
         },
         "verdict": "不通过",
         "d_seg": [
           0.42907289354689554,
           -0.3036468297082633,
-          -0.03720942171243785
+          -0.0350307434262882
         ],
-        "d_sharpe": -0.06514915876187871,
+        "d_sharpe": -0.06396897567639803,
         "d_mdd": -0.009386392615879702
       },
       "MACD+RSI[min->gate3]": {
@@ -108,24 +108,24 @@
           "seg": [
             0.840865121996726,
             0.9618855891463661,
-            0.6252978229905047
+            0.6252453951899013
           ],
-          "sharpe": 0.6413786092732093,
-          "ann": 0.035308066310142605,
-          "vol": 0.055050271087388816,
+          "sharpe": 0.6413667488539334,
+          "ann": 0.035301643581803654,
+          "vol": 0.05504127497236896,
           "mdd": -0.07192048276545793,
-          "calmar": 0.4909319981247458,
-          "exposure": 0.18707163892144477,
-          "turnover": 0.04318932678302888,
-          "const_sharpe": 0.29530058587415703
+          "calmar": 0.49084269493750365,
+          "exposure": 0.1870074634020892,
+          "turnover": 0.04317451054742578,
+          "const_sharpe": 0.2945610243118065
         },
         "verdict": "路径A通过",
         "d_seg": [
           0.38300879185800335,
           0.21389482068008503,
-          0.2010986267631527
+          0.20338089392213032
         ],
-        "d_sharpe": 0.1763521587734579,
+        "d_sharpe": 0.17759417074510597,
         "d_mdd": 0.012409006251535848
       },
       "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": {
@@ -133,293 +133,293 @@
           "seg": [
             0.8954741478635244,
             0.9250763960731397,
-            0.5223138510327001
+            0.5206502890860956
           ],
-          "sharpe": 0.5817652058357206,
-          "ann": 0.03308010798959726,
-          "vol": 0.05686161299742367,
+          "sharpe": 0.5808636771014921,
+          "ann": 0.03302372338170967,
+          "vol": 0.056852794697884956,
           "mdd": -0.07662379297285682,
-          "calmar": 0.43172109740528697,
-          "exposure": 0.22121871913746344,
-          "turnover": 0.04649933972963417,
-          "const_sharpe": 0.26607275493499466
+          "calmar": 0.4309852344872562,
+          "exposure": 0.22116569956543228,
+          "turnover": 0.04648338798358627,
+          "const_sharpe": 0.26529988032852186
         },
         "verdict": "路径A通过",
         "d_seg": [
           0.43761781772480174,
           0.17708562760685864,
-          0.09811465480534809
+          0.09878578781832459
         ],
-        "d_sharpe": 0.11673875533596911,
+        "d_sharpe": 0.11709109899266468,
         "d_mdd": 0.007705696044136956
       },
-      "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": {
+      "VOL+MACD[mean->gate3]": {
         "stats": {
           "seg": [
-            0.8953202344074164,
-            0.9093634108959056,
-            0.5357066734413024
+            0.4158571044510675,
+            0.8154659570958337,
+            0.8257291231478977
           ],
-          "sharpe": 0.5844890867443376,
-          "ann": 0.03287838911756813,
-          "vol": 0.05625150214643704,
-          "mdd": -0.07599379467665823,
-          "calmar": 0.4326457082115791,
-          "exposure": 0.21629987713522494,
-          "turnover": 0.045327240408680636,
-          "const_sharpe": 0.2697524974241036
+          "sharpe": 0.6783785334712376,
+          "ann": 0.038386230820443235,
+          "vol": 0.05658526755559662,
+          "mdd": -0.054448927980366935,
+          "calmar": 0.7049951623342235,
+          "exposure": 0.2259881646479568,
+          "turnover": 0.07479467887758938,
+          "const_sharpe": 0.2618332505735673
         },
         "verdict": "路径A通过",
         "d_seg": [
-          0.4374639042686937,
-          0.16137264242962446,
-          0.11150747721395038
+          -0.041999225687655184,
+          0.0674751886295526,
+          0.40386462188012673
         ],
-        "d_sharpe": 0.1194626362445862,
-        "d_mdd": 0.008335694340335542
+        "d_sharpe": 0.21460595536241012,
+        "d_mdd": 0.02988056103662684
       }
     },
     "anchor_stats": {
       "seg": [
         0.4578563301387227,
         0.7479907684662811,
-        0.424199196227352
+        0.421864501267771
       ],
-      "sharpe": 0.46502645049975144,
-      "ann": 0.03147655046202247,
-      "vol": 0.06768765610686331,
+      "sharpe": 0.46377257810882744,
+      "ann": 0.03138700136076311,
+      "vol": 0.06767757052120907,
       "mdd": -0.08432948901699377,
-      "calmar": 0.373256743624753,
-      "exposure": 0.314554861858688,
-      "turnover": 0.05796727299739406,
-      "const_sharpe": 0.2163712851428585
+      "calmar": 0.3721948481679774,
+      "exposure": 0.31448506983441776,
+      "turnover": 0.05794738714044813,
+      "const_sharpe": 0.2155737941116361
     },
     "default_stats": {
       "seg": [
         0.840865121996726,
         0.9618855891463661,
-        0.6252978229905047
+        0.6252453951899013
       ],
-      "sharpe": 0.6413786092732093,
-      "ann": 0.035308066310142605,
-      "vol": 0.055050271087388816,
+      "sharpe": 0.6413667488539334,
+      "ann": 0.035301643581803654,
+      "vol": 0.05504127497236896,
       "mdd": -0.07192048276545793,
-      "calmar": 0.4909319981247458,
-      "exposure": 0.18707163892144477,
-      "turnover": 0.04318932678302888,
-      "const_sharpe": 0.29530058587415703
+      "calmar": 0.49084269493750365,
+      "exposure": 0.1870074634020892,
+      "turnover": 0.04317451054742578,
+      "const_sharpe": 0.2945610243118065
     },
     "best_by_code_stats": {
       "stats": {
         "seg": [
-          1.0726395832607813,
-          1.184551629175063,
-          0.7608576412947287
+          1.0155222472573804,
+          1.1326229415557945,
+          0.9004690169765149
         ],
-        "sharpe": 0.7961987546433865,
-        "ann": 0.04556238892719944,
-        "vol": 0.05722489348480155,
-        "mdd": -0.0686418966988237,
-        "calmar": 0.6637693758246664,
-        "exposure": 0.2285889914086945,
-        "turnover": 0.03990796463671492,
-        "const_sharpe": 0.2608326182028978
+        "sharpe": 0.8454195966827157,
+        "ann": 0.04804624669533597,
+        "vol": 0.05683124318842544,
+        "mdd": -0.057484780800034385,
+        "calmar": 0.8358081221961836,
+        "exposure": 0.22571063655383955,
+        "turnover": 0.04763163476311218,
+        "const_sharpe": 0.262029057803658
       },
       "verdict": "路径A通过",
       "d_seg": [
-        0.6147832531220587,
-        0.436560860708782,
-        0.33665844506737663
+        0.5576659171186578,
+        0.38463217308951336,
+        0.47860451570874396
       ],
-      "d_sharpe": 0.3311723041436351,
-      "d_mdd": 0.015687592318170074
+      "d_sharpe": 0.3816470185738883,
+      "d_mdd": 0.02684470821695939
     },
     "bh_stats": {
       "seg": [
         -0.13649361966924475,
         0.3044260102378249,
-        0.08971093537268408
+        0.08819112823227578
       ],
-      "sharpe": 0.1044418768704775,
-      "ann": 0.017056304008856493,
-      "vol": 0.16330905303443263,
+      "sharpe": 0.10359485486397124,
+      "ann": 0.0169153159880866,
+      "vol": 0.16328336006935704,
       "mdd": -0.3327643364665446,
-      "calmar": 0.051256406230213006,
+      "calmar": 0.050832718937677476,
       "exposure": 1.0,
       "turnover": 0.0,
-      "const_sharpe": 0.1044418768704775
+      "const_sharpe": 0.10359485486397124
     }
   },
   "per_code_best": {
     "159218": "MA",
     "159326": "MA",
-    "159566": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
-    "159611": "MA",
-    "159698": "MACD+RSI[min->gate3]",
-    "159732": "MACD",
-    "159819": "MACD+RSI[min->gate3]",
-    "159865": "MACD+RSI[min->gate3]",
-    "159869": "BOLL",
+    "159566": "VOL+MACD[mean->gate3]",
+    "159611": "VOL+MACD[mean->gate3]",
+    "159698": "VOL+MACD[mean->gate3]",
+    "159732": "VOL+MACD[mean->gate3]",
+    "159819": "VOL+MACD[mean->gate3]",
+    "159865": "VOL+MACD[mean->gate3]",
+    "159869": "VOL+MACD[mean->gate3]",
     "159870": "MACD+RSI[min->gate3]",
     "159928": "MA",
     "159992": "BOLL",
     "159996": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
-    "161725": "MA",
+    "161725": "VOL+MACD[mean->gate3]",
     "512000": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
     "512010": "BOLL",
     "512070": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
-    "512200": "MACD+RSI[min->gate3]",
+    "512200": "VOL+MACD[mean->gate3]",
     "512400": "BOLL",
-    "512480": "MACD+RSI[min->gate3]",
+    "512480": "VOL+MACD[mean->gate3]",
     "512660": "BOLL",
-    "512800": "MACD+RSI[min->gate3]",
+    "512800": "VOL+MACD[mean->gate3]",
     "512980": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
-    "515220": "MACD",
-    "515230": "BOLL",
-    "515790": "MACD+RSI[min->gate3]",
+    "515220": "VOL+MACD[mean->gate3]",
+    "515230": "VOL+MACD[mean->gate3]",
+    "515790": "VOL+MACD[mean->gate3]",
     "515880": "MACD+RSI[min->gate3]",
     "516160": "MACD+RSI[min->gate3]",
-    "516780": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
-    "516970": "MACD+RSI[min->gate3]",
-    "562500": "MACD+RSI[min->gate3]"
+    "516780": "VOL+MACD[mean->gate3]",
+    "516970": "VOL+MACD[mean->gate3]",
+    "562500": "VOL+MACD[mean->gate3]"
   },
   "win_count": {
-    "BOLL": 6,
-    "MACD": 2,
-    "MA": 5,
-    "MACD+RSI[min->gate3]": 12,
+    "BOLL": 4,
+    "MACD": 0,
+    "MA": 3,
+    "MACD+RSI[min->gate3]": 3,
     "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 4,
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 2
+    "VOL+MACD[mean->gate3]": 17
   },
   "default_vs_anchor": {
     "beat_anchor": 25,
-    "sharpe_lift_median": 0.21893729011971907,
+    "sharpe_lift_median": 0.2188854556860207,
     "dd_shallower": 29
   },
   "best_vs_default": {
-    "beat_default": 19,
-    "lift_median": 0.05042950080203423
+    "beat_default": 28,
+    "lift_median": 0.23271895200000925
   },
   "per_code": {
     "159218": {
       "best_strategy": "MA",
       "sharpe": {
-        "BOLL": 0.378255,
-        "MACD": 1.155169,
-        "MA": 1.686682,
-        "MACD+RSI[min->gate3]": 0.451263,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.656431,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.606242
+        "BOLL": 0.377753,
+        "MACD": 1.153067,
+        "MA": 1.683213,
+        "MACD+RSI[min->gate3]": 0.450683,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.655457,
+        "VOL+MACD[mean->gate3]": 0.782955
       },
-      "bh_sharpe": -0.300108
+      "bh_sharpe": -0.325851
     },
     "159326": {
       "best_strategy": "MA",
       "sharpe": {
-        "BOLL": 0.810952,
-        "MACD": 1.611827,
-        "MA": 2.122623,
-        "MACD+RSI[min->gate3]": 1.284774,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.713108,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.684833
+        "BOLL": 0.810165,
+        "MACD": 1.609865,
+        "MA": 2.119677,
+        "MACD+RSI[min->gate3]": 1.283453,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.71114,
+        "VOL+MACD[mean->gate3]": 1.246773
       },
-      "bh_sharpe": 0.271469
+      "bh_sharpe": 0.264322
     },
     "159566": {
-      "best_strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.831177,
-        "MACD": 1.544205,
-        "MA": 1.028951,
-        "MACD+RSI[min->gate3]": 1.23437,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.491052,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.597664
+        "BOLL": 0.830546,
+        "MACD": 1.54269,
+        "MA": 1.028033,
+        "MACD+RSI[min->gate3]": 1.233306,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.489675,
+        "VOL+MACD[mean->gate3]": 1.60795
       },
-      "bh_sharpe": 0.068143
+      "bh_sharpe": 0.073793
     },
     "159611": {
-      "best_strategy": "MA",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": -0.512803,
-        "MACD": -0.672038,
-        "MA": 0.141831,
-        "MACD+RSI[min->gate3]": -0.346903,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.70047,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": -0.612561
+        "BOLL": -0.512502,
+        "MACD": -0.6717,
+        "MA": 0.141857,
+        "MACD+RSI[min->gate3]": -0.346615,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.70008,
+        "VOL+MACD[mean->gate3]": 0.813992
       },
-      "bh_sharpe": 0.262172
+      "bh_sharpe": 0.270977
     },
     "159698": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": -0.176422,
-        "MACD": 0.014539,
-        "MA": -0.012849,
-        "MACD+RSI[min->gate3]": 0.283977,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.067476,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.08623
+        "BOLL": -0.17621,
+        "MACD": 0.014621,
+        "MA": -0.012754,
+        "MACD+RSI[min->gate3]": 0.283921,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.067552,
+        "VOL+MACD[mean->gate3]": 0.550702
       },
-      "bh_sharpe": -0.235408
+      "bh_sharpe": -0.231437
     },
     "159732": {
-      "best_strategy": "MACD",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.258132,
-        "MACD": 0.504866,
-        "MA": -0.568362,
-        "MACD+RSI[min->gate3]": 0.447063,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.357222,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.299096
+        "BOLL": 0.258076,
+        "MACD": 0.504694,
+        "MA": -0.568101,
+        "MACD+RSI[min->gate3]": 0.446944,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.357136,
+        "VOL+MACD[mean->gate3]": 0.803674
       },
-      "bh_sharpe": -0.102133
+      "bh_sharpe": -0.111779
     },
     "159819": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.815911,
-        "MACD": 0.612952,
-        "MA": 0.236886,
-        "MACD+RSI[min->gate3]": 0.999408,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.737237,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.821613
+        "BOLL": 0.815629,
+        "MACD": 0.612759,
+        "MA": 0.236846,
+        "MACD+RSI[min->gate3]": 0.999068,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.737007,
+        "VOL+MACD[mean->gate3]": 1.389979
       },
-      "bh_sharpe": 0.213746
+      "bh_sharpe": 0.208977
     },
     "159865": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": -0.233753,
-        "MACD": -0.752818,
-        "MA": -0.969686,
-        "MACD+RSI[min->gate3]": -0.213177,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.605227,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": -0.583978
+        "BOLL": -0.2336,
+        "MACD": -0.752527,
+        "MA": -0.969316,
+        "MACD+RSI[min->gate3]": -0.213006,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.604946,
+        "VOL+MACD[mean->gate3]": 0.381475
       },
-      "bh_sharpe": -0.461702
+      "bh_sharpe": -0.466257
     },
     "159869": {
-      "best_strategy": "BOLL",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.707696,
-        "MACD": 0.406519,
-        "MA": 0.483182,
-        "MACD+RSI[min->gate3]": 0.652863,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.522637,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.579863
+        "BOLL": 0.707441,
+        "MACD": 0.406395,
+        "MA": 0.483025,
+        "MACD+RSI[min->gate3]": 0.652658,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.522481,
+        "VOL+MACD[mean->gate3]": 1.05932
       },
-      "bh_sharpe": -0.052816
+      "bh_sharpe": -0.055978
     },
     "159870": {
       "best_strategy": "MACD+RSI[min->gate3]",
       "sharpe": {
-        "BOLL": -0.265124,
-        "MACD": -0.062502,
-        "MA": 0.421224,
-        "MACD+RSI[min->gate3]": 0.639884,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.262179,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.29045
+        "BOLL": -0.264969,
+        "MACD": -0.062421,
+        "MA": 0.421132,
+        "MACD+RSI[min->gate3]": 0.639715,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.262155,
+        "VOL+MACD[mean->gate3]": 0.465814
       },
-      "bh_sharpe": -0.3493
+      "bh_sharpe": -0.330381
     },
     "159928": {
       "best_strategy": "MA",
@@ -429,43 +429,43 @@
         "MA": 0.900064,
         "MACD+RSI[min->gate3]": 0.667345,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.76425,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.739907
+        "VOL+MACD[mean->gate3]": 0.306458
       },
       "bh_sharpe": 0.285176
     },
     "159992": {
       "best_strategy": "BOLL",
       "sharpe": {
-        "BOLL": -0.03838,
-        "MACD": -0.635194,
-        "MA": -0.418668,
-        "MACD+RSI[min->gate3]": -0.515838,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.461787,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": -0.440121
+        "BOLL": -0.038321,
+        "MACD": -0.634981,
+        "MA": -0.418486,
+        "MACD+RSI[min->gate3]": -0.515622,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.461595,
+        "VOL+MACD[mean->gate3]": -0.211217
       },
-      "bh_sharpe": -0.362346
+      "bh_sharpe": -0.36
     },
     "159996": {
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "sharpe": {
-        "BOLL": 0.431462,
-        "MACD": 0.795612,
-        "MA": 0.660835,
-        "MACD+RSI[min->gate3]": 1.079648,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.102355,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.033406
+        "BOLL": 0.431389,
+        "MACD": 0.795393,
+        "MA": 0.660666,
+        "MACD+RSI[min->gate3]": 1.079348,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.102039,
+        "VOL+MACD[mean->gate3]": 0.897388
       },
-      "bh_sharpe": 0.28418
+      "bh_sharpe": 0.271816
     },
     "161725": {
-      "best_strategy": "MA",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": -0.035166,
         "MACD": 0.177224,
         "MA": 0.237897,
         "MACD+RSI[min->gate3]": 0.086461,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.062835,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.118428
+        "VOL+MACD[mean->gate3]": 0.654174
       },
       "bh_sharpe": -0.537647
     },
@@ -477,7 +477,7 @@
         "MA": -0.108716,
         "MACD+RSI[min->gate3]": 0.319006,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.376228,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.33654
+        "VOL+MACD[mean->gate3]": 0.282792
       },
       "bh_sharpe": -0.029899
     },
@@ -489,7 +489,7 @@
         "MA": 0.125383,
         "MACD+RSI[min->gate3]": 0.342899,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.311525,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.319179
+        "VOL+MACD[mean->gate3]": 0.255914
       },
       "bh_sharpe": 0.059234
     },
@@ -501,19 +501,19 @@
         "MA": -0.061962,
         "MACD+RSI[min->gate3]": 0.215542,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.256648,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.241988
+        "VOL+MACD[mean->gate3]": 0.086414
       },
       "bh_sharpe": -0.064314
     },
     "512200": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": 0.037439,
         "MACD": 0.059965,
         "MA": -0.585729,
         "MACD+RSI[min->gate3]": 0.301899,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.184131,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.193375
+        "VOL+MACD[mean->gate3]": 0.578614
       },
       "bh_sharpe": -0.454185
     },
@@ -525,93 +525,93 @@
         "MA": 0.463836,
         "MACD+RSI[min->gate3]": 0.433156,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.403587,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.39523
+        "VOL+MACD[mean->gate3]": 0.388176
       },
       "bh_sharpe": 0.170753
     },
     "512480": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": 0.673562,
         "MACD": 0.956943,
         "MA": 0.559918,
         "MACD+RSI[min->gate3]": 1.057771,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.988836,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.976579
+        "VOL+MACD[mean->gate3]": 1.258959
       },
       "bh_sharpe": 0.394618
     },
     "512660": {
       "best_strategy": "BOLL",
       "sharpe": {
-        "BOLL": 0.406168,
-        "MACD": 0.211025,
-        "MA": 0.395126,
-        "MACD+RSI[min->gate3]": 0.270961,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.205504,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.198748
+        "BOLL": 0.406109,
+        "MACD": 0.211007,
+        "MA": 0.395071,
+        "MACD+RSI[min->gate3]": 0.270939,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.205493,
+        "VOL+MACD[mean->gate3]": 0.34495
       },
-      "bh_sharpe": -0.013598
+      "bh_sharpe": -0.015755
     },
     "512800": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": 0.020174,
         "MACD": 0.247951,
         "MA": 0.108524,
         "MACD+RSI[min->gate3]": 0.527657,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.31889,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.302187
+        "VOL+MACD[mean->gate3]": 0.551233
       },
       "bh_sharpe": 0.487326
     },
     "512980": {
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "sharpe": {
-        "BOLL": 0.246365,
-        "MACD": 0.834991,
-        "MA": 0.105003,
-        "MACD+RSI[min->gate3]": 1.053928,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.072335,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.054595
+        "BOLL": 0.246336,
+        "MACD": 0.834795,
+        "MA": 0.105014,
+        "MACD+RSI[min->gate3]": 1.053681,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.072079,
+        "VOL+MACD[mean->gate3]": 0.907211
       },
-      "bh_sharpe": -0.122235
+      "bh_sharpe": -0.1228
     },
     "515220": {
-      "best_strategy": "MACD",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": -0.202642,
         "MACD": 0.342031,
         "MA": 0.280768,
         "MACD+RSI[min->gate3]": 0.184903,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.229952,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.185576
+        "VOL+MACD[mean->gate3]": 0.617081
       },
       "bh_sharpe": 0.738769
     },
     "515230": {
-      "best_strategy": "BOLL",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.457597,
-        "MACD": 0.038248,
-        "MA": -0.122339,
-        "MACD+RSI[min->gate3]": 0.185953,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.13732,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.27893
+        "BOLL": 0.457463,
+        "MACD": 0.036521,
+        "MA": -0.124599,
+        "MACD+RSI[min->gate3]": 0.185939,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.136016,
+        "VOL+MACD[mean->gate3]": 0.750177
       },
-      "bh_sharpe": -0.271617
+      "bh_sharpe": -0.272384
     },
     "515790": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.722802,
-        "MACD": 0.488503,
-        "MA": 0.361527,
-        "MACD+RSI[min->gate3]": 0.857776,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.583966,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.632459
+        "BOLL": 0.722555,
+        "MACD": 0.488355,
+        "MA": 0.361444,
+        "MACD+RSI[min->gate3]": 0.857491,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.583794,
+        "VOL+MACD[mean->gate3]": 0.943823
       },
-      "bh_sharpe": -0.322471
+      "bh_sharpe": -0.324202
     },
     "515880": {
       "best_strategy": "MACD+RSI[min->gate3]",
@@ -621,7 +621,7 @@
         "MA": 0.676878,
         "MACD+RSI[min->gate3]": 1.079439,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.003942,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.966548
+        "VOL+MACD[mean->gate3]": 1.048669
       },
       "bh_sharpe": 0.385627
     },
@@ -633,51 +633,65 @@
         "MA": 0.523286,
         "MACD+RSI[min->gate3]": 1.142653,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.060683,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.035256
+        "VOL+MACD[mean->gate3]": 1.132064
       },
       "bh_sharpe": -0.315316
     },
     "516780": {
-      "best_strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
         "BOLL": 0.654082,
         "MACD": 0.625153,
         "MA": 0.763769,
         "MACD+RSI[min->gate3]": 0.823553,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.929518,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.931076
+        "VOL+MACD[mean->gate3]": 0.995806
       },
       "bh_sharpe": 0.242654
     },
     "516970": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": -0.307706,
-        "MACD": -0.805771,
-        "MA": -0.374711,
-        "MACD+RSI[min->gate3]": -0.216531,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.403026,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": -0.328627
+        "BOLL": -0.30752,
+        "MACD": -0.805445,
+        "MA": -0.374493,
+        "MACD+RSI[min->gate3]": -0.21636,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": -0.402799,
+        "VOL+MACD[mean->gate3]": 0.351493
       },
-      "bh_sharpe": -0.217142
+      "bh_sharpe": -0.202343
     },
     "562500": {
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "sharpe": {
-        "BOLL": 0.566368,
-        "MACD": 0.772757,
-        "MA": -0.197395,
-        "MACD+RSI[min->gate3]": 1.349527,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.162232,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 1.151297
+        "BOLL": 0.566161,
+        "MACD": 0.720867,
+        "MA": -0.197246,
+        "MACD+RSI[min->gate3]": 1.34891,
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 1.123042,
+        "VOL+MACD[mean->gate3]": 1.504337
       },
-      "bh_sharpe": 0.137682
+      "bh_sharpe": 0.113171
     }
   },
   "ops_summary": {
-    "asof": "2026-12-29",
+    "asof": "2026-12-30",
     "n_codes": 31,
-    "stale_codes": [],
+    "stale_codes": [
+      "159928",
+      "161725",
+      "512000",
+      "512010",
+      "512070",
+      "512200",
+      "512400",
+      "512480",
+      "512800",
+      "515220",
+      "515880",
+      "516160",
+      "516780"
+    ],
     "default": {
       "target_exposure_mean": 0.0,
       "exec_exposure_mean": 0.0,
@@ -688,12 +702,12 @@
       "locked_codes": []
     },
     "best": {
-      "target_exposure_mean": 0.06451612903225806,
-      "exec_exposure_mean": 0.06451612903225806,
+      "target_exposure_mean": 0.0,
+      "exec_exposure_mean": 0.0,
       "n_buy": 0,
       "n_sell": 0,
-      "n_hold": 2,
-      "n_empty": 29,
+      "n_hold": 0,
+      "n_empty": 31,
       "locked_codes": []
     }
   },

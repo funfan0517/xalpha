@@ -4,12 +4,12 @@
 基于第 4 步筛选后选出的 6 个策略，研究每日执行口径（默认执行策略 / 逐标的最优执行策略）与每日操作。
 
 6 个策略（从 `../04_causal_verify/_causal_verify.json` 的 single_top3 / combo_top3 动态读取，
-表现见 `../04_causal_verify/_causal_verify.md` §7）：
+表现见 `../04_causal_verify/_causal_verify.md` §5）：
   单指标前三：04 步相对 BH 闸1 通过后按全样本夏普排序
-  组合前三  ：04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 降序
+  组合前三  ：04 步三闸 + 留出验收通过的核心机制，按「核心三证通过数 → 训练段 ΔSharpe」降序
 
 执行口径：
-  - v23 默认执行策略 = 04 步组合前三第 1 名（通过三闸 + 留出验收，并经五道防线复核）；
+  - v23 默认执行策略 = 04 步组合前三第 1 名（通过三闸 + 留出验收，并经核心三证复核）；
   - 逐标的最优执行策略 = 每只标的在 6 个策略中全样本夏普最高者（含严重选择偏差，仅作上界参照）；
   - 两个执行策略都按 01 冻结口径回测：7 自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其余免费」、
     T 日收盘信号 T+1 日收盘成交、空仓货基 1.40% 年化、WARMUP=60、全池等权日再平衡；
@@ -72,8 +72,8 @@ for _i, _lab in enumerate(SINGLES, 1):
 for _i, _lab in enumerate(COMBOS, 1):
     ROLE[_lab] = f"组合·{_i}" + ("（默认执行）" if _i == 1 else "")
     STRATEGY_NOTE[_lab] = (
-        "04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 入选组合前三"
-        f"（第 {_i} 名；五道防线复核见 `../04_causal_verify/_causal_verify.md`）"
+        "04 步三闸 + 留出验收通过的核心机制，按核心三证通过数 → 训练段 ΔSharpe 入选组合前三"
+        f"（第 {_i} 名；复核见 `../04_causal_verify/_causal_verify.md`）"
     )
 
 
@@ -502,13 +502,15 @@ def main():
         ),
         "",
         f"- **v23 默认执行策略** = `{DEFAULT_STRATEGY}`（组合·1）：04 步在多样性候选池内"
-        "按 §8 三闸 + §9 留出验收筛出核心机制、做五道防线复核后，按训练段 ΔSharpe 排序取第 1"
+        "按 §8 三闸 + §9 留出验收筛出核心机制、做核心三证复核后，"
+        "按「核心三证通过数 → 训练段 ΔSharpe」排序取第 1"
         f"（全样本夏普 {port[DEFAULT_STRATEGY]['stats']['sharpe']:+.3f}、"
         f"§11 {port[DEFAULT_STRATEGY]['verdict']}；"
-        f"`{COMBOS[1]}` 全样本夏普 {port[COMBOS[1]]['stats']['sharpe']:+.3f}）。",
+        f"`{COMBOS[1] if len(COMBOS) > 1 else '—'}` 全样本夏普 "
+        f"{port[COMBOS[1]]['stats']['sharpe']:+.3f}）。",
         "- **逐标的最优执行策略** = 每只标的在以上 6 个策略中全样本夏普最高者；"
         "按全样本逐标选优，含严重选择偏差，仅作上界参照，见 §2。",
-        "- 策略池与表现详见 `../04_causal_verify/_causal_verify.md` §7；03 步只出多样性候选池，不再定前三。",
+        "- 策略池与表现详见 `../04_causal_verify/_causal_verify.md` §5；03 步只出多样性候选池，不再定前三。",
         "",
         "## 1. 组合回测（全池等权日再平衡，7 日锁仓口径）",
         "",
@@ -602,7 +604,7 @@ def main():
         f"- 逐标最优执行策略中 `{max(STRATS, key=lambda x: (win_count[x], -STRATS.index(x)))}` "
         f"胜出最多（{max(win_count.values())} 只）；逐标最优拼接组合"
         f"（夏普 {best_s['sharpe']:+.3f}）含全样本选择偏差，只作上界参照。",
-        "- 策略池来自 04 步先筛后选 + 五道防线复核；按 AGENTS.md §9 / §11，"
+        "- 策略池来自 04 步先筛后选 + 核心三证复核；按 AGENTS.md §9 / §11，"
         "本研究不进每日操作报告 / 调度，不改生产参数。",
         "",
         "> 研究产物，模拟结果，非投资建议。",
@@ -766,8 +768,8 @@ def main():
             f"`{lab}` {win_count[lab]} 只"
             for lab in sorted(STRATS, key=lambda x: (-win_count[x], STRATS.index(x)))
         )
-        + f"）；默认执行策略 `{DEFAULT_STRATEGY}` "
-        "按 03 步训练段排序第 1 选定，不按全样本夏普改选。",
+        +         f"）；默认执行策略 `{DEFAULT_STRATEGY}` "
+        "由 04 步按「核心三证通过数 → 训练段 ΔSharpe」排序取组合第 1 选定，不按全样本夏普改选。",
         "- 行情陈旧标的按各自末根有效交易日计算并标 ⚠，不代表当日真实成交价；"
         "7 日锁仓下，卖出只能卖已满 7 个自然日的份额，未满期部分顺延。",
         "- 研究产物，未注册 `pipeline/strategies.json`，不进每日操作报告 / 调度（AGENTS.md §9 / §11）。",

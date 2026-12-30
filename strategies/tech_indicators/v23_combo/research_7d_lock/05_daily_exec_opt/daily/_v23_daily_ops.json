@@ -1,5 +1,5 @@
 {
-  "asof": "2026-12-29",
+  "asof": "2026-12-30",
   "default_strategy": "MACD+RSI[min->gate3]",
   "anchor": "MACD",
   "strategies": [
@@ -8,7 +8,7 @@
     "MA",
     "MACD+RSI[min->gate3]",
     "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80"
+    "VOL+MACD[mean->gate3]"
   ],
   "roles": {
     "BOLL": "单因子·1",
@@ -16,16 +16,30 @@
     "MA": "单因子·3",
     "MACD+RSI[min->gate3]": "组合·1（默认执行）",
     "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": "组合·2",
-    "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": "组合·3"
+    "VOL+MACD[mean->gate3]": "组合·3"
   },
   "threshold": 0.01,
   "lock_days": 7,
   "redeem_fee": 0.015,
   "caliber": "7日FIFO锁仓 + 7日内卖出1.5%/其余免费 + 空仓货基1.40% + 无双边费用",
   "summary": {
-    "asof": "2026-12-29",
+    "asof": "2026-12-30",
     "n_codes": 31,
-    "stale_codes": [],
+    "stale_codes": [
+      "159928",
+      "161725",
+      "512000",
+      "512010",
+      "512070",
+      "512200",
+      "512400",
+      "512480",
+      "512800",
+      "515220",
+      "515880",
+      "516160",
+      "516780"
+    ],
     "default": {
       "target_exposure_mean": 0.0,
       "exec_exposure_mean": 0.0,
@@ -36,12 +50,12 @@
       "locked_codes": []
     },
     "best": {
-      "target_exposure_mean": 0.06451612903225806,
-      "exec_exposure_mean": 0.06451612903225806,
+      "target_exposure_mean": 0.0,
+      "exec_exposure_mean": 0.0,
       "n_buy": 0,
       "n_sell": 0,
-      "n_hold": 2,
-      "n_empty": 29,
+      "n_hold": 0,
+      "n_empty": 31,
       "locked_codes": []
     }
   },
@@ -51,47 +65,47 @@
       "seg": [
         0.840865121996726,
         0.9618855891463661,
-        0.6252978229905047
+        0.6252453951899013
       ],
-      "sharpe": 0.6413786092732093,
-      "ann": 0.035308066310142605,
-      "vol": 0.055050271087388816,
+      "sharpe": 0.6413667488539334,
+      "ann": 0.035301643581803654,
+      "vol": 0.05504127497236896,
       "mdd": -0.07192048276545793,
-      "calmar": 0.4909319981247458,
-      "exposure": 0.18707163892144477,
-      "turnover": 0.04318932678302888,
-      "const_sharpe": 0.29530058587415703,
+      "calmar": 0.49084269493750365,
+      "exposure": 0.1870074634020892,
+      "turnover": 0.04317451054742578,
+      "const_sharpe": 0.2945610243118065,
       "verdict": "路径A通过",
-      "d_sharpe": 0.1763521587734579,
+      "d_sharpe": 0.17759417074510597,
       "d_mdd": 0.012409006251535848,
       "d_seg": [
         0.38300879185800335,
         0.21389482068008503,
-        0.2010986267631527
+        0.20338089392213032
       ]
     },
     "best_by_code": {
       "label": "逐标的最优执行策略（拼接）",
       "seg": [
-        1.0726395832607813,
-        1.184551629175063,
-        0.7608576412947287
+        1.0155222472573804,
+        1.1326229415557945,
+        0.9004690169765149
       ],
-      "sharpe": 0.7961987546433865,
-      "ann": 0.04556238892719944,
-      "vol": 0.05722489348480155,
-      "mdd": -0.0686418966988237,
-      "calmar": 0.6637693758246664,
-      "exposure": 0.2285889914086945,
-      "turnover": 0.03990796463671492,
-      "const_sharpe": 0.2608326182028978,
+      "sharpe": 0.8454195966827157,
+      "ann": 0.04804624669533597,
+      "vol": 0.05683124318842544,
+      "mdd": -0.057484780800034385,
+      "calmar": 0.8358081221961836,
+      "exposure": 0.22571063655383955,
+      "turnover": 0.04763163476311218,
+      "const_sharpe": 0.262029057803658,
       "verdict": "路径A通过",
-      "d_sharpe": 0.3311723041436351,
-      "d_mdd": 0.015687592318170074,
+      "d_sharpe": 0.3816470185738883,
+      "d_mdd": 0.02684470821695939,
       "d_seg": [
-        0.6147832531220587,
-        0.436560860708782,
-        0.33665844506737663
+        0.5576659171186578,
+        0.38463217308951336,
+        0.47860451570874396
       ]
     },
     "anchor": {
@@ -99,32 +113,32 @@
       "seg": [
         0.4578563301387227,
         0.7479907684662811,
-        0.424199196227352
+        0.421864501267771
       ],
-      "sharpe": 0.46502645049975144,
-      "ann": 0.03147655046202247,
-      "vol": 0.06768765610686331,
+      "sharpe": 0.46377257810882744,
+      "ann": 0.03138700136076311,
+      "vol": 0.06767757052120907,
       "mdd": -0.08432948901699377,
-      "calmar": 0.373256743624753,
-      "exposure": 0.314554861858688,
-      "turnover": 0.05796727299739406,
-      "const_sharpe": 0.2163712851428585
+      "calmar": 0.3721948481679774,
+      "exposure": 0.31448506983441776,
+      "turnover": 0.05794738714044813,
+      "const_sharpe": 0.2155737941116361
     },
     "bh": {
       "label": "买入持有",
       "seg": [
         -0.13649361966924475,
         0.3044260102378249,
-        0.08971093537268408
+        0.08819112823227578
       ],
-      "sharpe": 0.1044418768704775,
-      "ann": 0.017056304008856493,
-      "vol": 0.16330905303443263,
+      "sharpe": 0.10359485486397124,
+      "ann": 0.0169153159880866,
+      "vol": 0.16328336006935704,
       "mdd": -0.3327643364665446,
-      "calmar": 0.051256406230213006,
+      "calmar": 0.050832718937677476,
       "exposure": 1.0,
       "turnover": 0.0,
-      "const_sharpe": 0.1044418768704775
+      "const_sharpe": 0.10359485486397124
     }
   },
   "ops_default": {
@@ -168,10 +182,7 @@
   "ops_best": {
     "买入": [],
     "卖出": [],
-    "持有": [
-      "161725",
-      "515220"
-    ],
+    "持有": [],
     "空仓": [
       "159218",
       "159326",
@@ -186,6 +197,7 @@
       "159928",
       "159992",
       "159996",
+      "161725",
       "512000",
       "512010",
       "512070",
@@ -195,6 +207,7 @@
       "512660",
       "512800",
       "512980",
+      "515220",
       "515230",
       "515790",
       "515880",
@@ -208,7 +221,7 @@
     {
       "code": "159218",
       "name": "卫星ETF招商",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "MA",
       "signals": {
@@ -217,7 +230,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -241,7 +254,7 @@
     {
       "code": "159326",
       "name": "电网设备ETF华夏",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "MA",
       "signals": {
@@ -250,7 +263,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -274,16 +287,16 @@
     {
       "code": "159566",
       "name": "储能电池ETF易方达",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -295,7 +308,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -307,16 +320,16 @@
     {
       "code": "159611",
       "name": "电力ETF广发",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MA",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -328,7 +341,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MA",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -340,16 +353,16 @@
     {
       "code": "159698",
       "name": "粮食ETF鹏华",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -361,7 +374,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -373,16 +386,16 @@
     {
       "code": "159732",
       "name": "消费电子ETF华夏",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -394,7 +407,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -406,16 +419,16 @@
     {
       "code": "159819",
       "name": "人工智能ETF易方达",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -427,7 +440,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -439,16 +452,16 @@
     {
       "code": "159865",
       "name": "养殖ETF国泰",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -460,7 +473,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -472,16 +485,16 @@
     {
       "code": "159869",
       "name": "游戏ETF华夏",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "BOLL",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -493,7 +506,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "BOLL",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -505,7 +518,7 @@
     {
       "code": "159870",
       "name": "化工ETF鹏华",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "MACD+RSI[min->gate3]",
       "signals": {
@@ -514,7 +527,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -539,7 +552,7 @@
       "code": "159928",
       "name": "消费ETF汇添富",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "MA",
       "signals": {
         "BOLL": 0.0,
@@ -547,7 +560,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -571,7 +584,7 @@
     {
       "code": "159992",
       "name": "创新药ETF银华",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "BOLL",
       "signals": {
@@ -580,7 +593,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -604,7 +617,7 @@
     {
       "code": "159996",
       "name": "家电ETF国泰",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "signals": {
@@ -613,7 +626,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -638,15 +651,15 @@
       "code": "161725",
       "name": "白酒基金LOF",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "MA",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 1.0,
         "MACD": 0.0,
         "MA": 1.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -658,11 +671,11 @@
         "locked": false
       },
       "best": {
-        "strategy": "MA",
-        "signal": 1.0,
-        "exec": 1.0,
-        "prev_exec": 1.0,
-        "action": "持有",
+        "strategy": "VOL+MACD[mean->gate3]",
+        "signal": 0.0,
+        "exec": 0.0,
+        "prev_exec": 0.0,
+        "action": "空仓",
         "lock_gap": 0.0,
         "locked": false
       }
@@ -671,7 +684,7 @@
       "code": "512000",
       "name": "券商ETF华宝",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "signals": {
         "BOLL": 0.0,
@@ -679,7 +692,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -704,7 +717,7 @@
       "code": "512010",
       "name": "医药ETF易方达",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "BOLL",
       "signals": {
         "BOLL": 0.0,
@@ -712,7 +725,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -737,7 +750,7 @@
       "code": "512070",
       "name": "证券保险ETF易方达",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "signals": {
         "BOLL": 0.0,
@@ -745,7 +758,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -770,15 +783,15 @@
       "code": "512200",
       "name": "房地产ETF南方",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -790,7 +803,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -803,7 +816,7 @@
       "code": "512400",
       "name": "有色金属ETF南方",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "BOLL",
       "signals": {
         "BOLL": 0.0,
@@ -811,7 +824,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -836,15 +849,15 @@
       "code": "512480",
       "name": "半导体ETF国联安",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -856,7 +869,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -868,7 +881,7 @@
     {
       "code": "512660",
       "name": "军工ETF国泰",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "BOLL",
       "signals": {
@@ -877,7 +890,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -902,15 +915,15 @@
       "code": "512800",
       "name": "银行ETF华宝",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 1.0,
         "MA": 1.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.6,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.6
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -922,7 +935,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -934,7 +947,7 @@
     {
       "code": "512980",
       "name": "传媒ETF广发",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
       "best_strategy": "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
       "signals": {
@@ -943,7 +956,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -968,15 +981,15 @@
       "code": "515220",
       "name": "煤炭ETF国泰",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "MACD",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 1.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -988,11 +1001,11 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD",
-        "signal": 1.0,
-        "exec": 1.0,
-        "prev_exec": 1.0,
-        "action": "持有",
+        "strategy": "VOL+MACD[mean->gate3]",
+        "signal": 0.0,
+        "exec": 0.0,
+        "prev_exec": 0.0,
+        "action": "空仓",
         "lock_gap": 0.0,
         "locked": false
       }
@@ -1000,16 +1013,16 @@
     {
       "code": "515230",
       "name": "软件ETF国泰",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "BOLL",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 1.0,
         "MA": 1.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.6,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.6
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1021,7 +1034,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "BOLL",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -1033,16 +1046,16 @@
     {
       "code": "515790",
       "name": "光伏ETF华泰柏瑞",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1054,7 +1067,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -1067,7 +1080,7 @@
       "code": "515880",
       "name": "通信ETF国泰",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "MACD+RSI[min->gate3]",
       "signals": {
         "BOLL": 0.0,
@@ -1075,7 +1088,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1100,7 +1113,7 @@
       "code": "516160",
       "name": "新能源ETF南方",
       "data_date": "2026-12-29",
-      "stale": false,
+      "stale": true,
       "best_strategy": "MACD+RSI[min->gate3]",
       "signals": {
         "BOLL": 0.0,
@@ -1108,7 +1121,7 @@
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1133,15 +1146,15 @@
       "code": "516780",
       "name": "稀土ETF华泰柏瑞",
       "data_date": "2026-12-29",
-      "stale": false,
-      "best_strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "stale": true,
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1153,7 +1166,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -1165,16 +1178,16 @@
     {
       "code": "516970",
       "name": "基建ETF广发",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
         "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
         "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.0
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1186,7 +1199,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,
@@ -1198,16 +1211,16 @@
     {
       "code": "562500",
       "name": "机器人ETF华夏",
-      "data_date": "2026-12-29",
+      "data_date": "2026-12-30",
       "stale": false,
-      "best_strategy": "MACD+RSI[min->gate3]",
+      "best_strategy": "VOL+MACD[mean->gate3]",
       "signals": {
         "BOLL": 0.0,
-        "MACD": 1.0,
+        "MACD": 0.0,
         "MA": 0.0,
         "MACD+RSI[min->gate3]": 0.0,
-        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.6,
-        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80": 0.6
+        "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80": 0.0,
+        "VOL+MACD[mean->gate3]": 0.0
       },
       "default": {
         "strategy": "MACD+RSI[min->gate3]",
@@ -1219,7 +1232,7 @@
         "locked": false
       },
       "best": {
-        "strategy": "MACD+RSI[min->gate3]",
+        "strategy": "VOL+MACD[mean->gate3]",
         "signal": 0.0,
         "exec": 0.0,
         "prev_exec": 0.0,

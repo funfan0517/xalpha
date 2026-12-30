@@ -186,6 +186,27 @@ def lock_matrix(w, idx, min_hold=MIN_HOLD_DAYS, fee=REDEEM_FEE_7D, ret_cost=Fals
     return (out, pen) if ret_cost else out
 
 
+def slice_panel(panel, a, b):
+    """取面板行区间 [a,b) 的浅拷贝视图（用于 70/30 前推样本外验证）。
+
+    与上游 `_combo_common.slice_panel` 的区别：`sig` 保留**全历史**信号矩阵，
+    使子窗口评估在 `_locked_decision` 中走「全历史先锁仓再切片」分支
+    （若把 sig 也切片，长度等于窗口 D 时会误走窗口内锁仓，导致子窗口起点
+    把持有不满 7 天的批次误当成可自由卖出）。
+    """
+    out = dict(panel)
+    for k in ("ret", "close", "active", "prev_active", "bh_ret"):
+        out[k] = panel[k][a:b].copy()
+    out["prev_active"][0] = False
+    out["sig"] = panel["sig"]                 # 保留全历史信号，勿切片
+    out["idx"] = panel["idx"][a:b]
+    out["dates"] = panel["dates"][a:b]
+    out["D"] = b - a
+    out["W"] = 0
+    out["a"] = a
+    return out
+
+
 def unlocked_penalty(w, idx, min_hold=MIN_HOLD_DAYS, fee=REDEEM_FEE_7D):
     """对照口径：不锁仓、照卖但按 FIFO 持有期收费（与 `_exec_gate.penalty` 等价）。"""
     s = np.clip(np.nan_to_num(np.asarray(w, dtype=float), nan=0.0), 0.0, 1.0)

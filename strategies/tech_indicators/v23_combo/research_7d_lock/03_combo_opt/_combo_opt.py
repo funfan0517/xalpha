@@ -22,10 +22,10 @@
 多样性候选池（2026-12-30 用户口径）：
   03 步不再直接选前三，单指标全选（6 个），组合策略在每个非对照机制族内先筛
   §8 三闸 + §9 留出验收通过（accepted），再按训练段 ΔSharpe 取族内通过者前 1/3；
-  单指标前三与组合策略前三由第 4 步进一步筛选与五道防线复核后再选。
+  单指标前三与组合策略前三由第 4 步进一步筛选与核心三证 + §11 全样本对账 + PBO 复核后再选。
   务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选
   （留出信息已进入候选池筛选，不再视为独立留出验收）。
-  前 70% 训练段排序不变（先过滤平均暴露 ≥ EXPO_FLOOR，按训练段 ΔSharpe 降序；
+  前 70% 训练段排序不变（先过滤平均暴露 ≥ AGENTS.md §11 的 13%，按训练段 ΔSharpe 降序；
   跨层集成族组件沿用首轮 ENS_EXPO_FLOOR=20% 冻结网格），
   候选须通过全样本三闸（闸1 有效性路径 A/B + 闸2 三段名次一致性 + 闸3 年均调仓 <50 次/年）
   且后 30% OOS 留出验收通过（accepted）；其余步骤 01/02/05/06 同步 AGENTS.md §11（2026-12-30 对齐 doc §8 闸1）。
@@ -66,7 +66,7 @@ GATE_MODES = ("gate2", "gate3")
 XS_KS = (5, 10, 15)
 LAMBDAS = (0.20, 0.35, 0.50, 0.65, 0.80)
 MOM_WIN = 20
-# 03 步准入（§8 三闸 + §9 留出）暴露下限：§6 常规 10%，弱势（选择段 BH 夏普 ≤0.05）5%
+# 03 步准入（§8 三闸 + §9 留出）暴露下限：统一采用 AGENTS.md §11 的 13%（与 01/02/05/06 一致；本池未触发弱势豁免）
 EXPO_FLOOR = TG.EXPO_NORMAL
 # 跨层集成族组件预筛：沿用首轮冻结的 20% 搜索网格，不受 §11 暴露下限 13% 改动影响
 ENS_EXPO_FLOOR = 0.20
@@ -208,11 +208,16 @@ def _win_metrics(s, anchor_w, is_anchor=False, holdout=False):
 
 
 def _accepted(full_g, oos, is_anchor=False):
-    """doc §8 三闸（闸2 名次在全部候选生成后回写）+ §9 留出验收全过。"""
+    """doc §8 三闸（闸1 有效性 + 闸2 一致性 + 闸3 调仓）+ §9 留出验收全过。
+
+    闸2 在全部候选生成后回写，因此调用方须传入已包含 gate2 字段的完整配置 dict；
+    对照组（single/sleeve/blend）不参与三闸准入，一律返回 False。
+    """
     return bool(
         not is_anchor
-        and full_g["gate1"]
-        and full_g["gate3"]
+        and full_g.get("gate1")
+        and full_g.get("gate2")
+        and full_g.get("gate3")
         and oos is not None
         and oos.get("pass")
     )
@@ -275,7 +280,15 @@ def evaluate(
 
 
 def build_from_label(
-    label, panel, mom_win=None, xs_k=None, lam=None, gate_mode=None, agg_mode=None
+    label,
+    panel,
+    mom_win=None,
+    xs_k=None,
+    lam=None,
+    gate_mode=None,
+    agg_mode=None,
+    hyst=None,
+    vote=None,
 ):
     """按配置标签重建目标仓位矩阵 (D,C)（支持邻域参数替换）；04/05/06 步共用。"""
     global MOM_WIN
@@ -286,9 +299,23 @@ def build_from_label(
         lam_s = right.rsplit("@", 1)[1]
         l_use = float(lam_s) if lam is None else lam
         return (1.0 - l_use) * build_from_label(
-            left, panel, mom_win, xs_k, None, gate_mode, agg_mode
+            left,
+            panel,
+            mom_win=mom_win,
+            xs_k=xs_k,
+            gate_mode=gate_mode,
+            agg_mode=agg_mode,
+            hyst=hyst,
+            vote=vote,
         ) + l_use * build_from_label(
-            right, panel, mom_win, xs_k, None, gate_mode, agg_mode
+            right,
+            panel,
+            mom_win=mom_win,
+            xs_k=xs_k,
+            gate_mode=gate_mode,
+            agg_mode=agg_mode,
+            hyst=hyst,
+            vote=vote,
         )
     if "->xs" in label:
         head, k_s = label.rsplit("->xs", 1)
@@ -310,12 +337,17 @@ def build_from_label(
         sub = label.split("[")[0].split("+")
         ps = label.split("[vote:")[1].split("]")[0].split("/")
         if len(ps) == 1:  # 仓位聚合 vote_k（>=k 票即满仓）
-            return agg_signal(panel["sig"], sub, "vote", int(ps[0]))
-        return vote_signal(panel["sig"], sub, int(ps[0]), int(ps[1]))
+            p = int(ps[0]) if vote is None else int(vote)
+            return agg_signal(panel["sig"], sub, "vote", p)
+        kb, ks = (int(ps[0]), int(ps[1]))
+        if vote is not None:
+            kb, ks = int(vote[0]), int(vote[1])
+        return vote_signal(panel["sig"], sub, kb, ks)
     if "[hyst:" in label:
         sub = label.split("[")[0].split("+")
         ps = label.split("[hyst:")[1].split("]")[0].split("/")
-        return agg_signal(panel["sig"], sub, "hyst", (float(ps[0]), float(ps[1])))
+        hp = tuple(hyst) if hyst is not None else (float(ps[0]), float(ps[1]))
+        return agg_signal(panel["sig"], sub, "hyst", hp)
     if "[mean->gate" in label or "[min->gate" in label:
         head, mode = label.split("->")
         sub = head.split("[")[0].split("+")
@@ -377,9 +409,7 @@ def main():
     sleeve_row["oos"] = _win_metrics(
         sleeve_returns(oos_panel, C.KEYS), anchor_oos
     )
-    sleeve_row["accepted"] = _accepted(
-        sleeve_row["verdict"], sleeve_row["exposure"], sleeve_row["oos"]
-    )
+    sleeve_row["accepted"] = False  # 对照组不参与三闸准入
     top3 = sorted(
         C.KEYS, key=lambda k: singles[k]["train"]["d_sharpe"], reverse=True
     )[:3]
@@ -401,9 +431,7 @@ def main():
     sleeve_top3_row["oos"] = _win_metrics(
         sleeve_returns(oos_panel, top3), anchor_oos
     )
-    sleeve_top3_row["accepted"] = _accepted(
-        sleeve_top3_row["verdict"], sleeve_top3_row["exposure"], sleeve_top3_row["oos"]
-    )
+    sleeve_top3_row["accepted"] = False  # 对照组不参与三闸准入
 
     cands = []
     for k in C.KEYS:
@@ -676,7 +704,7 @@ def main():
     pass_all = [x for x in pool_c if x["gate1"]]
     oos_win = [x for x in pass_all if x["oos"] and x["oos"]["d_sharpe"] > 0]
     accepted_all = [x for x in pool_c if x["accepted"]]
-    # 排序口径不变：先过滤平均暴露 < EXPO_FLOOR（§6 下限），
+    # 排序口径不变：先过滤平均暴露 < EXPO_FLOOR（AGENTS.md §11 下限），
     # 再按前 70% 训练段 ΔSharpe 降序；后 30% OOS 与三闸只作验收，不参与排序
     top20 = sorted(
         [
@@ -852,7 +880,7 @@ def main():
         "闸1 有效性（路径 A/B：三段 ΔSharpe 均 > -0.2 且 ≥2 段 >0 / >-0.1、整体 >0 / >-0.1、"
         "MDD 恶化 ≤2pp / 回撤压缩 ≥ 一半）、闸2 一致性（≥2 段进 top_m 且 ≤1 段掉后 1/3，"
         f"按候选池 N={n_cand} 重算）、闸3 年均调仓 <{TG.TPY_MAX} 次/年；"
-        f"闸1 暴露下限 {EXPO_FLOOR:.0%}（§6，选择段 BH 夏普 {bh['sharpe']:+.3f} > "
+        f"闸1 暴露下限 {EXPO_FLOOR:.0%}（AGENTS.md §11，与 01/02/05/06 统一；选择段 BH 夏普 {bh['sharpe']:+.3f} > "
         f"{TG.WEAK_BH_SHARPE:.2f}，不触发 §7 弱势豁免）；"
         "闸3 的 tpy = 单个标的锁仓后执行仓位发生变化的交易日数按 252 交易日/年折算，"
         "再对 31 只标的取均值（每标的一年内平均调仓次数）。"
@@ -1011,7 +1039,7 @@ def main():
         f"{sum(bool(x.get('accepted')) for x in combo_all)} 个），再按训练段 ΔSharpe 取该族通过者的前 1/3"
         f"（向上取整，合计 {n_pool} 个）**。训练段 ΔSharpe 用于排序；全样本三闸与留出验收用于 accepted 定级"
         "（留出信息已进入候选池筛选，不再视为独立留出验收）。"
-        "单指标前三与组合策略前三交由第 4 步在进一步筛选与五道防线复核后选出"
+        "单指标前三与组合策略前三交由第 4 步在进一步筛选与核心三证 + §11 全样本对账 + PBO 复核后选出"
         "（见 `../04_causal_verify/_causal_verify.md`）。",
         "",
         "### 单指标全选（6 个，按全样本夏普排序；锚定仍固定为 MACD）",
@@ -1134,8 +1162,8 @@ def main():
         f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
         f"- 务实口径：训练段排序仅使用前 70% 信息，全样本三闸与后 30% 留出段用于 accepted 筛选"
         "（留出信息已进入选择，不再视为独立留出验收）；"
-        f"Top 20 先过滤平均暴露 < {EXPO_FLOOR:.0%}（§6 下限，排除低仓位货基伪影），"
-        "入选配置仍需第 4 步置换 / 随机基线 / 邻域 / 逐年滚动 / 锁仓天数复核，不作为上线依据。",
+        f"Top 20 先过滤平均暴露 < {EXPO_FLOOR:.0%}（AGENTS.md §11 暴露下限，排除低仓位货基伪影），"
+        "入选配置仍需第 4 步置换 / 全搜索 P95 / 邻域复核，不作为上线依据。",
         "",
         "## 5. 结论与下一步",
         "",
@@ -1144,8 +1172,8 @@ def main():
         f"- 多样性候选池：单指标全选 {len(single_all)} 个 + 组合策略每族验收通过者前 1/3 "
         f"共 {n_pool} 个（全池 {len(combo_all)} 个配置中三闸 + 留出验收全过 "
         f"{len(accepted_all)} 个，按族入池分布见 §3）；交由第 4 步去重核心机制后过置换检验、"
-        "同 k 随机子集基线、参数邻域、逐年滚动与锁仓天数敏感性复核，"
-        "按六道复核证据强度 + 训练段 ΔSharpe 排序选出组合前三，并选出单指标前三。"
+        "全搜索 P95、参数邻域、PBO 复核，"
+        "按核心三证通过数 + 训练段 ΔSharpe 排序选出组合前三，并选出单指标前三。"
     )
     L += [
         f"- 全配置池三闸拆解（N={n_cand}）：闸1 通过 {sum(x['gate1'] for x in pool_c)}、"

@@ -150,7 +150,6 @@ def main():
         "engine": "research_7d_lock/_locked_common.py::eval_signal（7日FIFO锁仓 + 7日内卖出1.5%/其余免费，与 _exec_gate.gate 等价）",
         "lock_days": C.MIN_HOLD_DAYS,
         "redeem_fee_7d": C.REDEEM_FEE_7D,
-        "fee_side": C.FEE_SIDE,
     }
     result = {
         "frozen": frozen,

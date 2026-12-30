@@ -7,12 +7,18 @@
   - 单指标：相对 BH §8 闸1 通过（暴露下限统一为 §11 的 13%，含锚定基准），按全样本夏普排序取前三，
     定位为对照展示，不要求相对锚定通过；
   - 组合策略：doc/_strategy_rule.md §8 三闸 + §9 留出验收全过（accepted），去重核心机制后全量做
-    五道防线复核，按「六道复核证据通过数降序 → 训练段 ΔSharpe 降序」取前三。
+    复核，按「核心三证通过数降序 → 训练段 ΔSharpe 降序」取前三。
 
-务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于筛选（留出信息已进入选择，
-不再视为独立留出验收）；六道检查统计（§11 全样本、置换 p<0.05、超越随机 P95、
-邻域 ≥70% 通过、逐年 ≥6/10 胜出锚定、锁仓 0/3/7 日 ≥2/3 通过）作为排序证据强度，
-不设单一 p<0.05 硬门槛。
+核心三证（2026-12-30 精简，去除与准入/彼此重复的票）：
+  1. 置换检验 p<0.05：循环平移**锁定后仓位与破锁费**（暴露/换手/费用与实测完全一致，仅时间错位）；
+  2. 超越全搜索 P95：以 03 步全部非对照配置（1173 个）的 ΔSharpe 经验 P95 为阈值，
+     对搜索空间多重比较做真实修正（另列 200 组随机机制配置 P95 作参考）；
+  3. 参数邻域 ≥70% 通过 §11：平台 vs 尖峰，与其余证据近乎正交（支持 hyst / vote / 聚合 / 闸 / xs / λ）。
+辅助展示（不计票）：§11 全样本（与第 3 步 accepted 同闸1 口径；accepted 另含闸2/闸3/后段验收）。
+已删除两道耗时且不计票的辅助诊断：逐年滚动前推、锁仓天数敏感性（2026-12-30 用户要求）。
+另新增 PBO（Bailey & López de Prado CSCV 组合交叉验证，K=10 块、C(10,5)=252 组合、
+每块丢弃头部 10 交易日隔离 7 日锁仓跨块结转），在 1168 个可重建配置的全搜索空间上给出
+「样本内最优配置在样本外跌破中位数」的概率，直接量化多重选参过拟合程度。
 
 产物（相对本文件）：_causal_verify.md · _causal_verify.json
 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数。
@@ -21,10 +27,12 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 
 import numpy as np
 
@@ -50,20 +58,25 @@ MOM_NEIGH = (10, 15, 20, 30, 40)
 LAM_NEIGH = CO.LAMBDAS
 GATE_NEIGH = CO.GATE_MODES
 AGG_NEIGH = ("min", "mean", "pow05", "pow2")
-LOCK_NEIGH = (0, 3, 7, 14)  # 锁仓天数敏感性（主口径 7 自然日）
 SEED = 20261228
 P_PASS = 0.05  # 置换检验单侧 p 值门槛（作证据强度，不作单一硬门槛）
 NEIGH_PASS_MIN = 0.70  # 邻域表通过 §11 的最低占比
-ROLL_WIN_MIN = 6  # 逐年胜出锚定的最低年数（共 10 年）
-
-
-def wrap_shift(x, shift, axis=0):
-    """循环平移信号（保持自相关与仓位分布，破坏与同期收益的对齐）。"""
-    return np.roll(x, shift, axis=axis)
+PBO_K = 10  # CSCV 时间块数
+PBO_PURGE = 10  # 每块丢弃头部交易日数，隔离 7 日 FIFO 锁仓跨块结转
+PBO_FAMS = ("agg", "vote", "gate", "xs", "ensemble")  # 可由 build_from_label 重建的搜索空间
+PBO_CACHE = os.path.join(tempfile.gettempdir(), "xalpha_v23_7d_lock_pbo_ret.npz")
 
 
 def build_from_label(
-    label, panel, mom_win=CO.MOM_WIN, xs_k=None, lam=None, gate_mode=None, agg_mode=None
+    label,
+    panel,
+    mom_win=CO.MOM_WIN,
+    xs_k=None,
+    lam=None,
+    gate_mode=None,
+    agg_mode=None,
+    hyst=None,
+    vote=None,
 ):
     """按 03 步配置标签重建信号矩阵（复用 _combo_opt 的唯一实现）。"""
     return CO.build_from_label(
@@ -74,6 +87,8 @@ def build_from_label(
         lam=lam,
         gate_mode=gate_mode,
         agg_mode=agg_mode,
+        hyst=hyst,
+        vote=vote,
     )
 
 
@@ -85,9 +100,10 @@ def eval_label(
     mom_win=CO.MOM_WIN,
     xs_k=None,
     lam=None,
-    min_hold=None,
     gate_mode=None,
     agg_mode=None,
+    hyst=None,
+    vote=None,
 ):
     w = build_from_label(
         label,
@@ -97,8 +113,10 @@ def eval_label(
         lam=lam,
         gate_mode=gate_mode,
         agg_mode=agg_mode,
+        hyst=hyst,
+        vote=vote,
     )
-    s = C.eval_signal(w, panel, min_hold=min_hold)
+    s = C.eval_signal(w, panel)
     tag, dseg, dfull, dmdd = C.verdict(s, anchor)
     return {
         "sharpe": s["sharpe"],
@@ -114,22 +132,48 @@ def eval_label(
     }
 
 
-def perm_test(label, panel, anchor, bh, rng):
-    """循环平移最终 (D,C) 目标仓位（axis=0），保留自相关与平均暴露、破坏与收益对齐。
+def _locked_port_ret(h_dec, pen, panel):
+    """由锁定后仓位直接算组合日收益（与 eval_signal 收益口径逐行一致，不重锁仓）。"""
+    w_ret, _w_exec = C._LC._lag_positions(h_dec, panel)
+    pen_ret = np.zeros_like(pen)
+    D, W, lag = panel["D"], panel["W"], panel["lag"]
+    if D > W + lag:
+        pen_ret[W + lag :] = pen[W : D - lag]
+    step = np.where(
+        panel["prev_active"],
+        w_ret * panel["ret"] + (1.0 - w_ret) * panel["cash"] - pen_ret,
+        0.0,
+    )
+    return np.nansum(np.where(panel["prev_active"], step, 0.0), axis=1) / panel["C"]
 
-    平移单个因果分量会在 min/vote 等聚合下改变平均暴露，低暴露在「空仓 1.40% 计息 +
-    夏普 rf=0」口径下会系统性抬高 ΔSharpe，且 ensemble 会漏掉主权重分量；整体平移
-    后仍施加同一 7 日 FIFO 锁仓与费率，零分布与实测处在同口径、同暴露水平。
+
+def _sharpe_of_ret(port_ret, panel, dates):
+    start = panel["W"] + 1
+    eq = np.cumprod(1.0 + port_ret[start:])
+    return float(panel["cost"].perf(eq, dates=dates)["sharpe"])
+
+
+def perm_test(label, panel, anchor, bh, rng):
+    """循环平移**锁定后仓位（含破锁费）**，暴露/换手/费用与实测完全一致、仅时间错位。
+
+    旧实现平移原始目标仓位后再施加 7 日 FIFO 锁仓，锁仓会改变平均暴露
+    （零分布暴露仅为实测的约 2/3），在空仓 1.40% 计息 + 夏普 rf=0 口径下
+    零分布 ΔSharpe 被系统性抬高、p 值偏乐观。现直接平移 `_locked_decision`
+    的结果（仓位与破锁费同步平移），exposure/turnover 固定为实测值。
     """
     w = build_from_label(label, panel)
     obs_s = C.eval_signal(w, panel)
     obs = obs_s["sharpe"] - anchor["sharpe"]
+    h_dec, pen = C._locked_decision(w, panel, ret_cost=True)
+    exp_obs = float(obs_s["exposure"])
+    dates = list(panel["idx"][panel["W"] + 1 :])
     shifts = rng.integers(20, panel["D"] - 20, size=N_PERM)
-    null, null_exp = [], []
+    null = []
     for sh in shifts:
-        s = C.eval_signal(wrap_shift(w, int(sh)), panel)
-        null.append(s["sharpe"] - anchor["sharpe"])
-        null_exp.append(s["exposure"])
+        pr = _locked_port_ret(
+            np.roll(h_dec, int(sh), axis=0), np.roll(pen, int(sh), axis=0), panel
+        )
+        null.append(_sharpe_of_ret(pr, panel, dates) - anchor["sharpe"])
     null = np.asarray(null)
     p = float((np.sum(null >= obs) + 1) / (len(null) + 1))
     return {
@@ -138,9 +182,10 @@ def perm_test(label, panel, anchor, bh, rng):
         "z": float((obs - null.mean()) / (null.std() + 1e-12)),
         "null_mean": float(null.mean()),
         "null_p95": float(np.percentile(null, 95)),
-        "exp_obs": float(obs_s["exposure"]),
-        "null_exposure": float(np.mean(null_exp)),
-        "shifted": "final_target_w",
+        "exp_obs": exp_obs,
+        "null_exposure": exp_obs,
+        "shifted": "locked_positions",
+        "exposure_matched": True,
         "n": N_PERM,
     }
 
@@ -217,9 +262,108 @@ def random_pair_baseline(panel, anchor, bh, rng):
     }
 
 
+def _pbo_universe():
+    """PBO 搜索空间：03 步中可由 `build_from_label` 重建的全部非对照配置（1168 个）。"""
+    opt = json.load(open(OPT_JSON, encoding="utf-8"))
+    return [x["label"] for x in opt["cands"] if x["family"] in PBO_FAMS]
+
+
+def pbo_returns(panel, labels):
+    """计算全搜索空间的预热后日收益矩阵 R (N, T)，按标签+口径指纹缓存到临时目录。"""
+    key = hashlib.md5(
+        (
+            "v2|"
+            + "|".join(labels)
+            + f"|{panel['D']}|{panel['C']}|{panel['idx'][-1]}"
+            + f"|lock={C.MIN_HOLD_DAYS}|fee={C.FEE_SIDE}|redeem={C.REDEEM_FEE_7D}"
+            + f"|mom={CO.MOM_WIN}|caliber={C.CALIBER}"
+        ).encode()
+    ).hexdigest()
+    if os.path.exists(PBO_CACHE):
+        z = np.load(PBO_CACHE)
+        if str(z["key"]) == key and z["R"].shape[0] == len(labels):
+            return z["R"], key
+    rows = []
+    for lab in labels:
+        w = build_from_label(lab, panel)
+        rows.append(C.eval_signal(w, panel)["ret"])
+    R = np.asarray(rows, dtype=np.float32)
+    try:
+        np.savez_compressed(PBO_CACHE, R=R, key=np.array(key))
+    except OSError:
+        pass
+    return R, key
+
+
+def pbo_cscv(R, K=PBO_K, purge=PBO_PURGE):
+    """Bailey & López de Prado CSCV：K 块组合交叉验证估算 PBO。
+
+    遍历 C(K, K/2) 个「半样本训练 / 其余测试」组合：每块丢弃头部 purge 个交易日
+    （隔离 7 日 FIFO 锁仓跨块结转，即 purge/embargo），训练段 Sharpe 最优配置在
+    测试段全配置中的分位转入 logit；PBO = P(logit < 0)，即样本内冠军样本外
+    跌破中位数的概率。
+    """
+    import itertools
+
+    N, T = R.shape
+    edges = np.linspace(0, T, K + 1).astype(int)
+    blocks = [np.arange(edges[i] + purge, edges[i + 1]) for i in range(K)]
+    nb, sb, ssb = [], [], []
+    for idx in blocks:
+        x = R[:, idx].astype(np.float64)
+        nb.append(x.shape[1])
+        sb.append(x.sum(axis=1))
+        ssb.append((x * x).sum(axis=1))
+
+    def _sharpe(sel):
+        n = sum(nb[b] for b in sel)
+        s = sum(sb[b] for b in sel)
+        ss = sum(ssb[b] for b in sel)
+        mean = s / n
+        var = np.maximum(ss / n - mean * mean, 1e-18)
+        return mean / np.sqrt(var)
+
+    combos = list(itertools.combinations(range(K), K // 2))
+    logits, ranks = [], []
+    for is_blocks in combos:
+        oos_blocks = [b for b in range(K) if b not in is_blocks]
+        sh_is = _sharpe(is_blocks)
+        sh_oos = _sharpe(oos_blocks)
+        winner = int(np.argmax(sh_is))
+        order = np.argsort(sh_oos, kind="stable")
+        rank_win = int(np.searchsorted(sh_oos[order], sh_oos[winner], side="right"))
+        p_rank = min(max(rank_win / N, 1.0 / (N + 1)), 1.0 - 1.0 / (N + 1))
+        logits.append(float(np.log(p_rank / (1.0 - p_rank))))
+        ranks.append(p_rank)
+    logits = np.asarray(logits)
+    ranks = np.asarray(ranks)
+    return {
+        "method": "CSCV (Bailey & Lopez de Prado)",
+        "n_configs": int(N),
+        "n_days": int(T),
+        "k_blocks": int(K),
+        "purge_days": int(purge),
+        "n_combos": int(len(combos)),
+        "pbo": float(np.mean(logits < 0)),
+        "median_logit": float(np.median(logits)),
+        "median_oos_rank": float(np.median(ranks)),
+        "mean_oos_rank": float(np.mean(ranks)),
+        "share_oos_top_third": float(np.mean(ranks >= 2.0 / 3.0)),
+        "share_oos_bottom_third": float(np.mean(ranks <= 1.0 / 3.0)),
+    }
+
+
 def neighborhood(label, panel, anchor, bh):
-    """横截面 k / 动量窗 / 集成 λ / 宽度闸档位 / 聚合模式邻域（仅检验实际使用的参数）。"""
-    out = {"xs_k": [], "mom_win": [], "lam": [], "gate_mode": [], "agg_mode": []}
+    """横截面 k / 动量窗 / 集成 λ / 宽度闸档位 / 聚合模式 / hyst / 投票阈值邻域。"""
+    out = {
+        "xs_k": [],
+        "mom_win": [],
+        "lam": [],
+        "gate_mode": [],
+        "agg_mode": [],
+        "hyst": [],
+        "vote": [],
+    }
 
     def _row(key, val, **kw):
         return {
@@ -245,66 +389,56 @@ def neighborhood(label, panel, anchor, bh):
     if re.search(r"\[(mean|min|max|pow05|pow2)(\]|->)", label):
         for am in AGG_NEIGH:
             out["agg_mode"].append(_row("mode", am, agg_mode=am))
+    if "[hyst:" in label:
+        for h in CO.HYST_GRID:
+            out["hyst"].append(
+                _row("param", f"{h[0]:.2f}/{h[1]:.2f}", hyst=h)
+            )
+    if "[vote:" in label:
+        head = label.split("[")[0]
+        tokens = label.split("[vote:")[1].split("]")[0].split("/")
+        if len(tokens) == 2:
+            kb0, ks0 = int(tokens[0]), int(tokens[1])
+            for kb in (kb0 - 1, kb0, kb0 + 1):
+                for ks in (ks0 - 1, ks0, ks0 + 1):
+                    if 1 <= kb <= 5 and 1 <= ks <= 5:
+                        out["vote"].append(
+                            _row("param", f"{kb}/{ks}", vote=(kb, ks))
+                        )
+        else:
+            k0 = int(tokens[0])
+            n_sub = len(head.split("+"))
+            for k in range(2, n_sub):
+                if abs(k - k0) <= 1:
+                    out["vote"].append(_row("param", k, vote=k))
     return out
 
 
-def core_screen(label, core, random_p95):
-    """六道复核证据统计：仅作证据强度参考，不作硬门槛；仍仅作研究候选，不进生产。"""
+def core_screen(label, core, search_p95):
+    """核心三证（置换 p<0.05、超越全搜索 P95、邻域 ≥70% 通过 §11）+ §11 全样本对账展示。
+
+    2026-12-30 用户要求删除两道耗时且不计票的辅助诊断（逐年滚动、锁仓天数敏感性）；
+    §11 全样本保留为展示（与第 3 步 accepted 同闸1 口径；accepted 另含闸2/闸3/后段验收）。
+    """
     perm = core["perm"]
-    roll = core["rolling"]
-    lock = core["lock"]
     nb = [x for rows in core["neighborhood"].values() for x in rows]
     ok = lambda tag: tag in ("路径A通过", "路径B通过")  # noqa: E731
-    checks = {
-        "§11全样本": ok(core["full"]["verdict"]),
+    core_checks = {
         "置换p<0.05": perm["p"] < P_PASS,
-        "超越随机P95": perm["obs"] > random_p95,
+        "超越全搜索P95": perm["obs"] > search_p95,
         "邻域≥70%": bool(nb)
         and sum(ok(x["verdict"]) for x in nb) / len(nb) >= NEIGH_PASS_MIN,
-        "逐年≥6/10": sum(x["d_sharpe"] > 0 for x in roll) >= ROLL_WIN_MIN
-        and float(np.mean([x["d_sharpe"] for x in roll])) > 0,
-        "锁仓0/3/7≥2/3": sum(ok(lock[f"{d}日"]["verdict"]) for d in LOCK_NEIGH if d <= 7)
-        >= 2,
     }
+    aux_checks = {"§11全样本": ok(core["full"]["verdict"])}
     return {
-        "checks": checks,
-        "n_pass": sum(checks.values()),
-        "n_total": len(checks),
-        "passed": all(checks.values()),
+        "core_checks": core_checks,
+        "aux_checks": aux_checks,
+        "n_pass": sum(core_checks.values()),
+        "n_total": len(core_checks),
+        "n_aux_pass": sum(aux_checks.values()),
+        "n_aux_total": len(aux_checks),
+        "passed": all(core_checks.values()),
     }
-
-
-def rolling_year(label, panel, anchor, bh, base_label):
-    """逐年扩展窗测试块：训练截至上一年、测试当年（机制无拟合参数，检验时间稳定性）。"""
-    import pandas as pd
-
-    dates = pd.DatetimeIndex(panel["dates"])
-    years = sorted(set(dates.year))
-    w = build_from_label(label, panel)
-    out = []
-    for y in years[2:]:
-        te = np.flatnonzero(dates.year == y)
-        if len(te) < 60:
-            continue
-        # 每年独立测试窗：信号已是全历史因果计算，测试窗只取当年的收益（无前视）
-        te_panel = C.slice_panel(panel, int(te[0]), int(te[-1]) + 1)
-        s = C.eval_signal(w, te_panel)
-        b = C.eval_signal(panel["sig"][anchor], te_panel)
-        _, _, dfull, dmdd = C.verdict(s, b)
-        timing = dfull - (s["const_sharpe"] - b["const_sharpe"])
-        out.append(
-            {
-                "year": int(y),
-                "n": int(len(te)),
-                "sharpe": s["sharpe"],
-                "anchor_sharpe": b["sharpe"],
-                "d_sharpe": dfull,
-                "d_mdd": dmdd,
-                "exposure": s["exposure"],
-                "timing": timing,
-            }
-        )
-    return out
 
 
 def main():
@@ -337,6 +471,10 @@ def main():
         by_label[lab]
         for lab in cp["combo_top_third"]
         if by_label[lab].get("accepted")
+        and by_label[lab].get("gate1")
+        and by_label[lab].get("gate2")
+        and by_label[lab].get("gate3")
+        and by_label[lab]["exposure"] >= C.EXPO_FLOOR - 1e-9
         and by_label[lab]["family"] not in ("sleeve", "blend")
     ]
     # 去重到核心机制（同一 λ 族的变体只保留训练段 ΔSharpe 最高的一个，避免重复统计）
@@ -351,7 +489,7 @@ def main():
         cores.append(x["label"])
     # 单指标前三（相对 BH 闸1 通过者，按全样本夏普排序）
     single_top3_rows = sorted(single_passed, key=lambda x: -x["sharpe"])[:3]
-    cores_all = list(cores)  # 全部去重核心机制均做完整五道防线复核
+    cores_all = list(cores)  # 全部去重核心机制均做核心三证 + §11 全样本对账
     if not cores:
         result = {
             "anchor": anchor,
@@ -375,7 +513,7 @@ def main():
             "",
             f"- 第 3 步 {opt.get('total_configs', '')} 个配置经训练段选优、"
             f"无同时通过 doc/_strategy_rule.md §8 三闸与 §9 留出验收的非对照配置（锚定 `{anchor}`），"
-            "无核心机制可进入置换 / 随机基线 / 邻域 / 逐年滚动 / 锁仓天数复核。",
+            "无核心机制可进入置换 / 全搜索阈值 / 邻域复核。",
             f"- 详见 `../03_combo_opt/_combo_opt.md`；锚定组合夏普 "
             f"{anchor_s['sharpe']:+.3f}、暴露 {anchor_s['exposure']:.1%}。",
             "",
@@ -390,28 +528,23 @@ def main():
         ev = eval_label(label, panel, anchor_s, bh)
         perm = perm_test(label, panel, anchor_s, bh, np.random.default_rng(SEED + i))
         neigh = neighborhood(label, panel, anchor_s, bh)
-        roll = rolling_year(label, panel, anchor, bh, label)
-        lock_neigh = {
-            f"{d}日": {
-                kk: vv
-                for kk, vv in eval_label(label, panel, anchor_s, bh, min_hold=d).items()
-                if kk != "w"
-            }
-            for d in LOCK_NEIGH
-        }
         core_res[label] = {
             "full": {kk: vv for kk, vv in ev.items() if kk != "w"},
             "perm": perm,
             "neighborhood": neigh,
-            "rolling": roll,
-            "lock": lock_neigh,
         }
     rand = random_pair_baseline(panel, anchor_s, bh, np.random.default_rng(SEED + 1000))
+    search_vals = np.array(
+        [
+            x["d_sharpe"]
+            for x in opt["cands"]
+            if x["family"] in ("agg", "vote", "gate", "xs", "ensemble", "blend")
+        ]
+    )
+    search_p95 = float(np.percentile(search_vals, 95))
     for label in cores:
-        core_res[label]["screen"] = core_screen(
-            label, core_res[label], rand["random_p95"]
-        )
-    # 组合策略前三：按六道复核证据通过数降序，同档按训练段 ΔSharpe 降序
+        core_res[label]["screen"] = core_screen(label, core_res[label], search_p95)
+    # 组合策略前三：按核心三证通过数降序，同档按训练段 ΔSharpe 降序
     combo_top3_rows = sorted(
         core_rows,
         key=lambda x: (
@@ -420,10 +553,14 @@ def main():
             -x["sharpe"],
         ),
     )[:3]
-    best = cores[0]
+    pbo_labels = _pbo_universe()
+    R_pbo, _pbo_key = pbo_returns(panel, pbo_labels)
+    pbo_res = pbo_cscv(R_pbo)
+    best = combo_top3_rows[0]["label"]
     br = core_res[best]
     rvals = np.array([x["d_sharpe"] for x in rand["random"]])
     beat_random = float(np.mean(rvals < br["full"]["d_sharpe"]))
+    beat_search = float(np.mean(search_vals < br["full"]["d_sharpe"]))
 
     result = {
         "anchor": anchor,
@@ -431,9 +568,11 @@ def main():
         "n_perm": N_PERM,
         "n_random": N_RANDOM,
         "screen_rules": {
+            "core_checks": ["置换p<0.05", "超越全搜索P95", "邻域≥70%"],
+            "aux_checks": ["§11全样本"],
             "p_pass": P_PASS,
             "neigh_pass_min": NEIGH_PASS_MIN,
-            "roll_win_min": ROLL_WIN_MIN,
+            "search_p95": search_p95,
         },
         "candidate_pool_stats": {
             "single_all": cp["single_all"],
@@ -494,6 +633,7 @@ def main():
             ],
         },
         "core": core_res,
+        "pbo": pbo_res,
         "random_baseline": {
             "n_pairs": rand["n_pairs"],
             "pairs": rand["pairs"],
@@ -501,7 +641,10 @@ def main():
             "random_p95": rand["random_p95"],
             "random_pass": rand["random_pass"],
             "n_random": len(rand["random"]),
+            "search_n": int(len(search_vals)),
+            "search_p95": search_p95,
             "best_beat_random": beat_random,
+            "best_beat_search": beat_search,
             "best_d_sharpe": br["full"]["d_sharpe"],
         },
     }
@@ -512,7 +655,7 @@ def main():
         "",
         f"> 脚本 `strategies/tech_indicators/v23_combo/research_7d_lock/04_causal_verify/_causal_verify.py` · "
         f"固定锚定 **{anchor}** · 候选池三闸 + 留出验收全过 {len(passed)} 个配置，"
-        f"去重核心机制 {len(cores)} 个（全量做五道防线复核）",
+        f"去重核心机制 {len(cores)} 个（全量做核心三证 + §11 全样本对账 + PBO）",
         "> 所有配置均施加 7 个自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其他免费」，无双边费用。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11）；模拟结果，非投资建议。",
         "",
@@ -526,13 +669,16 @@ def main():
         f"锚定 `{anchor}` 记基准）共 {len(single_passed)} 个，按全样本夏普排序取前三；"
         "定位为对照展示，不要求相对锚定通过。",
         f"- **组合策略筛选与排序**：§8 三闸 + §9 留出验收全过（accepted）共 {len(passed)} 个，"
-        f"按 λ 族去重到核心机制 {len(cores)} 个并全量做五道防线复核，"
-        "按「六道复核证据通过数降序 → 训练段 ΔSharpe 降序」取前三；不设单一 p<0.05 硬门槛。",
+        f"按 λ 族去重到核心机制 {len(cores)} 个并全量做复核，"
+        "按「核心三证通过数降序 → 训练段 ΔSharpe 降序」取前三；"
+        "核心三证 = 置换 p<0.05 + 超越全搜索 P95 + 邻域 ≥70% 通过 §11；"
+        "§11 全样本降级为辅助展示（不计票）；逐年滚动、锁仓天数敏感性已移除。",
         "",
-        "## 1. 置换检验（循环平移最终目标仓位，保持暴露分布，200 次）",
+        "## 1. 置换检验（循环平移锁定后仓位，暴露严格匹配，200 次）",
         "",
-        "> 对候选 (D,C) 目标仓位做 axis=0 循环平移后再施加同一 7 日 FIFO 锁仓，"
-        "零分布与实测维持同等平均暴露，避免单分量平移导致的低暴露夏普伪影；每个核心独立随机种子。",
+        "> 对 `_locked_decision` 得到的锁定后仓位与破锁费做 axis=0 循环平移（仅时间错位），"
+        "暴露/换手/费用与实测完全一致；旧实现平移原始目标仓位再施加 7 日 FIFO 锁仓会改变平均暴露"
+        "（零分布暴露仅实测的约 2/3），使 p 值偏乐观，已弃用。每个核心独立随机种子。",
         "",
         C.md_table(
             ["核心机制", "实测 ΔSharpe", "实测暴露", "零分布均值", "零分布暴露", "零分布 P95", "z", "p 值"],
@@ -551,7 +697,7 @@ def main():
             ],
         ),
         "",
-        "## 2. 同规模随机基线（含 gate 族，排除多重比较挑点）",
+        "## 2. 多重比较与选参过拟合（全搜索 P95 + 随机基线参考 + PBO）",
         "",
         f"- 同 k=2 子集 × 5 种聚合 + 4 种宽度闸全枚举 {rand['n_pairs']} 对，ΔSharpe 中位 "
         f"{np.median([x['d_sharpe'] for x in rand['pairs']]):+.3f}、"
@@ -561,6 +707,22 @@ def main():
         f"{rand['random_median']:+.3f}、P95 {rand['random_p95']:+.3f}、"
         f"§11 通过 {rand['random_pass']} 组；核心最优实测 {br['full']['d_sharpe']:+.3f} "
         f"超越 {beat_random:.0%} 随机配置。",
+        f"- **全搜索多重比较阈值**：03 步全部非对照配置 {len(search_vals)} 个 ΔSharpe 的 "
+        f"P95 = {search_p95:+.3f}（核心三证「超越全搜索 P95」采用本阈值，而非 200 组随机基线）；"
+        f"组合第 1 名 {br['full']['d_sharpe']:+.3f} 超越 {beat_search:.0%} 全搜索配置。",
+        "",
+        "### 2.1 PBO（CSCV 组合交叉验证）",
+        "",
+        f"- 搜索空间：03 步可重建的非对照配置 {pbo_res['n_configs']} 个；预热后 "
+        f"{pbo_res['n_days']} 个交易日切 {pbo_res['k_blocks']} 块，每块丢弃头部 "
+        f"{pbo_res['purge_days']} 交易日隔离 7 日 FIFO 锁仓跨块结转，遍历 "
+        f"C({pbo_res['k_blocks']},{pbo_res['k_blocks'] // 2})={pbo_res['n_combos']} 个训练/测试半样组合。",
+        f"- **PBO = {pbo_res['pbo']:.1%}**（样本内 Sharpe 冠军在样本外跌破中位数的组合占比）；"
+        f"中位 logit {pbo_res['median_logit']:+.2f}，冠军样本外分位中位 "
+        f"{pbo_res['median_oos_rank']:.1%}、均值 {pbo_res['mean_oos_rank']:.1%}；"
+        f"进入前 1/3 占 {pbo_res['share_oos_top_third']:.1%}、后 1/3 占 "
+        f"{pbo_res['share_oos_bottom_third']:.1%}。PBO 越高越说明样本内选优靠拟合噪声；"
+        "该指标针对全搜索空间，与单配置的置换/邻域证据互补。",
         "",
         "## 3. 参数邻域（平台 vs 尖峰）",
         "",
@@ -571,6 +733,8 @@ def main():
         ("lam", "集成 λ", "lam"),
         ("gate_mode", "宽度闸档位", "mode"),
         ("agg_mode", "聚合模式", "mode"),
+        ("hyst", "hyst 阈值(enter/exit)", "param"),
+        ("vote", "投票阈值", "param"),
     )
     for lab in cores:
         nb = core_res[lab]["neighborhood"]
@@ -595,69 +759,34 @@ def main():
                 "",
             ]
 
-    L += ["## 4. 逐年滚动前推（每年独立测试窗）", ""]
-    for lab in cores:
-        rr = core_res[lab]["rolling"]
-        L += [
-            f"### {lab}",
-            "",
-            C.md_table(
-                ["年份", "组合夏普", "锚定夏普", "ΔSharpe", "MDD差", "暴露", "择时差"],
-                [
-                    [
-                        x["year"],
-                        f"{x['sharpe']:+.3f}",
-                        f"{x['anchor_sharpe']:+.3f}",
-                        f"{x['d_sharpe']:+.3f}",
-                        f"{x['d_mdd'] * 100:+.1f}pp",
-                        f"{x['exposure']:.1%}",
-                        f"{x['timing']:+.3f}",
-                    ]
-                    for x in rr
-                ],
-            ),
-            f"- 年度胜出锚定 {sum(x['d_sharpe'] > 0 for x in rr)}/{len(rr)}，"
-            f"平均 ΔSharpe {np.mean([x['d_sharpe'] for x in rr]):+.3f}，"
-            f"胜出同仓恒定基准 {sum(x['timing'] > 0 for x in rr)}/{len(rr)}。",
-            "",
-        ]
-
     L += [
-        "## 5. 锁仓天数敏感性（0 / 3 / 7 / 14 自然日）",
+        "## 4. 复核证据（核心三证 + §11 全样本对账）",
+        "",
+        f"> **核心三证（计票、主排序键）**：置换 p < {P_PASS:.2f}（暴露严格匹配）、"
+        f"ΔSharpe 超越全搜索 P95（{search_p95:+.3f}）、"
+        f"参数邻域 ≥{NEIGH_PASS_MIN:.0%} 通过 §11。"
+        "按核心三证通过数降序 → 训练段 ΔSharpe 降序取前三。",
+        "> **辅助展示（不计票）**：§11 全样本（与第 3 步 accepted 同闸1 口径；accepted 另含闸2/闸3/后段验收）。"
+        "逐年滚动前推与锁仓天数敏感性已按用户要求移除。",
         "",
         C.md_table(
-            ["核心机制", "0日（无锁）", "3日", "7日（默认）", "14日", "7日 §11", "14日 §11"],
-            [
-                [lab]
-                + [
-                    f"{core_res[lab]['lock'][f'{d}日']['sharpe']:+.3f}"
-                    for d in LOCK_NEIGH
-                ]
-                + [
-                    core_res[lab]["lock"]["7日"]["verdict"],
-                    core_res[lab]["lock"]["14日"]["verdict"],
-                ]
-                for lab in cores
-            ],
-        ),
-        "",
-        "## 6. 复核证据（六道门槛，作为组合前三主排序键）",
-        "",
-        f"> 证据项：§11 全样本通过、置换 p < {P_PASS:.2f}、ΔSharpe 超越随机基线 P95、"
-        f"参数邻域 ≥{NEIGH_PASS_MIN:.0%} 通过 §11、逐年 ≥{ROLL_WIN_MIN}/10 胜出锚定且平均 ΔSharpe > 0、"
-        "锁仓 0/3/7 日 ≥2/3 通过 §11；**不设单一硬门槛，按通过数降序作为组合前三主排序键，"
-        "同档再按训练段 ΔSharpe 降序**。",
-        "",
-        C.md_table(
-            ["核心机制"] + list(core_res[cores[0]]["screen"]["checks"].keys()) + ["通过"],
+            ["核心机制"]
+            + [f"核心·{k}" for k in core_res[cores[0]]["screen"]["core_checks"]]
+            + [f"辅助·{k}" for k in core_res[cores[0]]["screen"]["aux_checks"]]
+            + ["核心通过", "辅助通过"],
             [
                 [lab]
                 + [
                     "✓" if v else "✗"
-                    for v in core_res[lab]["screen"]["checks"].values()
+                    for v in core_res[lab]["screen"]["core_checks"].values()
                 ]
                 + [
-                    f"{core_res[lab]['screen']['n_pass']}/{core_res[lab]['screen']['n_total']}"
+                    "✓" if v else "✗"
+                    for v in core_res[lab]["screen"]["aux_checks"].values()
+                ]
+                + [
+                    f"{core_res[lab]['screen']['n_pass']}/{core_res[lab]['screen']['n_total']}",
+                    f"{core_res[lab]['screen']['n_aux_pass']}/{core_res[lab]['screen']['n_aux_total']}",
                 ]
                 for lab in cores
             ],
@@ -665,25 +794,22 @@ def main():
         "",
     ]
     all_perm = [core_res[lab]["perm"]["p"] for lab in cores]
-    all_roll = [
-        sum(x["d_sharpe"] > 0 for x in core_res[lab]["rolling"])
-        / len(core_res[lab]["rolling"])
-        for lab in cores
-    ]
     winners = [lab for lab in cores if core_res[lab]["screen"]["passed"]]
     L += [
-        f"- **通过复核 {len(winners)}/{len(cores)} 个**："
+        f"- **核心三证全过 {len(winners)}/{len(cores)} 个**："
         + ("、".join(winners) if winners else "无"),
-        f"- 置换检验 p 值区间 {min(all_perm):.3f} ~ {max(all_perm):.3f}；"
-        f"逐年胜率区间 {min(all_roll):.0%} ~ {max(all_roll):.0%}。",
-        f"- 随机基线 P95 {rand['random_p95']:+.3f} vs 核心最优 "
-        f"{br['full']['d_sharpe']:+.3f}（超越 {beat_random:.0%}）。",
+        f"- 置换检验 p 值区间 {min(all_perm):.3f} ~ {max(all_perm):.3f}。",
+        f"- 全搜索 P95 {search_p95:+.3f}（{len(search_vals)} 个非对照配置）/ 随机基线 P95 "
+        f"{rand['random_p95']:+.3f}（{N_RANDOM} 组）vs 组合第 1 名 "
+        f"{br['full']['d_sharpe']:+.3f}（超越全搜索 {beat_search:.0%}、随机 {beat_random:.0%}）。",
+        f"- PBO（PBO 可重建搜索空间 {pbo_res['n_configs']} 个配置）= {pbo_res['pbo']:.1%}，"
+        f"中位 logit {pbo_res['median_logit']:+.2f}。",
         f"- 第 3 步 {opt.get('total_configs', '—')} 个配置、"
-        "锚定事前固定为 MACD 且选择（前 70% 训练段）与验收（后 30% OOS）分离；"
-        "但配置数量大，全样本最优仍含选择偏差，逐年相对同仓恒定基准的择时胜率见 §4。",
+        "锚定事前固定为 MACD；务实口径下训练段排序 + 全样本三闸与后段验收均进入筛选，"
+        "配置数量大，全样本最优仍含选择偏差。",
         "按 AGENTS.md §9 / §11，复核结果仅作研究候选，**不进每日操作报告 / 调度，不改生产参数**。",
         "",
-        "## 7. 单指标前三与组合策略前三及其表现（筛选后选出）",
+        "## 5. 单指标前三与组合策略前三及其表现（筛选后选出）",
         "",
         f"### 单指标前三（相对 BH 闸1 通过、暴露 ≥{C.EXPO_FLOOR:.0%}，按全样本夏普排序；对照展示）",
         "",
@@ -723,7 +849,7 @@ def main():
             ],
         ),
         "",
-        "### 组合策略前三（三闸 + 留出验收通过的核心机制，按六道复核证据通过数 → 训练段 ΔSharpe 排序）",
+        "### 组合策略前三（三闸 + 留出验收通过的核心机制，按核心三证通过数 → 训练段 ΔSharpe 排序）",
         "",
         C.md_table(
             [
@@ -741,7 +867,7 @@ def main():
                 "暴露",
                 "闸1(全样本)",
                 "留出验收",
-                "复核证据(六道门槛)",
+                "核心证据(三证)",
             ],
             [
                 [
@@ -779,8 +905,24 @@ def main():
             f"  {lab[:54]:54s} Δ={p['obs']:+.3f} p={p['p']:.3f} "
             f"z={p['z']:+.2f} 门槛={sc['n_pass']}/{sc['n_total']}"
         )
-    print("随机基线 P95", round(rand["random_p95"], 3), "超越", round(beat_random, 3))
-    print("通过复核", len(winners), "/", len(cores), winners)
+    print(
+        "全搜索P95",
+        round(search_p95, 3),
+        "随机基线 P95",
+        round(rand["random_p95"], 3),
+        "组合第1名超越全搜索",
+        round(beat_search, 3),
+        "超越随机",
+        round(beat_random, 3),
+    )
+    print(
+        "PBO",
+        round(pbo_res["pbo"], 3),
+        "中位 logit",
+        round(pbo_res["median_logit"], 3),
+        f"({pbo_res['n_configs']} 配置 × {pbo_res['n_combos']} 组合)",
+    )
+    print("核心三证全过", len(winners), "/", len(cores), winners)
 
 
 if __name__ == "__main__":

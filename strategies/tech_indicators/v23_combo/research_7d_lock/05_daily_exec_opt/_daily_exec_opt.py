@@ -1,17 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""V23 · 7日锁仓新研究线 · 流程第 5 步（跳过第 4 步因果复核）：
-基于第 3 步选出的 6 个策略，重新研究每日执行口径（默认执行策略 / 逐标的最优执行策略）与每日操作。
+"""V23 · 7日锁仓新研究线 · 流程第 5 步：
+基于第 4 步筛选后选出的 6 个策略，研究每日执行口径（默认执行策略 / 逐标的最优执行策略）与每日操作。
 
-6 个策略（冻结，见 `../03_combo_opt/_combo_opt.md` §3）：
-  单因子前三：BOLL · MACD（锚定） · RSI
-  组合前三  ：VOL+MACD+BOLL+RSI[vote:3]（03 步训练段排序第 1）
-              VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.20
-              MACD+BOLL[mean->gate2]（2026-12-29 用户指定替换原第 3 名）
+6 个策略（从 `../04_causal_verify/_causal_verify.json` 的 single_top3 / combo_top3 动态读取，
+表现见 `../04_causal_verify/_causal_verify.md` §7）：
+  单指标前三：04 步相对 BH 闸1 通过后按全样本夏普排序
+  组合前三  ：04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 降序
 
 执行口径：
-  - v23 默认执行策略 = 6 个策略中按 03 步既定选择口径（训练段 ΔSharpe 第 1、全样本+OOS §11
-    双通过）取 `VOL+MACD+BOLL+RSI[vote:3]`，不按全样本夏普改选；
+  - v23 默认执行策略 = 04 步组合前三第 1 名（通过三闸 + 留出验收，并经五道防线复核）；
   - 逐标的最优执行策略 = 每只标的在 6 个策略中全样本夏普最高者（含严重选择偏差，仅作上界参照）；
   - 两个执行策略都按 01 冻结口径回测：7 自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其余免费」、
     T 日收盘信号 T+1 日收盘成交、空仓货基 1.40% 年化、WARMUP=60、全池等权日再平衡；
@@ -54,53 +52,34 @@ os.makedirs(DAILY_DIR, exist_ok=True)
 OPS_MD = os.path.join(DAILY_DIR, "_v23_daily_ops.md")
 OPS_JSON = os.path.join(DAILY_DIR, "_v23_daily_ops.json")
 
-SINGLES = ("BOLL", "MACD", "RSI")
-COMBO_VOTE = "VOL+MACD+BOLL+RSI[vote:3]"
-COMBO_ENS = "VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.20"
-COMBO_GATE = "MACD+BOLL[mean->gate2]"
-COMBOS = (COMBO_VOTE, COMBO_ENS, COMBO_GATE)
+VERIFY_JSON = os.path.join(_RES, "04_causal_verify", "_causal_verify.json")
+_verify = json.load(open(VERIFY_JSON, encoding="utf-8"))
+SINGLES = tuple(_verify["single_top3"])
+COMBOS = tuple(_verify["combo_top3"])
 STRATS = SINGLES + COMBOS
-DEFAULT_STRATEGY = COMBO_VOTE
-ANCHOR = "MACD"
+DEFAULT_STRATEGY = COMBOS[0]
+ANCHOR = _verify["anchor"]
 THRESHOLD = 0.01
 ACTIONS = ("买入", "卖出", "持有", "空仓")
 ACTION_ORDER = {a: i for i, a in enumerate(ACTIONS)}
-ROLE = {
-    "BOLL": "单因子·1",
-    "MACD": "单因子·2（§11 锚定）",
-    "RSI": "单因子·3",
-    COMBO_VOTE: "组合·1（默认执行）",
-    COMBO_ENS: "组合·2",
-    COMBO_GATE: "组合·3（用户指定）",
-}
-STRATEGY_NOTE = {
-    "BOLL": "单指标布林带信号（01 步相对买入持有 §11 通过）",
-    "MACD": "单指标 MACD 信号（01 步相对买入持有 §11 通过；事前固定 §11 锚定）",
-    "RSI": "单指标 RSI 信号（01 步相对买入持有 §11 通过）",
-    COMBO_VOTE: "6 指标中 VOL+MACD+BOLL+RSI 四信号 ≥3 票即满仓（agg 族 vote:3；"
-    "03 步展示组合·1）",
-    COMBO_ENS: "0.8 × `VOL+MACD+BOLL+RSI[vote:3]` + 0.2 × `MACD+RSI[min→xs10]`"
-    "（跨层集成族；03 步展示组合·2）",
-    COMBO_GATE: "MACD+BOLL 均值聚合 × 全池宽度闸 gate2（宽度<50% 时仓位减半；"
-    "gate 族；2026-12-29 用户指定替换原组合第 3 名）",
-}
+ROLE = {}
+STRATEGY_NOTE = {}
+for _i, _lab in enumerate(SINGLES, 1):
+    ROLE[_lab] = f"单因子·{_i}" + ("（§11 锚定）" if _lab == ANCHOR else "")
+    STRATEGY_NOTE[_lab] = (
+        f"单指标 {_lab}（04 步相对 BH 闸1 通过后按全样本夏普入选单指标前三）"
+    )
+for _i, _lab in enumerate(COMBOS, 1):
+    ROLE[_lab] = f"组合·{_i}" + ("（默认执行）" if _i == 1 else "")
+    STRATEGY_NOTE[_lab] = (
+        "04 步三闸 + 留出验收通过的核心机制，按训练段 ΔSharpe 入选组合前三"
+        f"（第 {_i} 名；五道防线复核见 `../04_causal_verify/_causal_verify.md`）"
+    )
 
 
 def build_signal(label, panel):
-    """按 03 步配置标签重建 6 策略中的信号矩阵 (D,C)。"""
-    if label in panel["sig"]:
-        return panel["sig"][label]
-    if label == COMBO_VOTE:
-        return CO.agg_signal(panel["sig"], ["VOL", "MACD", "BOLL", "RSI"], "vote", 3)
-    if label == COMBO_ENS:
-        w1 = CO.agg_signal(panel["sig"], ["VOL", "MACD", "BOLL", "RSI"], "vote", 3)
-        w2 = CO.xs_mom(CO.agg_signal(panel["sig"], ["MACD", "RSI"], "min"), panel, 10)
-        return 0.8 * w1 + 0.2 * w2
-    if label == COMBO_GATE:
-        return CO.breadth_gate(
-            CO.agg_signal(panel["sig"], ["MACD", "BOLL"], "mean"), panel, "gate2"
-        )
-    raise ValueError(f"未知策略: {label}")
+    """按 04 步选出的策略标签重建信号矩阵 (D,C)（复用 _combo_opt 唯一实现）。"""
+    return CO.build_from_label(label, panel)
 
 
 def action_of(h_t, h_prev, thr=THRESHOLD):
@@ -507,7 +486,7 @@ def main():
     )
 
     L = [
-        "# V23 · 7日锁仓新研究线 · 流程第 5 步：基于 6 个选定策略的每日执行口径重研（跳过第 4 步）",
+        "# V23 · 7日锁仓新研究线 · 流程第 5 步：基于 04 步先筛后选出的 6 个策略的每日执行口径重研",
         "",
         f"> 脚本 `strategies/tech_indicators/v23_combo/research_7d_lock/05_daily_exec_opt/_daily_exec_opt.py` · "
         f"最新交易日 **{asof}** · §11 锚定 **{ANCHOR}** · {len(codes)} 只标的",
@@ -515,25 +494,27 @@ def main():
         "空仓货基 1.40% 年化、WARMUP=60、全池等权日再平衡。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数；模拟结果，非投资建议。",
         "",
-        "## 0. 策略池（冻结为 03 步 §3 的 6 个策略）",
+        "## 0. 策略池（04 步先筛后选出的 6 个策略）",
         "",
         C.md_table(
             ["角色", "策略", "说明"],
             [[ROLE[lab], f"`{lab}`", STRATEGY_NOTE[lab]] for lab in STRATS],
         ),
         "",
-        f"- **v23 默认执行策略** = `{DEFAULT_STRATEGY}`（组合·1）：沿用 52 只全池 03 步训练段 ΔSharpe 排序第 1 "
-        "所选定的默认执行策略，本次仅更换标的池、不重选策略（全样本夏普 "
-        f"{port[DEFAULT_STRATEGY]['stats']['sharpe']:+.3f}、§11 {port[DEFAULT_STRATEGY]['verdict']}；"
-        f"`{COMBO_ENS}` 全样本夏普 {port[COMBO_ENS]['stats']['sharpe']:+.3f}）。",
+        f"- **v23 默认执行策略** = `{DEFAULT_STRATEGY}`（组合·1）：04 步在多样性候选池内"
+        "按 §8 三闸 + §9 留出验收筛出核心机制、做五道防线复核后，按训练段 ΔSharpe 排序取第 1"
+        f"（全样本夏普 {port[DEFAULT_STRATEGY]['stats']['sharpe']:+.3f}、"
+        f"§11 {port[DEFAULT_STRATEGY]['verdict']}；"
+        f"`{COMBOS[1]}` 全样本夏普 {port[COMBOS[1]]['stats']['sharpe']:+.3f}）。",
         "- **逐标的最优执行策略** = 每只标的在以上 6 个策略中全样本夏普最高者；"
         "按全样本逐标选优，含严重选择偏差，仅作上界参照，见 §2。",
-        "- 沿用 03 步展示约定：组合第 3 名 `MACD+BOLL[mean->gate2]` 为 2026-12-29 用户指定替换"
-        "（原第 3 名 `VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.35` 仍在 03 步 Top 20 中）。",
+        "- 策略池与表现详见 `../04_causal_verify/_causal_verify.md` §7；03 步只出多样性候选池，不再定前三。",
         "",
         "## 1. 组合回测（全池等权日再平衡，7 日锁仓口径）",
         "",
-        "> 前/中/后段为各段夏普；ΔSharpe / MDD差相对固定锚定 `MACD`；§11 要求平均暴露 ≥20%。",
+        f"> 前/中/后段为各段夏普；ΔSharpe / MDD差相对固定锚定 `MACD`；"
+        f"AGENTS.md §11（2026-12-30 口径）要求平均暴露 ≥{C.EXPO_FLOOR:.0%}、"
+        "三段 ΔSharpe 均 > −0.2 且 ≥2 段 >0 / >−0.1、回撤压缩 ≥50%（路径 B）或恶化 ≤2pp（路径 A）。",
         "",
         C.md_table(
             ["口径", "夏普", "前/中/后段", "年化", "最大回撤", "暴露", "日换手", "ΔSharpe", "MDD差", "§11"],
@@ -621,7 +602,7 @@ def main():
         f"- 逐标最优执行策略中 `{max(STRATS, key=lambda x: (win_count[x], -STRATS.index(x)))}` "
         f"胜出最多（{max(win_count.values())} 只）；逐标最优拼接组合"
         f"（夏普 {best_s['sharpe']:+.3f}）含全样本选择偏差，只作上界参照。",
-        "- 本步跳过 04 步因果复核（用户 2026-12-29 指令）；按 AGENTS.md §9 / §11，"
+        "- 策略池来自 04 步先筛后选 + 五道防线复核；按 AGENTS.md §9 / §11，"
         "本研究不进每日操作报告 / 调度，不改生产参数。",
         "",
         "> 研究产物，模拟结果，非投资建议。",

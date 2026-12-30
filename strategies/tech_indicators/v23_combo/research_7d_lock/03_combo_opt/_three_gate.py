@@ -2,8 +2,9 @@
 """V23 · 03 步准入判据：doc/_strategy_rule.md §8 三闸准入 + §9 留出验收。
 
 与 `strategies/vol_legs/research/leg_rank_v2/_leg_rank_v2.py` 的 §8 口径一致，
-只替换 03 步组合搜索的 accepted 判据；01/02/05/06 步仍沿用第 1 步冻结的
-AGENTS.md §11 口径（不改动其判定）。
+用于 03 步组合搜索的 accepted 判据；01/02/05/06 步经 `_locked_common.verdict`
+同步当前 AGENTS.md §11（2026-12-30 已对齐 §8 闸1：路径 A/B、相对回撤压缩 ≥50%、
+暴露 ≥13%）。
 
 - 闸1 有效性（选择段 = 本研究全样本语境）：
   路径 A：三段 ΔSharpe 均 > -0.2 且 ≥2 段 > 0，整体 ΔSharpe > 0，MDD 恶化 ≤2pp；

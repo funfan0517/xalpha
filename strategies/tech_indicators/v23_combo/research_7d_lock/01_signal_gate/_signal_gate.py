@@ -11,7 +11,8 @@
   2. 信号全景：逐标的信号长度、覆盖日期、活跃仓位、两两信号相关与一致率；
   3. 基线定位：六条单指标策略的全池等权组合绩效、§11 路径 A/B（相对买入持有）、
      同平均仓位恒定基准与择时差（分离「真实择时」与「降仓位」）；
-  4. 冻结口径：WARMUP / EXEC_LAG / 成本 / 货基 / 年化 / 30-30-40 分段 / 暴露≥20%、
+  4. 冻结口径：WARMUP / EXEC_LAG / 成本 / 货基 / 年化 / 30-30-40 分段 / AGENTS.md §11
+     （三段 ΔSharpe 容差 −0.2、路径 A/B、回撤相对压缩 ≥50%、暴露≥13%）、
      锚定**事前固定**为生产锚定 MACD（不按全样本夏普改选，全样本最强单指标仅作展示），
      下游 02~05 步一律复用 `_locked_common`（全策略 7 日 FIFO 锁仓 +「7 日内卖出 1.5%，其余免费」），
      不得各改一套；与旧 `research/`（单边 5bp、无锁仓）产物完全隔离。
@@ -116,7 +117,7 @@ def main():
     if anchor not in single:
         raise AssertionError(f"固定锚定 {anchor} 不在六单指标中")
     if single[anchor]["exposure"] < C.EXPO_FLOOR:
-        raise AssertionError("锚定策略暴露低于 20%，§11 口径失效")
+        raise AssertionError(f"锚定策略暴露低于 {C.EXPO_FLOOR:.0%}，§11 口径失效")
     # 全样本夏普最高的单指标仅作展示，不再作为锚定（避免结果驱动的基准选择）
     surface_best = max(C.KEYS, key=lambda k: single[k]["sharpe"])
 
@@ -127,11 +128,12 @@ def main():
         "cash_annual": cost.CASH_ANNUAL,
         "days_per_year": cost.DAYS_PER_YEAR,
         "seg_split": list(C.SEG_SPLIT),
+        "seg_tol": C.SEG_TOL,
         "expo_floor": C.EXPO_FLOOR,
         "sharpe_a": C.SHARPE_A,
         "sharpe_b": C.SHARPE_B,
         "mdd_worse_pp": C.MDD_WORSE_PP,
-        "mdd_gain_pp": C.MDD_GAIN_PP,
+        "mdd_half": C.MDD_HALF,
         "wf_train": C.WF_TRAIN,
         "pool_cats": list(pool.CATS),
         "n_etf": len(panel["etf_codes"]),
@@ -217,7 +219,12 @@ def main():
                 ["空仓计息", f"{cost.CASH_ANNUAL * 100:.2f}%/年", "逐 bar 按 365 日历日折算"],
                 ["年化", "365 日历日", "夏普 rf=0（现金收益已计入净值）"],
                 ["组合汇总", "全池等权日再平衡", "与 v11~v16 口径对比研究 `_calibers_common` 同口径"],
-                ["§11 分段", "前30% / 中30% / 后40%", "路径 A/B 均要求平均暴露 ≥20%"],
+                [
+                    "§11 分段",
+                    "前30% / 中30% / 后40%",
+                    "AGENTS.md §11（2026-12-30 对齐 doc §8 闸1）：三段 ΔSharpe 均 > −0.2 且 ≥2 段 >0 / >−0.1、"
+                    "整体 >0 / >−0.1、MDD 恶化 ≤2pp / 回撤压缩 ≥50%、平均暴露 ≥13%",
+                ],
                 [
                     "锚定基准",
                     anchor,
@@ -290,8 +297,8 @@ def main():
         f"暴露 {single[anchor]['exposure']:.1%}、择时差 {single[anchor]['timing']:+.3f}），"
         "不按全样本夏普改选；"
         f"全样本夏普最高的单指标为 {surface_best}（{single[surface_best]['sharpe']:+.3f}），"
-        "仅作展示对照。后续组合优化以相对该固定锚定的 §11 路径 A/B 作为有效性判据，"
-        "买入持有始终并列参照。",
+        "仅作展示对照。后续 02/05/06 步以相对该固定锚定的 AGENTS.md §11 路径 A/B 作为有效性判据，"
+        "03 步按 `doc/_strategy_rule.md` §8 三闸 + §9 留出验收；买入持有始终并列参照。",
         "- 信号相关结构决定组合空间：趋势类（MA / MACD / KDJ / RSI）高度同向，"
         "量能（VOL）与波动突破（BOLL）提供差异化；具体数值见 §2 与 `_signal_gate.json`。",
         "",

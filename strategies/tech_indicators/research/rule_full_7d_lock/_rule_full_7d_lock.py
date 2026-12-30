@@ -66,6 +66,10 @@ OUT_MD = os.path.join(_HERE, "_rule_full_7d_lock.md")
 OUT_JSONL = os.path.join(_HERE, "_rule_full_7d_lock.jsonl")
 OUT_JSON = os.path.join(_HERE, "_rule_full_7d_lock.json")
 
+# AGENTS.md §11（2026-12-30 对齐 doc/_strategy_rule.md §8 闸1）组合层参考口径
+EXPO_MIN_11 = 0.13          # 路径 A/B 共同暴露下限（预热后逐日仓位均值）
+SEG_FRACS_11 = (0.30, 0.30, 0.40)  # 预热后按时间顺序 前30% / 中30% / 后40%
+
 
 def _pct(x, nd=1):
     return "—" if x is None or not np.isfinite(x) else f"{x * 100:.{nd}f}%"
@@ -149,7 +153,7 @@ def portfolio_overview(ind, lk, labels):
         for lb in labels + [RC.BH]:
             ii = perfs[code][lb].r.index
             common = ii if common is None else common.intersection(ii)
-    common = common.sort_values()
+    common = common.sort_values()[RC.W:]   # §11：预热 W=300 根后再统计
     out = {}
     for lb in labels + [RC.BH]:
         r_mat = pd.DataFrame({c: perfs[c][lb].r.reindex(common) for c in perfs})
@@ -163,12 +167,13 @@ def portfolio_overview(ind, lk, labels):
         vol = float(r.std(ddof=1) * math.sqrt(RC.TD))
         mdd = float((nav / nav.cummax() - 1.0).min())
         sharpe = (ann - RC.CASH_ANNUAL) / vol if vol > 0 else np.nan
-        a = int(n * RC.SELECT_FRAC)
-        cuts = [a * i // RC.N_SEG for i in range(RC.N_SEG + 1)]
+        cuts = [0]
+        for frac in SEG_FRACS_11:
+            cuts.append(cuts[-1] + int(n * frac))
+        cuts[-1] = n
         seg = []
-        for i in range(RC.N_SEG):
-            s0, s1 = cuts[i] + (RC.EMBARGO if i else 0), cuts[i + 1]
-            rr = r.iloc[s0:s1]
+        for i in range(len(SEG_FRACS_11)):
+            rr = r.iloc[cuts[i]:cuts[i + 1]]
             nv = (1.0 + rr).cumprod()
             aa = float(nv.iloc[-1] ** (RC.TD / len(rr)) - 1.0)
             vv = float(rr.std(ddof=1) * math.sqrt(RC.TD))
@@ -185,9 +190,11 @@ def portfolio_overview(ind, lk, labels):
         dmdd = m["mdd"] - bh["mdd"]
         exp = m["expo"]
         ok_a = (all(v > RC.SEG_TOL for v in dseg) and sum(v > 0 for v in dseg) >= 2
-                and dfull > RC.GAIN_MIN and dmdd >= -RC.MDD_TOL and exp >= 0.20 - 1e-9)
+                and dfull > RC.GAIN_MIN and dmdd >= -RC.MDD_TOL
+                and exp >= EXPO_MIN_11 - 1e-9)
         ok_b = (all(v > RC.SEG_TOL for v in dseg) and sum(v > RC.PATHB_TOL for v in dseg) >= 2
-                and dfull > RC.PATHB_TOL and dmdd >= 0.5 * abs(bh["mdd"]) and exp >= 0.20 - 1e-9)
+                and dfull > RC.PATHB_TOL and dmdd >= 0.5 * abs(bh["mdd"])
+                and exp >= EXPO_MIN_11 - 1e-9)
         m.update(dseg=dseg, dfull=dfull, dmdd=dmdd,
                  verdict="路径A通过" if ok_a else ("路径B通过" if ok_b else "不通过"))
     return dict(days=len(common), start=str(common[0])[:10], end=str(common[-1])[:10],
@@ -262,9 +269,10 @@ def build_report(s1, s2, meta, labels, cal, port, ssum):
     txt += RC.fmt(["策略", "配置", "观察", "不参与", "选择段平均Δ", "留出平均Δ"], srows) + "\n"
 
     txt += "\n## 7. 31 标的等权组合总览（共同日历交集，仅作横向对照）\n\n"
-    txt += (f"> 区间 {port['start']} ~ {port['end']}（{port['days']} 个交易日）；"
+    txt += (f"> 区间 {port['start']} ~ {port['end']}（{port['days']} 个交易日，已裁预热 {RC.W} 根）；"
             "每只标的按同一 10pp 阈值 + 7 日锁仓执行后，按共同日历等权平均日收益/仓位；"
-            "§11 列按 30/30/40 三段、暴露 ≥20% 相对买入持有判定，组合层仅供横向参考。\n\n")
+            "§11 列按 AGENTS.md §11（预热后 30/30/40 三段、路径 A/B 与共同暴露下限 "
+            f"≥{EXPO_MIN_11:.0%}）相对买入持有判定，组合层仅供横向参考。\n\n")
     prows = []
     for lb in labels + [RC.BH]:
         m = port["metrics"][lb]

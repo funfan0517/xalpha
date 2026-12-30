@@ -6,8 +6,7 @@
 在 7 日 FIFO 锁仓 +「7 日内卖出 1.5%，其余免费」口径下研究：
 
   W = W_default × scale_V20
-  W_default   = `VOL+MACD+BOLL+RSI[vote:3]`（05 步重研的 v23 默认执行策略；
-                03 步训练段排序第 1、全样本 + OOS §11 双通过）
+  W_default   = 04 步先筛后选出的组合前三第 1 名（05 步 v23 默认执行策略）
   scale_V20   = clip(TV(ER20) / vol20, 0, 1)
                 TV(趋势 20% / 震荡 10%)，ER(20) 滞回 0.40/0.30，vol20 = 20 日年化波动，
                 直接调用 `v20_vol_layer/vol_layer.py::raw_scale`；
@@ -53,7 +52,9 @@ OUT_MD = os.path.join(_HERE, "_v20_overlay.md")
 OUT_JSON = os.path.join(_HERE, "_v20_overlay.json")
 OUT_BT = os.path.join(_HERE, "_v20_overlay_bt.jsonl")
 
-DEFAULT_STRATEGY = "VOL+MACD+BOLL+RSI[vote:3]"
+DAILY_JSON = os.path.join(_RES, "05_daily_exec_opt", "_daily_exec_opt.json")
+_daily = json.load(open(DAILY_JSON, encoding="utf-8"))
+DEFAULT_STRATEGY = _daily["default_strategy"]
 OLD_DEFAULT_STRATEGY = "MACD+BOLL[pow2]"
 OLD_DEFAULT_KEYS = ("MACD", "BOLL")
 ANCHOR = "MACD"
@@ -63,8 +64,8 @@ ACTION_ORDER = {a: i for i, a in enumerate(ACTIONS)}
 
 
 def default_signal(panel):
-    """05 步重研的 v23 默认执行策略：VOL+MACD+BOLL+RSI 四信号 >=3 票满仓。"""
-    return CO.agg_signal(panel["sig"], ["VOL", "MACD", "BOLL", "RSI"], "vote", 3)
+    """05 步 v23 默认执行策略（04 步筛选后组合前三第 1 名）。"""
+    return CO.build_from_label(DEFAULT_STRATEGY, panel)
 
 
 def old_default_signal(panel):
@@ -372,14 +373,16 @@ def main():
         f"最新交易日 **{asof}** · 锚定 **{ANCHOR}** · {len(codes)} 只标的",
         "> 口径：7 自然日 FIFO 锁仓 +「7 日内卖出 1.5%，其余免费」；T 日收盘信号 T+1 日收盘成交；"
         "空仓货基 1.40% 年化、WARMUP=60、全池等权日再平衡；前/中/后段为各段夏普；"
-        "§11 相对固定锚定 MACD，要求平均暴露 ≥20%。",
+        f"AGENTS.md §11（2026-12-30 对齐 doc §8 闸1）相对固定锚定 MACD："
+        f"三段 ΔSharpe 均 > −0.2 且 ≥2 段 >0 / >−0.1、整体 >0 / >−0.1、"
+        f"MDD 恶化 ≤2pp / 回撤压缩 ≥50%、平均暴露 ≥{C.EXPO_FLOOR:.0%}。",
         "> 研究产物，不进每日操作报告 / 调度（AGENTS.md §9 / §11），不改生产参数；模拟结果，非投资建议。",
         "",
         "## 0. 叠加口径（参考 `v23_v20/daily/_overlay_daily.py`）",
         "",
         "```",
         "W = W_default × scale_V20",
-        "W_default   = `VOL+MACD+BOLL+RSI[vote:3]`（05 步重研的 v23 默认执行策略）",
+        f"W_default   = `{DEFAULT_STRATEGY}`（05 步默认执行策略，显式读取 `_daily_exec_opt.json`）",
         "scale_V20   = clip(TV(ER20) / vol20, 0, 1)  # 全局趋势 20% / 震荡 10%",
         "              ER(20) 滞回 0.40/0.30；vol20 = 20 日年化波动",
         "```",
@@ -387,7 +390,9 @@ def main():
         "- 直接调用 `v20_vol_layer/vol_layer.py::raw_scale`（`TV_BY_LEG={}`），"
         "**不引入 V20 的 40 只逐标的 TV 覆盖与死区**，避免再叠一层样本内拟合；"
         "与旧 `v23_v20/daily` 的叠加公式完全相同，只把 V23 基准替换为 7 日锁仓线的默认策略。",
-        "- 叠加只缩小仓位、不改变 V23 的方向判断（0 仓仍是 0 仓），因此暴露会低于 §11 的 20% 门槛；"
+        f"- 叠加只缩小仓位、不改变 V23 的方向判断（0 仓仍是 0 仓），因此暴露会下降"
+        f"（本期主口径 {main_s['exposure']:.1%} "
+        f"{'≥' if main_s['exposure'] >= C.EXPO_FLOOR else '<'} §11 的 {C.EXPO_FLOOR:.0%} 门槛）；"
         f"持仓加权平均缩放 {scale_w:.3f}（全池活跃日简单均值 "
         f"{float(scale[active].mean()):.3f}）。",
         "",
@@ -405,8 +410,9 @@ def main():
         f"平均暴露 {main_s['exposure']:.1%}、日换手 {main_s['turnover']:.2%}；"
         f"相对锚定 ΔSharpe {stats[main_label]['d_sharpe']:+.3f}、MDD差 "
         f"{stats[main_label]['d_mdd'] * 100:+.1f}pp → **{main_tag}**。",
-        f"- 主口径§11 不通过的直接原因是平均暴露 {main_s['exposure']:.1%} < 20%（§11 路径 A/B 硬门槛），"
-        "而非风险调整表现变差；分段看三段夏普均高于原版。",
+        f"- 主口径§11 **{main_tag}**：平均暴露 {main_s['exposure']:.1%}"
+        f"（{'<' if main_s['exposure'] < C.EXPO_FLOOR else '≥'} §11 的 {C.EXPO_FLOOR:.0%} 门槛）；"
+        "分段看三段夏普均高于原版。",
         f"- **对照·旧 v23 默认 `{OLD_DEFAULT_STRATEGY}`**（`W = ((MACD信号 + BOLL信号) / 2)²`，"
         f"旧 `research/` 的默认执行口径）：夏普 **{old_s['sharpe']:+.3f}**、三段 "
         f"{'/'.join(f'{x:+.2f}' for x in old_s['seg'])}、年化 {C.pct(old_s['ann'], 1, True)}、"
@@ -479,13 +485,17 @@ def main():
         f"`scale÷持仓加权均值`因 1.0 上限截断暴露仅 {keep_s['exposure']:.1%}"
         f"（夏普 {keep_s['sharpe']:+.3f}），方向一致。",
         f"- 纯 ER 门（趋势 1 / 震荡 0.5）夏普 {er_s['sharpe']:+.3f}、暴露 {er_s['exposure']:.1%}（{er_tag}），"
-        "贡献很小；`scale×2.0` 也仍低于 20% 暴露门槛。",
+        f"贡献很小；`scale×2.0` 暴露 {stats['对照·scale×2.0（ER 自适应 36%/18%）']['stats']['exposure']:.1%}"
+        f"（{'低于' if stats['对照·scale×2.0（ER 自适应 36%/18%）']['stats']['exposure'] < C.EXPO_FLOOR else '不低于'} "
+        f"§11 的 {C.EXPO_FLOOR:.0%} 门槛）。",
         f"- 纯波动目标 `0.28/vol20` 保持暴露 {vol_s['exposure']:.1%}，夏普 {vol_s['sharpe']:+.3f}、"
         f"MDD {C.pct(vol_s['mdd'])} → **{vol_tag}**；但 0.28 是事后全样本挑选的常数（参考 `v23_v20` 的同一结论），"
-        "且暴露仅略高于 20% 门槛，未经第 4 步因果复核（本线已跳过第 4 步），只能作为研究参考。",
+        f"且暴露 {vol_s['exposure']:.1%} 高于 §11 的 {C.EXPO_FLOOR:.0%} 门槛，"
+        "未经第 4 步因果复核（本线已跳过第 4 步），只能作为研究参考。",
         "- 旧 `v23_v20/daily`（单边 5bp、无锁仓、默认 `MACD+BOLL[pow2]`）同叠加公式的结果：原版 +0.662、"
-        "叠加 +0.836（暴露 14.6%，§11 不通过）、纯波动目标 0.28/vol20 +0.736（暴露 20.1%，路径A通过）。"
-        "方向与本期 7 日锁仓口径一致：叠加显著抬夏普并压低回撤，但降仓导致暴露不足、§11 不通过。",
+        "叠加 +0.836（暴露 14.6%）、纯波动目标 0.28/vol20 +0.736（暴露 20.1%）。"
+        "方向与本期 7 日锁仓口径一致：叠加显著抬夏普并压低回撤，主要代价是降仓；"
+        "§11 判定须按各自门槛核对（旧线 20%，本线 2026-12-30 起 13%）。",
         "",
         "## 2. 逐标的对照（叠加主口径 vs 原版，7 日锁仓逐标回测）",
         "",
@@ -581,9 +591,14 @@ def main():
         "## 4. 口径与限制",
         "",
         "- 叠加不引入新方向：0 仓维持 0 仓；V20 的 ER 状态与 vol20 仅缩放仓位大小，"
-        "因此暴露低于 §11 门槛时不能仅凭 §11 判定叠加优劣，需结合保暴露对照看风险调整表现。",
-        "- 主口径夏普虽最高（且逐标回撤普遍更浅），但 §11 不通过（暴露不足）；"
-        "按 AGENTS.md §11 口径，它**不算一次有效提升**（路径 A/B 均要求平均暴露 ≥20%）。",
+        "因此暴露下降时§11 判定需结合暴露门槛与保暴露对照看风险调整表现。",
+        f"- 主口径夏普虽最高（且逐标回撤普遍更浅），§11 判定 **{main_tag}**；"
+        f"按 AGENTS.md §11（2026-12-30 口径，路径 A/B 均要求平均暴露 ≥{C.EXPO_FLOOR:.0%}），"
+        + (
+            "**不算一次有效提升**（暴露不足）。"
+            if main_tag == "不通过"
+            else "可视为有效提升，但通过判定不等于自动上线（AGENTS.md §9 / §11.2）。"
+        ),
         "- 本步跳过 04 因果复核（用户 2026-12-29 指令）；按 AGENTS.md §9 / §11，"
         "本研究不进每日操作报告 / 调度，不改生产参数，也不改写 `05_daily_exec_opt/daily/` 现有每日操作产物。",
         "",

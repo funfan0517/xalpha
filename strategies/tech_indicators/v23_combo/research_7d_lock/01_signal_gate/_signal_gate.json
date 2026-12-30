@@ -10,11 +10,12 @@
       0.3,
       0.4
     ],
-    "expo_floor": 0.2,
-    "sharpe_a": 0.1,
+    "seg_tol": -0.2,
+    "expo_floor": 0.13,
+    "sharpe_a": 0.0,
     "sharpe_b": -0.1,
     "mdd_worse_pp": 0.02,
-    "mdd_gain_pp": 0.05,
+    "mdd_half": 0.5,
     "wf_train": 0.7,
     "pool_cats": [
       3
@@ -185,7 +186,7 @@
       "const_sharpe": 0.19213792179004746,
       "timing": 0.03327889810017254,
       "vs_bh": {
-        "tag": "不通过",
+        "tag": "路径A通过",
         "dseg": [
           0.6449161198145649,
           -0.03614689506150198,

@@ -17,6 +17,9 @@
 本模块同时提供 `unlocked_penalty`（照卖但按持有期收费）作对照，用于量化锁仓价值。
 
 本目录是独立研究线，不修改旧 `research/` 的产物，不改生产参数、不上板（AGENTS.md §9）。
+判定口径同步 AGENTS.md §11（2026-12-30 对齐 `doc/_strategy_rule.md` §8 闸1）：
+本模块覆盖上游旧 `verdict`，三段 ΔSharpe 容差 −0.2、路径 A/B 双通过、相对回撤压缩 ≥50%、
+平均暴露 ≥13%（详见 `verdict`）。
 """
 from __future__ import annotations
 
@@ -51,6 +54,56 @@ _spec.loader.exec_module(_LC)
 for _k in dir(_LC):
     if not _k.startswith("__"):
         globals()[_k] = getattr(_LC, _k)
+
+# AGENTS.md §11（2026-12-30 对齐 doc/_strategy_rule.md §8 闸1）：本线专用判定口径，
+# 覆盖上游 research/_combo_common.py 的旧 §11（三段全高于、全样本 >+0.1、5pp 绝对回撤、暴露 ≥20%），
+# 不改上游旧研究线。01/02/05/06 步经 C.verdict 统一走本口径；03 步另按 doc §8 三闸（_three_gate.py）。
+SEG_TOL = -0.20         # 三段 ΔSharpe 均 > -0.2
+GAIN_MIN = 0.0          # 路径 A：全样本 ΔSharpe > 0
+PATH_B_TOL = -0.10      # 路径 B：至少两段 > -0.1，全样本 > -0.1
+MDD_WORSE_PP = 0.02     # 路径 A：MDD 恶化 ≤2pp
+MDD_HALF = 0.5          # 路径 B：ΔMDD ≥ 0.5 × |MDD(基准)|（相对口径，回撤压缩 ≥50%）
+EXPO_FLOOR = 0.13       # 路径 A/B 均要求平均暴露 ≥13%
+# 兼容上游常量名（供 01 步口径冻结与下游引用）
+SHARPE_A = GAIN_MIN
+SHARPE_B = PATH_B_TOL
+MDD_GAIN_PP = MDD_HALF  # 相对口径（ratio），非绝对 pp；01 步冻结键改用 mdd_half
+
+
+def verdict(cand, bench):
+    """AGENTS.md §11（2026-12-30 对齐 doc/_strategy_rule.md §8 闸1）：路径 A / B 任一通过。
+
+    路径 A：三段 ΔSharpe 均 > -0.2 且 ≥2 段 > 0，全样本 ΔSharpe > 0，MDD 恶化 ≤2pp；
+    路径 B：三段 ΔSharpe 均 > -0.2 且 ≥2 段 > -0.1，全样本 ΔSharpe > -0.1，
+            ΔMDD ≥ 0.5 × |MDD(基准)|（相对口径）；
+    两条路径均要求平均暴露 ≥13%。
+    """
+    dseg = [float(cand["seg"][i] - bench["seg"][i]) for i in range(3)]
+    dfull = float(cand["sharpe"] - bench["sharpe"])
+    dmdd = float(cand["mdd"] - bench["mdd"])
+    exp = float(cand["exposure"])
+    seg_ok = all(x > SEG_TOL for x in dseg)
+    expo_ok = exp >= EXPO_FLOOR - 1e-9
+    mdd_b = float(bench["mdd"])
+    mdd_ok = dmdd >= -MDD_WORSE_PP + 1e-12
+    mdd_better = dmdd >= MDD_HALF * abs(mdd_b) - 1e-12
+    pass_a = bool(
+        seg_ok
+        and sum(1 for x in dseg if x > 0) >= 2
+        and dfull > GAIN_MIN
+        and mdd_ok
+        and expo_ok
+    )
+    pass_b = bool(
+        seg_ok
+        and sum(1 for x in dseg if x > PATH_B_TOL) >= 2
+        and dfull > PATH_B_TOL
+        and mdd_better
+        and expo_ok
+    )
+    tag = "路径A通过" if pass_a else ("路径B通过" if pass_b else "不通过")
+    return tag, dseg, dfull, dmdd
+
 
 if _STRATEGIES not in sys.path:
     sys.path.insert(0, _STRATEGIES)

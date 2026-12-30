@@ -19,10 +19,16 @@
      卖出，共 25 配置；买卖条件同时成立或都不成立时维持上一状态（矛盾不动作），
      初始空仓。
 
-准入判据（2026-12-30 用户指定改用 `doc/_strategy_rule.md` §8 三闸 + §9 留出验收）：
-  前 70% 训练段排序不变（先过滤平均暴露 ≥ EXPO_FLOOR，按训练段 ΔSharpe 降序），
+多样性候选池（2026-12-30 用户口径）：
+  03 步不再直接选前三，单指标全选（6 个），组合策略在每个非对照机制族内先筛
+  §8 三闸 + §9 留出验收通过（accepted），再按训练段 ΔSharpe 取族内通过者前 1/3；
+  单指标前三与组合策略前三由第 4 步进一步筛选与五道防线复核后再选。
+  务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选
+  （留出信息已进入候选池筛选，不再视为独立留出验收）。
+  前 70% 训练段排序不变（先过滤平均暴露 ≥ EXPO_FLOOR，按训练段 ΔSharpe 降序；
+  跨层集成族组件沿用首轮 ENS_EXPO_FLOOR=20% 冻结网格），
   候选须通过全样本三闸（闸1 有效性路径 A/B + 闸2 三段名次一致性 + 闸3 年均调仓 <50 次/年）
-  且后 30% OOS 留出验收通过（accepted）才进第 4 步；其余步骤 01/02/05/06 仍沿用 §11 口径。
+  且后 30% OOS 留出验收通过（accepted）；其余步骤 01/02/05/06 同步 AGENTS.md §11（2026-12-30 对齐 doc §8 闸1）。
   全配置 ΔSharpe 多重比较分布（中位 / P90 / P95 / 超越锚定比例 + 经验分位 p 值）。
 
 产物（相对本文件）：_combo_opt.md · _combo_opt.json
@@ -35,6 +41,7 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -61,6 +68,8 @@ LAMBDAS = (0.20, 0.35, 0.50, 0.65, 0.80)
 MOM_WIN = 20
 # 03 步准入（§8 三闸 + §9 留出）暴露下限：§6 常规 10%，弱势（选择段 BH 夏普 ≤0.05）5%
 EXPO_FLOOR = TG.EXPO_NORMAL
+# 跨层集成族组件预筛：沿用首轮冻结的 20% 搜索网格，不受 §11 暴露下限 13% 改动影响
+ENS_EXPO_FLOOR = 0.20
 
 FAMILY_META = {
     "single": ("对照 · 单指标", "六个单指标策略各自独立"),
@@ -263,6 +272,64 @@ def evaluate(
         "oos": oos,
         "accepted": _accepted(g, oos, is_anchor),
     }
+
+
+def build_from_label(
+    label, panel, mom_win=None, xs_k=None, lam=None, gate_mode=None, agg_mode=None
+):
+    """按配置标签重建目标仓位矩阵 (D,C)（支持邻域参数替换）；04/05/06 步共用。"""
+    global MOM_WIN
+    if label in panel["sig"]:
+        return panel["sig"][label]
+    if "×" in label:
+        left, right = label.split("×")
+        lam_s = right.rsplit("@", 1)[1]
+        l_use = float(lam_s) if lam is None else lam
+        return (1.0 - l_use) * build_from_label(
+            left, panel, mom_win, xs_k, None, gate_mode, agg_mode
+        ) + l_use * build_from_label(
+            right, panel, mom_win, xs_k, None, gate_mode, agg_mode
+        )
+    if "->xs" in label:
+        head, k_s = label.rsplit("->xs", 1)
+        k = int(k_s.split("]")[0]) if xs_k is None else xs_k
+        sub_s, base = head.split("[")
+        sub = sub_s.split("+")
+        w0 = agg_signal(panel["sig"], sub, agg_mode or base)
+        old = MOM_WIN
+        if mom_win is not None:
+            MOM_WIN = mom_win
+        try:
+            return xs_mom(w0, panel, k)
+        finally:
+            MOM_WIN = old
+    if "[pow2]" in label:
+        sub = label.split("[")[0].split("+")
+        return agg_signal(panel["sig"], sub, agg_mode or "pow2")
+    if "[vote:" in label:
+        sub = label.split("[")[0].split("+")
+        ps = label.split("[vote:")[1].split("]")[0].split("/")
+        if len(ps) == 1:  # 仓位聚合 vote_k（>=k 票即满仓）
+            return agg_signal(panel["sig"], sub, "vote", int(ps[0]))
+        return vote_signal(panel["sig"], sub, int(ps[0]), int(ps[1]))
+    if "[hyst:" in label:
+        sub = label.split("[")[0].split("+")
+        ps = label.split("[hyst:")[1].split("]")[0].split("/")
+        return agg_signal(panel["sig"], sub, "hyst", (float(ps[0]), float(ps[1])))
+    if "[mean->gate" in label or "[min->gate" in label:
+        head, mode = label.split("->")
+        sub = head.split("[")[0].split("+")
+        base = head.split("[")[1]
+        return breadth_gate(
+            agg_signal(panel["sig"], sub, agg_mode or base),
+            panel,
+            gate_mode or mode.split("]")[0],
+        )
+    m = re.match(r"^(.+)\[(mean|min|max|pow05|pow2)\]$", label)
+    if m:
+        sub = m.group(1).split("+")
+        return agg_signal(panel["sig"], sub, agg_mode or m.group(2))
+    raise ValueError(f"无法重建配置: {label}")
 
 
 def main():
@@ -501,7 +568,7 @@ def main():
             [
                 x
                 for x in rows
-                if x[2]["exposure"] >= C.EXPO_FLOOR and x[2]["train"] is not None
+                if x[2]["exposure"] >= ENS_EXPO_FLOOR and x[2]["train"] is not None
             ],
             key=lambda x: x[2]["train"]["d_sharpe"],
             reverse=True,
@@ -634,6 +701,36 @@ def main():
         for x in top20
     ]
 
+    # 多样性候选池（2026-12-30 用户口径）：单指标全选 + 每个非对照机制族内
+    # 先筛 §8 三闸 + §9 留出验收通过（accepted），再按训练段 ΔSharpe 取族内通过者的前 1/3（向上取整）；
+    # 03 步只提供候选池，单指标前三与组合策略前三由 04 步进一步筛选、复核后选出
+    def _train_key(x):
+        return (
+            -(x["train"]["d_sharpe"] if x["train"] is not None else -1e9),
+            -(x["oos"]["d_sharpe"] if x["oos"] else -1e9),
+            -x["sharpe"],
+        )
+
+    single_all = [x for x in cands if x["family"] == "single"]
+    combo_all = [x for x in cands if x["family"] not in ("single", "sleeve")]
+    NON_CTRL_FAMILIES = ("agg", "vote", "gate", "xs", "ensemble", "blend")
+    combo_pool, fam_pool_stat = [], {}
+    for f in NON_CTRL_FAMILIES:
+        facc = sorted(
+            [x for x in combo_all if x["family"] == f and x.get("accepted")],
+            key=_train_key,
+        )
+        take = (len(facc) + 2) // 3
+        picked = facc[:take]
+        combo_pool.extend(picked)
+        fam_pool_stat[f] = {
+            "n_all": sum(x["family"] == f for x in combo_all),
+            "n_accepted": len(facc),
+            "take": take,
+        }
+    combo_pool.sort(key=_train_key)
+    n_pool = len(combo_pool)
+
     fam_summary = {}
     for fam in FAMILIES:
         sub = [x for x in cands if x["family"] == fam]
@@ -708,9 +805,17 @@ def main():
                 for kb, ks, label, rec in vote_rows
             },
         },
+        "candidate_pool": {
+            "rule": "单指标全选 + 每非对照机制族内先筛三闸+留出验收通过，再按训练段 ΔSharpe 取族内通过者前 1/3（向上取整）；03 步只出候选池，前三由 04 步进一步筛选复核后选出",
+            "single_all": [x["label"] for x in single_all],
+            "combo_all_n": len(combo_all),
+            "combo_accepted_n": sum(bool(x.get("accepted")) for x in combo_all),
+            "combo_pool_n": n_pool,
+            "family_pool_stat": fam_pool_stat,
+            "combo_top_third": [x["label"] for x in combo_pool],
+        },
         "cands": cands,
     }
-    C.dump_json(OUT_JSON, result)
 
     def fmt_win(x, win="oos"):
         w = x.get(win)
@@ -728,37 +833,7 @@ def main():
         for x in top20
         if x.get("accepted") and x["family"] not in ("sleeve", "blend")
     ]
-    # 单因子前三：single 对照族按全样本夏普排序（仅作展示，锚定仍固定为 MACD）
-    single_top3 = sorted(
-        [x for x in cands if x["family"] == "single"],
-        key=lambda x: -x["sharpe"],
-    )[:3]
-
-    # 组合策略前三：按训练段 Top 20 顺序，对数值完全等价的写法去重
-    def _combo_sig(x):
-        return (
-            round(x["sharpe"], 9),
-            round(x["d_sharpe"], 9),
-            round(x["exposure"], 9),
-            tuple(round(v, 9) for v in x["d_seg"]),
-            round(x["train"]["d_sharpe"], 9) if x["train"] else None,
-            round(x["oos"]["d_sharpe"], 9) if x["oos"] else None,
-        )
-
-    combo_top3 = []
-    _seen_sig = set()
-    for x in top20:
-        sig = _combo_sig(x)
-        if sig in _seen_sig:
-            continue
-        _seen_sig.add(sig)
-        combo_top3.append(x)
-        if len(combo_top3) == 3:
-            break
-    # 2026-12-29 用户指定：组合策略第 3 名展示 MACD+BOLL[mean->gate2]
-    # （替换原第 3 名 VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.35）
-    _COMBO_TOP3_OVERRIDE = "MACD+BOLL[mean->gate2]"
-    combo_top3 = combo_top3[:2] + [by_label(_COMBO_TOP3_OVERRIDE)]
+    C.dump_json(OUT_JSON, result)
 
     L = [
         "# V23 · 7日锁仓新研究线 · 流程第 3 步：六单指标组合层机制搜索",
@@ -773,7 +848,7 @@ def main():
         "",
         "记账口径完全沿用 `01_signal_gate` 冻结件；锚定**事前固定**为 "
         f"`{anchor}`（不按全样本夏普改选）。**准入判据于 2026-12-30 改用 "
-        "`doc/_strategy_rule.md` §8 三闸 + §9 留出验收**（01/02/05/06 步 §11 口径不变）："
+        "`doc/_strategy_rule.md` §8 三闸 + §9 留出验收**（01/02/05/06 步同步 AGENTS.md §11 2026-12-30 口径）："
         "闸1 有效性（路径 A/B：三段 ΔSharpe 均 > -0.2 且 ≥2 段 >0 / >-0.1、整体 >0 / >-0.1、"
         "MDD 恶化 ≤2pp / 回撤压缩 ≥ 一半）、闸2 一致性（≥2 段进 top_m 且 ≤1 段掉后 1/3，"
         f"按候选池 N={n_cand} 重算）、闸3 年均调仓 <{TG.TPY_MAX} 次/年；"
@@ -782,8 +857,9 @@ def main():
         "闸3 的 tpy = 单个标的锁仓后执行仓位发生变化的交易日数按 252 交易日/年折算，"
         "再对 31 只标的取均值（每标的一年内平均调仓次数）。"
         f"前 70% 训练段（{panel['dates'][start]} ~ {panel['dates'][split - 1]}）仍用于排序，"
-        f"后 30% 留出段（{panel['dates'][split]} ~ {panel['dates'][-1]}）只按 §9 验收一次；"
-        "三闸 + 留出全过（accepted）才进入第 4 步复核。",
+        f"后 30% 留出段（{panel['dates'][split]} ~ {panel['dates'][-1]}）按 §9 参与验收筛选；"
+        "务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选"
+        "（留出信息已进入选择，不再视为独立留出验收）；第 4 步在多样性候选池（§3）内进一步筛选并复核后再选出前三。",
         "",
         C.md_table(
             [
@@ -867,7 +943,7 @@ def main():
         ),
         "",
         "> 入选 = 三闸（闸1 有效性 + 闸2 一致性 + 闸3 换手 <50 次/年）+ §9 留出验收全过"
-        "（accepted）；仅带 ✓ 且非净值层混合的配置进入第 4 步复核。",
+        "（accepted）；带 ✓ 表示三闸 + 留出验收通过，第 4 步从 §3 多样性候选池中筛选并复核。",
         "",
         "## 2. 每机制族最优（按训练段 ΔSharpe 选，含对照组）",
         "",
@@ -927,30 +1003,73 @@ def main():
             ],
         ),
         "",
-        "## 3. 单因子与组合策略前三",
+        "## 3. 多样性候选池（单指标全选 + 每族验收通过者前 1/3）",
         "",
-        "### 单因子前三（single 对照族，按全样本夏普排序，仅作展示对照；锚定仍固定为 MACD）",
+        "> **2026-12-30 用户口径**：本步不再直接选前三，而是保持候选池多样性 —— "
+        "单指标**全选 6 个**；组合策略在**每个非对照机制族内先筛 §8 三闸 + §9 留出验收通过（accepted）"
+        "（全池 accepted 共 "
+        f"{sum(bool(x.get('accepted')) for x in combo_all)} 个），再按训练段 ΔSharpe 取该族通过者的前 1/3"
+        f"（向上取整，合计 {n_pool} 个）**。训练段 ΔSharpe 用于排序；全样本三闸与留出验收用于 accepted 定级"
+        "（留出信息已进入候选池筛选，不再视为独立留出验收）。"
+        "单指标前三与组合策略前三交由第 4 步在进一步筛选与五道防线复核后选出"
+        "（见 `../04_causal_verify/_causal_verify.md`）。",
+        "",
+        "### 单指标全选（6 个，按全样本夏普排序；锚定仍固定为 MACD）",
         "",
         C.md_table(
-            ["排名", "指标", "全样本夏普", "训练Δ", "OOS Δ", "暴露", "闸1（相对锚定）"],
+            [
+                "指标",
+                "全样本夏普",
+                "年化",
+                "最大回撤",
+                "ΔSharpe",
+                "三段差",
+                "MDD差",
+                "训练Δ",
+                "OOS Δ",
+                "暴露",
+                "闸1（相对锚定）",
+                "相对 BH",
+            ],
             [
                 [
-                    i + 1,
                     x["label"],
                     f"{x['sharpe']:+.3f}",
+                    f"{x['ann']:+.1%}",
+                    f"{x['mdd']:+.1%}",
+                    f"{x['d_sharpe']:+.3f}",
+                    "/".join(f"{v:+.2f}" for v in x["d_seg"]),
+                    f"{x['d_mdd'] * 100:+.1f}pp",
                     fmt_win(x, "train"),
                     fmt_win(x, "oos"),
                     f"{x['exposure']:.1%}",
                     x["verdict"],
+                    x["vs_bh"],
                 ]
-                for i, x in enumerate(single_top3)
+                for x in sorted(single_all, key=lambda x: -x["sharpe"])
             ],
         ),
         "",
-        "> 本步 single 族以固定锚定 MACD 为基准判定，仅 MACD 记“基准”，其余单指标均判不通过；"
-        "全样本夏普前三仅作展示，不参与选优。",
+        "### 每机制族验收通过者前 1/3 的入池分布",
         "",
-        "### 组合策略前三（前两名按训练段 Top 20 去重排序，第 3 名按用户指定）",
+        C.md_table(
+            ["机制族", "全池配置数", "族内验收通过数", "入池数（通过者前1/3）", "池内训练Δ最高配置"],
+            [
+                [
+                    f,
+                    fam_pool_stat[f]["n_all"],
+                    fam_pool_stat[f]["n_accepted"],
+                    sum(x["family"] == f for x in combo_pool),
+                    next(
+                        (x["label"] for x in combo_pool if x["family"] == f),
+                        "—",
+                    ),
+                ]
+                for f in NON_CTRL_FAMILIES
+            ],
+        ),
+        "",
+        f"### 候选池内训练段 ΔSharpe Top 20（每族验收通过者前 1/3，池内共 {n_pool} 个）",
         "",
         C.md_table(
             [
@@ -960,6 +1079,8 @@ def main():
                 "训练Δ",
                 "OOS Δ",
                 "全样本夏普",
+                "年化",
+                "最大回撤",
                 "ΔSharpe",
                 "三段差",
                 "MDD差",
@@ -976,6 +1097,8 @@ def main():
                     fmt_win(x, "train"),
                     fmt_win(x, "oos"),
                     f"{x['sharpe']:+.3f}",
+                    f"{x['ann']:+.1%}",
+                    f"{x['mdd']:+.1%}",
                     f"{x['d_sharpe']:+.3f}",
                     "/".join(f"{v:+.2f}" for v in x["d_seg"]),
                     f"{x['d_mdd'] * 100:+.1f}pp",
@@ -984,18 +1107,12 @@ def main():
                     fmt_tag(x, "oos"),
                     "✓" if x.get("accepted") else "",
                 ]
-                for i, x in enumerate(combo_top3)
+                for i, x in enumerate(combo_pool[:20])
             ],
         ),
         "",
-        "> 去重说明：`[vote:3]` 与 `[hyst:0.75/0.5]` 两种写法在所有指标上数值完全一致，"
-        "属同一策略，前两名按等价签名去重；**第 3 名为 2026-12-29 用户指定替换**"
-        "（原第 3 名 `VOL+MACD+BOLL+RSI[vote:3]×MACD+RSI[min->xs10]@0.35` 仍在 §1 Top 20 中）。"
-        f"指定配置 `{_COMBO_TOP3_OVERRIDE}`（闸1 {combo_top3[2]['verdict']}，"
-        f"留出验收 {fmt_tag(combo_top3[2], 'oos')}，留出暴露 "
-        f"{combo_top3[2]['oos']['exposure']:.1%} "
-        f"{'<' if combo_top3[2]['oos']['exposure'] < EXPO_FLOOR else '≥'} {EXPO_FLOOR:.0%}），"
-        "仅按指定列入展示，不改变 §1 / §5 的筛选与结论。",
+        "> 完整候选池标签见 `_combo_opt.json` 的 `candidate_pool`（`single_all` / `combo_top_third`），"
+        "逐配置指标见 `cands`；本步不定前三，避免未过三闸/留出验收或未被防线复核的配置直接胜出。",
         "",
         "## 4. 过拟合防线：多重比较分布与样本外",
         "",
@@ -1015,25 +1132,21 @@ def main():
         f"- **净值层分仓对照**：六策略等权分仓夏普 {sleeve_row['sharpe']:+.3f}"
         f"（闸1 {sleeve_row['verdict']}、留出 Δ {fmt_win(sleeve_row, 'oos')}），"
         f"前三分仓（按训练段选、含样本内偏差，仅作参考）{sleeve_top3_row['sharpe']:+.3f}。",
-        f"- 训练段排序仅使用前 70% 信息，后 30% 留出段与三闸只用于验收；"
+        f"- 务实口径：训练段排序仅使用前 70% 信息，全样本三闸与后 30% 留出段用于 accepted 筛选"
+        "（留出信息已进入选择，不再视为独立留出验收）；"
         f"Top 20 先过滤平均暴露 < {EXPO_FLOOR:.0%}（§6 下限，排除低仓位货基伪影），"
         "入选配置仍需第 4 步置换 / 随机基线 / 邻域 / 逐年滚动 / 锁仓天数复核，不作为上线依据。",
         "",
         "## 5. 结论与下一步",
         "",
     ]
-    if acc_combos:
-        L.append(
-            f"- 训练段 Top 20 中**三闸 + 留出验收全过（doc/_strategy_rule.md §8/§9）**的非对照配置 "
-            f"{len(acc_combos)} 个："
-            + "、".join(f"`{x['label']}`" for x in acc_combos)
-            + "；进入第 4 步过置换检验、同 k 随机子集基线、参数邻域、逐年滚动与锁仓天数敏感性复核。"
-        )
-    else:
-        L.append(
-            "- 训练段 Top 20 中**无同时通过三闸（§8）与留出验收（§9）的非对照配置**（accepted = 0）；"
-            "第 4 步无复核对象。"
-        )
+    L.append(
+        f"- 多样性候选池：单指标全选 {len(single_all)} 个 + 组合策略每族验收通过者前 1/3 "
+        f"共 {n_pool} 个（全池 {len(combo_all)} 个配置中三闸 + 留出验收全过 "
+        f"{len(accepted_all)} 个，按族入池分布见 §3）；交由第 4 步去重核心机制后过置换检验、"
+        "同 k 随机子集基线、参数邻域、逐年滚动与锁仓天数敏感性复核，"
+        "按六道复核证据强度 + 训练段 ΔSharpe 排序选出组合前三，并选出单指标前三。"
+    )
     L += [
         f"- 全配置池三闸拆解（N={n_cand}）：闸1 通过 {sum(x['gate1'] for x in pool_c)}、"
         f"闸2 通过 {sum(x['gate2'] for x in pool_c)}、闸3 通过 "

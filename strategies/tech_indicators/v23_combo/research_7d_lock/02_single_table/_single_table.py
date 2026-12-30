@@ -280,7 +280,7 @@ def main():
         f"{ports[anchor]['exposure']:.1%}、择时差 "
         f"{C.verdict(ports[anchor], bh)[2] - (ports[anchor]['const_sharpe'] - bh['sharpe']):+.3f}）。",
         "- 六条单指标全部入池（包括相对 BH 未过 §11 的 VOL / KDJ）：它们与趋势类信号相关较低，"
-        "可能在组合层提供增量；是否入选由第 3 步训练段排序 + 后 30% 样本外验收 + 全样本 §11 决定。",
+        "可能在组合层提供增量；是否入选由第 3 步 `doc/_strategy_rule.md` §8 三闸 + §9 留出验收决定。",
         "- 信号相关矩阵见 `01_signal_gate/_signal_gate.md` §2；本步不淘汰任何单指标，"
         "保留 C(6,2)+...+C(6,6)=57 个非空子集的全量搜索空间。",
         "",

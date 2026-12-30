@@ -12,11 +12,12 @@
       0.3,
       0.4
     ],
-    "expo_floor": 0.2,
-    "sharpe_a": 0.1,
+    "seg_tol": -0.2,
+    "expo_floor": 0.13,
+    "sharpe_a": 0.0,
     "sharpe_b": -0.1,
     "mdd_worse_pp": 0.02,
-    "mdd_gain_pp": 0.05,
+    "mdd_half": 0.5,
     "wf_train": 0.7,
     "pool_cats": [
       3
@@ -2326,6 +2327,86 @@
         "verdict": "不通过"
       }
     }
+  },
+  "candidate_pool": {
+    "rule": "单指标全选 + 每非对照机制族内先筛三闸+留出验收通过，再按训练段 ΔSharpe 取族内通过者前 1/3（向上取整）；03 步只出候选池，前三由 04 步进一步筛选复核后选出",
+    "single_all": [
+      "MA",
+      "VOL",
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI"
+    ],
+    "combo_all_n": 1173,
+    "combo_accepted_n": 94,
+    "combo_pool_n": 32,
+    "family_pool_stat": {
+      "agg": {
+        "n_all": 528,
+        "n_accepted": 27,
+        "take": 9
+      },
+      "vote": {
+        "n_all": 25,
+        "n_accepted": 0,
+        "take": 0
+      },
+      "gate": {
+        "n_all": 228,
+        "n_accepted": 35,
+        "take": 12
+      },
+      "xs": {
+        "n_all": 342,
+        "n_accepted": 17,
+        "take": 6
+      },
+      "ensemble": {
+        "n_all": 45,
+        "n_accepted": 15,
+        "take": 5
+      },
+      "blend": {
+        "n_all": 5,
+        "n_accepted": 0,
+        "take": 0
+      }
+    },
+    "combo_top_third": [
+      "MACD+RSI[min->gate3]",
+      "MACD+RSI[min->gate2]",
+      "VOL+MACD+RSI[min->gate2]",
+      "MACD+RSI[min]×MACD+RSI[min->gate2]@0.80",
+      "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.80",
+      "MACD+RSI[min]×MACD+RSI[min->gate2]@0.65",
+      "MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+      "MA+MACD+KDJ[hyst:0.75/0.5]",
+      "VOL+KDJ+BOLL[mean->gate3]",
+      "MACD+BOLL[min->gate2]",
+      "MA+MACD+RSI[min->xs15]",
+      "MA+MACD[min->xs15]",
+      "VOL+MACD+RSI[hyst:0.75/0.5]",
+      "MA+MACD+RSI[min->xs5]",
+      "MA+MACD+KDJ+RSI[min->xs15]",
+      "MA+MACD+KDJ+RSI[min->xs10]",
+      "VOL+MACD[mean->gate3]",
+      "MA+MACD+KDJ[min->xs15]",
+      "MACD+BOLL+RSI[min->gate2]",
+      "VOL+MACD[hyst:0.67/0.33]",
+      "MA+VOL+MACD[hyst:0.75/0.5]",
+      "MA+MACD[min]",
+      "MA+MACD[hyst:0.75/0.5]",
+      "MA+MACD+RSI[min]",
+      "VOL+MACD+KDJ[mean->gate3]",
+      "VOL+MACD+BOLL[mean->gate3]",
+      "MA+MACD+BOLL[mean->gate3]",
+      "MACD+KDJ+BOLL[mean->gate3]",
+      "VOL+MACD+BOLL[hyst:0.75/0.5]",
+      "MA+VOL+MACD+BOLL[mean->gate3]",
+      "VOL+MACD+KDJ+RSI[min]"
+    ]
   },
   "cands": [
     {

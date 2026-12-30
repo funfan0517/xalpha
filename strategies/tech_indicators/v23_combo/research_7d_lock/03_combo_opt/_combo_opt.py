@@ -19,12 +19,16 @@
      卖出，共 25 配置；买卖条件同时成立或都不成立时维持上一状态（矛盾不动作），
      初始空仓。
 
-多样性候选池（2026-12-30 用户口径）：
-  03 步不再直接选前三，单指标全选（6 个），组合策略在每个非对照机制族内先筛
-  §8 三闸 + §9 留出验收通过（accepted），再按训练段 ΔSharpe 取族内通过者前 1/3；
-  单指标前三与组合策略前三由第 4 步进一步筛选与核心三证 + §11 全样本对账 + PBO 复核后再选。
+核心机制（2026-12-30 用户口径，去重由 04 前置到本步）：
+  03 步不再直接选前三，也不按族取前 1/3：单指标全选（6 个），组合策略先筛
+  §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（排除「训练段好、留出段差」：
+  训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥ 0.5 × 训练段 ΔSharpe），
+  再按「权重矩阵精确去重（目标仓位矩阵 w 逐元素相同
+  视为同一策略）+ 规范化机制 key（去 @λ / 宽度闸档位 gate2|3 / xs_k / hyst 阈值；两信号
+  hyst:0.75/0.5 ≡ min）」去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）。
+  04 步只对这批核心机制做核心三证（置换 / 全搜索 P95 / 邻域）+ §11 全样本对账 + PBO 复核并选前三。
   务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选
-  （留出信息已进入候选池筛选，不再视为独立留出验收）。
+  （留出信息已进入筛选，不再视为独立留出验收）。
   前 70% 训练段排序不变（先过滤平均暴露 ≥ AGENTS.md §11 的 13%，按训练段 ΔSharpe 降序；
   跨层集成族组件沿用首轮 ENS_EXPO_FLOOR=20% 冻结网格），
   候选须通过全样本三闸（闸1 有效性路径 A/B + 闸2 三段名次一致性 + 闸3 年均调仓 <50 次/年）
@@ -38,6 +42,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import os
@@ -70,6 +75,11 @@ MOM_WIN = 20
 EXPO_FLOOR = TG.EXPO_NORMAL
 # 跨层集成族组件预筛：沿用首轮冻结的 20% 搜索网格，不受 §11 暴露下限 13% 改动影响
 ENS_EXPO_FLOOR = 0.20
+# 二段质量过滤（2026-12-30 用户口径）：排除「训练段好、留出段差」的配置 ——
+# 训练段 ΔSharpe > 0、留出段 ΔSharpe > 0，且留出段 ΔSharpe ≥ 50% × 训练段 ΔSharpe。
+QUAL_TRAIN_MIN = 0.0
+QUAL_HOLDOUT_MIN = 0.0
+QUAL_HOLDOUT_RATIO = 0.5
 
 FAMILY_META = {
     "single": ("对照 · 单指标", "六个单指标策略各自独立"),
@@ -220,6 +230,20 @@ def _accepted(full_g, oos, is_anchor=False):
         and full_g.get("gate3")
         and oos is not None
         and oos.get("pass")
+    )
+
+
+def holdout_quality(x):
+    """二段质量过滤：训练段与留出段均跑赢锚定，且留出段 ΔSharpe ≥ 50% × 训练段。
+
+    2026-12-30 用户口径：排除「训练段好、留出段差」的配置。
+    """
+    tr = x["train"]["d_sharpe"] if x.get("train") is not None else float("-inf")
+    oo = x["oos"]["d_sharpe"] if x.get("oos") else float("-inf")
+    return bool(
+        tr > QUAL_TRAIN_MIN
+        and oo > QUAL_HOLDOUT_MIN
+        and oo >= QUAL_HOLDOUT_RATIO * tr
     )
 
 
@@ -729,35 +753,78 @@ def main():
         for x in top20
     ]
 
-    # 多样性候选池（2026-12-30 用户口径）：单指标全选 + 每个非对照机制族内
-    # 先筛 §8 三闸 + §9 留出验收通过（accepted），再按训练段 ΔSharpe 取族内通过者的前 1/3（向上取整）；
-    # 03 步只提供候选池，单指标前三与组合策略前三由 04 步进一步筛选、复核后选出
-    def _train_key(x):
+    # 核心机制去重（2026-12-30 用户口径，从 04 前置到 03）：
+    # 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再按
+    # ① 权重矩阵精确去重（目标仓位矩阵 w 逐元素相同视为同一策略）；
+    # ② 规范化机制 key（去 @λ / 宽度闸档位 gate2|3 / xs_k / hyst 阈值；两信号 hyst:0.75/0.5≡min）；
+    # 同 key 保留训练段 ΔSharpe 最高者（并列优先非 hyst 标签），得到核心机制；
+    # 不再按族取前 1/3；03 步只出核心机制，04 步只做核心三证与 PBO 复核。
+    def _mech_key(label):
+        s = label.split("@")[0]
+        s = re.sub(r"->gate[23]", "->gate", s)
+        s = re.sub(r"->xs\d+", "->xs", s)
+
+        def _rep(m):
+            head, param = m.group(1), m.group(2)
+            if len(head.split("+")) == 2 and param == "hyst:0.75/0.5":
+                return head + "[min]"
+            if param.startswith("hyst:"):
+                return head + "[hyst]"
+            return m.group(0)
+
+        return re.sub(r"([A-Za-z0-9+]+)\[(hyst:[0-9.]+/[0-9.]+)\]", _rep, s)
+
+    def _w_key(label):
+        w = build_from_label(label, panel)
+        return hashlib.md5(np.round(w, 6).astype(np.float32).tobytes()).hexdigest()
+
+    def _pref(x):
         return (
             -(x["train"]["d_sharpe"] if x["train"] is not None else -1e9),
             -(x["oos"]["d_sharpe"] if x["oos"] else -1e9),
             -x["sharpe"],
+            "hyst:" in x["label"],
+            x["label"],
         )
 
     single_all = [x for x in cands if x["family"] == "single"]
     combo_all = [x for x in cands if x["family"] not in ("single", "sleeve")]
     NON_CTRL_FAMILIES = ("agg", "vote", "gate", "xs", "ensemble", "blend")
-    combo_pool, fam_pool_stat = [], {}
+    accepted_combo_raw = [
+        x
+        for x in combo_all
+        if x.get("accepted") and x["family"] in NON_CTRL_FAMILIES
+    ]
+    # 二段质量过滤（2026-12-30 用户口径）：排除训练段好、留出段差的配置
+    accepted_combo = [x for x in accepted_combo_raw if holdout_quality(x)]
+    quality_dropped = [x for x in accepted_combo_raw if not holdout_quality(x)]
+    w_groups = {}
+    for x in sorted(accepted_combo, key=_pref):
+        w_groups.setdefault(_w_key(x["label"]), []).append(x)
+    mech_groups = {}
+    for wg in w_groups.values():
+        mech_groups.setdefault(_mech_key(wg[0]["label"]), []).append(wg)
+    core_rows, cores, core_merged = [], [], []
+    for k, wlist in sorted(mech_groups.items(), key=lambda kv: _pref(kv[1][0][0])):
+        rep = wlist[0][0]
+        merged = [r["label"] for g in wlist for r in g if r["label"] != rep["label"]]
+        core_rows.append(rep)
+        cores.append(rep["label"])
+        if merged:
+            core_merged.append({"kept": rep["label"], "key": k, "merged": merged})
+    fam_pool_stat = {}
     for f in NON_CTRL_FAMILIES:
-        facc = sorted(
-            [x for x in combo_all if x["family"] == f and x.get("accepted")],
-            key=_train_key,
-        )
-        take = (len(facc) + 2) // 3
-        picked = facc[:take]
-        combo_pool.extend(picked)
+        facc = [x for x in accepted_combo_raw if x["family"] == f]
+        fqua = [x for x in accepted_combo if x["family"] == f]
+        fcore = [x for x in core_rows if x["family"] == f]
         fam_pool_stat[f] = {
             "n_all": sum(x["family"] == f for x in combo_all),
             "n_accepted": len(facc),
-            "take": take,
+            "n_quality": len(fqua),
+            "n_core": len(fcore),
+            "best_core": fcore[0]["label"] if fcore else None,
         }
-    combo_pool.sort(key=_train_key)
-    n_pool = len(combo_pool)
+    n_pool = len(cores)
 
     fam_summary = {}
     for fam in FAMILIES:
@@ -834,13 +901,28 @@ def main():
             },
         },
         "candidate_pool": {
-            "rule": "单指标全选 + 每非对照机制族内先筛三闸+留出验收通过，再按训练段 ΔSharpe 取族内通过者前 1/3（向上取整）；03 步只出候选池，前三由 04 步进一步筛选复核后选出",
+            "rule": "单指标全选 + 组合层先筛 §8 三闸 + §9 留出验收通过（accepted），再过二段质量过滤（训练段 ΔSharpe > 0 且留出段 ΔSharpe > 0 且 ≥0.5×训练段 ΔSharpe，排除训练段好/留出段差），再按权重矩阵精确去重 + 规范化机制 key（去 @λ / ->gate2|3 / ->xsN / hyst 阈值；两信号 hyst:0.75/0.5≡min）去重得到核心机制（同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst）；不再按族取前 1/3；04 步只做核心三证与 PBO 复核",
             "single_all": [x["label"] for x in single_all],
             "combo_all_n": len(combo_all),
-            "combo_accepted_n": sum(bool(x.get("accepted")) for x in combo_all),
+            "combo_accepted_n": len(accepted_combo_raw),
+            "combo_quality_rule": (
+                f"训练段 ΔSharpe > {QUAL_TRAIN_MIN:g} 且 留出段 ΔSharpe > {QUAL_HOLDOUT_MIN:g} "
+                f"且 留出段 ΔSharpe ≥ {QUAL_HOLDOUT_RATIO:g} × 训练段 ΔSharpe"
+            ),
+            "combo_quality_n": len(accepted_combo),
+            "combo_quality_dropped_n": len(quality_dropped),
+            "combo_quality_dropped": [x["label"] for x in quality_dropped],
             "combo_pool_n": n_pool,
             "family_pool_stat": fam_pool_stat,
-            "combo_top_third": [x["label"] for x in combo_pool],
+            "core_mechanisms": cores,
+            "dedup": {
+                "passed_n": len(accepted_combo),
+                "accepted_n": len(accepted_combo_raw),
+                "quality_n": len(accepted_combo),
+                "unique_w_n": len(w_groups),
+                "cores_n": len(cores),
+                "merged": core_merged,
+            },
         },
         "cands": cands,
     }
@@ -887,7 +969,9 @@ def main():
         f"前 70% 训练段（{panel['dates'][start]} ~ {panel['dates'][split - 1]}）仍用于排序，"
         f"后 30% 留出段（{panel['dates'][split]} ~ {panel['dates'][-1]}）按 §9 参与验收筛选；"
         "务实口径：训练段 ΔSharpe 用于排序，全样本三闸与留出验收用于 accepted 筛选"
-        "（留出信息已进入选择，不再视为独立留出验收）；第 4 步在多样性候选池（§3）内进一步筛选并复核后再选出前三。",
+        "（留出信息已进入选择，不再视为独立留出验收）；accepted 之后追加二段质量过滤（2026-12-30 用户口径，"
+        f"排除训练段好、留出段差：训练段 ΔSharpe > {QUAL_TRAIN_MIN:g} 且留出段 ΔSharpe > {QUAL_HOLDOUT_MIN:g} "
+        f"且 ≥ {QUAL_HOLDOUT_RATIO:g} × 训练段 ΔSharpe）；第 4 步在核心机制候选池（§3）内进一步筛选并复核后再选出前三。",
         "",
         C.md_table(
             [
@@ -1031,15 +1115,19 @@ def main():
             ],
         ),
         "",
-        "## 3. 多样性候选池（单指标全选 + 每族验收通过者前 1/3）",
+        "## 3. 核心机制（单指标全选 + 组合层 accepted → 二段质量过滤 → 权重矩阵精确去重 + 规范化机制 key）",
         "",
-        "> **2026-12-30 用户口径**：本步不再直接选前三，而是保持候选池多样性 —— "
-        "单指标**全选 6 个**；组合策略在**每个非对照机制族内先筛 §8 三闸 + §9 留出验收通过（accepted）"
-        "（全池 accepted 共 "
-        f"{sum(bool(x.get('accepted')) for x in combo_all)} 个），再按训练段 ΔSharpe 取该族通过者的前 1/3"
-        f"（向上取整，合计 {n_pool} 个）**。训练段 ΔSharpe 用于排序；全样本三闸与留出验收用于 accepted 定级"
-        "（留出信息已进入候选池筛选，不再视为独立留出验收）。"
-        "单指标前三与组合策略前三交由第 4 步在进一步筛选与核心三证 + §11 全样本对账 + PBO 复核后选出"
+        "> **2026-12-30 用户口径（去重由 04 前置到本步；同日追加二段质量过滤）**：本步不再直接选前三，也不按族截断前 1/3 —— "
+        "单指标**全选 6 个**；组合策略先筛 §8 三闸 + §9 留出验收通过（accepted，全池共 "
+        f"{len(accepted_combo_raw)} 个），再过二段质量过滤（训练段 ΔSharpe > {QUAL_TRAIN_MIN:g} "
+        f"且留出段 ΔSharpe > {QUAL_HOLDOUT_MIN:g} 且 ≥ {QUAL_HOLDOUT_RATIO:g} × 训练段 ΔSharpe，"
+        f"剔除「训练段好、留出段差」{len(quality_dropped)} 个，余 {len(accepted_combo)} 个），再按「权重矩阵精确去重（目标仓位矩阵 w 逐元素相同视为同一策略）"
+        "+ 规范化机制 key（去 @λ / 宽度闸档位 gate2|3 / xs_k / hyst 阈值；两信号 hyst:0.75/0.5≡min）」"
+        f"去重得到核心机制 **{n_pool} 个**（权重等价 {len(w_groups)} 个、同机制档位合并 "
+        f"{len(w_groups) - n_pool} 个；同机制保留训练段 ΔSharpe 最高者，并列优先非 hyst 标签）。"
+        "训练段 ΔSharpe 用于排序；全样本三闸与留出验收用于 accepted 定级"
+        "（留出信息已进入筛选，不再视为独立留出验收）。"
+        "核心三证（置换 / 全搜索 P95 / 邻域）+ §11 全样本对账 + PBO 复核与前三选取交由第 4 步"
         "（见 `../04_causal_verify/_causal_verify.md`）。",
         "",
         "### 单指标全选（6 个，按全样本夏普排序；锚定仍固定为 MACD）",
@@ -1078,26 +1166,71 @@ def main():
             ],
         ),
         "",
-        "### 每机制族验收通过者前 1/3 的入池分布",
+        "### 每机制族 accepted → 二段质量过滤 → 去重后核心机制分布",
         "",
         C.md_table(
-            ["机制族", "全池配置数", "族内验收通过数", "入池数（通过者前1/3）", "池内训练Δ最高配置"],
+            [
+                "机制族",
+                "全池配置数",
+                "族内验收通过数",
+                "双段质量通过数",
+                "去重后核心机制数",
+                "族内训练Δ最高核心机制",
+            ],
             [
                 [
                     f,
                     fam_pool_stat[f]["n_all"],
                     fam_pool_stat[f]["n_accepted"],
-                    sum(x["family"] == f for x in combo_pool),
-                    next(
-                        (x["label"] for x in combo_pool if x["family"] == f),
-                        "—",
-                    ),
+                    fam_pool_stat[f]["n_quality"],
+                    fam_pool_stat[f]["n_core"],
+                    fam_pool_stat[f]["best_core"] or "—",
                 ]
                 for f in NON_CTRL_FAMILIES
             ],
         ),
         "",
-        f"### 候选池内训练段 ΔSharpe Top 20（每族验收通过者前 1/3，池内共 {n_pool} 个）",
+        f"**二段质量过滤剔除（accepted 内 {len(quality_dropped)} 个配置，规则：训练段 ΔSharpe > 0、"
+        "留出段 ΔSharpe > 0 且 ≥ 0.5 × 训练段 ΔSharpe）：**",
+        "",
+        C.md_table(
+            ["配置", "族", "训练Δ", "留出Δ", "留出/训练", "剔除原因"],
+            [
+                [
+                    x["label"],
+                    x["family"],
+                    f"{x['train']['d_sharpe']:+.3f}",
+                    f"{x['oos']['d_sharpe']:+.3f}",
+                    (
+                        f"{x['oos']['d_sharpe'] / x['train']['d_sharpe']:.2f}"
+                        if x["train"]["d_sharpe"] > 0
+                        else "—"
+                    ),
+                    (
+                        "训练Δ≤0"
+                        if x["train"]["d_sharpe"] <= QUAL_TRAIN_MIN
+                        else (
+                            "留出Δ≤0"
+                            if x["oos"]["d_sharpe"] <= QUAL_HOLDOUT_MIN
+                            else f"留出Δ<{QUAL_HOLDOUT_RATIO:g}×训练Δ"
+                        )
+                    ),
+                ]
+                for x in sorted(
+                    quality_dropped,
+                    key=lambda x: (x["family"], -x["train"]["d_sharpe"]),
+                )
+            ],
+        ),
+        "",
+        "**去重合并明细**（保留代表 ← 被合并的等价/同机制标签）：",
+        "",
+        C.md_table(
+            ["保留代表", "规范化 key", "合并标签"],
+            [[m["kept"], m["key"], "、".join(m["merged"])] for m in core_merged],
+        ),
+        "",
+        f"### 核心机制训练段 ΔSharpe Top 20（共 {n_pool} 个）",
         "",
         C.md_table(
             [
@@ -1135,11 +1268,11 @@ def main():
                     fmt_tag(x, "oos"),
                     "✓" if x.get("accepted") else "",
                 ]
-                for i, x in enumerate(combo_pool[:20])
+                for i, x in enumerate(core_rows[:20])
             ],
         ),
         "",
-        "> 完整候选池标签见 `_combo_opt.json` 的 `candidate_pool`（`single_all` / `combo_top_third`），"
+        "> 完整核心机制标签见 `_combo_opt.json` 的 `candidate_pool`（`single_all` / `core_mechanisms` / `dedup`），"
         "逐配置指标见 `cands`；本步不定前三，避免未过三闸/留出验收或未被防线复核的配置直接胜出。",
         "",
         "## 4. 过拟合防线：多重比较分布与样本外",
@@ -1169,10 +1302,11 @@ def main():
         "",
     ]
     L.append(
-        f"- 多样性候选池：单指标全选 {len(single_all)} 个 + 组合策略每族验收通过者前 1/3 "
-        f"共 {n_pool} 个（全池 {len(combo_all)} 个配置中三闸 + 留出验收全过 "
-        f"{len(accepted_all)} 个，按族入池分布见 §3）；交由第 4 步去重核心机制后过置换检验、"
-        "全搜索 P95、参数邻域、PBO 复核，"
+        f"- 核心机制：单指标全选 {len(single_all)} 个 + 组合层 accepted（{len(accepted_combo_raw)} 个）"
+        f"经二段质量过滤（训练段 Δ>0、留出段 Δ>0 且留出 ≥{QUAL_HOLDOUT_RATIO:g}×训练，余 {len(accepted_combo)} 个）"
+        f"、权重矩阵精确去重（{len(w_groups)} 个）→ 规范化机制 key（{n_pool} 个）；"
+        f"全池 {len(combo_all)} 个配置中三闸 + 留出验收全过 {len(accepted_all)} 个（按族分布见 §3）；"
+        "交由第 4 步做置换检验、全搜索 P95、参数邻域、PBO 复核，"
         "按核心三证通过数 + 训练段 ΔSharpe 排序选出组合前三，并选出单指标前三。"
     )
     L += [

@@ -1,0 +1,855 @@
+{
+  "anchor": "MACD",
+  "cores_n": 23,
+  "rule": "诊断探针，非过拟合闸判据；H 年完整持有窗口，各策略锁仓后日收益等权平均组合 vs 同段固定锚定 MACD 夏普差（bar 365 折算）",
+  "params": {
+    "hold_horizons": [
+      1,
+      2,
+      3
+    ],
+    "min_train_years": 4,
+    "purge": 20,
+    "random_draws": 2000,
+    "seed": 20261231
+  },
+  "rules": {
+    "all_train_d": {
+      "1": {
+        "hold": {
+          "n": 8,
+          "mean": 0.007943900520482064,
+          "median": 0.05251924021621879,
+          "hit_pos": 0.5
+        },
+        "rotate": {
+          "n": 8,
+          "mean": 0.007943900520482064,
+          "median": 0.05251924021621879,
+          "hit_pos": 0.5
+        },
+        "rand_hold": {
+          "n": 8,
+          "mean": 0.17110094077670007,
+          "median": 0.2220096853550173,
+          "hit_pos": 0.75
+        },
+        "hold_minus_rand": -0.16315704025621797,
+        "hold_minus_rotate": 0.0,
+        "rank_ic_mean": -0.1474802371541502,
+        "rank_ic_median": -0.2173913043478261,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2019",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+MACD[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]"
+            ],
+            "hold_d": -0.4598827247772461,
+            "rotate_d": -0.4598827247772461,
+            "rand_hold_d": -0.25782776636221627,
+            "rank_ic": -0.3379446640316206
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2020",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": -0.0016040157980385938,
+            "rotate_d": -0.0016040157980385938,
+            "rand_hold_d": 0.07867345681648773,
+            "rank_ic": -0.09683794466403163
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2021",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": 0.2963799711991586,
+            "rotate_d": 0.2963799711991586,
+            "rand_hold_d": -0.2773071132980516,
+            "rank_ic": 0.6383399209486166
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2022",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": -0.7219625013270354,
+            "rotate_d": -0.7219625013270354,
+            "rand_hold_d": 0.49975458740164275,
+            "rank_ic": -0.7598814229249011
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2023",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "VOL+MACD[mean->gate3]"
+            ],
+            "hold_d": 0.1940628720774601,
+            "rotate_d": 0.1940628720774601,
+            "rand_hold_d": 0.26061787296372085,
+            "rank_ic": -0.4841897233201581
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2024",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": -0.04943457028918574,
+            "rotate_d": -0.04943457028918574,
+            "rand_hold_d": 0.3919522688495611,
+            "rank_ic": -0.5079051383399209
+          },
+          {
+            "cutoff_year": 2024,
+            "window": "2025~2025",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]",
+              "MACD+RSI[min->gate3]"
+            ],
+            "hold_d": 0.10664249623047617,
+            "rotate_d": 0.10664249623047617,
+            "rand_hold_d": 0.18340149774631373,
+            "rank_ic": 0.1590909090909091
+          },
+          {
+            "cutoff_year": 2025,
+            "window": "2026~2026",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "MA+VOL+BOLL[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]"
+            ],
+            "hold_d": 0.6993496768482675,
+            "rotate_d": 0.6993496768482675,
+            "rand_hold_d": 0.48954272209614214,
+            "rank_ic": 0.20948616600790515
+          }
+        ]
+      },
+      "2": {
+        "hold": {
+          "n": 7,
+          "mean": 0.1348643740765358,
+          "median": 0.15249179996225393,
+          "hit_pos": 0.8571428571428571
+        },
+        "rotate": {
+          "n": 7,
+          "mean": 0.038808803053466345,
+          "median": 0.031667765752793564,
+          "hit_pos": 0.7142857142857143
+        },
+        "rand_hold": {
+          "n": 7,
+          "mean": 0.21732638025374146,
+          "median": 0.31109649000516654,
+          "hit_pos": 0.7142857142857143
+        },
+        "hold_minus_rand": -0.08246200617720567,
+        "hold_minus_rotate": 0.09605557102306943,
+        "rank_ic_mean": -0.15330321852060982,
+        "rank_ic_median": -0.2549407114624506,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2020",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+MACD[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]"
+            ],
+            "hold_d": -0.13931303027023922,
+            "rotate_d": -0.311335176309127,
+            "rand_hold_d": -0.06838359165567603,
+            "rank_ic": -0.2549407114624506
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2021",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": 0.15249179996225393,
+            "rotate_d": 0.1562032310665502,
+            "rand_hold_d": -0.06456502040462617,
+            "rank_ic": 0.29545454545454547
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2022",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": 0.031667765752793564,
+            "rotate_d": 0.031667765752793564,
+            "rand_hold_d": 0.17284590777156775,
+            "rank_ic": -0.3359683794466403
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2023",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": 0.174956124229763,
+            "rotate_d": -0.16012541225716875,
+            "rand_hold_d": 0.43593736146605006,
+            "rank_ic": -0.6650197628458498
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2024",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "VOL+MACD[mean->gate3]"
+            ],
+            "hold_d": 0.2861644003207663,
+            "rotate_d": 0.0129233743734537,
+            "rand_hold_d": 0.31109649000516654,
+            "rank_ic": 0.26877470355731226
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2025",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": 0.008597009472510964,
+            "rotate_d": 0.09046521077538539,
+            "rand_hold_d": 0.32994087353446544,
+            "rank_ic": -0.5059288537549407
+          },
+          {
+            "cutoff_year": 2024,
+            "window": "2025~2026",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]",
+              "MACD+RSI[min->gate3]"
+            ],
+            "hold_d": 0.42948654906790196,
+            "rotate_d": 0.4518626279723773,
+            "rand_hold_d": 0.4044126410592426,
+            "rank_ic": 0.12450592885375496
+          }
+        ]
+      },
+      "3": {
+        "hold": {
+          "n": 6,
+          "mean": 0.11283933868263675,
+          "median": 0.14056772916325938,
+          "hit_pos": 0.6666666666666666
+        },
+        "rotate": {
+          "n": 6,
+          "mean": 0.06702092305361029,
+          "median": 0.09016715936785757,
+          "hit_pos": 0.6666666666666666
+        },
+        "rand_hold": {
+          "n": 6,
+          "mean": 0.23002368159468387,
+          "median": 0.2516848318814285,
+          "hit_pos": 0.8333333333333334
+        },
+        "hold_minus_rand": -0.11718434291204712,
+        "hold_minus_rotate": 0.045818415629026464,
+        "rank_ic_mean": -0.2643280632411067,
+        "rank_ic_median": -0.31077075098814233,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2021",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+MACD[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]"
+            ],
+            "hold_d": -0.045677026689828315,
+            "rotate_d": -0.07857121440174142,
+            "rand_hold_d": -0.09772485793615644,
+            "rank_ic": 0.2766798418972332
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2022",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": 0.11847117282083097,
+            "rotate_d": 0.09759813430589281,
+            "rand_hold_d": 0.19533854799470898,
+            "rank_ic": -0.4654150197628459
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2023",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": 0.2628744252429307,
+            "rotate_d": 0.08273618442982233,
+            "rand_hold_d": 0.20533264407054572,
+            "rank_ic": -0.18675889328063244
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2024",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65"
+            ],
+            "hold_d": -0.020499256258618537,
+            "rotate_d": -0.06990744648591532,
+            "rand_hold_d": 0.37822304235957904,
+            "rank_ic": -0.7598814229249011
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2025",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "VOL+MACD[mean->gate3]"
+            ],
+            "hold_d": 0.19920243147481786,
+            "rotate_d": 0.10325786375488033,
+            "rand_hold_d": 0.2980370196923113,
+            "rank_ic": -0.015810276679841896
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2026",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": 0.1626642855056878,
+            "rotate_d": 0.267012016718723,
+            "rand_hold_d": 0.4009356933871146,
+            "rank_ic": -0.43478260869565216
+          }
+        ]
+      }
+    },
+    "recent_3y_d": {
+      "1": {
+        "hold": {
+          "n": 8,
+          "mean": -0.01798062615552508,
+          "median": 0.08205770826099773,
+          "hit_pos": 0.5
+        },
+        "rotate": {
+          "n": 8,
+          "mean": -0.01798062615552508,
+          "median": 0.08205770826099773,
+          "hit_pos": 0.5
+        },
+        "rand_hold": {
+          "n": 8,
+          "mean": 0.17345202690386083,
+          "median": 0.2267199875548998,
+          "hit_pos": 0.75
+        },
+        "hold_minus_rand": -0.19143265305938592,
+        "hold_minus_rotate": 0.0,
+        "rank_ic_mean": -0.07682806324110675,
+        "rank_ic_median": -0.166501976284585,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2019",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD[min]"
+            ],
+            "hold_d": -0.4598827247772461,
+            "rotate_d": -0.4598827247772461,
+            "rand_hold_d": -0.253326024342103,
+            "rank_ic": -0.383399209486166
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2020",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD+KDJ[hyst:0.75/0.5]",
+              "MA+MACD+RSI[min->xs15]"
+            ],
+            "hold_d": 0.29098896880748515,
+            "rotate_d": 0.29098896880748515,
+            "rand_hold_d": 0.07360037596675875,
+            "rank_ic": 0.291501976284585
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2021",
+            "init_top3": [
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": 0.18271661340860645,
+            "rotate_d": 0.18271661340860645,
+            "rand_hold_d": -0.26491431006423977,
+            "rank_ic": 0.6996047430830039
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2022",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]"
+            ],
+            "hold_d": -0.9240138210173219,
+            "rotate_d": -0.9240138210173219,
+            "rand_hold_d": 0.4971108063121679,
+            "rank_ic": -0.6205533596837945
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2023",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "MACD+RSI[min->gate3]",
+              "VOL+KDJ+BOLL[mean->gate3]"
+            ],
+            "hold_d": -0.09711913903598723,
+            "rotate_d": -0.09711913903598723,
+            "rand_hold_d": 0.27044497879370194,
+            "rank_ic": -0.3952569169960475
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2024",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": -0.01585515575451668,
+            "rotate_d": -0.01585515575451668,
+            "rand_hold_d": 0.3901217276368902,
+            "rank_ic": 0.05039525691699605
+          },
+          {
+            "cutoff_year": 2024,
+            "window": "2025~2025",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]",
+              "VOL+KDJ+BOLL[mean->gate3]"
+            ],
+            "hold_d": 0.17997057227651214,
+            "rotate_d": 0.17997057227651214,
+            "rand_hold_d": 0.1829949963160977,
+            "rank_ic": -0.39031620553359686
+          },
+          {
+            "cutoff_year": 2025,
+            "window": "2026~2026",
+            "init_top3": [
+              "MA+VOL+BOLL[mean->gate3]",
+              "VOL+MACD[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]"
+            ],
+            "hold_d": 0.6993496768482675,
+            "rotate_d": 0.6993496768482675,
+            "rand_hold_d": 0.491583664611613,
+            "rank_ic": 0.13339920948616601
+          }
+        ]
+      },
+      "2": {
+        "hold": {
+          "n": 7,
+          "mean": 0.11848901517806705,
+          "median": 0.012577866242851288,
+          "hit_pos": 0.5714285714285714
+        },
+        "rotate": {
+          "n": 7,
+          "mean": 0.01798379700618487,
+          "median": -0.05121022141660386,
+          "hit_pos": 0.42857142857142855
+        },
+        "rand_hold": {
+          "n": 7,
+          "mean": 0.21896643741244307,
+          "median": 0.3103575420589047,
+          "hit_pos": 0.7142857142857143
+        },
+        "hold_minus_rand": -0.10047742223437606,
+        "hold_minus_rotate": 0.10050521817188218,
+        "rank_ic_mean": -0.005223037831733501,
+        "rank_ic_median": -0.05928853754940712,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2020",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD[min]"
+            ],
+            "hold_d": -0.13931303027023922,
+            "rotate_d": -0.11254621743650906,
+            "rand_hold_d": -0.07059298390451059,
+            "rank_ic": -0.06126482213438736
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2021",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD+KDJ[hyst:0.75/0.5]",
+              "MA+MACD+RSI[min->xs15]"
+            ],
+            "hold_d": 0.3335204559232594,
+            "rotate_d": 0.24499560865468517,
+            "rand_hold_d": -0.0650265237279195,
+            "rank_ic": 0.608695652173913
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2022",
+            "init_top3": [
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": -0.09835071690537611,
+            "rotate_d": -0.09835071690537106,
+            "rand_hold_d": 0.17161121545966992,
+            "rank_ic": -0.35375494071146246
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2023",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]"
+            ],
+            "hold_d": -0.08166923491516864,
+            "rotate_d": -0.4757925373324196,
+            "rand_hold_d": 0.45032514742017365,
+            "rank_ic": -0.6452569169960475
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2024",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "MACD+RSI[min->gate3]",
+              "VOL+KDJ+BOLL[mean->gate3]"
+            ],
+            "hold_d": 0.4425625052978899,
+            "rotate_d": -0.05121022141660386,
+            "rand_hold_d": 0.3103575420589047,
+            "rank_ic": 0.12648221343873517
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2025",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": 0.012577866242851288,
+            "rotate_d": 0.13140922263784005,
+            "rand_hold_d": 0.33141719151265453,
+            "rank_ic": -0.05928853754940712
+          },
+          {
+            "cutoff_year": 2024,
+            "window": "2025~2026",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "VOL+MACD+RSI[mean->gate3]",
+              "VOL+KDJ+BOLL[mean->gate3]"
+            ],
+            "hold_d": 0.3600952608732527,
+            "rotate_d": 0.48738144084167245,
+            "rand_hold_d": 0.4046734730681288,
+            "rank_ic": 0.34782608695652173
+          }
+        ]
+      },
+      "3": {
+        "hold": {
+          "n": 6,
+          "mean": 0.07394161036725164,
+          "median": 0.08484197295693383,
+          "hit_pos": 0.6666666666666666
+        },
+        "rotate": {
+          "n": 6,
+          "mean": 0.03238342023457033,
+          "median": 0.03551610927500787,
+          "hit_pos": 0.5
+        },
+        "rand_hold": {
+          "n": 6,
+          "mean": 0.22798959726099033,
+          "median": 0.25031400535702414,
+          "hit_pos": 0.8333333333333334
+        },
+        "hold_minus_rand": -0.1540479868937387,
+        "hold_minus_rotate": 0.041558190132681305,
+        "rank_ic_mean": -0.038866930171278034,
+        "rank_ic_median": -0.002470355731225296,
+        "records": [
+          {
+            "cutoff_year": 2018,
+            "window": "2019~2021",
+            "init_top3": [
+              "MA+MACD+RSI[min]",
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD[min]"
+            ],
+            "hold_d": -0.045677026689828315,
+            "rotate_d": -0.012595553283404337,
+            "rand_hold_d": -0.09821233539058333,
+            "rank_ic": 0.5237154150197628
+          },
+          {
+            "cutoff_year": 2019,
+            "window": "2020~2022",
+            "init_top3": [
+              "MA+VOL+MACD[hyst:0.75/0.5]",
+              "MA+MACD+KDJ[hyst:0.75/0.5]",
+              "MA+MACD+RSI[min->xs15]"
+            ],
+            "hold_d": 0.0909632017969133,
+            "rotate_d": 0.09586140746893212,
+            "rand_hold_d": 0.1964374316216988,
+            "rank_ic": -0.3270750988142293
+          },
+          {
+            "cutoff_year": 2020,
+            "window": "2021~2023",
+            "init_top3": [
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]",
+              "MA+MACD[min->xs15]"
+            ],
+            "hold_d": 0.07872074411695434,
+            "rotate_d": -0.10385669884558357,
+            "rand_hold_d": 0.20199970051270474,
+            "rank_ic": -0.1373517786561265
+          },
+          {
+            "cutoff_year": 2021,
+            "window": "2022~2024",
+            "init_top3": [
+              "MA+MACD[min->xs15]",
+              "MA+MACD+RSI[min->xs15]",
+              "VOL+MACD[min]"
+            ],
+            "hold_d": -0.159296295625021,
+            "rotate_d": -0.16512103651642157,
+            "rand_hold_d": 0.3691208527171497,
+            "rank_ic": -0.6007905138339922
+          },
+          {
+            "cutoff_year": 2022,
+            "window": "2023~2025",
+            "init_top3": [
+              "VOL+MACD[mean->gate3]",
+              "MACD+RSI[min->gate3]",
+              "VOL+KDJ+BOLL[mean->gate3]"
+            ],
+            "hold_d": 0.3039868882417428,
+            "rotate_d": 0.08362777183342007,
+            "rand_hold_d": 0.29862831020134356,
+            "rank_ic": 0.17588932806324112
+          },
+          {
+            "cutoff_year": 2023,
+            "window": "2024~2026",
+            "init_top3": [
+              "MACD+RSI[min->gate3]",
+              "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+              "MA+MACD+KDJ[hyst:0.75/0.5]"
+            ],
+            "hold_d": 0.1749521503627487,
+            "rotate_d": 0.29638463075047927,
+            "rand_hold_d": 0.39996362390362866,
+            "rank_ic": 0.1324110671936759
+          }
+        ]
+      }
+    }
+  },
+  "basket23_by_horizon": {
+    "1": {
+      "n": 8,
+      "mean": 0.20530160776856157,
+      "median": 0.24457738015320346,
+      "hit_pos": 0.75,
+      "per_cutoff": [
+        {
+          "cutoff_year": 2018,
+          "window": "2019~2019",
+          "d_sharpe": -0.23274226311648438
+        },
+        {
+          "cutoff_year": 2019,
+          "window": "2020~2020",
+          "d_sharpe": 0.09151846284935461
+        },
+        {
+          "cutoff_year": 2020,
+          "window": "2021~2021",
+          "d_sharpe": -0.22717298943812847
+        },
+        {
+          "cutoff_year": 2021,
+          "window": "2022~2022",
+          "d_sharpe": 0.5786903223620319
+        },
+        {
+          "cutoff_year": 2022,
+          "window": "2023~2023",
+          "d_sharpe": 0.2910064580619144
+        },
+        {
+          "cutoff_year": 2023,
+          "window": "2024~2024",
+          "d_sharpe": 0.44654341322660807
+        },
+        {
+          "cutoff_year": 2024,
+          "window": "2025~2025",
+          "d_sharpe": 0.19814830224449254
+        },
+        {
+          "cutoff_year": 2025,
+          "window": "2026~2026",
+          "d_sharpe": 0.49642115595870384
+        }
+      ]
+    },
+    "2": {
+      "n": 7,
+      "mean": 0.24227142761148407,
+      "median": 0.3416897388211193,
+      "hit_pos": 0.7142857142857143,
+      "per_cutoff": [
+        {
+          "cutoff_year": 2018,
+          "window": "2019~2020",
+          "d_sharpe": -0.04842327374882571
+        },
+        {
+          "cutoff_year": 2019,
+          "window": "2020~2021",
+          "d_sharpe": -0.03684577605246564
+        },
+        {
+          "cutoff_year": 2020,
+          "window": "2021~2022",
+          "d_sharpe": 0.19095454293727132
+        },
+        {
+          "cutoff_year": 2021,
+          "window": "2022~2023",
+          "d_sharpe": 0.4621407795325331
+        },
+        {
+          "cutoff_year": 2022,
+          "window": "2023~2024",
+          "d_sharpe": 0.3416897388211193
+        },
+        {
+          "cutoff_year": 2023,
+          "window": "2024~2025",
+          "d_sharpe": 0.3608177688657723
+        },
+        {
+          "cutoff_year": 2024,
+          "window": "2025~2026",
+          "d_sharpe": 0.42556621292498387
+        }
+      ]
+    },
+    "3": {
+      "n": 6,
+      "mean": 0.25532053892395934,
+      "median": 0.2728690799343465,
+      "hit_pos": 0.8333333333333334,
+      "per_cutoff": [
+        {
+          "cutoff_year": 2018,
+          "window": "2019~2021",
+          "d_sharpe": -0.07264950849867668
+        },
+        {
+          "cutoff_year": 2019,
+          "window": "2020~2022",
+          "d_sharpe": 0.22121804493889063
+        },
+        {
+          "cutoff_year": 2020,
+          "window": "2021~2023",
+          "d_sharpe": 0.22421614039108995
+        },
+        {
+          "cutoff_year": 2021,
+          "window": "2022~2024",
+          "d_sharpe": 0.41204749027887255
+        },
+        {
+          "cutoff_year": 2022,
+          "window": "2023~2025",
+          "d_sharpe": 0.32152201947760306
+        },
+        {
+          "cutoff_year": 2023,
+          "window": "2024~2026",
+          "d_sharpe": 0.4255690469559765
+        }
+      ]
+    }
+  }
+}

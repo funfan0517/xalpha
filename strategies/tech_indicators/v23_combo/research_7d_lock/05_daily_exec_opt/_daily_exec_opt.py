@@ -57,6 +57,11 @@ _verify = json.load(open(VERIFY_JSON, encoding="utf-8"))
 SINGLES = tuple(_verify["single_top3"])
 COMBOS = tuple(_verify["combo_top3"])
 STRATS = SINGLES + COMBOS
+if not COMBOS:
+    raise RuntimeError(
+        "04 步过拟合检验未通过（证据不足，combo_top3=[]），05 步无默认组合策略、"
+        "不自动接新池；待 04 结论修订或人工指定研究候选后再运行 05。"
+    )
 DEFAULT_STRATEGY = COMBOS[0]
 ANCHOR = _verify["anchor"]
 THRESHOLD = 0.01

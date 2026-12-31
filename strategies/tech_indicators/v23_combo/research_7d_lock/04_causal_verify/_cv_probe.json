@@ -1,0 +1,245 @@
+{
+  "anchor": "MACD",
+  "n_folds": 5,
+  "embargo_bars": 20,
+  "blocks": [
+    [
+      61,
+      672
+    ],
+    [
+      672,
+      1284
+    ],
+    [
+      1284,
+      1895
+    ],
+    [
+      1895,
+      2507
+    ],
+    [
+      2507,
+      3118
+    ]
+  ],
+  "records": [
+    {
+      "fold": 1,
+      "test_range": [
+        61,
+        672
+      ],
+      "all_test_mean": 0.2847750495269665,
+      "all_test_median": 0.35852092760138676,
+      "train_pick_A": "MA+VOL+BOLL[mean->gate3]",
+      "train_pick_A_test_d": 0.4186728418773966,
+      "train_pick_A_test_rank": 10,
+      "train_pick_B": "MACD+RSI[min->gate3]",
+      "train_pick_B_test_d": 0.23479257607744308,
+      "train_pick_B_test_rank": 14,
+      "train_pick_C_top3": [
+        "MACD+RSI[min->gate3]",
+        "VOL+MACD[mean->gate3]",
+        "MA+MACD+KDJ[hyst:0.75/0.5]"
+      ],
+      "train_pick_C_test_d_mean": 0.0447385418896186,
+      "train_pick_C_test_rank_mean": 17.666666666666668
+    },
+    {
+      "fold": 2,
+      "test_range": [
+        672,
+        1284
+      ],
+      "all_test_mean": 0.1569216750049638,
+      "all_test_median": 0.12309998502854913,
+      "train_pick_A": "MA+VOL+BOLL[mean->gate3]",
+      "train_pick_A_test_d": -0.09289111164862074,
+      "train_pick_A_test_rank": 19,
+      "train_pick_B": "VOL+KDJ+BOLL[mean->gate3]",
+      "train_pick_B_test_d": -0.15687452795676682,
+      "train_pick_B_test_rank": 21,
+      "train_pick_C_top3": [
+        "VOL+KDJ+BOLL[mean->gate3]",
+        "MACD+RSI[min->gate3]",
+        "MA+VOL+BOLL[mean->gate3]"
+      ],
+      "train_pick_C_test_d_mean": 0.0411012424933405,
+      "train_pick_C_test_rank_mean": 16.0
+    },
+    {
+      "fold": 3,
+      "test_range": [
+        1284,
+        1895
+      ],
+      "all_test_mean": 0.08189340558356546,
+      "all_test_median": 0.034878586175628445,
+      "train_pick_A": "MA+VOL+BOLL[mean->gate3]",
+      "train_pick_A_test_d": -0.04814676446557287,
+      "train_pick_A_test_rank": 18,
+      "train_pick_B": "MA+MACD+BOLL[mean->gate3]",
+      "train_pick_B_test_d": -0.12387047585441846,
+      "train_pick_B_test_rank": 21,
+      "train_pick_C_top3": [
+        "MA+MACD+BOLL[mean->gate3]",
+        "VOL+MACD[mean->gate3]",
+        "MACD+RSI[min->gate3]"
+      ],
+      "train_pick_C_test_d_mean": 0.056041435517577565,
+      "train_pick_C_test_rank_mean": 13.0
+    },
+    {
+      "fold": 4,
+      "test_range": [
+        1895,
+        2507
+      ],
+      "all_test_mean": 0.18377295510047623,
+      "all_test_median": 0.20832598447502548,
+      "train_pick_A": "MA+VOL+BOLL[mean->gate3]",
+      "train_pick_A_test_d": 0.272657805689278,
+      "train_pick_A_test_rank": 9,
+      "train_pick_B": "MACD+RSI[min->gate3]",
+      "train_pick_B_test_d": 0.6752743380955752,
+      "train_pick_B_test_rank": 1,
+      "train_pick_C_top3": [
+        "VOL+MACD[mean->gate3]",
+        "MA+VOL+MACD[hyst:0.75/0.5]",
+        "MACD+RSI[min->gate3]"
+      ],
+      "train_pick_C_test_d_mean": 0.3767837750491189,
+      "train_pick_C_test_rank_mean": 7.666666666666667
+    },
+    {
+      "fold": 5,
+      "test_range": [
+        2507,
+        3118
+      ],
+      "all_test_mean": 0.3280476286957906,
+      "all_test_median": 0.2924083534424349,
+      "train_pick_A": "MACD+RSI[min->gate3]",
+      "train_pick_A_test_d": 0.10025611593932271,
+      "train_pick_A_test_rank": 17,
+      "train_pick_B": "MACD+RSI[min->gate3]",
+      "train_pick_B_test_d": 0.10025611593932271,
+      "train_pick_B_test_rank": 17,
+      "train_pick_C_top3": [
+        "MACD+RSI[min->gate3]",
+        "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+        "VOL+MACD[mean->gate3]"
+      ],
+      "train_pick_C_test_d_mean": 0.2705373972473423,
+      "train_pick_C_test_rank_mean": 13.333333333333334
+    }
+  ],
+  "summary": {
+    "A_训练Δ最高": {
+      "test_d": {
+        "mean": 0.13010977747836075,
+        "median": 0.10025611593932271,
+        "best_rank_hits": 5,
+        "n": 5
+      },
+      "test_rank": {
+        "mean": 14.6,
+        "median": 17.0,
+        "best_rank_hits": 0,
+        "n": 5
+      },
+      "picks": [
+        "MA+VOL+BOLL[mean->gate3]",
+        "MA+VOL+BOLL[mean->gate3]",
+        "MA+VOL+BOLL[mean->gate3]",
+        "MA+VOL+BOLL[mean->gate3]",
+        "MACD+RSI[min->gate3]"
+      ]
+    },
+    "B_训练最差块最高": {
+      "test_d": {
+        "mean": 0.14591560526023115,
+        "median": 0.10025611593932271,
+        "best_rank_hits": 5,
+        "n": 5
+      },
+      "test_rank": {
+        "mean": 14.8,
+        "median": 17.0,
+        "best_rank_hits": 1,
+        "n": 5
+      },
+      "picks": [
+        "MACD+RSI[min->gate3]",
+        "VOL+KDJ+BOLL[mean->gate3]",
+        "MA+MACD+BOLL[mean->gate3]",
+        "MACD+RSI[min->gate3]",
+        "MACD+RSI[min->gate3]"
+      ]
+    },
+    "C_三键共识top3": {
+      "test_d": {
+        "mean": 0.15784047843939958,
+        "median": 0.056041435517577565,
+        "best_rank_hits": 5,
+        "n": 5
+      },
+      "test_rank": {
+        "mean": 13.533333333333335,
+        "median": 13.333333333333334,
+        "best_rank_hits": 0,
+        "n": 5
+      },
+      "picks": [
+        [
+          "MACD+RSI[min->gate3]",
+          "VOL+MACD[mean->gate3]",
+          "MA+MACD+KDJ[hyst:0.75/0.5]"
+        ],
+        [
+          "VOL+KDJ+BOLL[mean->gate3]",
+          "MACD+RSI[min->gate3]",
+          "MA+VOL+BOLL[mean->gate3]"
+        ],
+        [
+          "MA+MACD+BOLL[mean->gate3]",
+          "VOL+MACD[mean->gate3]",
+          "MACD+RSI[min->gate3]"
+        ],
+        [
+          "VOL+MACD[mean->gate3]",
+          "MA+VOL+MACD[hyst:0.75/0.5]",
+          "MACD+RSI[min->gate3]"
+        ],
+        [
+          "MACD+RSI[min->gate3]",
+          "VOL+MACD+RSI[hyst:0.75/0.5]×MACD+RSI[min->gate2]@0.65",
+          "VOL+MACD[mean->gate3]"
+        ]
+      ]
+    },
+    "全23机制均值(随机对照)": {
+      "test_d": {
+        "mean": 0.2070821427823525,
+        "median": 0.18377295510047623,
+        "best_rank_hits": 5,
+        "n": 5
+      },
+      "test_rank": {
+        "mean": 12.0,
+        "median": 12.0
+      }
+    },
+    "全23机制中位": {
+      "test_d": {
+        "mean": 0.20344676734460493,
+        "median": 0.20832598447502548,
+        "best_rank_hits": 5,
+        "n": 5
+      }
+    }
+  },
+  "caveat": "23 个核心机制来自全样本 03 步筛选，本 CV 仅检验在这 23 个内再选的泛化，属乐观下界"
+}

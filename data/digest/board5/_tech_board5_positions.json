@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-30",
-  "as_of": "2026-12-29",
+  "generated": "2026-12-31",
+  "as_of": "2026-12-30",
   "source_md": "data/digest/board5/_tech_board5_picks.md",
-  "data": "最优策略行情 2026-12-29 · V23×V20 叠加行情 2026-12-29 · V23×V20 叠加(7日锁仓)行情 2026-12-29 · 周度前五信号 2026-12-17",
+  "data": "最优策略行情 2026-12-30 · V23×V20 叠加行情 2026-12-30 · V23×V20 叠加(7日锁仓)行情 2026-12-30 · 周度前五信号 2026-12-17",
   "warns": [],
   "items": [
     {
@@ -11,12 +11,12 @@
       "source": "rule_full",
       "strat": "最优策略（夏普≥0.6）",
       "data_source": "strategies/tech_indicators/research/rule_full/daily/_daily_ops.md",
-      "as_of": "2026-12-29",
-      "generated": "2026-12-30",
+      "as_of": "2026-12-30",
+      "generated": "2026-12-31",
       "sharpe_min": 0.6,
       "n_kept": 21,
       "n_dropped": 10,
-      "top5_avg_total": 0.5216,
+      "top5_avg_total": 0.5418,
       "top5": [
         {
           "rank": 1,
@@ -56,6 +56,24 @@
         },
         {
           "rank": 3,
+          "leg": "159996",
+          "name": "家电ETF国泰",
+          "strategy": "v20 自适应波动层（沿用单体）",
+          "short": "v20 自适应波动层",
+          "inherited": true,
+          "sharpe": 0.88,
+          "ann": 0.067,
+          "mdd": -0.138,
+          "expo": 0.215,
+          "tpy": 4.0,
+          "today": 0.388,
+          "vol": 0.388,
+          "basis": "已含层·不叠",
+          "total": 0.388,
+          "top5": true
+        },
+        {
+          "rank": 4,
           "leg": "159928",
           "name": "消费ETF汇添富",
           "strategy": "v20 自适应波动层（沿用单体）",
@@ -70,24 +88,6 @@
           "vol": 0.293,
           "basis": "已含层·不叠",
           "total": 0.293,
-          "top5": true
-        },
-        {
-          "rank": 4,
-          "leg": "159996",
-          "name": "家电ETF国泰",
-          "strategy": "v20 自适应波动层（沿用单体）",
-          "short": "v20 自适应波动层",
-          "inherited": true,
-          "sharpe": 0.88,
-          "ann": 0.067,
-          "mdd": -0.138,
-          "expo": 0.215,
-          "tpy": 4.0,
-          "today": 0.287,
-          "vol": 0.287,
-          "basis": "已含层·不叠",
-          "total": 0.287,
           "top5": true
         },
         {
@@ -148,6 +148,24 @@
         },
         {
           "rank": 3,
+          "leg": "159996",
+          "name": "家电ETF国泰",
+          "strategy": "v20 自适应波动层（沿用单体）",
+          "short": "v20 自适应波动层",
+          "inherited": true,
+          "sharpe": 0.88,
+          "ann": 0.067,
+          "mdd": -0.138,
+          "expo": 0.215,
+          "tpy": 4.0,
+          "today": 0.388,
+          "vol": 0.388,
+          "basis": "已含层·不叠",
+          "total": 0.388,
+          "top5": true
+        },
+        {
+          "rank": 4,
           "leg": "159928",
           "name": "消费ETF汇添富",
           "strategy": "v20 自适应波动层（沿用单体）",
@@ -162,24 +180,6 @@
           "vol": 0.293,
           "basis": "已含层·不叠",
           "total": 0.293,
-          "top5": true
-        },
-        {
-          "rank": 4,
-          "leg": "159996",
-          "name": "家电ETF国泰",
-          "strategy": "v20 自适应波动层（沿用单体）",
-          "short": "v20 自适应波动层",
-          "inherited": true,
-          "sharpe": 0.88,
-          "ann": 0.067,
-          "mdd": -0.138,
-          "expo": 0.215,
-          "tpy": 4.0,
-          "today": 0.287,
-          "vol": 0.287,
-          "basis": "已含层·不叠",
-          "total": 0.287,
           "top5": true
         },
         {
@@ -244,9 +244,9 @@
           "short": "v2 MACD+KDJ",
           "inherited": true,
           "sharpe": 0.65,
-          "ann": 0.159,
+          "ann": 0.158,
           "mdd": -0.319,
-          "expo": 0.499,
+          "expo": 0.5,
           "tpy": 5.0,
           "today": 0.0,
           "vol": 0.297,
@@ -279,8 +279,8 @@
           "strategy": "E3_ABC",
           "short": "E3_ABC",
           "inherited": false,
-          "sharpe": 0.95,
-          "ann": 0.134,
+          "sharpe": 0.96,
+          "ann": 0.135,
           "mdd": -0.185,
           "expo": 0.21,
           "tpy": 19.0,
@@ -318,7 +318,7 @@
           "sharpe": 0.91,
           "ann": 0.161,
           "mdd": -0.171,
-          "expo": 0.268,
+          "expo": 0.267,
           "tpy": 7.0,
           "today": 0.0,
           "vol": 0.367,
@@ -355,7 +355,7 @@
           "ann": 0.102,
           "mdd": -0.12,
           "expo": 0.335,
-          "tpy": 36.0,
+          "tpy": 37.0,
           "today": 0.0,
           "vol": 0.6,
           "basis": "已含层·不叠",
@@ -406,7 +406,7 @@
           "short": "CAP_A_TV15",
           "inherited": false,
           "sharpe": 1.0,
-          "ann": 0.086,
+          "ann": 0.085,
           "mdd": -0.111,
           "expo": 0.123,
           "tpy": 20.0,
@@ -429,7 +429,7 @@
           "expo": 0.436,
           "tpy": 5.0,
           "today": 0.0,
-          "vol": 0.0,
+          "vol": 0.992,
           "basis": "今日×波动层",
           "total": 0.0,
           "top5": false
@@ -444,7 +444,7 @@
           "sharpe": 1.05,
           "ann": 0.258,
           "mdd": -0.31,
-          "expo": 0.524,
+          "expo": 0.523,
           "tpy": 5.0,
           "today": 0.0,
           "vol": 0.0,
@@ -497,188 +497,199 @@
       "source": "v23_overlay",
       "strat": "MACD+BOLL+波动层",
       "data_source": "strategies/tech_indicators/v23_combo/research/06_v23×v20/daily/_overlay_daily.json",
-      "as_of": "2026-12-29",
+      "as_of": "2026-12-30",
       "base_strategy": "MACD+BOLL[pow2]",
       "overlay": "W = MACD+BOLL[pow2] × clip(TV(ER20)/vol20, 0, 1)（V20 全局 20%/10%）",
       "n_legs": 52,
-      "avg_state": 0.038830110963228824,
-      "avg_target": 0.035059852689289815,
-      "n_buy": 3,
+      "avg_state": 0.03500431261210302,
+      "avg_target": 0.04847315465933198,
+      "n_buy": 2,
       "n_sell": 1,
-      "n_hold": 6,
-      "n_empty": 42,
+      "n_hold": 8,
+      "n_empty": 41,
       "stale": [],
       "top5": [
         {
           "rank": 1,
-          "code": "GDAXI.GI",
-          "name": "德国 DAX",
-          "weight": 0.7081374885772419,
-          "prev_weight": 0.6979380686741943,
+          "code": "512800",
+          "name": "银行ETF华宝",
+          "weight": 0.8034987987119874,
+          "prev_weight": 0.22368520289688085,
           "action": "买入",
-          "v20_scale": 0.7081374885772419,
+          "v20_scale": 0.8034987987119874,
           "base_weight": 1.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "rank": 2,
-          "code": "512800",
-          "name": "银行ETF华宝",
-          "weight": 0.22368520289688085,
-          "prev_weight": 0.2276689985085627,
+          "code": "GDAXI.GI",
+          "name": "德国 DAX",
+          "weight": 0.7134344788201978,
+          "prev_weight": 0.7081374885772419,
           "action": "持有",
-          "v20_scale": 0.8947408115875234,
-          "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "v20_scale": 0.7134344788201978,
+          "base_weight": 1.0,
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "rank": 3,
           "code": "FTSE.GI",
           "name": "英国富时 100",
-          "weight": 0.21396891368010454,
-          "prev_weight": 0.208990051751213,
+          "weight": 0.21412726745672614,
+          "prev_weight": 0.21396891368010454,
           "action": "持有",
-          "v20_scale": 0.8558756547204182,
+          "v20_scale": 0.8565090698269046,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "rank": 4,
-          "code": "515220",
-          "name": "煤炭ETF国泰",
-          "weight": 0.14060985083377844,
-          "prev_weight": 0.5724235292840523,
-          "action": "卖出",
-          "v20_scale": 0.5624394033351138,
+          "code": "930793.CSI",
+          "name": "港股银行",
+          "weight": 0.18043895706246046,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.7217558282498419,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "rank": 5,
-          "code": "SPX.GI",
-          "name": "标普 500",
-          "weight": 0.12275515863230622,
-          "prev_weight": 0.0,
-          "action": "买入",
-          "v20_scale": 0.4910206345292249,
+          "code": "515220",
+          "name": "煤炭ETF国泰",
+          "weight": 0.13113713239027044,
+          "prev_weight": 0.137721766820065,
+          "action": "持有",
+          "v20_scale": 0.5245485295610818,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         }
       ],
       "legs": [
         {
-          "code": "GDAXI.GI",
-          "name": "德国 DAX",
-          "weight": 0.7081374885772419,
-          "prev_weight": 0.6979380686741943,
+          "code": "512800",
+          "name": "银行ETF华宝",
+          "weight": 0.8034987987119874,
+          "prev_weight": 0.22368520289688085,
           "action": "买入",
-          "v20_scale": 0.7081374885772419,
+          "v20_scale": 0.8034987987119874,
           "base_weight": 1.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
-          "code": "512800",
-          "name": "银行ETF华宝",
-          "weight": 0.22368520289688085,
-          "prev_weight": 0.2276689985085627,
+          "code": "GDAXI.GI",
+          "name": "德国 DAX",
+          "weight": 0.7134344788201978,
+          "prev_weight": 0.7081374885772419,
           "action": "持有",
-          "v20_scale": 0.8947408115875234,
-          "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "v20_scale": 0.7134344788201978,
+          "base_weight": 1.0,
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "FTSE.GI",
           "name": "英国富时 100",
-          "weight": 0.21396891368010454,
-          "prev_weight": 0.208990051751213,
+          "weight": 0.21412726745672614,
+          "prev_weight": 0.21396891368010454,
           "action": "持有",
-          "v20_scale": 0.8558756547204182,
+          "v20_scale": 0.8565090698269046,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
+          "stale": false
+        },
+        {
+          "code": "930793.CSI",
+          "name": "港股银行",
+          "weight": 0.18043895706246046,
+          "prev_weight": 0.0,
+          "action": "买入",
+          "v20_scale": 0.7217558282498419,
+          "base_weight": 0.25,
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "515220",
           "name": "煤炭ETF国泰",
-          "weight": 0.14060985083377844,
-          "prev_weight": 0.5724235292840523,
-          "action": "卖出",
-          "v20_scale": 0.5624394033351138,
+          "weight": 0.13113713239027044,
+          "prev_weight": 0.137721766820065,
+          "action": "持有",
+          "v20_scale": 0.5245485295610818,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "SPX.GI",
           "name": "标普 500",
-          "weight": 0.12275515863230622,
-          "prev_weight": 0.0,
-          "action": "买入",
-          "v20_scale": 0.4910206345292249,
+          "weight": 0.12266585117670982,
+          "prev_weight": 0.12275515863230622,
+          "action": "持有",
+          "v20_scale": 0.4906634047068393,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
-          "stale": false
-        },
-        {
-          "code": "N225.GI",
-          "name": "日经 225",
-          "weight": 0.09775332756435251,
-          "prev_weight": 0.0,
-          "action": "买入",
-          "v20_scale": 0.39101331025741004,
-          "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "161725",
           "name": "白酒基金LOF",
-          "weight": 0.09612031323552638,
-          "prev_weight": 0.09603389752875138,
+          "weight": 0.09836425132867464,
+          "prev_weight": 0.09612031323552638,
           "action": "持有",
-          "v20_scale": 0.3844812529421055,
+          "v20_scale": 0.39345700531469857,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
+          "stale": false
+        },
+        {
+          "code": "N225.GI",
+          "name": "日经 225",
+          "weight": 0.09771665747162571,
+          "prev_weight": 0.09775332756435251,
+          "action": "持有",
+          "v20_scale": 0.39086662988650284,
+          "base_weight": 0.25,
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "NDX.GI",
           "name": "纳指 100",
-          "weight": 0.08951923459076,
-          "prev_weight": 0.08911016162899224,
+          "weight": 0.09104762272255787,
+          "prev_weight": 0.08951923459076,
           "action": "持有",
-          "v20_scale": 0.35807693836304,
+          "v20_scale": 0.3641904908902315,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
-          "stale": false
-        },
-        {
-          "code": "562500",
-          "name": "机器人ETF华夏",
-          "weight": 0.06612250024699896,
-          "prev_weight": 0.06362122182907406,
-          "action": "持有",
-          "v20_scale": 0.26449000098799585,
-          "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
           "code": "515230",
           "name": "软件ETF国泰",
-          "weight": 0.06444034958512063,
-          "prev_weight": 0.06337984088305885,
+          "weight": 0.0681730251440523,
+          "prev_weight": 0.06444034958512063,
           "action": "持有",
-          "v20_scale": 0.2577613983404825,
+          "v20_scale": 0.2726921005762092,
           "base_weight": 0.25,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
+          "stale": false
+        },
+        {
+          "code": "562500",
+          "name": "机器人ETF华夏",
+          "weight": 0.0,
+          "prev_weight": 0.06612250024699896,
+          "action": "卖出",
+          "v20_scale": 0.25574530129859213,
+          "base_weight": 0.0,
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -689,7 +700,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -700,7 +711,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -711,7 +722,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -722,7 +733,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -731,9 +742,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7201336365953168,
+          "v20_scale": 0.7593531773507272,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -742,9 +753,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.3709089956761361,
+          "v20_scale": 0.3789370505627177,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -753,9 +764,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5044479019018115,
+          "v20_scale": 0.5204320095348415,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -766,7 +777,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -775,9 +786,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.24408723977810637,
+          "v20_scale": 0.2616195449880691,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -786,9 +797,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5146001389396389,
+          "v20_scale": 0.5221527720748406,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -797,9 +808,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7567029519212817,
+          "v20_scale": 0.7546400725837704,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -810,7 +821,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -819,9 +830,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6357177167792826,
+          "v20_scale": 0.6391558799753125,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -830,9 +841,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5694707678849691,
+          "v20_scale": 0.5737142643179329,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -841,9 +852,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.30921338189855013,
+          "v20_scale": 0.3256974133045049,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -852,9 +863,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6181863982081653,
+          "v20_scale": 0.6156280837941523,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -863,9 +874,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.36945012280161454,
+          "v20_scale": 0.3706294156525342,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -874,9 +885,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.4986587395746171,
+          "v20_scale": 0.4610345247742215,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -885,9 +896,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5418040689106766,
+          "v20_scale": 0.5399963803175853,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -896,9 +907,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6562755293980645,
+          "v20_scale": 0.6503600303593361,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -907,9 +918,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7020580115626882,
+          "v20_scale": 0.674849552764694,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -918,9 +929,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7419779166225936,
+          "v20_scale": 0.750811063750128,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -929,9 +940,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6709334236161033,
+          "v20_scale": 0.6766346835762789,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -942,7 +953,7 @@
           "action": "空仓",
           "v20_scale": 1.0,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -951,9 +962,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7354734458301249,
+          "v20_scale": 0.709296259273073,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -962,9 +973,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.9823490652749249,
+          "v20_scale": 0.9855616493916585,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -973,9 +984,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.45553412283273964,
+          "v20_scale": 0.909417557321311,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -984,9 +995,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.41613460070546976,
+          "v20_scale": 0.4070581022630754,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -995,9 +1006,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6226183061379853,
+          "v20_scale": 0.6503720919355596,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1006,9 +1017,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.35388401733896224,
+          "v20_scale": 0.36440953073216664,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1017,9 +1028,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.3497291018038848,
+          "v20_scale": 0.35445693987014587,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1028,9 +1039,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.4110751866695263,
+          "v20_scale": 0.8410626847619469,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1039,9 +1050,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.20036396138554244,
+          "v20_scale": 0.4166578653742852,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1050,9 +1061,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.48628686210837807,
+          "v20_scale": 0.4705423532264442,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1061,9 +1072,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.4131595893183685,
+          "v20_scale": 0.42206168863890475,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1072,9 +1083,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.6256052362215034,
+          "v20_scale": 0.589841547001587,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1083,20 +1094,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.26075207486783847,
+          "v20_scale": 0.5443710836100945,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
-          "stale": false
-        },
-        {
-          "code": "930793.CSI",
-          "name": "港股银行",
-          "weight": 0.0,
-          "prev_weight": 0.0,
-          "action": "空仓",
-          "v20_scale": 0.7212394509584822,
-          "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1105,9 +1105,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7173797101739658,
+          "v20_scale": 0.7334795468882112,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1116,9 +1116,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.30435553797713155,
+          "v20_scale": 0.30434885545401885,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1127,9 +1127,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.7871161706085302,
+          "v20_scale": 0.7573966085251348,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1138,9 +1138,9 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.4007204567900537,
+          "v20_scale": 0.4210601341204715,
           "base_weight": 0.0,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         }
       ],
@@ -1152,7 +1152,7 @@
       "source": "v23_overlay_7d_lock",
       "strat": "【v23*v20_7d_lock】",
       "data_source": "strategies/tech_indicators/v23_combo/research_7d_lock/06_v23×v20_7d_lock/_v20_overlay.json",
-      "as_of": "2026-12-29",
+      "as_of": "2026-12-30",
       "base_strategy": "MACD+RSI[min->gate3]",
       "overlay": "W = W_default × clip(TV(ER20)/vol20, 0, 1)，V20 全局 20%/10%，ER 0.40/0.30",
       "caliber": "7日FIFO锁仓 + 7日内卖出1.5%/其余免费 + 空仓货基1.40% + 无双边费用",
@@ -1174,12 +1174,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.244087,
+          "v20_scale": 0.26162,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1189,12 +1189,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5146,
+          "v20_scale": 0.522153,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1204,12 +1204,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.756703,
+          "v20_scale": 0.75464,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1224,7 +1224,7 @@
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1234,12 +1234,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.635718,
+          "v20_scale": 0.639156,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         }
       ],
@@ -1250,12 +1250,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.244087,
+          "v20_scale": 0.26162,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1264,12 +1264,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.5146,
+          "v20_scale": 0.522153,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1278,12 +1278,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.756703,
+          "v20_scale": 0.75464,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1297,7 +1297,7 @@
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1306,12 +1306,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.635718,
+          "v20_scale": 0.639156,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1320,12 +1320,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.569471,
+          "v20_scale": 0.573714,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1334,12 +1334,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.309213,
+          "v20_scale": 0.325697,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1348,12 +1348,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.618186,
+          "v20_scale": 0.615628,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1362,12 +1362,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.36945,
+          "v20_scale": 0.370629,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1376,12 +1376,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.498659,
+          "v20_scale": 0.461035,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1390,12 +1390,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.541804,
+          "v20_scale": 0.539996,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1404,12 +1404,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.656276,
+          "v20_scale": 0.65036,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1418,12 +1418,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.702058,
+          "v20_scale": 0.67485,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1432,12 +1432,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.384481,
+          "v20_scale": 0.393457,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1451,7 +1451,7 @@
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1460,12 +1460,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.735473,
+          "v20_scale": 0.709296,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1474,12 +1474,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.982349,
+          "v20_scale": 0.985562,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1488,12 +1488,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.455534,
+          "v20_scale": 0.909418,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1502,12 +1502,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.416135,
+          "v20_scale": 0.407058,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1516,12 +1516,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.622618,
+          "v20_scale": 0.650372,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1530,12 +1530,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.353884,
+          "v20_scale": 0.36441,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1544,12 +1544,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.894741,
+          "v20_scale": 0.803499,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1558,12 +1558,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.349729,
+          "v20_scale": 0.354457,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1572,12 +1572,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.562439,
+          "v20_scale": 0.524549,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1586,12 +1586,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.257761,
+          "v20_scale": 0.272692,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1600,12 +1600,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.411075,
+          "v20_scale": 0.841063,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1614,12 +1614,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.200364,
+          "v20_scale": 0.416658,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1628,12 +1628,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.486287,
+          "v20_scale": 0.470542,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1642,12 +1642,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.41316,
+          "v20_scale": 0.422062,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1656,12 +1656,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.625605,
+          "v20_scale": 0.589842,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         },
         {
@@ -1670,12 +1670,12 @@
           "weight": 0.0,
           "prev_weight": 0.0,
           "action": "空仓",
-          "v20_scale": 0.26449,
+          "v20_scale": 0.255745,
           "base_weight": 0.0,
           "overlay_signal": 0.0,
           "lock_gap": 0.0,
           "locked": false,
-          "data_date": "2026-12-29",
+          "data_date": "2026-12-30",
           "stale": false
         }
       ],

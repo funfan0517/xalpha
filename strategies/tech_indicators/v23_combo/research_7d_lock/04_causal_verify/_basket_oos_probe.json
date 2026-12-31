@@ -1,0 +1,504 @@
+{
+  "anchor": "MACD",
+  "pool_n": 1168,
+  "pool_families": [
+    "agg",
+    "gate",
+    "xs",
+    "ensemble",
+    "vote"
+  ],
+  "oos_years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "caliber": "成员锁仓后日收益按篮子权重加权（策略层日再平衡），训练末端净化 20 根，只用训练段筛选与定权",
+  "results": {
+    "BA_family_quota": {
+      "oos_sharpe": 0.5817741214445528,
+      "anchor_oos_sharpe": 0.5587246365926782,
+      "oos_d_sharpe": 0.023049484851874524,
+      "oos_ann": 0.035175230261100365,
+      "oos_mdd": -0.06018891361983025,
+      "d_mdd": 0.024316875275084415,
+      "d_seg": [
+        -0.009464134641963273,
+        -0.11632099339995533,
+        0.09287127512420817
+      ],
+      "seg_ok_s11": false,
+      "yearly_d": {
+        "2019": -0.13470402568472717,
+        "2020": -0.04670346377245371,
+        "2021": -0.24293990506672347,
+        "2022": -0.05175476369272569,
+        "2023": 0.11136598372474749,
+        "2024": 0.03213596457706186,
+        "2025": 0.1867057666085261,
+        "2026": -0.007363155847656316
+      },
+      "year_hit_pos": 0.375,
+      "random_baseline": {
+        "median": -0.03621668576213499,
+        "p95": -0.012561330389190686,
+        "beat_random_frac": 1.0,
+        "align_note": "随机基线按各折有效持仓数 K_eff=1/sum(w^2) 抽取 K_eff 个全池配置（对齐等权集中度）"
+      },
+      "fold_meta": [
+        {
+          "next_year": 2019,
+          "selected_n": 709,
+          "family_counts": {
+            "agg": 406,
+            "gate": 144,
+            "xs": 94,
+            "ensemble": 45,
+            "vote": 20
+          }
+        },
+        {
+          "next_year": 2020,
+          "selected_n": 525,
+          "family_counts": {
+            "agg": 263,
+            "gate": 121,
+            "xs": 82,
+            "ensemble": 45,
+            "vote": 14
+          }
+        },
+        {
+          "next_year": 2021,
+          "selected_n": 265,
+          "family_counts": {
+            "agg": 111,
+            "gate": 36,
+            "xs": 72,
+            "ensemble": 45,
+            "vote": 1
+          }
+        },
+        {
+          "next_year": 2022,
+          "selected_n": 117,
+          "family_counts": {
+            "agg": 30,
+            "gate": 6,
+            "xs": 36,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2023,
+          "selected_n": 151,
+          "family_counts": {
+            "agg": 33,
+            "gate": 48,
+            "xs": 25,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2024,
+          "selected_n": 148,
+          "family_counts": {
+            "agg": 38,
+            "gate": 39,
+            "xs": 26,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2025,
+          "selected_n": 200,
+          "family_counts": {
+            "agg": 57,
+            "gate": 76,
+            "xs": 22,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2026,
+          "selected_n": 396,
+          "family_counts": {
+            "agg": 191,
+            "gate": 107,
+            "xs": 46,
+            "ensemble": 45,
+            "vote": 7
+          }
+        }
+      ]
+    },
+    "BB_all_pass_equal": {
+      "oos_sharpe": 0.5728725894101864,
+      "anchor_oos_sharpe": 0.5587246365926782,
+      "oos_d_sharpe": 0.014147952817508136,
+      "oos_ann": 0.035144469324020156,
+      "oos_mdd": -0.06200512294670224,
+      "d_mdd": 0.02250066594821243,
+      "d_seg": [
+        -0.042534476534221155,
+        -0.13317782611135348,
+        0.10528328695355949
+      ],
+      "seg_ok_s11": false,
+      "yearly_d": {
+        "2019": -0.1900256097512416,
+        "2020": -0.05448003645317567,
+        "2021": -0.1794586196555713,
+        "2022": -0.14699784508646985,
+        "2023": 0.10330441539468327,
+        "2024": 0.04573864727660415,
+        "2025": 0.16860808129916705,
+        "2026": -0.006865986312900113
+      },
+      "year_hit_pos": 0.375,
+      "random_baseline": {
+        "median": -0.036184740224259826,
+        "p95": -0.019260906002160988,
+        "beat_random_frac": 1.0,
+        "align_note": "随机基线按各折有效持仓数 K_eff=1/sum(w^2) 抽取 K_eff 个全池配置（对齐等权集中度）"
+      },
+      "fold_meta": [
+        {
+          "next_year": 2019,
+          "selected_n": 709,
+          "family_counts": {
+            "agg": 406,
+            "gate": 144,
+            "xs": 94,
+            "ensemble": 45,
+            "vote": 20
+          }
+        },
+        {
+          "next_year": 2020,
+          "selected_n": 525,
+          "family_counts": {
+            "agg": 263,
+            "gate": 121,
+            "xs": 82,
+            "ensemble": 45,
+            "vote": 14
+          }
+        },
+        {
+          "next_year": 2021,
+          "selected_n": 265,
+          "family_counts": {
+            "agg": 111,
+            "gate": 36,
+            "xs": 72,
+            "ensemble": 45,
+            "vote": 1
+          }
+        },
+        {
+          "next_year": 2022,
+          "selected_n": 117,
+          "family_counts": {
+            "agg": 30,
+            "gate": 6,
+            "xs": 36,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2023,
+          "selected_n": 151,
+          "family_counts": {
+            "agg": 33,
+            "gate": 48,
+            "xs": 25,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2024,
+          "selected_n": 148,
+          "family_counts": {
+            "agg": 38,
+            "gate": 39,
+            "xs": 26,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2025,
+          "selected_n": 200,
+          "family_counts": {
+            "agg": 57,
+            "gate": 76,
+            "xs": 22,
+            "ensemble": 45,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2026,
+          "selected_n": 396,
+          "family_counts": {
+            "agg": 191,
+            "gate": 107,
+            "xs": 46,
+            "ensemble": 45,
+            "vote": 7
+          }
+        }
+      ]
+    },
+    "BC_family_top3": {
+      "oos_sharpe": 0.596556586731055,
+      "anchor_oos_sharpe": 0.5587246365926782,
+      "oos_d_sharpe": 0.03783195013837681,
+      "oos_ann": 0.0347647972725833,
+      "oos_mdd": -0.061894503312572624,
+      "d_mdd": 0.022611285582342044,
+      "d_seg": [
+        0.05606816822512806,
+        -0.15756065939250213,
+        0.09745513115496307
+      ],
+      "seg_ok_s11": true,
+      "yearly_d": {
+        "2019": -0.14513686919355773,
+        "2020": -0.0310729183159153,
+        "2021": -0.15267846571709132,
+        "2022": -0.14129159923244217,
+        "2023": 0.20949888502062441,
+        "2024": -0.11849471340491163,
+        "2025": 0.14855198378091106,
+        "2026": 0.22301496185920947
+      },
+      "year_hit_pos": 0.375,
+      "random_baseline": {
+        "median": -0.04183563741241508,
+        "p95": 0.029348606209922072,
+        "beat_random_frac": 0.97,
+        "align_note": "随机基线按各折有效持仓数 K_eff=1/sum(w^2) 抽取 K_eff 个全池配置（对齐等权集中度）"
+      },
+      "fold_meta": [
+        {
+          "next_year": 2019,
+          "selected_n": 15,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 3
+          }
+        },
+        {
+          "next_year": 2020,
+          "selected_n": 15,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 3
+          }
+        },
+        {
+          "next_year": 2021,
+          "selected_n": 13,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 1
+          }
+        },
+        {
+          "next_year": 2022,
+          "selected_n": 12,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2023,
+          "selected_n": 12,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2024,
+          "selected_n": 12,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2025,
+          "selected_n": 12,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 0
+          }
+        },
+        {
+          "next_year": 2026,
+          "selected_n": 15,
+          "family_counts": {
+            "agg": 3,
+            "gate": 3,
+            "xs": 3,
+            "ensemble": 3,
+            "vote": 3
+          }
+        }
+      ]
+    },
+    "BD_all_pool_equal": {
+      "oos_sharpe": 0.5238595978291674,
+      "anchor_oos_sharpe": 0.5587246365926782,
+      "oos_d_sharpe": -0.03486503876351088,
+      "oos_ann": 0.033264067297608335,
+      "oos_mdd": -0.07175647317708422,
+      "d_mdd": 0.012749315717830445,
+      "d_seg": [
+        -0.05391593473494494,
+        -0.24198693080784212,
+        0.08533704182529889
+      ],
+      "seg_ok_s11": false,
+      "yearly_d": {
+        "2019": -0.11354937199208037,
+        "2020": -0.06479985712274994,
+        "2021": -0.16990526037319587,
+        "2022": -0.2744840452998425,
+        "2023": -0.17730094929090257,
+        "2024": 0.09963624656314368,
+        "2025": 0.4157880368548257,
+        "2026": -0.334030369673807
+      },
+      "year_hit_pos": 0.25,
+      "random_baseline": null,
+      "fold_meta": [
+        {
+          "next_year": 2019,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2020,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2021,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2022,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2023,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2024,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2025,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        },
+        {
+          "next_year": 2026,
+          "selected_n": 1168,
+          "family_counts": {
+            "agg": 528,
+            "gate": 228,
+            "xs": 342,
+            "ensemble": 45,
+            "vote": 25
+          }
+        }
+      ]
+    }
+  },
+  "note_23core_bias": "23 核心等权篮子因 03 已用全样本与留出筛选，不在主表作为无前视证据（另见 _hold_vs_rotate_probe）"
+}
